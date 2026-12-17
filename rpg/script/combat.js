@@ -110,7 +110,7 @@ export class Combat{
  clearEncounter(){this.autoMagic=false;if(this.game.player)this.game.player.magicWard=null;this.projectiles=[];if(this.game.player)this.game.player.arrowProjectiles=[];if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;e.boundUntil=0;clearSonic(scene,e);clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  targetable(e,style=null){const g=this.game,weapon=g.player?.equipment?.item?.("sword");return e?.hp>0&&!e.burrow&&practiceAllows(e,style??(isBow(weapon)?"ranged":isArcaneStaff(weapon)?"magic":"melee"))&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  inReach(e,profile){const g=this.game,p=g.player;return profile.ranged||profile.magic?distance(e,p)<=profile.range:playerCanReach(g.scene,p,e,meleeAim(g,p),profile.range/g.scene.tileSize);}
- nearest(range=null){const g=this.game,p=g.player;let best=null,d=range??this.targetProfile().range;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&(range!=null||this.inReach(e,this.targetProfile()))&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
+ nearest(range=null){const g=this.game,p=g.player;let best=null,d=range??Infinity;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&(range!=null||this.inReach(e,this.targetProfile()))&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
   const g=this.game,p=g.player;if(!p||isWeaponSheathed(p)||!p.equipment.item("sword"))return false;
   const candidates=(g.scene.enemies??[]).filter(e=>this.targetable(e)&&this.inReach(e,this.targetProfile())&&attackPathClear(g.scene,p,e,g.canOccupy)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
@@ -369,7 +369,7 @@ export class Combat{
   if(!practiceAllows(e,profile.magic?"magic":profile.ranged?"ranged":"melee"))return "That target is for a different practice lane.";
   const binding=profile.magic&&profile.cast?.kind==="bind",defense=profile.magic?monsterMagicDefense(e.def,equipmentBonus):e.def.defense+equipmentBonus(e.def,"equipmentDefense");
   const bindLanded=binding&&Math.random()<hitChance(profile.accuracy,defense);
-  const rolled=binding?0:rollHit(profile.accuracy,defense,profile.maxHit),trialOpening=e.def.trialModel!=null&&(e.specialCast||e.specialMotion?.until>this.time-2300);const special=specialAttackGuard(g,e,rolled+(rolled>0&&trialOpening?1:0),this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
+  const damage=binding?0:rollHit(profile.accuracy,defense,profile.maxHit),rolled=impact&&!projectile&&!profile.magic?Math.max(1,damage):damage,trialOpening=e.def.trialModel!=null&&(e.specialCast||e.specialMotion?.until>this.time-2300);const special=specialAttackGuard(g,e,rolled+(rolled>0&&trialOpening?1:0),this.time);if(special.blocked){g.notify(special.message);return special.message;}const hit=e.dummy?rolled:Math.min(e.hp,special.hit);
   const guard=mineAttackGuard(g,e,rolled,this.time);if(guard){if(!e.shield)g.notify(guard);return guard;}
   const bound=bindLanded&&bindEnemy(e,profile.cast,this.time);
   if(bound)g.notify(e.def.name+" is bound.");

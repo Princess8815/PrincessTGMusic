@@ -17,7 +17,7 @@ export const SKILL_DESCRIPTIONS={
  fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
  magic:"Equip a fletched staff and attack to train Magic and Health. For longer reach, choose a spell under D-pad Left → Spellbook or Combat Settings and carry its matching runes.",
  ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP. Bat Matriarch armor unlocks at Ranged level 20.",
- fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
+ fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, in-game weather and the real Central date and time. Some advanced fish return only in their listed season. Pond Minnows bite year-round in freshwater.",
  cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
  farming:"Till soil, plant seeds in season, water crops and harvest when ready. Feed and breed livestock to gain additional Farming XP.",

@@ -1,0 +1,47 @@
+[
+  {
+    "file": "willowfin-arrival-guide.mp3",
+    "seconds": 37.92,
+    "deliveryScript": "[warmly] Welcome to Willowfin. YouΓÇÖve made the journey, and this little farmhouse is yours. Take a moment to choose your look and check your controls. If you need them again, there are separate lessons for keyboard, Xbox, PlayStation, and touch. When youΓÇÖre ready, face the farmhouse door and interact to step outside. Coralie is waiting to meet you. [gently] Let her finish welcoming you, then talk to her again to begin First Roots in Willowfin. The quest journal keeps track of what to do next. Follow the blue quest marker if you get turned around."
+  },
+  {
+    "file": "willowfin-farming-guide.mp3",
+    "seconds": 54.72,
+    "deliveryScript": "[brightly] Look at that! Your very own little farm. Coralie gives you four cabbage seeds. Select your hoe, face a clear grass tile on your farm, and use Interact to till it. Hoe four plots yourself. Talk to Coralie for the planting lesson. Switch to the Rusty Sack, face the soil you tilled, and interact to choose cabbage seeds. Interact again to plant, then do the same on the other three plots. Old plants do not count. After planting all four, talk to Coralie for the watering lesson. Switch to your watering can and water each new plot yourself. Rain does not count for this lesson. Return to Coralie. [playfully] Now, unless you plan on staring at the dirt until something grows, go meet five different axolotls around Willowfin. Come back to Coralie once youΓÇÖve introduced yourself to all five."
+  },
+  {
+    "file": "willowfin-smithing-guide.mp3",
+    "seconds": 68.48,
+    "deliveryScript": "[confidently] Coralie sends you to Ember Flint, the blacksmith. Track First Roots in Willowfin and follow the blue quest arrow to him. He wants one copper ore and one tin ore. Take your pickaxe to the mine and swing at those two kinds of ore. Return to Ember. Go to the smeltery, choose Bronze Bar, and smelt your copper and tin into one bar. Come back to Ember, then use his anvil to make a bronze dagger. One bronze bar is all it takes. No wood needed. Talk to Ember again. Open Inventory, select the bronze dagger, choose Equip, then select it as your active weapon. Talk to Ember before trying it on a slime. [firmly] Draw your dagger, face the slime, and get close enough for the blade to connect. A swing at empty air still has a cooldown. After defeating one slime with the dagger, return to Ember. He gives you bronze armor, a longsword, and a shield, and sends fifty cooked shrimp to your bank. Keep some food with you. Old Fin is looking for you next."
+  },
+  {
+    "file": "willowfin-old-fin-guide.mp3",
+    "seconds": 66.96,
+    "deliveryScript": "[thoughtfully] Find Old Fin by the water and ask about his lost fishing rod. Defeat five outdoor slimes in Slime Meadow, then speak to him again. Search the slime nest and enter the Easy Slime Burrow. Bring food and at least ten stamina. The loot you collect in the dungeon is not safe until you clear it. [concerned] Watch the Giant SlimeΓÇÖs landing shadow. Step out before it lands. Clear the burrow and bring the broken rod back to Old Fin. Take it to EmberΓÇÖs anvil, choose the repair option, and return to Old Fin with the repaired rod. HeΓÇÖll let you keep it. [delighted] Coralie comes over when you finish. Stay with her through the fishing lesson. Open Inventory and equip the fishing rod, then switch to it as your active tool. Face the water and interact. Follow the fishing prompt and catch one fish with the rod. Come back to Coralie with a fish you can cook at your current Cooking level. [playfully] SheΓÇÖs about to explain cooking when Puddleton cuts in. Apparently, there was an incident at their Christmas party. A hundred burned fish. We may never hear the end of it."
+  },
+  {
+    "file": "willowfin-cooking-archery-guide.mp3",
+    "seconds": 71.2,
+    "deliveryScript": "[playfully] Puddleton takes over. Equip your axe and chop one ordinary log. Go back to her for a tinderbox. Select the log in your hotbar and use it outdoors to light a campfire. Tell Puddleton you have a fire, then interact with the fire, choose your fish, and cook it. If it burns, catch another one you can cook and try again. Report back to Puddleton and stay with the conversation when she starts teaching ranged combat. Chop another ordinary log. Open Crafting, switch to the Fletching tab, select Arrow Shaft, and make one batch of ten. Return to Puddleton for whatever shafts, feathers and bronze arrowtips you still need. Make a total of one hundred bronze arrows. Open Inventory and equip the wooden shortbow, bronze arrows, and the starter leather gear. Talk to Puddleton again, then visit the Range Master in the village arcade. Your first archery round is free, and thereΓÇÖs no minimum score. Aim at the targets, draw, then release to fire. Leave the little axolotl targets alone; they cost points. After the round, report back to Puddleton. [warmly] Look how much youΓÇÖve learned. YouΓÇÖve finished First Roots and earned your place in Willowfin."
+  },
+  {
+    "file": "willowfin-keyboard-controls.mp3",
+    "seconds": 68.56,
+    "deliveryScript": "[clearly] Keyboard and mouse controls. These are the defaults; if you rebind a key, use the current label in Options, Controls. Move with W, A, S and D. Move your mouse to look. Enter toggles mouse capture. Press V to switch camera, Space to jump, and hold Shift to sprint. Press E to interact, or left-click while the mouse is captured. T cycles your active tool. I opens Inventory. C opens Crafting, where you can choose Fletching. Press Tab for the game menu and its Quests tab, or M for the map. The number keys select hotbar slots, from one through zero. F uses the selected hotbar item; right-click also uses it while the mouse is captured. G is quick-eat. Press H to draw or sheath your weapon. With a sword drawn, E or left-click swings; aim at a nearby target. In archery, hold the interact input to draw the bow, and release it to fire. Press E again when the game asks you to interact with a fishing spot. Follow any on-screen prompts during a catch. [gently] Hold A for one second to skip the opening film, then release."
+  },
+  {
+    "file": "willowfin-xbox-controls.mp3",
+    "seconds": 67.6,
+    "deliveryScript": "[clearly] Xbox controller. Move with the left stick, look with the right stick, and click the right stick to switch cameras. Press A to jump, and hold the left stick down to sprint. Tap the left stick to draw or sheath your weapon. The right trigger, R T, interacts with people, doors, and objects. With your sword drawn, R T swings. Hold R T to draw a bow, and release to fire. Press Y to cycle your active tool, B to open Inventory while roaming, and X to open Crafting. Choose Fletching in the Crafting menu. The left trigger, L T, uses the selected hotbar item. Use the bumpers to move between hotbar slots outside menus. In menus, A selects and B backs out. Use the left and right bumpers for main tabs and the triggers for sub-tabs. Menu opens the game menu; choose Quests to track First Roots. The View button opens the map when your browser maps it that way. [gently] Hold A for one second to skip the opening film."
+  },
+  {
+    "file": "willowfin-playstation-controls.mp3",
+    "seconds": 65.84,
+    "deliveryScript": "[clearly] PlayStation controller. Move with the left stick and look with the right stick. Press R three to change cameras. Cross jumps. Hold L three to sprint, or tap L three to draw or sheath your weapon. Press R two to interact. If your sword is drawn, R two swings. Hold R two to draw a bow, then release to fire. Triangle cycles your active tool. Circle opens Inventory while roaming. Square opens Crafting, where you can choose Fletching. L two uses the selected hotbar item. Use L one and R one to move between hotbar slots outside menus. In menus, Cross selects and Circle backs out. L one and R one change main tabs, and L two and R two switch sub-tabs. Options opens the game menu; choose Quests to track First Roots. The touchpad or Create may open the map, depending on your browser. [gently] Hold Cross for one second to skip the opening film."
+  },
+  {
+    "file": "willowfin-touch-controls.mp3",
+    "seconds": 36.0,
+    "deliveryScript": "[warmly] Touch controls. Use the movement stick to walk and the look stick to turn. Tap Camera to change your view, and Jump to hop. Face what you want to use, then tap Interact. Tap the tool slot to switch tools. Open Menu and choose Inventory to equip gear, Crafting to make items, or Quests to track First Roots. Tap an item on the hotbar to select it and use the on-screen item action when prompted. Watch the on-screen prompt when shooting or fishing. [gently] To skip the opening film, hold the on-screen skip prompt for one second."
+  }
+]

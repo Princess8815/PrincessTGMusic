@@ -20,12 +20,12 @@ export async function readRecipeOverrides(){const [{db},{collection,getDocsFromS
 export async function loadRecipes(items){const base=await loadRecipeDefaults(items);let timer;try{return mergeRecipes(base,await Promise.race([readRecipeOverrides(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Recipe settings timeout")),2500);})]),items);}catch(e){console.warn("Default recipes in use",e);return base;}finally{clearTimeout(timer);}}
 export function productionSkill(skill){return skill==="smelting"?"smithing":skill;}
 export function recipeRestriction(game,r,station,id){
+ const skill=productionSkill(r.skill);if(!characterSkillUnlocked(game,skill))return skillUnlockMessage(skill);
  const membership=[id,...r.ingredients.map(i=>i.id),...r.requires].map(id=>itemMembershipRestriction(game.world.items[id],game.player)).find(Boolean);if(membership)return membership;
  if(id===FOCUS_SPINDLE&&essenceQuestStage(game)!==RUNE_STAGE.FLETCH)return "Vey hasn’t asked you to make a spindle.";
  if(game.world.items[id]?.arcaneLocator&&!arcaneCraftingUnlocked(game))return "Complete The Missing Rune to craft locators.";
  const expected=r.skill==="smelting"?"forge":r.skill==="smithing"?"blacksmith":"portable";
  if(station!==expected)return "Use the correct station.";
- const skill=productionSkill(r.skill);if(!characterSkillUnlocked(game,skill))return skillUnlockMessage(skill);
  if(game.player.skills[skill].level<r.level)return skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" required.";
  for(const id of r.requires)if(game.inventory.count(id)<1&&!Object.values(game.player.equipment.slots).some(s=>s?.id===id))return "Requires "+game.world.items[id].name+".";
  for(const i of r.ingredients)if(game.inventory.count(i.id)<i.quantity)return "Not enough "+game.world.items[i.id].name+".";

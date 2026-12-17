@@ -6,13 +6,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Axolotl RPG</title>
-  <link rel="stylesheet" href="styles/home.css?v=web-release-212">
+  <link rel="stylesheet" href="styles/home.css?v=alpha-220-merge-1">
   <link rel="stylesheet" href="styles/village.css">
-  <link rel="stylesheet" href="styles/game.css?v=map-safe-1">
+  <link rel="stylesheet" href="styles/game.css?v=alpha-220-merge-1">
   <link rel="stylesheet" href="styles/mobile.css">
-  <link rel="stylesheet" href="styles/controller.css">
+  <link rel="stylesheet" href="styles/controller.css?v=alpha-220-merge-1">
   <link rel="stylesheet" href="styles/rpg-wiki.css">
-  <link rel="stylesheet" href="styles/quick-wheel.css">
+  <link rel="stylesheet" href="styles/quick-wheel.css?v=alpha-220-merge-1">
   <link rel="stylesheet" href="styles/combat-loadout-ui.css">
   <link rel="stylesheet" href="styles/arcane-hud.css?v=locator-distance-1">
   <link rel="stylesheet" href="styles/monster-wiki-catalog.css">
@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="styles/willowfin-tutorial.css?v=opening-hold-1">
   <link rel="stylesheet" href="styles/furniture-radio.css?v=starlight-ep2-1">
   <script type="module" src="../script/site-global-chat.mjs?v=rpg-production-boot-1"></script>
-  <script type="module" src="script/home.js?v=alpha-300-main-1"></script>
+  <script type="module" src="script/home.js?v=alpha-300-voice-guide-1"></script>
   <link rel="stylesheet" href="styles/rpg-ads.css">
   <script type="module" src="script/rpg-ads.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23354f43%27/%3E%3Cpath d=%27M16 32L5 15 9 36 5 45 20 45M48 32L59 15 55 36 59 45 44 45%27 fill=%27%23e78aab%27/%3E%3Cellipse cx=%2732%27 cy=%2735%27 rx=%2721%27 ry=%2718%27 fill=%27%23f6b8cd%27/%3E%3Ccircle cx=%2723%27 cy=%2733%27 r=%273%27/%3E%3Ccircle cx=%2741%27 cy=%2733%27 r=%273%27/%3E%3C/svg%3E">
@@ -83,7 +83,7 @@
       <div class="game-hud-left">
       <div class="location-panel"><span class="game-kicker" id="rpg-climate-region">Willowfin Region · Moderate</span>
 <h2 id="map-name">Willowfin Village</h2><p id="rpg-weapon-zone" class="rpg-weapon-zone" hidden>Safe zone</p><p id="terrain-label">Grass</p><p id="rpg-coordinates" aria-label="World coordinates">X: 49 · Y: 0 · Z: 49</p><p id="rpg-tile-coordinates" aria-label="Tile coordinates">Tile X: -- · Tile Z: --</p><p id="rpg-weather">Clear</p><p class="rpg-star-balance">★ <span id="rpg-star-balance">Sign in for Star Coins</span><div id="village-coin-hud">0 Village Coins</div></p></div>
-      <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Spring · Tuesday, March 20, 2001</span><strong id="rpg-game-time">6:00 AM</strong></div>
+      <div class="rpg-calendar" aria-label="Game calendar and time"><span id="rpg-game-date">Loading Central date…</span><strong id="rpg-game-time">Central time</strong></div>
       <p id="rpg-xp-event" class="rpg-xp-event" hidden></p>
       <p id="rpg-test-banner" class="rpg-test-banner" hidden>ADMIN TEST CHARACTER · No live progress or Star Coins affected</p>
       <p id="rpg-save-status" class="rpg-save-status" role="status">Loading save…</p>
@@ -365,7 +365,7 @@
       <p class="audio-hint">Resets RPG progress only. Website account, collectibles and Star Coins are unaffected.</p>
     </fieldset></section>
 <section class="rpg-option-page" data-option-section="guides" hidden aria-label="Help">
-      <fieldset class="audio-settings"><legend>Guides</legend><button type="button" id="rpg-open-guides" class="menu-button">Read gameplay guides</button></fieldset>
+      <fieldset class="audio-settings"><legend>Guides</legend><button type="button" id="rpg-open-guides" class="menu-button">Read gameplay guides</button><div id="rpg-willowfin-guide"></div></fieldset>
       <fieldset class="audio-settings"><legend>Community</legend>
         <a id="rpg-options-discord" class="menu-button rpg-community-link" href="https://discord.gg/eDWCjwnU6g" target="_blank" rel="noopener noreferrer" aria-label="Join The Starlight Team on Discord (opens in a new tab)">Join The Starlight Team on Discord</a>
       </fieldset>

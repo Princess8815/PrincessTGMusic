@@ -94,7 +94,7 @@ export class ProductionHUD{
   if(portable)this.recipeTabs(content);
   const back=document.createElement("button");back.type="button";back.textContent=portable?"Back to recipes":"‹ Back to items";back.className="station-back";if(portable)back.dataset.productionBack="";back.onclick=()=>this.stationCatalogue(content,station,material,portable?id:null);content.append(back);
   const title=document.createElement("h3");title.className="station-recipe-title";title.append(stationIcon(item),document.createTextNode(item.name));content.append(title);
-  const meta=document.createElement("p");const skill=productionSkill(r.skill);meta.textContent=skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" · "+r.xp+" base XP per batch · "+(workDuration(r)/1000)+" sec per batch";content.append(meta);
+  const meta=document.createElement("p");const skill=productionSkill(r.skill);meta.textContent=skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" · "+r.xp+" base XP per batch · "+(workDuration(r,station)/1000)+" sec per batch";content.append(meta);
   const label=document.createElement("label"),quantity=document.createElement("input");quantity.type="number";quantity.min="1";quantity.max="999";quantity.step="1";quantity.value="1";if(portable){quantity.dataset.productionFocus="";quantity.dataset.controllerKey="production-quantity";}label.className="station-quantity";label.append("Quantity (batches)",quantity);content.append(label);
   const presets=document.createElement("div");presets.className="production-tabs";
   for(const n of [1,5,10]){const b=document.createElement("button");b.type="button";b.textContent=String(n);b.onclick=()=>{quantity.value=n;paint();};presets.append(b);}
@@ -105,7 +105,7 @@ export class ProductionHUD{
    const n=quantity.valueAsNumber,valid=Number.isInteger(n)&&n>=1&&n<=999;costs.replaceChildren();
    for(const i of r.ingredients){const line=document.createElement("p"),needed=valid?i.quantity*n:i.quantity,have=g.inventory.count(i.id);line.textContent=g.world.items[i.id].name+" · "+have+" / "+needed;line.className=have>=needed?"cost-ready":"cost-short";costs.append(line);}
    if(r.requires.length){const tools=document.createElement("p");tools.textContent="Reusable: "+r.requires.map(id=>g.world.items[id].name).join(", ");costs.append(tools);}
-   summary.textContent=valid?"Output: "+n*r.quantity+" · Total time: "+n*workDuration(r)/1000+" seconds":"Enter 1–999 batches.";
+   summary.textContent=valid?"Output: "+n*r.quantity+" · Total time: "+n*workDuration(r,station)/1000+" seconds":"Enter 1–999 batches.";
    const reason=workRestriction(g,id,station);feedback.textContent=reason||"Moving, running out of materials, or filling your inventory stops production.";make.disabled=!valid||!!reason;
   }
   quantity.addEventListener("input",paint);make.onclick=()=>{const error=g.workQueue.start(id,station,quantity.valueAsNumber);if(error){feedback.textContent=error;return;}g.servicesHUD.close();g.clearKeys();g.canvas.focus();};paint();if(portable)quantity.focus({preventScroll:true});

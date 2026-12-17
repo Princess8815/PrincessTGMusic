@@ -96,9 +96,9 @@ import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-r
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
-import {WorldRenderer} from "./renderer.js?v=starlight-poster-times-1";
+import {WorldRenderer} from "./renderer.js?v=central-crops-1";
+import {farmTargets,cropDefs} from "./farming.js?v=central-crops-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
-import {farmTargets,cropDefs} from "./farming.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
 import {blocksViewAboveGround} from "./world.js";
@@ -192,7 +192,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.loomStoneMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -220,10 +220,10 @@ export class ThreeWorld{
  terrain(w,px,pz,r,stamp,flying=false){
  const visualTiles=renderTiles(w);if(this.terrainWorld!==w||this.terrainStamp!==stamp||this.terrainTiles!==visualTiles){this.clearTerrain();this.terrainWorld=w;this.terrainStamp=stamp;this.terrainTiles=visualTiles;}
  const previous=this.terrainWindow,win=terrainWindow(px,pz,r,previous);
- const changed=previous!==win||this.terrainWindowKey!==flying;
+ const windowKey=win.key+"|"+flying,changed=previous!==win||this.terrainWindowKey!==flying;
  const dirty=w.terrainDirtyChunks,revision=w.terrainRevision??0,pathRevision=w.pathRevision??0;
  const brushChanged=dirty!==this.terrainBrushMap||revision!==this.terrainBrushRevision;
- if(!changed&&!brushChanged&&!this.terrainPending?.length&&this.lastPathRevision===pathRevision&&this.horizonKey===win.key+":"+flying)return;
+ if(!changed&&!brushChanged&&!this.terrainPending?.length&&this.lastPathRevision===pathRevision&&(this.prewarming||this.horizonKey===windowKey))return;
  this.terrainWindow=win;this.terrainBrushMap=dirty;this.terrainBrushRevision=revision;
  if(changed){this.terrainWindowKey=flying;this.terrainPending=win.chunks.filter(c=>!this.terrainChunks.has(c.key));}
  const {wanted}=win,pending=this.terrainPending??[];
@@ -239,8 +239,8 @@ export class ThreeWorld{
  if(this.lastPathRevision!==(w.pathRevision??0)){for(const c of win.chunks)this.updatePathChunk(w,c.x,c.z,this.terrainChunks.get(c.key));this.lastPathRevision=w.pathRevision??0;}
  // Keep the previous horizon while the edge streams in, and avoid doing
  // both large jobs in the same warm frame. Flight still removes it immediately.
- if(this.horizonKey!==win.key+":"+flying&&!this.prewarming&&(flying||!warm||(!pending.length&&!count))){
-  this.horizonKey=win.key+":"+flying;
+ if(this.horizonKey!==windowKey&&!this.prewarming&&(flying||!warm||(!pending.length&&!count))){
+  this.horizonKey=windowKey;
   if(this.horizonGroup)this.disposeTerrainGroup(this.horizonGroup);this.horizonGroup=null;
   // Distant water is obscured by the flight view; avoid rebuilding its large
   // horizon mesh on every chunk crossing. Local water remains unchanged.
@@ -339,11 +339,18 @@ export class ThreeWorld{
   if(portal){
    // Bridge the arcade frame from the facade to the real hinged panel, so
    // the working entrance never looks like a door planted on the porch.
-   const jambZ=arcade||bankDoor?(front+z+d/2+.061)/2:front,jambD=arcade||bankDoor?z+d/2+.126-front:.12,jambColor=bankDoor?.frame??wood;
-   for(const sign of [-1,1])add("box",jambColor,x+sign*(doorW/2+.035),y+doorH/2,jambZ,.07,doorH+.10,jambD);
+   const jambZ=arcade||bankDoor?(front+z+d/2+.061)/2:front,jambD=arcade||bankDoor?z+d/2+.126-front:.12,jambColor=bankDoor?.frame??doorTrim;
+   for(const sign of [-1,1]){
+    const jambX=x+sign*(doorW/2+.035);
+    if(bankDoor&&jambD>.12){
+     const lead=jambZ-jambD/2;
+     add("box",jambColor,jambX,y+doorH/2,lead+.06,.07,doorH+.10,.12);
+     add("box",jambColor,jambX,y+doorH/2,lead+.12+(jambD-.12)/2,.07,doorH+.10,jambD-.12);
+    }else add("box",jambColor,jambX,y+doorH/2,jambZ,.07,doorH+.10,jambD);
+   }
    add("box",jambColor,x,y+doorH+.035,jambZ,doorW+.13,.09,jambD);
    const local=[x-doorW/2,z+d/2+.061],q=frame?frame.toWorld(...local):local;
-   this.addHingedDoor(portal,{x:q[0],y:y+(bankDoor?.sill??0),z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:bankDoor?.height??doorH,width:doorW,color:bankDoor?.color??(arcade?0x37546b:0x946741),metal:!!portal.metal});
+   this.addHingedDoor(portal,{x:q[0],y:y+(bankDoor?.sill??0),z:q[1],yaw:-(frame?.r??0)*Math.PI/2,h:bankDoor?.height??doorH,width:doorW,color:bankDoor?.color??doorColor,metal:!!portal.metal});
   }
   else{add("box",doorTrim,x,y+doorH/2,front,doorW+.13,doorH+.10,.12);add("box",doorColor,x,y+doorH/2,front+.071,doorW,doorH,.045);for(let i=1;i<5;i++)add("box",0x765033,x-doorW/2+doorW*i/5,y+doorH/2,front+.098,.014,doorH,.015);add("ball",0xc9ad6b,x+doorW*.32,y+doorH*.48,front+.12,.07,.07,.07);}
   add("box",stone,x,y+.04,front+.13,doorW+.27,.08,.28);
@@ -454,7 +461,7 @@ export class ThreeWorld{
      }
     }
    }
-   if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
+   if(plot){this.add("box",(plot.wetUntilMs===undefined?plot.watered===w.currentFarmDay:plot.wetUntilMs>(w.farmWallMs??Date.now()))?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(w.deepMineFloor){const gate=(exit=false)=>drawDeepGate((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z),draw=>{const group=new this.T.Group();this.doorRoot.add(group);draw((type,c,x,y,z,a,b,d,ry=0,rz=0)=>this.piece(group,type==="glow-ball"?"ball":type,c,x,y,z,a,b,d,ry,rz,type==="glow-ball"?"gloss":"metal"));if(exit)this.deepExitGatePanel=group;else this.deepGatePanel=group;},exit);gate();if(Number.isInteger(w.deepArena?.exitGateY))gate(true);}

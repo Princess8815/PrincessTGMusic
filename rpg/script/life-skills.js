@@ -4,9 +4,10 @@ import {fishingInput} from "./guides.js";
 import {achievementEvent} from "./achievements.js";
 import {fishItemIcon} from "./fish-visuals.js";
 import {createNetRound,stepNetRound,drawNetRound,NET_WIDTH,NET_HEIGHT} from "./net-fishing.js";
-import {FISH_ADDONS,EXTRA_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
+import {FISH_ADDONS,EXTRA_FISH,SEASONAL_FISH,MEAL_RECIPES,BASIC_COOKING,SEASONING_RECIPES,cookingQuantity,cookingIngredients,cookingOutputs} from "./food-catalog.js";
 import {createCampfire,burnOutCampfires} from "./campfire.js";
 import {calendarAt} from "./calendar.js";
+import {worldMinute} from "./central-world-clock.js?v=central-1";
 import {CLIMATES,WATER_TYPES,PERIODS,nearbyWater,periodAt} from "./geography.js";
 import {WEATHER,regionalWeather,FISH_WEATHER_DIFFICULTY} from "./weather.js";
 export {WEATHER,CLIMATES,WATER_TYPES,PERIODS};
@@ -19,8 +20,24 @@ export function fishBalance(d){return {...d,speed:Number.isInteger(d.speed)?d.sp
 export function validFish(d,items){return !!d&&Object.hasOwn(items,d.raw)&&Object.hasOwn(items,d.cooked)&&d.raw!==d.cooked&&items[d.cooked].heal>0&&int(d.level,1,1000)&&int(d.xp,0,100000)&&int(d.weight,1,1000000)&&int(d.difficulty,1,10)&&int(d.speed??20+d.difficulty*7,5,250)&&int(d.catchSeconds??3,1,30)&&int(d.escapeSeconds??5,1,30)&&subset(d.climates,CLIMATES)&&subset(d.waterTypes,WATER_TYPES)&&subset(d.periods,PERIODS)&&subset(d.weather,WEATHER)&&subset(d.seasons,SEASONS)&&int(d.cookLevel,1,1000)&&int(d.cookXp,0,100000)&&int(d.burn,0,100);}
 export function validFire(d,items){return !!d&&Object.hasOwn(items,d.wood)&&int(d.level,1,1000)&&int(d.xp,0,100000)&&int(d.seconds,10,600);}
 export async function lifeDefaults(){const r=await fetch(new URL("../json/life-skills.json",import.meta.url));if(!r.ok)throw Error("Life skill settings unavailable");const data=await r.json();data.fish=Object.fromEntries(Object.entries({...data.fish,...EXTRA_FISH}).map(([id,d])=>[id,fishBalance({...d,...(id==="shrimp"?{method:"net",level:5,small:true,waterTypes:["River","Pond","Lake","Stream","Ocean"]}:id==="trout"?{method:"fly",level:15}:id==="salmon"?{method:"fly",level:20}: {})})]));data.crop=structuredClone(CROPS);data.meals=MEAL_RECIPES;data.basicCooking=BASIC_COOKING;data.seasonings=SEASONING_RECIPES;return data;}
-export async function loadLife(items){const [base,docs]=await Promise.all([lifeDefaults(),optionalRpgCollection("rpgLifeSkills")]);for(const [id,d] of Object.entries(docs)){if(d.kind==="fish"&&validFish(migrateFish(d.data),items))base.fish[id]=fishBalance({...base.fish[id],...migrateFish(d.data),...(base.fish[id]?.method?{method:base.fish[id].method,level:Math.max(base.fish[id].level,d.data.level),setup:base.fish[id].setup,small:base.fish[id].small}:{})});else if(d.kind==="fire"&&validFire(d.data,items))base.fire[id]=d.data;else if(d.kind==="crop"&&validCrop(id,d.data))base.crop[id]={...CROPS[id],...d.data,...(id==="cabbage"?{level:CROPS.cabbage.level}:{})};}return base;}
-export function eligibleFish(world,p,minutes,setup=null){const water=nearbyWater(world,p);if(!water)return [];const weather=regionalWeather(water.region,minutes).condition,season=calendarAt(minutes).season,period=periodAt(minutes);return Object.values(world.life.fish).filter(d=>(!setup||((d.method??"rod")===setup.method||setup.method==="net"&&d.small||setup.method==="rod"&&d.raw==="raw_pond_minnow")&&(!d.setup||d.setup.every(id=>setup.ids.includes(id))))&&p.skills.fishing.level>=d.level&&d.climates.includes(water.region.climate)&&d.waterTypes.includes(water.type)&&d.weather.includes(weather)&&d.seasons.includes(season)&&d.periods.includes(period));}
+export function mergeFishOverride(id,base,override){
+ const fish={...base,...override,...(base?.method?{method:base.method,level:Math.max(base.level,override.level),setup:base.setup,small:base.small}:{})};
+ if(id==="pond_minnow"){
+  // Old admin settings must never remove the year-round level-1 catch or its level-1 recipe.
+  const starter=fishBalance(EXTRA_FISH.pond_minnow);
+  for(const key of ["raw","cooked","level","cookLevel","climates","waterTypes","periods","weather","seasons","method","setup","weight","difficulty","speed","catchSeconds","escapeSeconds"])fish[key]=starter[key];
+ }else if(Object.hasOwn(SEASONAL_FISH,id)){
+  // Retain the curated season roster even when a previous override listed every season.
+  fish.seasons=[SEASONAL_FISH[id]];
+ }
+ return fishBalance(fish);
+}
+export async function loadLife(items){const [base,docs]=await Promise.all([lifeDefaults(),optionalRpgCollection("rpgLifeSkills")]);for(const [id,d] of Object.entries(docs)){if(d.kind==="fish"&&validFish(migrateFish(d.data),items))base.fish[id]=mergeFishOverride(id,base.fish[id],migrateFish(d.data));else if(d.kind==="fire"&&validFire(d.data,items))base.fire[id]=d.data;else if(d.kind==="crop"&&validCrop(id,d.data))base.crop[id]={...CROPS[id],...d.data};}return base;}
+function fishConditions(water,minutes){return {weather:regionalWeather(water.region,minutes).condition,season:calendarAt(minutes).season,period:periodAt(minutes)};}
+function fishAtWater(catalog,p,water,{weather,season,period},setup){
+ return Object.values(catalog).filter(d=>(!setup||((d.method??"rod")===setup.method||setup.method==="net"&&d.small||setup.method==="rod"&&d.raw==="raw_pond_minnow")&&(!d.setup||d.setup.every(id=>setup.ids.includes(id))))&&p.skills.fishing.level>=d.level&&d.climates.includes(water.region.climate)&&d.waterTypes.includes(water.type)&&d.weather.includes(weather)&&d.seasons.includes(season)&&d.periods.includes(period));
+}
+export function eligibleFish(world,p,minutes,setup=null){const water=nearbyWater(world,p);return water?fishAtWater(world.life.fish,p,water,fishConditions(water,minutes),setup):[];}
 export function riverNear(scene,p){return Boolean(nearbyWater(scene,p));}
 export function nearbyFire(scene,p,time){return scene.objects.find(o=>o.type==="fire"&&o.expiresAt>time&&Math.hypot((o.x+.5)*scene.tileSize-p.x,(o.y+.5)*scene.tileSize-p.y)<65);}
 const ROD_LESSON_NOTICE="Equip a Fishing Rod for Coralie's lesson.";
@@ -56,11 +73,13 @@ export class LifeSkills{
  cast(rod,setup){
   if(!characterSkillUnlocked(this.game,"fishing")){this.game.notify(skillUnlockMessage("fishing"));return true;}
   const g=this.game,p=g.player,method=setup.method,level=p.skills.fishing.level;
-  if(g.combat.hostile()||!riverNear(g.scene,p)||p.equipment.item("fishing_rod")!==rod||(rod.fishingMethod??"rod")!==method)return true;
+  const water=nearbyWater(g.scene,p);
+  if(g.combat.hostile()||!water||p.equipment.item("fishing_rod")!==rod)return true;
+  if((rod.fishingMethod??"rod")!==method)return true;
   if(rodLessonBlocks(g,rod)){g.notify(ROD_LESSON_NOTICE);return true;}
   if(setup.ids.some(id=>!FISH_ADDONS[id]||level<FISH_ADDONS[id].level||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.id!==id||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.quantity<1)){g.notify("Your fishing setup is unavailable.");return true;}
   if(method==="fly"&&(p.equipment.get("fishing_bait")?.id!=="feather"||p.equipment.get("fishing_bait").quantity<1)){g.notify("Equip feathers in the Bait slot for fly fishing.");return true;}
-  const water=nearbyWater(g.scene,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish({...g.scene,life:g.world.life},p,g.clock.minutes,setup),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
+  const conditions=fishConditions(water,worldMinute(g)),{weather}=conditions,eligible=fishAtWater(g.world.life.fish,p,water,conditions,setup),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
   if(!g.guidesSeen?.includes("fishing")&&g.guides?.open("fishing",true)){
    g.guides.dialog.addEventListener("close",()=>{if(g.active&&g.player===p&&!document.querySelector("dialog[open]"))this.cast(rod,setup);},{once:true});
    return true;

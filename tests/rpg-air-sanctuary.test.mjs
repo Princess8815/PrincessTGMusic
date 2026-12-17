@@ -144,14 +144,15 @@ test("all map signs are removed without removing quest relics, service markers o
   const w=await loadWorld({placements:false});
   assert.ok([w,...Object.values(w.interiors)].every(s=>!s.objects?.some(o=>o.type==="sign")));
   assert.ok(w.objects.some(o=>o.id==="vey-wind-tablet"&&o.type==="rune-relic"));
-  assert.ok(w.interiors["starlight-boardwalk"].objects.some(o=>o.id==="park-bank"));
+  assert.ok(w.outdoorBoardwalk.objects.some(o=>o.id==="park-bank"));
+  assert.ok(w.objects.some(o=>o.id==="park-bank"));
   assert.equal(assetCatalogue(w).some(c=>c.name==="Signs"),false);
   assert.equal(applyAssetEdit(w,{uid:"old-board",kind:"object",id:"sign",action:"place",x:30,y:24}),true);
   assert.ok(!w.objects.some(o=>o.id==="asset-old-board"));
   const sign={x:39,y:39,type:"sign"};
   assert.equal(objectFootprint(sign),null);assert.equal(nearestObject({objects:[sign],tileSize:48},{x:39.5*48,y:40.5*48,facing:"up"}),null);
-  w.interiors["starlight-boardwalk"].objects.push(sign);
+  w.objects.push(sign);
   stripWorldSignboards(w);
-  assert.ok(!w.interiors["starlight-boardwalk"].objects.includes(sign));
+  assert.ok(!w.objects.includes(sign));
  }finally{globalThis.fetch=oldFetch;console.warn=warn;}
 });

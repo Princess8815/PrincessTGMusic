@@ -14,7 +14,7 @@ const sections=[
 ];
 
 function chatCommand(type,doc){
- const panel=doc.querySelector("#ptg-global-chat-panel");
+ const panel=doc.querySelector?.("#ptg-global-chat-panel");
  return !!panel&&!panel.dispatchEvent(new Event(type,{cancelable:true}));
 }
 export function openRpgWheelChat(doc=document){

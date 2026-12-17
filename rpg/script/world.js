@@ -41,7 +41,7 @@ import {placeEssenceSorcerer} from "./essence-quest.js";
 import {installEssenceTrials} from "./essence-trials.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
-import {addMayorWorld} from "./mayor-quest.js";
+import {addMayorWorld} from "./mayor-quest.js?v=rat-cellar-clues-1";
 import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";

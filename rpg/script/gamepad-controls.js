@@ -47,7 +47,7 @@ export function nextMenuTab(id,direction){const i=MENU_TABS.findIndex(p=>p[0]===
 const panels=MENU_TABS;
 function tabPanel(d){return !!d&&panels.some(p=>p[0]===d.id)&&(d.id!=="service-dialog"||d.dataset.station==="portable");}
 export function calcControllerScope(root){
- return root?.matches("[data-calc-pad-picker]")===true||
+ return root?.matches?.("[data-calc-pad-picker]")===true||
   root?.id==="rpg-wiki-dialog"&&!!root.querySelector("#rpg-wiki-calculator:not([hidden]) .combat-calc");
 }
 // The Wiki header and gamepad help are outside this scrollport. Use its
@@ -181,7 +181,12 @@ export class GamepadControls{
   if(this.active){try{this.update(now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
   this.previous=down;
  }
- update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d?.dataset.runeFocusMaze){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}if(d&&g.themeParkGame?.dialog===d){this.keys.clear();g.themeParkGame.controller({x:dpadX||x,y:dpadY||y,edge,down});return;}if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.developer?.active||!g.active||!!d;const l=this.labels();
+ update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();
+ if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
+   this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;
+  }
+  if(d?.id==="willow-tutorial"&&(edge(1)||edge(9))){g.tutorial?.advance?.();return;}
+  if(d?.dataset?.runeFocusMaze){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}if(d&&g.themeParkGame?.dialog===d){this.keys.clear();g.themeParkGame.controller({x:dpadX||x,y:dpadY||y,edge,down});return;}if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.active||!!d;const l=this.labels();
   if(d?.id!==CHAT_DIALOG&&d!==this.chatKeyboard?.dialog)this.chatComposerPanel=null;
   if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
   if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
@@ -218,7 +223,7 @@ export class GamepadControls{
    if(d?.id==="achievements-dialog"&&cy){const progress=d.querySelector("#achievement-content");if(progress)progress.scrollTop+=cy*dt*720;}
    if(d?.id==="map-dialog"){this.mapControls(root,l,now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);return;}
    if(d?.id==="fishing-dialog"){if(edge(9)){closeDialog(d);g.mobile.setMenu(true);return;}if(g.life.method==="net"){g.life.netPad={x,y};if(edge(1))closeDialog(d);return;}if(x){this.fishingKey=x<0?"ArrowLeft":"ArrowRight";g.life.keys.add(this.fishingKey);}if(edge(0)||edge(7))g.life.strike?.();if(edge(1))closeDialog(d);return;}
-   if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const key=this.contextKey??this.focusKey;const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.focusKey=key;this.contextKey=null;this.focusFirst(root);return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}const back=d?.id==="service-dialog"&&d.querySelector("[data-production-back]");if(visible(back)){back.click();this.clearFocus();this.setFocus(d.querySelector("[data-production-focus]"));this.focusFirst(root);return;}if(d){closeDialog(d);this.clearFocus();}return;}
+   if(edge(1)){const contextMenu=this.contextRoot(root);if(contextMenu){const key=this.contextKey??this.focusKey;const owner=this.game.inventory?.contextMenu;if(owner?.menu===contextMenu)owner.close(true);else {contextMenu.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));}this.focusKey=key;this.contextKey=null;this.focusFirst(root);return;}if(this.focus?.tagName==="CANVAS"&&this.cursor){this.cursor=null;this.cursorEl.hidden=true;this.focus.classList.remove("rpg-pad-focus");this.focus=null;this.focusFirst(root,true);return;}const back=d?.id==="service-dialog"&&d.querySelector("[data-production-back]");if(back&&visible(back)){back.click();this.clearFocus();this.setFocus(d.querySelector("[data-production-focus]"));this.focusFirst(root);return;}if(d){closeDialog(d);this.clearFocus();}return;}
    if(d&&edge(9)){if(closeDialog(d)&&g.active)g.mobile.setMenu(true);return;}
    if(d&&edge(8)&&tabPanel(d)){this.openPanel("map-dialog");return;}
    if(d&&tabPanel(d)&&(edge(4)||edge(5))){this.openPanel(nextMenuTab(d.id,edge(5)?1:-1));return;}
@@ -237,18 +242,13 @@ export class GamepadControls{
   }
   if(g.mobile?.menuOpen){const root=g.mobile.actions;if(this.scope!==root)this.focusPause();if(edge(1)||edge(9)){g.mobile.setMenu(false);this.clearFocus();return;}this.focusFirst(root);const dir=navDirection(x,y),key=dir?.join(",")??"";if(key&&(key!==this.navKey||now>=this.nextNav)){this.navigate(root,...dir);this.nextNav=now+(key!==this.navKey?330:175);}this.navKey=key;if(edge(4)||edge(5)){const items=this.candidates(root),i=items.indexOf(this.focus);if(items.length)this.setFocus(items[(Math.max(0,i)+(edge(5)?1:-1)+items.length)%items.length]);}if(edge(0))this.confirm(root);return;}
   this.scope=null;this.clearFocus();this.help.hidden=true;this.navKey="";
-  // Any gameplay button or deliberate stick input leaves stale mouse cursor
-  // mode without needing mouse capture or disturbing an open menu.
   if(!g.paused()&&!g.developer?.active&&(down.some((_,i)=>edge(i))||x||y||cx||cy))g.desktopMouse?.resumeController();
-
   if(!g.world||!g.player||g.player.bossCinematic||g.sleeping||g.dying||g.leaving||g.saves?.deathPending||g.saves?.bankPending||g.adminTest?.busy)return;
   if(g.developer?.controller(now,dt,edge,down,x,y,cx,cy)){const hint="Developer mode · "+l.lb+"/"+l.rb+" browse · "+l.y+" select · L3 / View categories · "+l.rt+" pick · "+l.lt+" place · R3 rotate · D-pad up settings · D-pad right mine travel · D-pad down lock menu · "+l.lb+" + Menu exit";if(this.status.textContent!==hint)this.status.textContent=hint;return;}
   if(g.developer?.busy)return;
   if(g.developer?.allowed&&down[4]&&edge(9)){void g.developer.switch();return;}
   if(edge(9)){g.mobile.setMenu(true);return;}if(edge(8)){press("open-map");return;}if(g.paused())return;
   if(edge(BUTTON.y)&&g.completeTrialPuzzle?.())return;
-  if(edge(BUTTON.left)&&g.quickWheel?.open({leftHeld:true})){this.l3Since=null;return;}
-  if(edge(BUTTON.right)){if(toggleRpgChatMode()){g.clearKeys();g.desktopMouse?.release();}return;}
   if(edge(0)&&!g.player.mount)g.jump();
   if(edge(1)){if(g.player.mount)g.mountButton.click();else{press("open-inventory");return;}}
   if(edge(11)&&!down[10])g.renderer.cycleMode();
@@ -257,8 +257,13 @@ export class GamepadControls{
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(BUTTON.x)){g.openProduction();return;}
   if(edge(BUTTON.y)&&!rotateFurnitureHotbar(g))g.tools.cycle();
-  if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();const combo=down[BUTTON.ls]&&down[BUTTON.rs];if(edge(BUTTON.ls)&&combo)g.combat.cycleTarget();
-  const leftStick=l3Press(this.l3Since,now,down[BUTTON.ls],edge(BUTTON.ls),combo);this.l3Since=leftStick.since;if(leftStick.sheath)g.toggleWeaponSheath();
+  if(edge(BUTTON.left)&&g.quickWheel?.open({leftHeld:true})){this.l3Since=null;return;}
+  if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();if(edge(BUTTON.right)){if(!toggleRpgChatMode())g.quickEat();}
+  const combo=down[BUTTON.ls]&&down[BUTTON.rs];
+  if(edge(BUTTON.ls)&&combo)g.combat.cycleTarget();
+  const leftStick=l3Press(this.l3Since,now,down[BUTTON.ls],edge(BUTTON.ls),combo);
+  this.l3Since=leftStick.since;
+  if(leftStick.sheath)g.toggleWeaponSheath();
   if(edge(7))g.beginInteraction("controller");if(!down[7]&&this.previous[7])g.combat.releaseBow("controller");if(!g.paused()&&edge(6))g.useHotbar();if(g.paused())return;
   // Reserved D-pad directions never leak into character movement.
   x=stickX;y=stickY;
@@ -374,17 +379,17 @@ export class GamepadControls{
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
   if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}
   if(e.tagName==="SELECT"){this.openSelectPicker(e);return;}
-  if(calcNumber(e)){this.openCalcNumberPicker(e);return;}
   if(root.id===CHAT_DIALOG&&(e.matches(CHAT_COMPOSE)||e.matches('.gc-report input:not([type=hidden])'))){this.openRpgChatKeyboard(root,e);return;}
   if(root.id==="wardrobe-dialog"&&(e.id==="wardrobe-name"||e.id==="wardrobe-pronouns"||e.matches("input[type=color]"))){
    const picker=(e.type==="color"?showConsoleColor:showConsoleKeyboard)(e,()=>this.restoreWardrobeFocus(root,e));
    if(picker){this.clearFocus();this.scope=picker.dialog;this.navKey="";picker.dialog.append(this.help,this.cursorEl);this.setFocus(picker.first);}
    return;
   }
+  if(calcNumber(e)){this.openCalcNumberPicker(e);return;}
   if(e.matches('input[type="checkbox"],input[type="radio"]')){e.click();this.restore(root,id,slot,aria,index);return;}
   if(e.tagName==="TEXTAREA"||e.tagName==="INPUT"&&!["checkbox","radio","button","submit"].includes(e.type)){e.focus();return;}
   if(root.id==="inventory-dialog"&&e.matches(".inventory-slot")&&this.game.inventory.slots[Number(slot)]){this.contextKey=this.focusKey;e.click();const target=this.findIdentity(this.candidates(root),this.contextKey)??e;context(target);this.focusFirst(root,true);return;}
-  e.click();if(root.id==="service-dialog"&&!e.isConnected){const next=root.querySelector("[data-production-focus]");if(visible(next)){this.setFocus(next);return;}}this.restore(root,id,slot,aria,index);
+  e.click();if(root.id==="service-dialog"&&!e.isConnected){const next=root.querySelector("[data-production-focus]");if(next&&visible(next)){this.setFocus(next);return;}}this.restore(root,id,slot,aria,index);
  }
  chatControllerShortcut(root,edge,scrollY,dt,labels){
   const list=root.querySelector(".gc-list");

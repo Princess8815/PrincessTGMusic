@@ -27,11 +27,11 @@ test("actual farming tools count only the same plots worked after Coralie finish
  for(let x=1;x<=4;x++){use("hoe",x);use("seed_bag",x);use("watering_can",x);}
  tutorial.checkFarm();assert.deepEqual(tutorial.state.tilled,[]);
  tutorial.state.coralieBriefed=true;
- for(let x=1;x<=4;x++){plots[x+",6"].watered=-1;use("watering_can",x);}
+ for(let x=1;x<=4;x++){plots[x+",6"].wetUntilMs=0;use("watering_can",x);}
  assert.deepEqual(tutorial.state.planted,[]);assert.deepEqual(tutorial.state.watered,[]);
  use("hoe",6);use("seed_bag",6);assert.deepEqual(tutorial.state.planted,["6,6"]);
- plots["6,6"].watered=0;tutorial.checkFarm();assert.equal(tutorial.state.watered.length,0,"weather and soil moisture never count");
- g.waterSupply.can=9;use("watering_can",6);assert.deepEqual(tutorial.state.watered,["6,6"]);assert.equal(g.waterSupply.can,8);
+ plots["6,6"].wetUntilMs=Date.now()+6000;tutorial.checkFarm();assert.equal(tutorial.state.watered.length,0,"weather and soil moisture never count");
+ plots["6,6"].wetUntilMs=0;g.waterSupply.can=9;use("watering_can",6);assert.deepEqual(tutorial.state.watered,["6,6"]);assert.equal(g.waterSupply.can,8);
  assert.equal(interactFarm(g),false);assert.equal(g.waterSupply.can,8);
  const saved=restoreOnboarding(JSON.parse(JSON.stringify(tutorial.state)));
  assert.deepEqual(saved.tilled,["6,6"]);assert.deepEqual(saved.planted,["6,6"]);assert.deepEqual(saved.watered,["6,6"]);

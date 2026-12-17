@@ -88,7 +88,7 @@ export class EquipmentHUD {
     this.render();
   }
   makeSlot(type,label,isTool){
-    const activeItem=this.equipment.item(type),entry=this.equipment.get(type),item=entry?this.equipment.items[entry.id]:null;
+    const activeItem=this.equipment.item(type),entry=this.equipment.get(type),item=entry===SEED_BAG_ENTRY?STARTER_SEED_BAG:entry?this.equipment.items[entry.id]:null;
     const button=document.createElement("button");button.type="button";button.className="gear-slot";button.dataset.controllerKey="gear:"+type;
     const active=Boolean(activeItem&&isTool&&this.tools.currentType===type);
     button.classList.toggle("gear-selected",this.selectedSlot===type);button.classList.toggle("gear-active",active);button.classList.toggle("gear-empty",!item);
@@ -135,7 +135,7 @@ export class EquipmentHUD {
     this.toolGrid.replaceChildren(...TOOL_SLOTS.map(([type,label])=>this.makeSlot(type,label,true)));
     this.fishing.replaceChildren(...FISHING_SLOTS.map(([type,label])=>this.makeSlot(type,label,false)));
     this.renderPicker();
-    const entry=this.equipment.get(this.selectedSlot),selected=entry?this.equipment.items[entry.id]:null;
+    const entry=this.equipment.get(this.selectedSlot),selected=entry===SEED_BAG_ENTRY?STARTER_SEED_BAG:entry?this.equipment.items[entry.id]:null;
     this.unequip.disabled=!selected||entry===SEED_BAG_ENTRY;this.unequip.textContent=selected?"Unequip "+selected.name:"Unequip selected gear";
     this.detail.textContent=selected?"Selected: "+selected.name:"Active tool: "+(this.tools.current?.name||"None");
     const totals=combatTotals(this.equipment);this.totals.replaceChildren();

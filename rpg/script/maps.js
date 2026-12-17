@@ -122,8 +122,8 @@ export class MapHUD{
  close(){if(this.dialog.open)this.dialog.close();}
  openQuestObjective(id){
   const g=this.game;if(!g.active||!g.world||this.dialog.open||document.querySelector("dialog[open]"))return false;
-  const target=questLocations(g,g.world).find(q=>q.id===id);if(!target)return false;
-  g.clearKeys();this.detail.centerOnWorld(target.x,target.y);this.dialog.showModal();this.draw();this.canvas.focus({preventScroll:true});return true;
+  const point=questLocations(g,g.world).find(q=>q.id===id);if(!point)return false;
+  g.clearKeys();this.detail.centerOnWorld(point.x,point.y);this.dialog.showModal();this.draw();this.canvas.focus({preventScroll:true});return true;
  }
  setupMapControls(){
   const get=id=>document.getElementById(id);
@@ -341,7 +341,7 @@ export class MapHUD{
    const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
   }else{
-  const raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
+  const ix=Math.floor(px),iy=Math.floor(py),raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
   c.drawImage(raster.draw(w,ix,iy,now,radius,size),(ix-radius)*size,(iy-radius)*size);
   }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}

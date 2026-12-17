@@ -31,7 +31,8 @@ test("the ruined quest sites and library can be reached on foot and library retu
    return seen;
   };
   assert.equal(questStartArea(w,"the_missing_rune"),RUNE_RUINS_NAME);
-  assert.equal(questStartArea(w,"boardwalk_last_lantern"),w.interiors["starlight-boardwalk"].name);
+  assert.ok(w.outdoorBoardwalk);
+  assert.equal(questStartArea(w,"boardwalk_last_lantern"),"Starlight Boardwalk");
   assert.equal(questStartArea(w,"mayors_rat_problem"),w.interiors.townhall.name);
   assert.equal(questStartArea(w,"fishermens_lost_rod"),"Willowfin Village");
   const outside=reachable(w,[32,33],0,49,-32,36,true);

@@ -1,3 +1,4 @@
+import {nearestTalkTarget} from "./interaction-reach.js";
 import {tickRailImpact} from "./rail-impact.js";
 import {terminalServiceNear} from "./terminal-one-services.js";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
@@ -59,22 +60,22 @@ import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage";
 import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
-import {Guides} from "./guides.js";
-import {sleepTransition} from "./day-transition.js";
+import {Guides} from "./guides.js?v=central-1";
+import {fullyRested,restTransition} from "./day-transition.js?v=central-1";
 import {slimeBurrowPrompt} from "./dungeon-approach.js";
-import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js?v=dungeon-checkpoint-1";
-import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
+import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
+import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js?v=central-1";
 import {nearbyWater} from "./geography.js";
-import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=rod-lesson-1";
+import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=central-crops-1";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
-import {eatFood,regenHealth,firstFoodSlot,isEdibleFood,deathPenalty} from "./food.js";
-import {Combat,STYLES} from "./combat.js?v=swing-cooldown-1";
-import {WorkQueue} from "./work-queue.js?v=portable-work-queue";
-import {ProductionHUD} from "./production-hud.js?v=smithing-item-art";
+import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
+import {Combat,STYLES} from "./combat.js";
+import {WorkQueue} from "./work-queue.js?v=central-crops-1";
+import {ProductionHUD} from "./production-hud.js?v=central-crops-1";
 import {regenerateResources} from "./regeneration.js";
 import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
@@ -82,7 +83,8 @@ import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
 import {MapHUD} from "./maps.js?v=coralie-catch-scene";
 import {syncWeaponZone,weaponZone} from "./weapon-zones.js?v=map-safe-1";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
-import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
+import { createClock,advanceActivityClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js?v=central-1";
+import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js";
@@ -91,14 +93,13 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=starlight-poster-times-1";
-import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1";
-import { Inventory } from "./inventory.js?v=smithing-item-art";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=central-crops-1";
+import {GamepadControls} from "./gamepad-controls.js";
+import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {nearestTalkTarget} from "./interaction-reach.js";
-import {advanceFarm,interactFarm,chooseFarmSeed,clearFarmSeedUnlessBag,farmPrompt,soilDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js?v=coralie-planting-targets";
+import {advanceFarm,interactFarm,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem,chooseFarmSeed} from "./farming.js?v=central-crops-1";
 import {openJobs} from "./village-jobs.js";
 import {currentDungeonTime,formatClearTime,dungeonRecord} from "./dungeon-timing.js";
 import {enterDungeonRun,payDungeonEntry} from "./dungeon-tutorial.js";
@@ -115,7 +116,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=puddleton-arrow-supplies-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1";
 
 export class VillageGame {
   constructor(audio) {
@@ -136,7 +137,7 @@ export class VillageGame {
     this.coordinates=document.getElementById("rpg-coordinates");
     this.tileCoordinateHud=document.getElementById("rpg-tile-coordinates");
     this.location=document.getElementById("map-name");
-    this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();
+    this.vitals=new VitalsHUD();this.calendarHUD=new CalendarHUD();this.worldMinute=()=>worldMinute(this);this.nextClockSync=0;
     this.buildingHours=defaultHours();watchBuildingHours(hours=>{this.buildingHours=hours;}).catch(e=>console.warn("Building hours unavailable",e));
     this.messages=new MessageCenter(this);this.dialogueHUD=new DialogueHUD(this);
     this.dialogueDefinitions=loadDialogues();
@@ -200,7 +201,7 @@ export class VillageGame {
   renderFood(){
     const button=document.getElementById("quick-food");if(!button)return;
     const configured=this.combatLoadouts?.active?this.combatLoadouts.settings().manualFood:null;const index=configured?this.combatLoadouts.foodIndex(configured):firstFoodSlot(this.inventory,this.world?.items,this.player?.skills),id=this.inventory?.slots[index]?.id,item=this.world?.items[id],count=item?this.inventory.count(id):0;
-    const key=this.gamepad?.active?null:keyLabel(this.controls.keys.eat),text=(item?item.icon+" "+count:"Food")+(key?" ("+key+")":"");
+    const key=this.gamepad?.active?"D-pad →":keyLabel(this.controls.keys.eat),text=(item?item.icon+" "+count:"Food")+" ("+key+")";
     if(button.textContent!==text)button.textContent=text;button.title=item?item.name+" · "+count+" available":"No edible food in inventory";
     const mobile=document.getElementById("mobile-food");if(mobile){const label=item?item.name+" · "+count:"Food";if(mobile.textContent!==label)mobile.textContent=label;}
   }
@@ -266,7 +267,7 @@ export class VillageGame {
           this.saves=new SaveManager(this);
           const saved=await this.saves.load();
           if(!this.active){this.saves.dispose();return;}
-          this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();
+          this.world=world;this.expedition=new ExpeditionWindow(world);this.player=createPlayer(world);this.player.mapId="outside";this.clock=createClock();void syncCentralClock();
           Object.defineProperties(this.player,{paidMembership:{get:()=>this.membership.paid},membershipTier:{get:()=>this.membership.tier}});
           this.skillsHUD=new SkillsHUD(this.player.skills,()=>[{id:"construction",name:"Construction",icon:"🔨",skill:{xp:this.featureState?.construction?.xpExact??this.featureState?.construction?.xp??0},locked:!this.player.paidMembership}],(id,level)=>skillGuide(this,id,{plans:PLANS,upgradeCost,level}),this);
           this.inventory=new Inventory(document.getElementById("inventory-bar"),document.getElementById("selected-item"),world.items,()=>{
@@ -290,7 +291,7 @@ export class VillageGame {
         }
       }
       if(!this.active) return;
-      this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);
+      this.vitals.render(this.player.stats);this.calendarHUD.render(worldMinute(this));
       if(this.modeSelectionNeedsSave){if(!await this.saves.save())throw Error("Could not save your game modes. No progress was reset.");this.modeSelectionNeedsSave=false;}
       if(this.player.characterModes?.difficulty==="hardcore"&&this.player.character.name)await this.saves.reserveLegacyHardcoreName?.(this.player.character);
       if(this.player.characterModes?.difficulty==="easy")void this.saves.syncEasyDeathGraves?.().catch(e=>console.warn("Could not refresh Easy-mode graves",e));
@@ -471,11 +472,13 @@ export class VillageGame {
   }
   async sleep(reason="sleep"){
     if(this.dying||this.sleeping||this.saves?.bankPending||this.saves?.deathPending||this.saves?.resetting)return;
+    if(fullyRested(this.player.stats)){this.notify("You are already fully rested.");return;}
     dismount(this);this.sleeping=true;this.clearKeys();this.workQueue.cancel("");
     // Sleep interrupts construction without discarding consumed materials or progress.
     this.constructionTask=null;if(this.player.working==="construction")this.player.working=null;
-    const old=this.clock.minutes,next=wakeTime(old,reason);
-    try{await sleepTransition(this,old,next,{advance:()=>this.wake(reason),persist:()=>this.saves.flush(),reason});}
+    this.regenElapsed=0;this.player.moving=false;
+    if(reason==="exhaustion"){this.combat.clearEncounter();this.servicesHUD.close();this.returnToHomeBed();}
+    try{if(await restTransition(this,{persist:()=>this.saves.flush(),reason})){this.notify("Fully rested. Health and stamina restored.");this.audio.playEffect("interact");}}
     finally{this.sleeping=false;this.lastTime=performance.now();if(this.active)this.canvas.focus();}
   }
   defeated(){
@@ -506,7 +509,7 @@ export class VillageGame {
       :death.kind==="easy"&&death.amount?"Recover your dropped Star Coins at the place you fell."
       :death.kind==="easy-unavailable"?"Star Coin recovery is not connected in this build; no coins were deducted."
       :this.scene?.dungeon?"Dungeon run lost. Newly collected loot is gone; your original belongings are safe."
-      :"You were defeated and woke at 6 AM. Your belongings are safe.";
+      :"You were defeated and woke at home. Your belongings are safe.";
      this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;this.eatCooldown=0;this.player.deathAnim=null;
      this.wake("death",death.penalty??0,death.kind==="legacy"?"":msg);this.dying=false;overlay.hidden=true;this.lastTime=performance.now();
      if(death.kind!=="legacy")void this.saves?.flush?.();
@@ -526,13 +529,16 @@ export class VillageGame {
     const lostDungeon=this.scene?.dungeon===true;if(lostDungeon){if(this.scene.essenceTrial){clearEssenceRun(this);this.essenceTrialRun=null;}else if(isDeepFloor(this.scene))resetDeepMine(this);else if(this.scene.id===CELLAR)resetRatCellar(this);else if(this.scene.id===MINE)resetMiningDungeon(this);else if(this.scene.id===HEDGE_MAZE)resetMoleRun(this,createGroundEnemies);else resetDungeon(this);}
     this.combat.clearEncounter();this.workQueue.cancel("");this.clearKeys();this.servicesHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();if(this.skillsDialog.open)this.skillsDialog.close();
-    wakeClock(this.clock,reason);advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
-    if(reason==="sleep"){this.player.stats.health=this.player.stats.maxHealth;this.regenElapsed=0;}
+    advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);regenerateResources(this.world);recoverStamina(this.player.stats,reason);
+    this.returnToHomeBed();
+    this.vitals.render(this.player.stats);this.calendarHUD.render(worldMinute(this));
+    this.notify(deathMessage||(lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":"You were defeated and woke at home. Your items are safe."));
+    this.audio.playEffect("interact");if(reason==="death"&&!deathMessage)void this.saves?.saveDeath(penalty);
+  }
+  returnToHomeBed(){
     const home=this.world.interiors.house,bed=home.furniture.find(b=>b.type==="bed");
     this.player.mapId="house";this.player.x=(bed.x+bed.width+.5)*home.tileSize;this.player.y=(bed.y+bed.height-1+.5)*home.tileSize;this.player.facing="down";this.player.moving=false;
-    this.vitals.render(this.player.stats);this.calendarHUD.render(this.clock);this.location.textContent=home.name;
-    this.notify(deathMessage|| (lostDungeon?"Dungeon run lost. All newly collected dungeon loot is gone; your original belongings are safe.":reason==="death"?"You were defeated and woke at 6 AM. Your items are safe.":reason==="sleep"?"You slept for 8 hours. Health and stamina fully restored.":"You ran out of stamina and passed out. Woke at 6 AM with "+this.player.stats.stamina+" stamina."));
-    this.audio.playEffect("interact");if(reason==="death"&&!deathMessage)void this.saves?.saveDeath(penalty);
+    this.location.textContent=home.name;
   }
   get scene(){const scene=sceneFor(this.world,this.player?.mapId);if(scene?.customMineFloor)scene.assetPlayer=this.player;return scene;}
   doorSound(portal,open){const metal=portal.metal||/iron|steel|metal/i.test(String(portal.material??"")+" "+String(portal.id??""));this.audio.playEffect((metal?"iron-":"")+"door-"+(open?"open":"close"));}
@@ -612,6 +618,7 @@ export class VillageGame {
   walkRoomStair(scene,oldX,oldY){if(this.player.climb||this.player.jumpActive||this.player.swimY!=null||!this.player.moving)return false;const t=scene.tileSize,p=this.player,portal=scene.portals?.find(q=>q.roomStair&&Math.hypot(p.x-(q.x+.5)*t,p.y-(q.y+.5)*t)<t*.30&&Math.hypot(oldX-(q.x+.5)*t,oldY-(q.y+.5)*t)>=t*.30);return portal?this.travelRoomStair(portal):false;}
   climbEscapeLadder(ladder){if(!beginClimb(this,new Set(),ladder))this.notify("Approach the ladder and move toward it to climb.");}
 
+  enforceArcadeSheath(){const p=this.player;if(p&&(this.scene?.arcade||this.scene?.arcadeBar)&&!this.rangeRun&&!p.weaponSheathed){p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();this.combatLoadouts?.stowWeapon();void this.saves?.save();}}
   sheatheWeapon(message="Weapon sheathed"){const p=this.player;if(!p||p.weaponSheathed)return false;p.weaponSheathed=true;p.attackAnim=null;this.combat.stop();this.combatLoadouts?.stowWeapon();if(message&&p.equipment.item("sword"))this.flashHotbar(message);void this.saves?.save();return true;}
   toggleWeaponSheath(){if(weaponZone(this.scene,this.player,this.rangeRun)?.kind==="restricted"){this.notify("Weapons must remain sheathed inside the arcade.");return false;}if(this.hallBowling?.holding||this.rangeRun)return false;const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||p.sprinting||!p.equipment.item("sword"))return false;return p.weaponSheathed?this.unsheatheWeapon():this.sheatheWeapon();}
   unsheatheWeapon(automatic=false,reason="Attacked"){
@@ -700,7 +707,7 @@ export class VillageGame {
       const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal,{inventory:this.inventory});if(portal.estatePortal)this.player.facing=facing;
       if(!this.doorTransferInProgress)this.clearKeys();if(!isTravelDoor(scene,portal,this.world))this.audio.playEffect("interact");this.location.textContent=destination.name;
       if(destination.dungeon)enterDungeonRun(this,destination);
-      if(scene.id==="house"&&destination.id==="outside"&&!["marina","till","plant","water"].includes(this.tutorial.stage)&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,this.clock.minutes).condition))this.pendingRainGuide=true;
+      if(scene.id==="house"&&destination.id==="outside"&&!["marina","till","plant","water"].includes(this.tutorial.stage)&&!this.guidesSeen.includes("rain")&&watersCrops(weatherForPlayer(this.world,this.player,worldMinute(this)).condition))this.pendingRainGuide=true;
       this.notify(portal.target==="outside"?"Back outside.":portal.target==="house"?"Welcome home!":"Welcome to "+destination.name+".");
       return;
     }
@@ -786,6 +793,7 @@ export class VillageGame {
       this.clearKeys();if(this.tutorial.talk(object))return;if(object.id==="farmer-finn"){openLivestock(this);return;}if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;
     }
     if(object.deathGrave&&object.deathGrave!=="memorial"){void reclaimDeathLoot(this,object).catch(()=>this.notify("Could not save grave recovery."));return;}
+    if(object.type==="sign"){this.notify(object.text);this.audio.playEffect("interact");return;}
     if(object.monsterLoot&&object.expiresAt<=this.combat.time){this.notify("That loot has expired.");return;}
     if(["dirt","fire","quest-marker","cellar-stairs","rat-door","rat-key","rat-puzzle","cellar-clue","cellar-debris","burrow-decor"].includes(object.type))return;
     this.collectObject(object);
@@ -808,10 +816,12 @@ export class VillageGame {
   tick(now) {
     this.frame=null;
     if(!this.active||!this.world) return;
+    if(now>=this.nextClockSync){this.nextClockSync=now+60000;void syncCentralClock();}
+    const sharedMinute=worldMinute(this);
     if(this.deathGraveScene!==this.scene||now-(this.lastDeathGraveSync??-Infinity)>=1000){this.deathGraveScene=this.scene;this.lastDeathGraveSync=now;syncDeathGraves(this);}
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
-    if(this.arcadeRun){tickPusherWorld(this,dt);this.clearKeys();this.player.moving=false;this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,this.clock.minutes),this.combat.time);this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    if(this.arcadeRun){tickPusherWorld(this,dt);this.clearKeys();this.player.moving=false;this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,worldMinute(this)),this.combat.time);this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     const riding=updatePark(this,now);
     if(riding){
       this.mobile.update(dt);this.desktopMouse.update();this.audio.setListener(this.scene,this.player,true);
@@ -819,7 +829,7 @@ export class VillageGame {
       if(pose&&Number.isFinite(pose.yaw))this.renderer.yaw=pose.yaw;
       const hud=document.getElementById("boardwalk-ride-hud");
       if(hud){hud.hidden=false;hud.textContent=this.parkRideFrame.label??"Starlight Boardwalk · "+(this.parkRideFrame.phase==="boarding"?"Boarding":this.parkRideFrame.phase==="unloading"?"Returning to the exit":"Enjoy the ride!");}
-      this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,this.clock.minutes),this.combat.time);
+      this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,worldMinute(this)),this.combat.time);
       this.recorder.frame();this.mapHUD.drawMinimap(now);
       this.frame=requestAnimationFrame(time=>this.tick(time));return;
     }
@@ -832,11 +842,11 @@ export class VillageGame {
     this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
     tickRange(this,now);this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
     if(ejectFromSecretSkilling(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.life.dialog?.close();this.clearKeys();this.notify("Moonfern Hollow needs Aqualily or Marina membership.");}
-    if(this.developer?.active||this.developer?.busy){this.player.sprinting=false;if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
-    if(!railClockActive(this)&&!this.scene?.dungeon&&!this.paused()&&advanceClock(this.clock,elapsed))void this.sleep("late");
+    if(this.developer?.active||this.developer?.busy){this.player.sprinting=false;if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,sharedMinute);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    if(!railClockActive(this)&&!this.scene?.dungeon&&!this.paused())advanceActivityClock(this.clock,elapsed);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
-    let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);syncWeaponZone(this);if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
+    let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);syncWeaponZone(this);this.enforceArcadeSheath();if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
     if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.railSeated||airFallDepth(scene,this.player)>.15?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves,now):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
       if(!this.rangeRun&&!this.doorTravel&&!tickLoomFairy(this,dt)&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
       else this.player.sprinting=false;
@@ -849,26 +859,25 @@ export class VillageGame {
     else {this.player.sprinting=false;if(!this.doorTravel&&!gateSequence){this.clearKeys();this.player.moving=false;}}
     
     tickRailImpact(this,now);
-    tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.life.tick(now);this.tutorial.tick(dt);
+    tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);this.tutorial.tick(dt);
     this.radio.tick(now);
     this.showDamageFeedback(now,damage);
-    advanceFarm(this);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=soilDay(this.clock.minutes);
+    advanceFarm(this,undefined,sharedMinute);advanceLivestock(this);advanceSeedMakers(this);this.world.currentFarmDay=farmDay(this.clock.minutes);
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
-    const weather=weatherForPlayer(this.world,this.player,this.clock.minutes);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:this.clock.minutes},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
-    // Give the full-screen atlas priority over the largely covered 3D canvas.
-    // Simulation and recording keep their regular cadence.
+    const weather=weatherForPlayer(this.world,this.player,sharedMinute);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:sharedMinute},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
+    // A full-screen world atlas covers the 3D view. Keep simulation and recording independent.
     const atlasOpen=this.mapHUD.dialog.open&&this.mapHUD.mode==="world"&&!this.recorder.busy;
     const skipWorldFrame=atlasOpen&&this.lastAtlasScene===scene&&now-(this.lastAtlasFrame??-Infinity)<90;
     if(skipWorldFrame||!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     if(atlasOpen){this.lastAtlasScene=scene;this.lastAtlasFrame=now;}else this.lastAtlasScene=null;
-    this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:this.clock.minutes},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
+    this.player.combatTarget=this.combat.target;this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:sharedMinute},this.combat.time);this.recorder.frame();this.mapHUD.drawMinimap(now);
     // HUD and interaction hints need not run at the GPU frame rate. Simulation stays above this gate.
     if(this.lastHUDScene===scene&&now-(this.lastHUDFrame??-Infinity)<85){this.frame=requestAnimationFrame(time=>this.tick(time));return;}this.lastHUDScene=scene;this.lastHUDFrame=now;this.weatherHUD.update(weather,scene.id!=="outside");
     const panel=document.getElementById("dungeon-loot-panel");panel.hidden=!scene.dungeon;this.screen.classList.toggle("in-dungeon",Boolean(scene.dungeon));this.screen.classList.toggle("in-deep-mine",Boolean(scene.deepMineFloor));this.screen.classList.toggle("dungeon-dev-editing",Boolean(this.developer?.active));
     const bag=document.getElementById("dungeon-loot"),discard=document.getElementById("dungeon-discard");discard.hidden=!scene.dungeon||!this.dungeonLoot?.length;
     if(scene.dungeon){const mining=isEssenceMining(this),loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";const bagText=mining?essenceTrialObjective(this)+(this.essenceRun.startsAt==null?"":"\n"+s):scene.essenceTrial?essenceTrialObjective(this):s;if(bag.textContent!==bagText)bag.textContent=bagText;
       const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=mining?essenceTimeLabel(this.essenceRun):scene.essenceTrial?"Untimed":formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));const timerLabel=mining?"Mining · ":scene.essenceTrial?"Trials · ":"Time ";if(timer.previousSibling?.nodeValue!==timerLabel)timer.previousSibling.nodeValue=timerLabel;best.parentElement.hidden=!!scene.essenceTrial;if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
-    this.vitals.render(this.player.stats);renderShardHUD(this,now);renderDeepClueHUD(this);renderDeepSupplies(this);this.calendarHUD.render(this.clock);this.renderFood();this.combatLoadouts?.render();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
+    this.vitals.render(this.player.stats);renderShardHUD(this,now);renderDeepClueHUD(this);renderDeepSupplies(this);this.calendarHUD.render(sharedMinute);this.renderFood();this.combatLoadouts?.render();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
     const zone=this.weaponZoneState,zoneBadge=document.getElementById("rpg-weapon-zone");if(zoneBadge){const safe=zone?.kind==="safe"||zone?.kind==="restricted";zoneBadge.hidden=!safe;}
     const region=scene.deepMineFloor?scene.name:regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
@@ -903,7 +912,7 @@ export class VillageGame {
     else if(portal)this.prompt.textContent=buildingOpen(this.buildingHours,portal.target,this.clock.minutes)?"E · "+portal.label:closedMessage(this.buildingHours,portal.target,this.clock.minutes);
     else if(npc)this.prompt.textContent="E · Talk to "+(npc.name||npc.label||"villager");
     else if(wardrobeNear(this))this.prompt.textContent="E · Open wardrobe";
-    else if(bed)this.prompt.textContent="E · Sleep for 8 hours";
+    else if(bed)this.prompt.textContent="E · Rest to restore health and stamina";
     else if(object?.monsterLoot&&(!this.combat.target||object.arrowRecovery)&&Math.hypot((object.x+.5)*scene.tileSize-this.player.x,(object.y+.5)*scene.tileSize-this.player.y)<48)this.prompt.textContent="E · Collect "+this.world.items[object.item].name+" ×"+object.quantity;
     else if(milk)this.prompt.textContent="E · Milk cow";
     else if(enemy&&this.player.equipment.item("sword")?.weaponClass==="bow")this.prompt.textContent="E · Hold to draw bow · Release to shoot";

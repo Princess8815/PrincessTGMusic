@@ -94,34 +94,29 @@ import {completeFisherQuest} from "../rpg/script/fisher-quest.js";
 const fin="fishermens_lost_rod",mayor="mayors_rat_problem";
 function game(save=true){
  const player={completedQuests:[fin,mayor,"abyssal_king_collectible"]};
- return {active:true,adminTest:{allowed:true},saves:{uid:"admin",auth:{currentUser:{uid:"admin"}},save:async()=>save},
+ return {active:true,world:{},scene:{id:"outside"},adminTest:{allowed:true},saves:{uid:"admin",auth:{currentUser:{uid:"admin"}},save:async()=>save},
  player,featureState:{other:{keep:true}},fisherQuest:{stage:7,kills:5,highestClear:3},ratQuest:{stage:3,highestClear:2,lastLampAt:42},
  inventory:{slots:[{id:"broken_fishing_rod",quantity:1}],count(id){return this.slots.filter(s=>s.id===id).length;},exchange(){this.slots=[];return true;},render(){}},dungeonRewards:{broken_fishing_rod:1,wood:4},renderQuest(){}};
 }
-test("only current signed-in admins can reset",async()=>{
- const g=game();
- g.saves.auth.currentUser.uid="different";assert.equal(await resetQuest(g,fin),false);
- g.saves.auth.currentUser.uid="admin";g.adminTest.allowed=false;assert.equal(canResetQuest(g,fin),false);
- g.adminTest.allowed=true;assert.equal(canResetQuest(g,"abyssal_king_collectible"),false);
+test("First Roots reset requires the current signed-in admin",async()=>{
+ const g=game(),id="willowfin_first_roots";let calls=0;
+ g.tutorial={async restartOpening(){calls++;return true;}};
+ g.saves.auth.currentUser.uid="different";assert.equal((await resetQuest(g,id)).ok,false);
+ g.saves.auth.currentUser.uid="admin";g.adminTest.allowed=false;assert.equal((await resetQuest(g,id)).ok,false);
+ g.adminTest.allowed=true;assert.equal((await resetQuest(g,"abyssal_king_collectible")).ok,false);
+ assert.equal(calls,0);assert.equal(canResetQuest(g,id),true);assert.equal((await resetQuest(g,id)).ok,true);assert.equal(calls,1);
 });
-test("Old Fin reset preserves unrelated completion and remembers first completion for reward safety",async()=>{
- const g=game();assert.equal(await resetQuest(g,fin),true);
- assert.equal(g.fisherQuest.stage,0);assert.equal(g.fisherQuest.highestClear,0);
- assert.deepEqual(g.player.completedQuests,[mayor,"abyssal_king_collectible"]);
- assert.deepEqual(g.featureState.questResetArchive[fin],{best:3});
- assert.deepEqual(g.dungeonRewards,{wood:4});
- let outputs;g.fisherQuest.stage=5;g.player.equipment={get:()=>({id:"fishing_rod"}),slots:{}};
- g.inventory.count=()=>1;g.inventory.exchange=(_,o)=>{outputs=o;return true;};
- g.tools={refresh(){}};g.equipmentHUD={render(){}};g.notify=()=>{throw Error("stop before DOM");};
- assert.throws(()=>completeFisherQuest(g),/stop before DOM/);
- assert.deepEqual(outputs,[]);assert.equal(g.fisherQuest.stage,7);assert.equal(g.fisherQuest.highestClear,3);
+test("ordinary reset never revokes a completed Old Fin unlock, even for an admin",async()=>{
+ const g=game(), before=structuredClone({fisher:g.fisherQuest,features:g.featureState,completed:g.player.completedQuests,rewards:g.dungeonRewards,slots:g.inventory.slots});
+ const result=await resetQuest(g,fin);assert.equal(result.ok,false);assert.match(result.message,/unlocks fishing/);
+ assert.deepEqual({fisher:g.fisherQuest,features:g.featureState,completed:g.player.completedQuests,rewards:g.dungeonRewards,slots:g.inventory.slots},before);
 });
-test("mayor reset preserves lamp cooldown and failed saves revert",async()=>{
- const g=game();assert.equal(await resetQuest(g,mayor),true);assert.equal(g.ratQuest.stage,0);assert.equal(g.ratQuest.lastLampAt,42);
- const bad=game(false);assert.equal(await resetQuest(bad,fin),false);
- assert.equal(bad.fisherQuest.stage,7);assert.equal(bad.inventory.count("broken_fishing_rod"),1);assert.equal(bad.featureState.questResetArchive,undefined);
+test("mayor reset preserves lamp cooldown, and a rejected save restores the quest",async()=>{
+ const g=game();assert.equal((await resetQuest(g,mayor)).ok,true);assert.equal(g.ratQuest.stage,0);assert.equal(g.ratQuest.lastLampAt,42);
+ const bad=game(false),oldRat=bad.ratQuest,oldCompleted=bad.player.completedQuests;
+ const result=await resetQuest(bad,mayor);assert.equal(result.ok,false);assert.match(result.message,/progress was restored/);
+ assert.equal(bad.ratQuest,oldRat);assert.equal(bad.player.completedQuests,oldCompleted);assert.equal(bad.questResetPending,false);
 });
-
 
 test("preview checkpoint restores just the final hand-in and transfers tracking back to Coralie",async()=>{
  const g=game(),id="willowfin_first_roots";
