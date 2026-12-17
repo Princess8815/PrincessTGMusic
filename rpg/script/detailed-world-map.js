@@ -1,3 +1,4 @@
+import {aimMapDestination} from "./quest-tracking.js?v=fishing-checkpoint-1";
 import {WorldMapRaster} from "./world-map-raster.js?v=map-perf-1";
 import {paintSafeZones} from "./weapon-zones.js";
 import {liveTrains} from "./railway-service.js";
@@ -9,11 +10,44 @@ import {landState,landColor,describeLand,selectLand} from "./farm-land.js";
 import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} from "./world-atlas.js";
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questLocations,QUEST_COLORS} from "./quest-log.js";
-const categories=[["building","Buildings / villagers","D","#f6d6af"],["train","Trains","T","#ff7358"],["station","Train stations","S","#ffd36b"],["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
+const categories=[["safe","Safe zones","S","#68ead8"],["monster","Monsters","+","#ff9a5a"],["building","Buildings / villagers","D","#f6d6af"],["train","Trains","T","#ff7358"],["station","Train stations","S","#ffd36b"],["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
 const palette={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041",":":"#797164","=":"#a18a6c",G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
 export const WORLD_MAP_MAX_ZOOM=768;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ax=x=>toAtlasAxis(x,HOME_X)/CHUNK,ay=y=>toAtlasAxis(y,HOME_Y)/CHUNK;
+export const WORLD_MAP_OPEN_ZOOM=55;
+export function worldMapPlayer(g){
+ const w=g.world,p=g.player,mapId=p.mapId??g.scene?.id;
+ if(g.railRide&&g.scene?.railPosition)return {x:g.scene.railPosition.x,y:g.scene.railPosition.z,detail:"On train"};
+ if(mapId==="outside"||g.scene===w)return {x:p.x/w.tileSize,y:p.y/w.tileSize,detail:"Outside"};
+ const door=aimMapDestination({world:w,scene:w,player:p},{scene:mapId,label:g.scene?.name??"Current entrance"});
+ const fallback=w.houseReturn??w.spawn;
+ return door?{...door,detail:"Entrance to "+(g.scene?.name??"your current area")}:fallback?{x:fallback.x+.5,y:fallback.y+.5,detail:"Nearest known outdoor location"}:null;
+}
+export function outdoorMonsterTiles(w,b){
+ const tiles=new Map(),size=w.tileSize;
+ for(const e of w.enemies??[]){
+  if(!(e.hp>0)||e.dummy||e.burrow||["cow","chicken","horse","range_target","range_axolotl"].includes(e.def?.appearance))continue;
+  const x=Math.floor(e.x/size),y=Math.floor(e.y/size);
+  if(!Number.isFinite(x)||!Number.isFinite(y)||x+1<=b.x||y+1<=b.y||x>=b.x+b.width||y>=b.y+b.height)continue;
+  const id=x+","+y,entry=tiles.get(id)??{x,y,monsters:[]};
+  entry.monsters.push((e.def?.name??"Monster")+(e.level?" (Lv "+e.level+")":""));tiles.set(id,entry);
+ }
+ return [...tiles.values()];
+}
+export function paintMonsterTiles(ctx,w,b,project){
+ const hits=[];
+ ctx.save();
+ for(const e of outdoorMonsterTiles(w,b)){
+  const [left,top]=project(e.x,e.y),[right,bottom]=project(e.x+1,e.y+1);
+  const px=(left+right)/2,py=(top+bottom)/2,tw=right-left,th=bottom-top;
+  ctx.fillStyle="#f18c41a8";ctx.strokeStyle="#753b24";ctx.lineWidth=1;
+  ctx.fillRect(left,top,Math.max(2,tw),Math.max(2,th));ctx.strokeRect(left,top,Math.max(2,tw),Math.max(2,th));
+  const names=[...new Set(e.monsters)];
+  hits.push({type:"monster",name:names.length===1?names[0]:"Monsters",detail:e.monsters.length>1?e.monsters.length+" monsters here: "+names.join(", "):"Live monster",px,py,bounds:[left,top,right,bottom],tileX:e.x,tileY:e.y,scene:"outside",waypoint:{x:e.x+.5,y:e.y+.5,scene:"outside"}});
+ }
+ ctx.restore();return hits;
+}
 export function worldPins(g){
  const w=g.world,pins=[],add=(type,name,x,y,detail="",color=null)=>{if(Number.isFinite(x)&&Number.isFinite(y))pins.push({type,name,x:ax(x+.5),y:ay(y+.5),detail,color});};
  for(const p of w.portals??[]){const id=p.target;
@@ -33,7 +67,7 @@ export function worldPins(g){
  for(const l of LODESTONES){const p=globalLodestone(l);add("lodestone",l.name,p.x,p.y,(g.player.lodestones?.includes(l.id)?"Activated":"Not activated")+(access(areaInfo(l.x,l.y),g.player)?" · "+access(areaInfo(l.x,l.y),g.player):""));}
  for(const a of stations(w))add("station",a.stationName,a.x,a.y,a.fare+" Village Coins");
  for(const a of liveTrains(w))add("train",a.name,a.x-.5,a.z-.5,a.waiting?"At "+a.station.stationName+" · departs in "+Math.ceil(a.remaining)+"s":"En route to "+a.leg.to.stationName);
- const p=g.player,at=g.railRide&&g.scene.railPosition?{x:g.scene.railPosition.x-.5,y:g.scene.railPosition.z-.5}:(p.mapId??g.scene?.id)==="outside"?{x:p.x/w.tileSize-.5,y:p.y/w.tileSize-.5}:w.returnPoints?.[p.mapId];if(at)add("player","Your location",at.x,at.y,p.mapId==="outside"?"Outside":"Current entrance");
+ const at=worldMapPlayer(g);if(at)add("player","Your location",at.x-.5,at.y-.5,at.detail);
  return pins;
 }
 export class DetailedWorldMap{
@@ -47,6 +81,10 @@ export class DetailedWorldMap{
  this.canvas.addEventListener("pointermove",e=>{if(hud.mode!=="world"||!this.pointers.has(e.pointerId))return;const old=this.pointers.get(e.pointerId),p=this.point(e);this.pointers.set(e.pointerId,p);if(this.pointers.size===2){const other=[...this.pointers.entries()].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(p.x-other.x,p.y-other.y);if(before>2)this.scale(after/before,{x:(p.x+other.x)/2,y:(p.y+other.y)/2},true);this.moved=true;return;}if(this.dragOrigin&&Math.hypot(p.x-this.dragOrigin.x,p.y-this.dragOrigin.y)>3)this.moved=true;if(this.moved)this.pan(p.x-old.x,p.y-old.y);});
  this.canvas.addEventListener("pointerup",e=>{if(hud.mode!=="world")return;this.pointers.delete(e.pointerId);if(!this.moved&&!this.pointers.size)this.select(this.point(e));});this.canvas.addEventListener("pointercancel",e=>this.pointers.delete(e.pointerId));
  this.canvas.addEventListener("keydown",e=>{if(hud.mode!=="world")return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();this.cx+=d[0]*4/this.zoom;this.cy+=d[1]*4/this.zoom;this.draw();}else if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();this.scale(e.key==="-"?1/1.5:1.5);}});
+ }
+ centerOnPlayer(){
+  const p=worldMapPlayer(this.hud.game);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
+  this.cx=ax(p.x);this.cy=ay(p.y);this.zoom=WORLD_MAP_OPEN_ZOOM;
  }
  point(e){const r=this.canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*this.canvas.width/r.width,y:(e.clientY-r.top)*this.canvas.height/r.height};}
  requestDraw(){if(this.frame==null)this.frame=requestAnimationFrame(()=>{
@@ -71,6 +109,7 @@ export class DetailedWorldMap{
  atlasPoint(p){return this.s>0?{x:this.cx+(p.x-this.canvas.width/2)/this.s,y:this.cy+(p.y-this.canvas.height/2)/this.s}:null;}
  select(p){
   if(this.hud.placingWaypoint){this.hud.placeOnMap(p);return;}
+  if(this.hud.adminTileMode){this.hud.pickAdminTile(p);return;}
   this.hud.landButton.hidden=true;
   const near=this.hud.mapHit(p),at=this.atlasPoint(p);
   if(!at)return;
@@ -80,6 +119,10 @@ export class DetailedWorldMap{
   const gx=Math.floor(fromAtlasAxis(at.x*CHUNK,HOME_X)),gz=Math.floor(fromAtlasAxis(at.y*CHUNK,HOME_Y));
   this.hud.selection.textContent=[a.name,areaCoordinateLabel(a),tileCoordinateLabel(tileCoordinates(gx,gz)),access(a,this.hud.game.player)||"Open"].join(" · ");
  }
+ tileScreenBounds(tile){
+  const x=Math.floor(tile.x),y=Math.floor(tile.y),s=this.s??1,c=this.canvas;
+  return [(ax(x)-this.cx)*s+c.width/2,(ay(y)-this.cy)*s+c.height/2,(ax(x+1)-this.cx)*s+c.width/2,(ay(y+1)-this.cy)*s+c.height/2];
+ }
  draw(){
  const g=this.hud.game,w=g.world,c=this.canvas,ctx=c.getContext("2d");const W=Math.max(1,Math.floor(this.stage.clientWidth-2)),H=Math.max(220,Math.floor(window.innerHeight*(window.innerWidth<=525?.39:.52)));if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;this.s=Math.min(W,H)/SIZE*this.zoom;const s=this.s;
  this.cx=clamp(this.cx,Math.min(48,W/2/s),Math.max(48,96-W/2/s));this.cy=clamp(this.cy,Math.min(48,H/2/s),Math.max(48,96-H/2/s));const left=this.cx-W/2/s,top=this.cy-H/2/s,X=x=>(x-left)*s,Y=y=>(y-top)*s;
@@ -88,10 +131,15 @@ export class DetailedWorldMap{
  this.terrain.sync(w,g.player);this.terrain.paint(ctx,{left,top,right:left+W/s,bottom:top+H/s},X,Y,s);this.refineTerrain();
  for(let z=51;z<=58;z++)for(let x=47;x<=51;x++){if(X(x+1)<0||X(x)>W||Y(z+1)<0||Y(z)>H)continue;const state=landState(w,x,z);ctx.fillStyle=landColor(state);ctx.globalAlpha=s>=45?.28:.8;ctx.fillRect(X(x),Y(z),s,s);ctx.globalAlpha=1;ctx.strokeStyle=landColor(state);ctx.lineWidth=2;ctx.strokeRect(X(x)+1,Y(z)+1,s-2,s-2);if(s>=28){ctx.fillStyle="#17332b";ctx.font="bold "+Math.min(13,s*.3)+"px system-ui";ctx.textAlign="center";ctx.fillText(state==="owned"?"Owned":state==="available"?"For sale":"Locked",X(x+.5),Y(z+.5),s-4);}}
  const x0=fromAtlasAxis(left*CHUNK,HOME_X),y0=fromAtlasAxis(top*CHUNK,HOME_Y),x1=fromAtlasAxis((left+W/s)*CHUNK,HOME_X),y1=fromAtlasAxis((top+H/s)*CHUNK,HOME_Y);
- paintSafeZones(ctx,w,{x:x0,y:y0,width:x1-x0,height:y1-y0},(x,y)=>[X(ax(x)),Y(ay(y))]);
+ const bounds={x:x0,y:y0,width:x1-x0,height:y1-y0},project=(x,y)=>[X(ax(x)),Y(ay(y))],safeHits=[];
+ if(this.enabled.has("safe"))paintSafeZones(ctx,w,bounds,project,2,(r,l,t,rr,b)=>{
+  safeHits.push({type:"safe",name:r.name??"Safe zone",detail:"Safe zone. Your weapon automatically sheathes here.",bounds:[l,t,rr,b],tileX:Math.floor(r.x),tileY:Math.floor(r.y),scene:"outside"});
+ });
+
  for(const b of w.buildings??[]){if(s<60)break;ctx.fillStyle="#a87969";ctx.fillRect(X(ax(b.x)),Y(ay(b.y)),(ax(b.x+b.width)-ax(b.x))*s,(ay(b.y+b.height)-ay(b.y))*s);}
  if(this.enabled.has("train")||this.enabled.has("station")){ctx.strokeStyle="#647586";ctx.lineWidth=Math.max(1,Math.min(3,s/25));for(const a of w.railway?.values()??[]){const x=X(ax(a.x+.5)),y=Y(ay(a.y+.5));if(x<-10||y<-10||x>W+10||y>H+10)continue;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(ax(a.x+.5+dx*.5)),Y(ay(a.y+.5+dy*.5)));ctx.stroke();}}}
- this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type)&&(p.type!=="building"||s>=16))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
+ const monsterHits=s>=50&&this.enabled.has("monster")?paintMonsterTiles(ctx,w,bounds,project):[];
+ this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type)&&(p.type!=="building"||s>=16)).sort((a,b)=>Number(b.type==="player")-Number(a.type==="player"))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
  // Separate clustered symbols in screen space while keeping their actual coordinates.
  let n=0;while(occupied.some(o=>Math.hypot(o.x-px,o.y-py)<19)&&n<12){n++;const a=n*2.4;px=X(p.x)+Math.cos(a)*Math.ceil(n/3)*17;py=Y(p.y)+Math.sin(a)*Math.ceil(n/3)*17;}if(n){ctx.strokeStyle="#f4e6bb88";ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));ctx.lineTo(px,py);ctx.stroke();}occupied.push({x:px,y:py});this.hits.push({...p,px,py,mapPoint:{x:X(p.x),y:Y(p.y)}});
  if(p.type==="player"){drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),10);}else{ctx.fillStyle="#17333a";ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=p.color??info[3];ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle=p.color??info[3];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(info[2],px,py);}
@@ -106,9 +154,11 @@ export class DetailedWorldMap{
   }
  }
  this.hud.drawNavigation(ctx,w,q=>({x:X(ax(q.x)),y:Y(ay(q.y))}),W,H,this.hits);
+ this.hits.push(...monsterHits,...safeHits);
+ if(this.hud.adminTileMode&&this.hud.adminTile){const [l,t,r,b]=this.tileScreenBounds(this.hud.adminTile);ctx.save();ctx.strokeStyle="#ffe599";ctx.lineWidth=3;ctx.strokeRect(l,t,r-l,b-t);ctx.restore();}
  if(this.enabled.has("player"))drawHomeMapKey(ctx,homeVector(g),W);
  this.hud.refreshMapAim();
  const label=Number(this.zoom.toFixed(1))+"\u00d7";if(this.zoomOutput.textContent!==label)this.zoomOutput.textContent=label;
- if(this.hud.title.textContent!=="World map"){this.hud.title.textContent="World map";this.canvas.setAttribute("aria-label","World map. Drag or use arrow keys to pan; scroll, pinch, or use plus and minus to zoom.");this.hud.legend.textContent="Drag to pan. Scroll or pinch to zoom. Right-click to set a waypoint. Blue: tracked quest. Red: waypoint.";}
+ if(!this.described){this.described=true;this.hud.title.textContent="World map";this.canvas.setAttribute("aria-label","World map. Drag or use arrow keys to pan; scroll, pinch, or use plus and minus to zoom.");this.hud.legend.textContent="Drag to pan. Scroll or pinch to zoom. Right-click to set a waypoint. Cyan tint: safe zone. Orange tiles: monsters. Blue arrow: tracked quest. Red arrow: waypoint.";}
  }
 }

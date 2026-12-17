@@ -68,16 +68,16 @@ export function safeZoneRects(scene){
   const [x,y]=key.split(",").map(Number);
   return ownedLand(scene,x,y)?[areaInfo(x,y)]:[];
  });
- return [...allSettlements(),...fields].map(areaTileBounds).filter(Boolean).concat(scene.cloverFarm??[]);
+ return [...allSettlements(),...fields].map(a=>({...areaTileBounds(a),name:ownedLand(scene,a.x,a.y)?"Willowfin Farm":a.name})).concat(scene.cloverFarm?[{...scene.cloverFarm,name:"Clover Farm"}]:[]);
 }
-export function paintSafeZones(ctx,scene,bounds,project,lineWidth=2){
+export function paintSafeZones(ctx,scene,bounds,project,lineWidth=2,onRect){
  const {x,y,width,height}=bounds;
  ctx.save();ctx.lineWidth=lineWidth;ctx.strokeStyle=SAFE_ZONE_STROKE;ctx.fillStyle=SAFE_ZONE_FILL;
  for(const r of safeZoneRects(scene)){
   if(r.x>=x+width||r.x+r.width<=x||r.y>=y+height||r.y+r.height<=y)continue;
   const [left,top]=project(r.x,r.y),[right,bottom]=project(r.x+r.width,r.y+r.height);
   ctx.fillRect(left,top,right-left,bottom-top);
-  ctx.strokeRect(left,top,right-left,bottom-top);
+  ctx.strokeRect(left,top,right-left,bottom-top);onRect?.(r,left,top,right,bottom);
  }
  ctx.restore();
 }

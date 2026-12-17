@@ -188,7 +188,7 @@ export class GamepadControls{
   const hud=this.game.mapHUD,c=hud.canvas;
   this.help.hidden=true;hud.hint.hidden=false;
   const settings=!hud.markerPanel.hidden;
-  const hint=settings?[l.a+" Select",l.b+"/"+l.x+" Back to map"]:[l.a+" Details",l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in",l.lb+"/"+l.rb+" Map views","Left stick: pan","Right stick / D-pad: cursor",l.b+" Back"];
+  const hint=settings?[l.a+" Select",l.b+"/"+l.x+" Back to map"]:[l.a+(hud.adminTileMode?" Select tile":" Details"),l.x+" Map settings",l.y+" Waypoint",l.lt+" Zoom out",l.rt+" Zoom in","Left stick: pan","Right stick / D-pad: cursor",l.b+" Back"];
   const text=hint.join(" · ");if(hud.hint.textContent!==text)hud.hint.textContent=text;
   if(edge(BUTTON.x)||settings&&edge(BUTTON.b)){
    hud.setMarkerSettings(!settings);this.navKey="";
@@ -212,18 +212,10 @@ export class GamepadControls{
    if(closeDialog(root)&&edge(9))this.game.mobile.setMenu(true);
    this.clearFocus();return;
   }
-  const modes=["area","nearby","world"];
-  if(edge(4)||edge(5))hud.setMode(modes[(modes.indexOf(hud.mode)+(edge(5)?1:2))%3]);
   if(this.focus!==c){this.setFocus(c,false);}
   const src=hud.controllerAim??{x:.5,y:.5},rect=c.getBoundingClientRect();
   hud.controllerAim={x:clamp(src.x+(dpadX||cx)*dt*330/Math.max(1,rect.width),.015,.985),y:clamp(src.y+(dpadY||cy)*dt*330/Math.max(1,rect.height),.015,.985)};
-  if(!dpadX&&!dpadY&&(x||y)){
-   // On a fixed-scale overview the left stick also advances the cursor.
-   if(hud.mode!=="world"&&hud.mapView.zoom===1){
-    hud.controllerAim.x=clamp(hud.controllerAim.x+x*dt*330/Math.max(1,rect.width),.015,.985);
-    hud.controllerAim.y=clamp(hud.controllerAim.y+y*dt*330/Math.max(1,rect.height),.015,.985);
-   }else hud.panMap(x*dt*550*c.width/Math.max(1,rect.width),y*dt*550*c.height/Math.max(1,rect.height));
-  }
+  if(!dpadX&&!dpadY&&(x||y))hud.panMap(x*dt*550*c.width/Math.max(1,rect.width),y*dt*550*c.height/Math.max(1,rect.height));
   const aim=hud.pointFor(hud.controllerAim),zin=down[BUTTON.rt],zout=down[BUTTON.lt];
   if(Boolean(zin)!==Boolean(zout)&&(edge(BUTTON.rt)||edge(BUTTON.lt)||now>=(this.nextMapZoom??0))){
    hud.zoomMap(zin?1.28:1/1.28,aim);this.nextMapZoom=now+120;

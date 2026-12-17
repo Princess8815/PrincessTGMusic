@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {hitMapMarker,localMapView,MapHUD} from "../rpg/script/maps.js";
-import {DetailedWorldMap,WORLD_MAP_MAX_ZOOM} from "../rpg/script/detailed-world-map.js";
+import {hitMapMarker,MapHUD} from "../rpg/script/maps.js";
+import {DetailedWorldMap,WORLD_MAP_MAX_ZOOM,WORLD_MAP_OPEN_ZOOM,worldMapPlayer,outdoorMonsterTiles} from "../rpg/script/detailed-world-map.js";
 import {BUTTON,GamepadControls} from "../rpg/script/gamepad-controls.js";
 
 test("map aim picks an icon first and can highlight an entire building footprint",()=>{
@@ -11,10 +11,36 @@ test("map aim picks an icon first and can highlight an entire building footprint
  assert.equal(hitMapMarker([quest],{x:130,y:38},.5,.5),quest);
  assert.equal(hitMapMarker([quest],{x:130,y:38},2,2),null);
 });
-test("local maps clamp the viewport and keep click/waypoint tile conversion aligned",()=>{
- assert.deepEqual(localMapView(400,200,{zoom:4,x:1,y:0}),{zoom:4,x:.875,y:.125,left:300,top:0});
- const map={canvas:{width:400,height:200},mapView:{zoom:4,x:1,y:0}};
- assert.deepEqual(MapHUD.prototype.localPoint.call(map,{x:160,y:120}),{x:340,y:30});
+test("opening the world map centers on the actual player, not their tile midpoint",()=>{
+ const world={id:"outside",tileSize:32};
+ const game={scene:world,world,player:{mapId:"outside",x:48,y:70}};
+ assert.deepEqual(worldMapPlayer(game),{x:1.5,y:70/32,detail:"Outside"});
+ const map={hud:{game},zoom:1,cx:48,cy:48};
+ DetailedWorldMap.prototype.centerOnPlayer.call(map);
+ assert.equal(map.zoom,WORLD_MAP_OPEN_ZOOM);
+ assert.ok(map.cx>48&&map.cy>48);
+});
+test("monster tiles group living enemies and omit harmless animals and dummies",()=>{
+ const w={tileSize:32,enemies:[{x:35,y:39,hp:1,def:{name:"Slime"},level:1},{x:48,y:44,hp:4,def:{name:"Slime"}},{x:35,y:77,hp:0},{x:36,y:73,hp:3,dummy:true},{x:33,y:76,hp:1,def:{appearance:"cow"}},{x:61,y:61,hp:4,burrow:{}}]};
+ assert.deepEqual(outdoorMonsterTiles(w,{x:0,y:0,width:4,height:4}),[{x:1,y:1,monsters:["Slime (Lv 1)","Slime"]}]);
+});
+test("safe zones are selected by their boundary and never steal an overlapping point marker",()=>{
+ const zone={type:"safe",bounds:[4,5,91,95]},quest={type:"quest",px:24,py:25};
+ assert.equal(hitMapMarker([zone,quest],{x:24,y:25}),quest);
+ assert.equal(hitMapMarker([zone,quest],{x:81,y:77}),zone);
+ assert.equal(hitMapMarker([zone,quest],{x:92,y:77}),null);
+});
+test("staff tile selection bypasses markers but cannot be used after staff access is removed",()=>{
+ const hud={adminTiles:true,game:{developer:{allowed:false}}};
+ Object.defineProperty(hud,"adminTileMode",Object.getOwnPropertyDescriptor(MapHUD.prototype,"adminTileMode"));
+ assert.equal(MapHUD.prototype.pickAdminTile.call(hud,{x:10,y:10}),false);
+ hud.game.developer.allowed=true;
+ hud.adminTileAt=()=>({x:8.5,y:8.5});
+ hud.game.world={id:"outside",tileSize:32};
+ hud.landButton={};hud.selection={};hud.detail={draw(){}};
+ assert.equal(MapHUD.prototype.pickAdminTile.call(hud,{x:10,y:10}),true);
+ assert.deepEqual(hud.adminTile,{x:8.5,y:8.5});
+ assert.match(hud.selection.textContent,/Global tile 8,8/);
 });
 test("world zoom holds a point under the cursor and allows individual-tile closeups",()=>{
  const m={canvas:{width:1440,height:720},cx:49,cy:49,s:720/96*55,zoom:55,draw(){this.s=720/96*this.zoom;}};

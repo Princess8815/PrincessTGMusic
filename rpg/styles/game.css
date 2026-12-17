@@ -455,3 +455,5 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 @media(max-width:660px){#map-dialog.rpg-tabbed-menu .rpg-menu-tabs{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:max-content;justify-content:start;overflow:auto;scrollbar-width:thin}#map-dialog.rpg-tabbed-menu .rpg-menu-tabs button{padding-inline:.6rem;font-size:.72rem;white-space:nowrap}}
 
 #rpg-map-marker-panel{max-height:min(48dvh,360px);overflow:auto;overscroll-behavior:contain}
+
+.rpg-map-highlight.map-highlight-rect{border-radius:2px;box-sizing:border-box}
