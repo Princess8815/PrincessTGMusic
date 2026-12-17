@@ -45,7 +45,7 @@ import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
-import {leftHandModel,syncLeftHand,rightHandModel,rightHandPose} from "./first-person-hands-3d.js?v=fitted-glove-1";
+import {addFirstPersonHand,syncLeftHand,rightHandPose} from "./first-person-hands-3d.js?v=continuous-glove-1";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
@@ -144,7 +144,7 @@ export class ThreeWorld{
  }
  hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -681,7 +681,7 @@ export class ThreeWorld{
  if(this.toolStamp!==key||this.toolParent!==player){
   this.toolModel?.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);
   const skin=color(appearance?.skin,0xe991b4),glove=appearance?.gear?.gloves;
-  if(first&&bow){const grip=new this.T.Group();grip.position.y=.055;group.add(grip);rightHandModel((...args)=>this.piece(grip,...args),skin,glove,true);}else if(first)rightHandModel((...args)=>this.piece(group,...args),skin,glove,!!id);
+  if(first&&bow){const grip=new this.T.Group();grip.position.y=.055;group.add(grip);addFirstPersonHand(this,grip,skin,glove,"right",true);}else if(first)addFirstPersonHand(this,group,skin,glove,"right",!!id);
   const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
   if(id==="lane_ball")this.piece(art,"ball",ballColor(tool.ballWeight),0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
   if(bow&&bowDimensions(tool).strung){
@@ -698,7 +698,7 @@ export class ThreeWorld{
   const first=mode==="first",kind=heldType(item),eligible=!!(item?.id&&!gear.offhand&&item.id!=="construction_hammer");
   if(first){this.supplyModel?.removeFromParent();this.supplyModel=null;this.supplyStamp="";this.supplyParent=null;
    syncLeftHand(this,appearance,eligible?item:null,gear.offhand,pose,eligible,
-    (root,glove,occupied)=>leftHandModel((...args)=>this.piece(root,...args),color(appearance?.skin,0xe991b4),glove,occupied),
+    (root,glove,occupied)=>addFirstPersonHand(this,root,color(appearance?.skin,0xe991b4),glove,"left",occupied),
     (root,supply)=>this.supplyArt(root,supply),
     (root,shield)=>this.armor(root,{offhand:shield}));return;}
   if(this.leftHand)this.leftHand.visible=false;
@@ -1356,8 +1356,9 @@ export class ThreeWorld{
    for(const group of [this.toolModel,this.leftHand]){
     if(!group?.visible)continue;
     group.traverse(mesh=>{if(!mesh.isMesh)return;mesh.castShadow=false;mesh.receiveShadow=false;
-     const original=mesh.userData.originalHandMaterial??mesh.material;if(!original?.isMeshStandardMaterial)return;mesh.userData.originalHandMaterial=original;
-     if(!this.handMaterials.has(original)){const mat=original.clone();mat.metalness=Math.min(.25,mat.metalness);mat.emissive.copy(mat.color);mat.emissiveIntensity=.14;this.handMaterials.set(original,mat);}mesh.material=this.handMaterials.get(original);
+     const original=mesh.userData.originalHandMaterial??mesh.material;mesh.userData.originalHandMaterial=original;
+     const soften=material=>{if(!material?.isMeshStandardMaterial)return material;if(!this.handMaterials.has(material)){const mat=material.clone();mat.metalness=Math.min(.25,mat.metalness);mat.emissive.copy(mat.color);mat.emissiveIntensity=.14;this.handMaterials.set(material,mat);}return this.handMaterials.get(material);};
+     mesh.material=Array.isArray(original)?original.map(soften):soften(original);
     });
     const box=new T.Box3().setFromObject(group);if(box.isEmpty())continue;
     for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])fraction=Math.min(fraction,viewClearFraction(eye,[x,y,z],blocked,.035));
