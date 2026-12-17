@@ -270,6 +270,12 @@ export class GamepadControls{
    if(controls.includes(e))return;
    if(dy>0&&controls.length){this.setFocus(controls[0]);return;}
   }
+  if(dy<0&&root.id==="service-dialog"&&root.dataset.station==="portable"&&e.matches("[data-controller-key^='production-recipe:']")){
+   const recipes=items.filter(b=>b.matches("[data-controller-key^='production-recipe:']"));
+   const above=pauseGridStep(recipes.map(b=>b.getBoundingClientRect()),recipes.indexOf(e),0,-1);
+   const target=above>=0?recipes[above]:items.find(b=>b.dataset.controllerKey==="production-tab:fletching");
+   if(target){this.setFocus(target);return;}
+  }
   const grid=e.closest('.bank-grid,.bank-inventory-grid,.trade-grid,#inventory-grid');const local=grid?items.filter(b=>grid.contains(b)):items;const localIndex=nextSpatial(local.map(center),local.indexOf(e),dx,dy);if(localIndex>=0){this.setFocus(local[localIndex]);return;}const j=nextSpatial(items.map(center),items.indexOf(e),dx,dy);if(j>=0)this.setFocus(items[j]);
  }
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);

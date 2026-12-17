@@ -80,3 +80,16 @@ test("pause navigation stays in the visible row and goes vertically to the neare
  step(0,1);assert.equal(pad.focus,controls[4]);
  assert.equal(pauseGridStep([box(0,0,50),box(80,50,50)],1,-1,0),-1);
 });
+
+test("up from the first portable recipe row focuses Fletching, not search or menu tabs",()=>{
+ const item=(key,x,y)=>({dataset:{controllerKey:key},tagName:"BUTTON",matches:s=>s.includes("production-recipe")&&key.startsWith("production-recipe:"),getBoundingClientRect:()=>({left:x,top:y,right:x+40,bottom:y+20,width:40,height:20})});
+ const tab=item("production-tab:fletching",45,5),search=item("search",5,30);
+ const boots=item("production-recipe:leather_boots",5,55),handle=item("production-recipe:wooden_handle",55,55),bag=item("production-recipe:seed_bag",55,90);
+ const root={id:"service-dialog",dataset:{station:"portable"},matches:()=>false};
+ const pad=Object.assign(Object.create(GamepadControls.prototype),{
+  focus:boots,candidates:()=>[tab,search,boots,handle,bag],setFocus(el){this.focus=el;}
+ });
+ pad.navigate(root,0,-1);assert.equal(pad.focus,tab);
+ pad.focus=bag;pad.navigate(root,0,-1);assert.equal(pad.focus,handle);
+ pad.navigate(root,0,-1);assert.equal(pad.focus,tab);
+});
