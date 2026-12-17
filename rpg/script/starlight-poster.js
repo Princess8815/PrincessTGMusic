@@ -17,7 +17,7 @@ export function starlightPosterPose(scene){
  return {x:x+.5+dx*.515,z:z+.5+dz*.515,height:1.52,yaw:Math.atan2(dx,dz),width:.8,boardHeight:1.1};
 }
 const W=320,H=440;
-export function paintStarlightPoster(canvas){
+export function paintStarlightPoster(canvas,logo=null){
  canvas.width=W;canvas.height=H;
  const c=canvas.getContext("2d");
  c.fillStyle="#241a2d";c.fillRect(0,0,W,H);
@@ -38,12 +38,22 @@ export function paintStarlightPoster(canvas){
  c.fillStyle="#f6d099";c.beginPath();c.moveTo(159,157);c.quadraticCurveTo(164,214,184,219);c.quadraticCurveTo(164,225,159,273);c.quadraticCurveTo(153,226,133,219);c.quadraticCurveTo(153,212,159,157);c.fill();
  c.fillStyle="#fff1cb";c.beginPath();c.arc(159,219,9,0,Math.PI*2);c.fill();
  c.textAlign="center";c.textBaseline="middle";
- c.fillStyle="#dfb480";c.font="600 14px system-ui";c.fillText("A  P R I N C E S S T G  B R O A D C A S T",160,43,250);
+ if(logo)c.drawImage(logo,54,116,500,141,86,25,148,41.74);
+ else{c.fillStyle="#f1abc5";c.font="bold 21px system-ui";c.fillText("PrincessTG",160,43,225);}
+ c.fillStyle="#dfb480";c.font="600 12px system-ui";c.fillText("STARLIGHT REBELLION",160,74,252);
  c.fillStyle="#fff1d3";c.font="bold 46px Georgia, serif";c.fillText("STARLIGHT",160,99,275);
  c.font="bold 26px Georgia, serif";c.fillText("T H E   S H O W",160,132,224);
- c.fillStyle="#211c31";c.fillRect(25,301,270,102);
- c.fillStyle="#efc98e";c.font="bold 29px system-ui";c.fillText("EPISODE TWO",160,329,245);
- c.strokeStyle="#ad7e64";c.beginPath();c.moveTo(72,354);c.lineTo(248,354);c.stroke();
- c.fillStyle="#fff1d3";c.font="600 17px system-ui";c.fillText("ON STARLIGHT RADIO",160,377,245);
+ c.fillStyle="#211c31";c.fillRect(25,299,270,119);
+ c.fillStyle="#efc98e";c.font="bold 27px system-ui";c.fillText("EPISODE TWO",160,319,245);
+ c.strokeStyle="#ad7e64";c.beginPath();c.moveTo(72,362);c.lineTo(248,362);c.stroke();
+ c.fillStyle="#fff1d3";c.font="600 17px system-ui";c.fillText("ON STARLIGHT RADIO",160,345,245);
+ c.fillStyle="#fff0d2";c.font="bold 15px system-ui";c.fillText("Starring PrincessTG",160,375,245);
+ c.fillStyle="#f5d7a9";c.font="600 14px system-ui";
+ c.fillText("Cypher · Ian Pace",160,393,250);
+ c.fillText("Patricia Underwood · Nepshade",160,409,255);
  return canvas;
+}
+export function loadStarlightPosterLogo(canvas,onReady=()=>{}){
+ const logo=new Image();logo.onload=()=>{paintStarlightPoster(canvas,logo);onReady();};
+ logo.src=new URL("../../images/logo-removebg-preview.png",import.meta.url).href;
 }

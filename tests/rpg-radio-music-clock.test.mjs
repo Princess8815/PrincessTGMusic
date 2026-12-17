@@ -33,3 +33,14 @@ test("broadcast order varies by cycle without changing the shared slot lengths",
  const first=Array.from({length:25},(_,k)=>radioMusicSlot(station,epoch+k*period).track.path);
  assert.ok(new Set(first).size>1);
 });
+
+test("a featured episode promo airs on every station without removing ordinary breaks",()=>{
+ const ad={path:"/rpg/assets/radio/ad.mp3",ad:true,durationSeconds:5};
+ const feature={path:"/rpg/assets/radio/ad-starlight-ep2.mp3",ad:true,episodePromo:true,durationSeconds:18};
+ for(const id of ["mix","faith","rock","starlight-radio","genre-foreign"]){
+  const s={id,tracks:[tracks[0]]},p={ads:[ad],featuredPromo:feature};
+  assert.equal(radioMusicSlot(s,epoch+16000,p).track,feature);
+  assert.equal(radioMusicSlot(s,epoch+34000,p).track,ad);
+  assert.equal(radioMusicSlot(s,epoch+39000,p).track,tracks[0]);
+ }
+});

@@ -1,4 +1,4 @@
-import {starlightPosterPose,paintStarlightPoster} from "./starlight-poster.js";
+import {starlightPosterPose,paintStarlightPoster,loadStarlightPosterLogo} from "./starlight-poster.js?v=starlight-ep2-1";
 import {cellarAnchors,drawCellarTile,drawCellarDoor,drawCellarKey,drawCellarClue,drawCellarSconce,drawCellarExit,cellarSconcePose} from "./cellar-models-3d.js?v=rat-cellar-clues-1";
 import {hockeyPlayfield} from "./air-hockey-art.js";
 import {HOCKEY_GOAL,HOCKEY_WIDTH} from "./air-hockey.js";
@@ -311,7 +311,7 @@ export class ThreeWorld{
  starlightPoster(p,base){
   const {T}=this,key="poster:starlight-show-episode-two";
   let material=this.signMaterials.get(key);
-  if(!material){const texture=new T.CanvasTexture(paintStarlightPoster(document.createElement("canvas")));texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
+  if(!material){const canvas=paintStarlightPoster(document.createElement("canvas")),texture=new T.CanvasTexture(canvas);loadStarlightPosterLogo(canvas,()=>{texture.needsUpdate=true;});texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());material=new T.MeshBasicMaterial({map:texture,toneMapped:false});this.signMaterials.set(key,material);}
   const mesh=new T.Mesh(this.signGeometry,material);
   mesh.position.set(p.x,base+p.height,p.z);mesh.rotation.y=p.yaw;mesh.scale.set(p.width,p.boardHeight,1);
   this.signRoot.add(mesh);

@@ -42,13 +42,15 @@ test("arcade and lounge placement skips the outside and lobby doors",()=>{
 });
 
 test("poster art identifies Episode Two and Starlight Radio without a hardcoded time zone",()=>{
- const labels=[];
+ const labels=[],drawn=[];
  const noop=()=>{};
- const c=new Proxy({fillText:s=>labels.push(s),createLinearGradient:()=>({addColorStop:noop})},{
+ const c=new Proxy({fillText:s=>labels.push(s),drawImage:source=>drawn.push(source),createLinearGradient:()=>({addColorStop:noop})},{
   get:(target,key)=>target[key]??noop
  });
  const canvas={getContext:()=>c};assert.equal(paintStarlightPoster(canvas),canvas);
  assert.equal(canvas.width,320);assert.equal(canvas.height,440);
  assert.ok(labels.includes("STARLIGHT")&&labels.includes("EPISODE TWO")&&labels.includes("ON STARLIGHT RADIO"));
+ for(const name of ["Starring PrincessTG","Cypher","Ian Pace","Patricia Underwood","Nepshade"])assert.ok(labels.some(x=>x.includes(name)),name);
+ const logo={};paintStarlightPoster(canvas,logo);assert.deepEqual(drawn,[logo]);assert.ok(labels.includes("STARLIGHT REBELLION"));
  assert.ok(!labels.some(x=>/central|a\.m\.|p\.m\./i.test(x)));
 });

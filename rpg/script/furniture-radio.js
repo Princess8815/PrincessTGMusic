@@ -1,11 +1,12 @@
 import {musicPreroll} from "../../script/music-preroll.js";
 import {loadRadioStations,radioTrackUrl,refreshRadioLinks} from "./radio-catalog.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
-import {radioMusicSlot,radioClipUrl} from "./radio-music-clock.js";
+import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
+import {radioMusicSlot,radioClipUrl} from "./radio-music-clock.js?v=starlight-ep2-1";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
-const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS})).catch(error=>{presentationPromise=null;throw error;});
-import {addStarlightRadio,broadcastTime,starlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE} from "./radio-program.js";
+const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=starlight-ep2-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO})).catch(error=>{presentationPromise=null;throw error;});
+import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
 
 export const RADIO_RANGE=9;
 export const RADIO_KINDS=new Set(["tabletop_radio","boombox_radio","console_radio"]);
@@ -24,10 +25,20 @@ export function audibleRadio(objects,player,tileSize,powers){
 const element=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
 export class FurnitureRadio{
  constructor(game,{catalog=loadRadioStations,trackUrl=radioTrackUrl,audioFactory=()=>new Audio(),prerollFactory=musicPreroll,wallTime=broadcastTime,presentation=loadPresentation}={}){
-  this.game=game;this.getCatalog=catalog;this.trackUrl=trackUrl;this.audioFactory=audioFactory;this.prerollFactory=prerollFactory;this.wallTime=wallTime;this.getPresentation=presentation;this.presentation=emptyPresentation;this.nextClock=0;
+  this.game=game;this.getCatalog=catalog;this.trackUrl=trackUrl;this.audioFactory=audioFactory;this.prerollFactory=prerollFactory;this.wallTime=wallTime;this.getPresentation=presentation;this.presentation=emptyPresentation;this.promoPresentation=null;this.nextClock=0;this.nextCatalog=0;
   this.powered=new Set();this.stations=[];this.media=null;this.nextTick=0;this.serial=0;this.reset();
   document.addEventListener("visibilitychange",()=>this.tick(performance.now(),true));
   window.addEventListener("pagehide",()=>this.suspend());
+ }
+ ensureCatalog(){
+  if(this.stations.length)return Promise.resolve(this.stations);
+  if(this.catalogPending)return this.catalogPending;
+  this.catalogPending=Promise.all([this.getCatalog(),this.getPresentation()]).then(([music,presentation])=>{
+   const stations=addStarlightRadio(music);this.stations=stations;this.presentation=presentation;
+   this.promoPresentation=presentation.episodePromo?{...presentation,featuredPromo:presentation.episodePromo}:null;
+   return stations;
+  }).finally(()=>{this.catalogPending=null;});
+  return this.catalogPending;
  }
  reset(){
   this.powered.clear();this.clearTrack();this.ui=null;this.audible=null;this.nextTick=0;this.notice="";this.endedSlot=null;
@@ -36,7 +47,9 @@ export class FurnitureRadio{
   if(this.media)return this.media;
   const m=this.media=this.audioFactory();m.preload="none";
   m.hidden=true;
-  const promo=element("div");promo.className="rpg-radio-promo";promo.append(m);this.game.screen?.append(promo);
+  const promo=element("div");promo.className="rpg-radio-promo";
+  const caption=this.promoCaption=element("p");caption.className="rpg-radio-episode-promo";caption.hidden=true;caption.setAttribute("role","status");
+  promo.append(m,caption);this.game.screen?.append(promo);
   this.preroll=this.prerollFactory(m,{message:text=>{this.adMessage=text;this.render();}});
   m.addEventListener("playing",()=>{if(!this.track||!this.audible||!this.canListen()){m.pause();return;}this.notice="";this.alignBroadcast();this.game.audio.setRadioActive(true);this.render();});
   m.addEventListener("loadedmetadata",()=>this.alignBroadcast(true));
@@ -66,6 +79,7 @@ export class FurnitureRadio{
   const g=this.game;return g.active&&!g.entering&&!g.leaving&&!g.audio.hidden&&!document.hidden&&!g.sleeping&&!g.dying&&!g.audio.narrationActive&&g.audio.radioVolume>0&&!g.developer?.active;
  }
  clearTrack(){
+  this.updatePromo(false);
   this.serial++;this.liveTarget=null;this.nextAlign=0;this.track=null;this.slot=null;this.station=null;this.endedSlot=null;this.failedSlot=null;this.blocked=false;this.started=false;this.starting=false;
   this.preroll?.cancel(false);
   if(this.media){this.media.pause();this.media.removeAttribute("src");this.media.load();}
@@ -75,13 +89,20 @@ export class FurnitureRadio{
   const m=this.media;if(!m)return;
   if(this.preroll?.active){this.serial++;this.preroll.cancel();this.started=false;this.starting=false;}
   if(!m.paused)m.pause();
+  this.updatePromo(false);
   this.game.audio.setRadioActive?.(false);
  }
- airing(station=this.station,now=this.wallTime()){return station?.program?starlightAiring(now,station.program):null;}
+ updatePromo(visible){
+  const caption=this.promoCaption;if(!caption)return;
+  if(caption.hidden===!visible)return;
+  caption.hidden=!visible;
+  if(visible)caption.textContent="The Starlight Show: Episode 2 on Starlight Radio. Your local airings: "+episode2LocalSchedule();
+ }
+ airing(station=this.station,now=this.wallTime()){return station?.program?currentStarlightAiring(now,station.program):null;}
  desiredSlot(station,now=this.wallTime()){
   const a=this.airing(station,now);
-  if(a?.live)return {key:station.id+":show:"+a.start,track:station.program,start:a.start,end:a.end,offsetSeconds:a.offsetSeconds};
-  return radioMusicSlot(station,now,this.presentation);
+  if(a?.live)return {key:station.id+":show:"+a.start,track:a.program,start:a.start,end:a.end,offsetSeconds:a.offsetSeconds};
+  return radioMusicSlot(station,now,this.promoPresentation&&episode2PromoActive(now)?this.promoPresentation:this.presentation);
  }
  loadSlot(slot){
   if(!slot||!this.audible||!this.canListen())return;
@@ -117,7 +138,7 @@ export class FurnitureRadio{
   const job=++this.serial,m=this.media,preroll=this.preroll;
   this.starting=true;
   this.alignBroadcast(true);
-  const done=this.started||this.track.ad||this.track.announcement||this.track.stationId?m.play():preroll.start();this.started=true;
+  const done=this.started||this.track.program||this.track.ad||this.track.announcement||this.track.stationId?m.play():preroll.start();this.started=true;
   Promise.resolve(done).catch(e=>{
    if(job!==this.serial)return;
    if(e?.name==="NotAllowedError"){this.blocked=true;this.started=false;this.notice="Select Resume radio to allow playback.";this.render();}
@@ -132,21 +153,26 @@ export class FurnitureRadio{
  tick(now,force=false){
   if(!force&&now<this.nextTick)return;this.nextTick=now+180;
   const g=this.game;
-  if(!this.canListen()||!g.world||!g.player||!this.powered.size){this.suspend();return;}
+  const business=isStarlightBusiness(g.scene);
+  if(!this.canListen()||!g.world||!g.player||(!this.powered.size&&!business)){this.suspend();return;}
+  if(business&&!this.stations.length&&now>=this.nextCatalog){this.nextCatalog=now+10000;void this.ensureCatalog().catch(()=>{});}
   if(now>=this.nextClock){this.nextClock=now+60000;void syncStarlightClock();void refreshRadioLinks();}
-  const near=audibleRadio(g.scene.estateObjects,g.player,g.scene.tileSize,this.powered);
+  const wall=this.wallTime(),local=audibleRadio(g.scene.estateObjects,g.player,g.scene.tileSize,this.powered);
+  const shopStation=business?businessRadioStation(this.stations,g.scene.id,wall):null;
+  const near=shopStation&&(!local||shopStation.id===STARLIGHT_STATION)?{id:"business:"+g.scene.id,volume:.5,station:shopStation}:local;
   const previous=this.audible?.id;
   this.audible=near;
   if(!near){this.suspend();if(previous)this.render();return;}
-  const station=this.stationFor(near.id);if(!station)return;
+  const station=near.station??this.stationFor(near.id);if(!station){this.suspend();return;}
   if(this.receiver!==near.id||this.station?.id!==station.id){this.clearTrack();this.receiver=near.id;this.station=station;}
-  const slot=this.desiredSlot(station);
+  const slot=this.desiredSlot(station,wall);
   if(!slot){this.suspend();return;}
   if(slot.key!==this.slot?.key)this.loadSlot(slot);
   else if(this.failedSlot!==slot.key&&this.endedSlot!==slot.key){
    this.adjustVolume();
    if(this.media?.paused&&!this.preroll.active)this.start();else this.alignBroadcast(previous!==near.id);
   }
+  this.updatePromo(episode2PromoActive(wall)&&(slot.track.episodePromo===true||(!this.promoPresentation&&slot.track.ad===true)));
   if(previous!==near.id)this.render();
  }
  open(furniture=nearbyRadio(this.game)){
@@ -177,8 +203,8 @@ export class FurnitureRadio{
   const fill=async()=>{
    ui.error=false;retry.hidden=true;status.textContent="Loading stations…";
    try{
-    const [music,presentation]=await Promise.all([this.getCatalog(),this.getPresentation(),syncStarlightClock()]);if(this.ui!==ui)return;
-    const stations=addStarlightRadio(music);this.stations=stations;this.presentation=presentation;ui.error=!stations.length;
+    const [stations]=await Promise.all([this.ensureCatalog(),syncStarlightClock()]);if(this.ui!==ui)return;
+    const presentation=this.presentation;ui.error=!stations.length;
     select.replaceChildren(...stations.map(s=>{const brand=presentation.ids?.[s.id]?.title, label=brand&&!s.label.startsWith(brand)?brand+" · "+s.label:s.label;const o=element("option",label+" ("+s.tracks.length+")");o.value=s.id;return o;}));
     select.disabled=power.disabled=!stations.length;
     this.render();if(this.stationFor(furniture.id)?.program)void syncStarlightClock();if(stations.length)power.focus({preventScroll:true});
@@ -192,8 +218,10 @@ export class FurnitureRadio{
   if(station&&u.select.value!==station.id)u.select.value=station.id;
   u.power.textContent=powered?"Turn off radio":"Turn on radio";u.power.setAttribute("aria-pressed",String(powered));
   u.resume.hidden=!current||!this.blocked;u.retry.hidden=!u.error;
-  u.schedule.hidden=!station?.program;
-  if(station?.program){const current=this.airing(station);const text=(current?.live?"On air now · ":"Episode 1 · ")+STARLIGHT_SCHEDULE;if(u.schedule.textContent!==text)u.schedule.textContent=text;}
+  const advertise=episode2PromoActive(this.wallTime());
+  u.schedule.hidden=!advertise&&!station?.program;
+  if(advertise){const text="Episode 2 on Starlight Radio · Your local airings: "+episode2LocalSchedule();if(u.schedule.textContent!==text)u.schedule.textContent=text;}
+  else if(station?.program){const current=this.airing(station);const text=(current?.live?"On air now · ":"Episode 1 · ")+(current?.program===STARLIGHT_EPISODE_2?"Episode 2":STARLIGHT_SCHEDULE);if(u.schedule.textContent!==text)u.schedule.textContent=text;}
   const status=u.error?"No stations are available right now.":!this.stations.length?"Loading stations…":this.notice||(!powered?"Radio is off. Choose a station, then turn it on.":this.game.audio.radioVolume<=0?"Radio is on. Radio volume is muted in Options.":!current?"Radio is on. Move closer to hear it.":this.adMessage|| (this.track?(this.track.program?"Live broadcast: ":this.track.ad?"Station break: ":this.track.announcement?"":this.track.stationId?"Station ID: ":"Now playing: ")+this.track.title:"Tuning station…"));
   if(u.status.textContent!==status)u.status.textContent=status;
  }

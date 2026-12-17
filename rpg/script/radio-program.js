@@ -1,6 +1,9 @@
 // Shared broadcast schedule, independent of game time or a player's listening history.
 export const STARLIGHT_STATION="starlight-radio";
 export const STARLIGHT_EPISODE=Object.freeze({"path":"starlight-show-ep-1","title":"The Starlight Show · Episode 1","program":true,"durationSeconds":3634.896,"url":"https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/rpg-radio%2Fstarlight-show-ep-1.mp3?alt=media&token=eda9cd3a-ea9c-4bfa-9655-c62a75c1cc91"});
+export const STARLIGHT_EPISODE_2=Object.freeze({path:"starlight-show-ep-2",title:"The Starlight Show: Episode 2",program:true,durationSeconds:3460.915873,url:"https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/rpg-radio%2Fstarlight-show-ep-2.mp3?alt=media&token=2453f6b5-d559-4998-831e-e35b42678ae2&v=master"});
+// The event is a single day in Central time; every listener shares these UTC instants.
+export const EPISODE_2_AIRINGS=Object.freeze([6,12,18,24].map(hour=>Date.UTC(2027,0,1,hour)));
 export const STARLIGHT_SCHEDULE="Daily at 7:00 p.m. Central";
 const hour=19, zone="America/Chicago", day=86400000, audioHost="https://firebasestorage.googleapis.com";
 const central=new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"});
@@ -20,6 +23,37 @@ export function starlightAiring(now,program=STARLIGHT_EPISODE){
  }
  const {start,next}=windowCache,end=start+program.durationSeconds*1000;
  return {start,end,next,live:now>=start&&now<end,offsetSeconds:Math.max(0,(now-start)/1000)};
+}
+export function starlightEpisode2Airing(now,program=STARLIGHT_EPISODE_2){
+ if(!Number.isFinite(now)||!(program?.durationSeconds>0))return null;
+ const duration=program.durationSeconds*1000;
+ const start=EPISODE_2_AIRINGS.find(at=>now>=at&&now<at+duration);
+ return start===undefined?null:{start,end:start+duration,live:true,offsetSeconds:(now-start)/1000,program};
+}
+export function currentStarlightAiring(now,program=STARLIGHT_EPISODE){
+ const special=program?.path===STARLIGHT_EPISODE.path&&starlightEpisode2Airing(now);
+ if(special)return special;
+ const daily=starlightAiring(now,program);return daily&&{...daily,program};
+}
+export function episode2PromoActive(now){return Number.isFinite(now)&&now<EPISODE_2_AIRINGS.at(-1);}
+const scheduleCache=new Map();
+export function episode2LocalSchedule(timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone){
+ if(scheduleCache.has(timeZone))return scheduleCache.get(timeZone);
+ let date,time;
+ try{date=new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric",timeZone});time=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",timeZone,timeZoneName:"short"});}
+ catch{if(timeZone!=="America/Chicago")return episode2LocalSchedule("America/Chicago");throw Error("Central time unavailable");}
+ const days=new Map();
+ for(const airing of EPISODE_2_AIRINGS){const day=date.format(airing);if(!days.has(day))days.set(day,[]);days.get(day).push(time.format(airing));}
+ const label=[...days].map(([day,times])=>day+": "+times.join(", ")).join(" / ");
+ scheduleCache.set(timeZone,label);return label;
+}
+export function businessRadioStation(stations,id,now){
+ if(!Array.isArray(stations)||!id||!Number.isFinite(now))return null;
+ const show=stations.find(s=>s.id===STARLIGHT_STATION);
+ if(show?.program&&currentStarlightAiring(now,show.program)?.live)return show;
+ const choices=stations.filter(s=>s.id!==STARLIGHT_STATION&&s.tracks?.length).sort((a,b)=>a.id.localeCompare(b.id,"en"));
+ let hash=2166136261;for(const c of id){hash^=c.codePointAt(0);hash=Math.imul(hash,16777619);}
+ return choices.length?choices[(hash>>>0)%choices.length]:null;
 }
 export function broadcastTime(){
  return serverClock?serverClock.time+performance.now()-serverClock.sample:Date.now();

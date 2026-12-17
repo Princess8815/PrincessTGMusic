@@ -33,19 +33,21 @@ function lineup(station,presentation){
  const intros=new Map();
  for(const song of tracks){const dj=presentation.dj?.[song.track.path];const row=dj?.announcement?rows([dj])[0]:null;if(row)intros.set(song.track.path,row);}
  const promos=shuffle(rows(presentation.ads).filter(x=>x.track.ad),station.id+":ads");
- const repeats=tracks.length&&promos.length?TRACKS_PER_BREAK/gcd(TRACKS_PER_BREAK,tracks.length):1;
- const breaks=Array.from({length:promos.length?tracks.length*repeats/TRACKS_PER_BREAK:0},(_,i)=>promos[i%promos.length]);
- const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+t.duration,0);
- const result={presentation,tracks,stationId,intros,breaks,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
+ const feature=presentation.featuredPromo?.ad?rows([presentation.featuredPromo])[0]:null;
+ const breaksEnabled=promos.length>0||!!feature;
+ const repeats=tracks.length&&breaksEnabled?TRACKS_PER_BREAK/gcd(TRACKS_PER_BREAK,tracks.length):1;
+ const breaks=Array.from({length:breaksEnabled?tracks.length*repeats/TRACKS_PER_BREAK:0},(_,i)=>promos[i%promos.length]);
+ const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+(feature?.duration??0),0);
+ const result={presentation,tracks,stationId,intros,breaks,feature,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
 }
 function cycleRows(schedule,stationId,cycle){
  if(schedule.cycle===cycle)return schedule.slots;
- const {tracks,repeats,stationId:ident,intros,breaks}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
+ const {tracks,repeats,stationId:ident,intros,breaks,feature}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
  let cursor=0,count=0;
  const add=row=>{if(row){out.push({...row,from:cursor,until:cursor+row.duration});cursor+=row.duration;}};
  for(let pass=0;pass<repeats;pass++){
   const order=shuffle(tracks,stationId+":song:"+cycle+":"+pass);
-  for(const t of order){add(ident);add(intros.get(t.track.path));add(t);if(++count%TRACKS_PER_BREAK===0)add(spots[count/TRACKS_PER_BREAK-1]);}
+  for(const t of order){add(ident);add(intros.get(t.track.path));add(t);if(++count%TRACKS_PER_BREAK===0){add(feature);add(spots[count/TRACKS_PER_BREAK-1]);}}
  }
  schedule.cycle=cycle;schedule.slots=out;return out;
 }

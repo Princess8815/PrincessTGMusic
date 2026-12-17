@@ -1,7 +1,7 @@
 import {itemArtUrl} from "./item-art.js";
 import {drawSkyVillager2D} from "./willowfin-sky-models.js";
 import {drawWillowfinSister2D} from "./willowfin-sister-models.js";
-import {starlightPosterPose,paintStarlightPoster} from "./starlight-poster.js";
+import {starlightPosterPose,paintStarlightPoster,loadStarlightPosterLogo} from "./starlight-poster.js?v=starlight-ep2-1";
 import {CELLAR_COLORS} from "./cellar-maze.js";
 import {isWeaponSheathed,visibleHeldItem} from "./archery.js";
 import {drawPlant2D} from "./plant-visuals.js";
@@ -52,7 +52,7 @@ export class WorldRenderer {
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
     }
     if(["hoe","seed_bag","watering_can"].includes(player.tool?.toolType)){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
-    const poster=starlightPosterPose(world);if(poster&&visible(poster.x*t,poster.z*t)){this.starlightPosterCanvas??=paintStarlightPoster(document.createElement("canvas"));c.save();c.translate(poster.x*t,poster.z*t);c.rotate(-poster.yaw);c.drawImage(this.starlightPosterCanvas,-t*.34,-t*.24,t*.68,t*.48);c.restore();}
+    const poster=starlightPosterPose(world);if(poster&&visible(poster.x*t,poster.z*t)){if(!this.starlightPosterCanvas){this.starlightPosterCanvas=paintStarlightPoster(document.createElement("canvas"));loadStarlightPosterLogo(this.starlightPosterCanvas);}c.save();c.translate(poster.x*t,poster.z*t);c.rotate(-poster.yaw);c.drawImage(this.starlightPosterCanvas,-t*.34,-t*.24,t*.68,t*.48);c.restore();}
     for(const o of world.estateObjects??[]){if(!visibleRect({...o,width:o.w,height:o.h}))continue;if(o.indoor&&o.building)continue;if(o.walkable){drawEstateObject(c,o,t,b=>this.drawFarmhouse(c,b,t));continue;}foreground.push({y:(o.y+o.h)*t,draw:()=>drawEstateObject(c,o,t,b=>this.drawFarmhouse(c,b,t))});}
     for(const furniture of world.furniture||[]){
       if(!visibleRect(furniture))continue;
