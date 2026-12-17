@@ -50,3 +50,19 @@ test("plays only on demand and releases ducking on pause, close, and removal", a
   mutate();
   assert.deepEqual(duck,[true,false,true,false,true,false]);
 });
+test("changing chapters replaces current playback but never starts unattended audio", () => {
+  const doc = {baseURI:"https://example.test/rpg/index.html",createElement:()=>new El(doc)};
+  const root = new El(doc);
+  const guide=mountWillowfinVoiceGuide(root,{}, {chapter:"controls",inputMode:"xbox"});
+  const [chapter,play,,audio]=guide.element.children;
+  chapter.value="farming"; chapter.dispatchEvent(new Event("change"));
+  assert.equal(audio.hidden,true);
+  play.click();
+  assert.match(audio.src,/willowfin-farming-guide.mp3$/);
+  chapter.value="smithing"; chapter.dispatchEvent(new Event("change"));
+  assert.equal(audio.paused,false);
+  assert.match(audio.src,/willowfin-smithing-guide.mp3$/);
+  audio.pause();
+  chapter.value="arrival"; chapter.dispatchEvent(new Event("change"));
+  assert.equal(audio.hidden,true);
+});

@@ -99,7 +99,11 @@ export function mountWillowfinVoiceGuide(container, game, options = {}) {
   }
   play.addEventListener("click", start);
   stopButton.addEventListener("click", stop);
-  chapter.addEventListener("change", stop);
+  chapter.addEventListener("change", () => {
+    const wasPlaying = !audio.hidden && !audio.paused && !audio.ended;
+    stop();
+    if (wasPlaying) void start();
+  });
   audio.addEventListener("playing", () => {
     if (audio.hidden || audio.paused) {
       audio.pause();
