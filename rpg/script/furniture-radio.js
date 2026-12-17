@@ -5,7 +5,7 @@ import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 import {radioMusicSlot,radioClipUrl} from "./radio-music-clock.js?v=starlight-ep2-1";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
-const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=starlight-ep2-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO})).catch(error=>{presentationPromise=null;throw error;});
+const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=starlight-ep2-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO})).catch(error=>{presentationPromise=null;throw error;});
 import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
 
 export const RADIO_RANGE=9;

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {radioMusicSlot,radioClipUrl,RADIO_MUSIC_EPOCH as epoch} from "../rpg/script/radio-music-clock.js";
+import {STARLIGHT_EP2_PROMO} from "../rpg/script/radio-ads.js";
+import {statSync} from "node:fs";
 const tracks=["a","b","c","d","e"].map((t,i)=>({path:"audio/"+t+".mp3",title:t.toUpperCase(),durationSeconds:4+i}));
 const station={id:"rock",tracks},other={id:"rock",tracks:[...tracks].reverse()};
 test("two radios keep the same song and offset regardless of source array order, warm-up, or clock precision",()=>{
@@ -36,11 +38,13 @@ test("broadcast order varies by cycle without changing the shared slot lengths",
 
 test("a featured episode promo airs on every station without removing ordinary breaks",()=>{
  const ad={path:"/rpg/assets/radio/ad.mp3",ad:true,durationSeconds:5};
- const feature={path:"/rpg/assets/radio/ad-starlight-ep2.mp3",ad:true,episodePromo:true,durationSeconds:18};
+ const feature=STARLIGHT_EP2_PROMO;
+ assert.ok(statSync(new URL(".."+feature.path,import.meta.url)).size>100000);
+ assert.match(feature.text,/\[brightly\].*\[playfully\].*\[warmly\]/);
  for(const id of ["mix","faith","rock","starlight-radio","genre-foreign"]){
   const s={id,tracks:[tracks[0]]},p={ads:[ad],featuredPromo:feature};
   assert.equal(radioMusicSlot(s,epoch+16000,p).track,feature);
-  assert.equal(radioMusicSlot(s,epoch+34000,p).track,ad);
-  assert.equal(radioMusicSlot(s,epoch+39000,p).track,tracks[0]);
+  assert.equal(radioMusicSlot(s,epoch+34400,p).track,ad);
+  assert.equal(radioMusicSlot(s,epoch+39400,p).track,tracks[0]);
  }
 });

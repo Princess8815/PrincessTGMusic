@@ -1,4 +1,8 @@
 // Eleven v3 performance scripts included alongside assets for reproducible voice direction.
+export const STARLIGHT_EP2_PROMO=Object.freeze({
+ path:"/rpg/assets/radio/ad-starlight-ep2.mp3",title:"The Starlight Show: Episode 2",durationSeconds:18.4,ad:true,episodePromo:true,
+ text:"[brightly] Hey, Willowfin! It’s Princess T. G. The Starlight Show is back with Episode Two. [playfully] Questions of Questionable Quality. [excited] Catch the New Year’s Day premiere and three more airings, all on Starlight Radio. Check your radio for the four times in your time zone. [warmly] See you there!"
+});
 export const RADIO_ADS = Object.freeze(([
   {
     "title": "Axkea Assembly",
