@@ -1,15 +1,22 @@
-import {calendarAt} from "./calendar.js";
-const dateText=n=>{const c=calendarAt(n);return c.weekday+", "+c.month+" "+c.date+", "+c.year;};
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-export async function sleepTransition(game,previous,next,save){
- const layer=document.getElementById("rpg-day-transition"),old=document.getElementById("rpg-old-day"),fresh=document.getElementById("rpg-new-day"),status=document.getElementById("rpg-day-status");
- const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches||document.body.classList.contains("motion-off");
- layer.hidden=false;layer.classList.remove("dawn");old.textContent=dateText(previous%1440<360?Math.max(360,previous-1440):previous);fresh.textContent=dateText(next);status.textContent=save.reason==="exhaustion"?"Too exhausted to continue…":save.reason==="late"?"The village falls asleep…":"Resting…";
- // The actual day change happens after the fade-out; gameplay remains paused.
- try{await wait(reduced?0:450);save.advance();layer.classList.add("dawn");status.textContent="6:00 AM · Saving progress…";let ok=false;
-  try{ok=await save.persist();}catch(error){console.error("Day checkpoint failed",error);}
-  status.textContent=ok?"6:00 AM · Progress saved":"6:00 AM · Save failed; use Save now";
-  await wait(reduced?150:1050);
-  if(!ok)game.notify("Day changed, but the save failed. Use Save now or try again at the next autosave.",true);
+export function restAt(stats,initial,elapsedMs){
+ const steps=Math.max(0,Math.floor(elapsedMs/1000));
+ return {health:Math.min(stats.maxHealth,initial.health+steps),stamina:Math.min(stats.maxStamina,initial.stamina+steps)};
+}
+export const fullyRested=stats=>stats.health>=stats.maxHealth&&stats.stamina>=stats.maxStamina;
+export async function restTransition(game,{persist,reason="sleep",now=()=>performance.now(),pause=wait}={}){
+ const layer=document.getElementById("rpg-day-transition"),heading=document.getElementById("rpg-old-day"),meters=document.getElementById("rpg-new-day"),status=document.getElementById("rpg-day-status");
+ const stats=game.player.stats,initial={health:stats.health,stamina:stats.stamina},started=now();
+ if(fullyRested(stats))return true;
+ layer.hidden=false;layer.classList.remove("dawn");heading.textContent=reason==="exhaustion"?"Recovering from exhaustion":"Resting";
+ const update=()=>{const next=restAt(stats,initial,now()-started);Object.assign(stats,next);game.vitals.render(stats);meters.textContent="Health "+Math.ceil(stats.health)+"/"+stats.maxHealth+" · Stamina "+Math.ceil(stats.stamina)+"/"+stats.maxStamina;};
+ try{
+  status.textContent="+1 health and +1 stamina per second";update();
+  while(game.active&&!fullyRested(stats)){const elapsed=Math.max(0,now()-started);await pause(1000-(elapsed%1000));if(game.active)update();}
+  if(!game.active)return false;
+  layer.classList.add("dawn");status.textContent="Fully rested. Saving progress…";
+  let ok=false;try{ok=await persist();}catch(error){console.error("Rest checkpoint failed",error);}
+  if(!ok)game.notify("Rest complete, but the save failed. Use Save now to try again.",true);
+  return true;
  }finally{layer.hidden=true;layer.classList.remove("dawn");}
 }

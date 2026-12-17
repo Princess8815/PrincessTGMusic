@@ -1,6 +1,6 @@
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=loom-combat-2";
-import { VillageGame } from "./game.js";
+import { VillageGame } from "./game.js?v=central-1";
 import {installRpgWiki} from "./rpg-wiki.js";
 import {installQuickWheel} from "./quick-wheel.js";
 import {mountCombatLoadoutUI} from "./combat-loadout-ui.js";
