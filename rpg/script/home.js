@@ -1,7 +1,7 @@
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=chat-overlay-1";
-import { VillageGame } from "./game.js?v=puddleton-arrow-supplies-1";
+import { RpgAudio } from "./audio.js?v=radio-mixer-1";
+import { VillageGame } from "./game.js?v=radio-mixer-1";
 import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
@@ -9,6 +9,7 @@ const SETTINGS_KEY = "axolotl-rpg:menu-settings";
 const motionInput = document.getElementById("motion-setting");
 const lightingInput = document.getElementById("lighting-setting");
 const musicInput = document.getElementById("music-volume");
+const radioInput = document.getElementById("radio-volume");
 const soundInput = document.getElementById("sound-volume");
 const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
@@ -32,7 +33,7 @@ function volume(value, fallback) {
 function loadSettings() {
   const defaults = {
     motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    lighting: "day", musicVolume: 55, soundVolume: 70, ambienceVolume: 45
+    lighting: "day", musicVolume: 55, radioVolume: 55, soundVolume: 70, ambienceVolume: 45
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -40,6 +41,7 @@ function loadSettings() {
       motion: typeof saved.motion === "boolean" ? saved.motion : defaults.motion,
       lighting: saved.lighting === "evening" ? "evening" : "day",
       musicVolume: volume(saved.musicVolume, defaults.musicVolume),
+      radioVolume: volume(saved.radioVolume, volume(saved.musicVolume, defaults.radioVolume)),
       soundVolume: volume(saved.soundVolume, defaults.soundVolume), ambienceVolume: volume(saved.ambienceVolume, defaults.ambienceVolume)
     };
   } catch { return defaults; }
@@ -52,18 +54,21 @@ function applySettings(settings) {
   motionInput.checked = settings.motion;
   lightingInput.value = settings.lighting;
   musicInput.value = settings.musicVolume;
+  radioInput.value = settings.radioVolume;
+  document.getElementById("radio-volume-value").textContent = settings.radioVolume + "%";
   soundInput.value = settings.soundVolume;
   document.getElementById("music-volume-value").textContent = settings.musicVolume + "%";
   document.getElementById("sound-volume-value").textContent = settings.soundVolume + "%";
   ambienceInput.value=settings.ambienceVolume;
   document.getElementById("ambience-volume-value").textContent=settings.ambienceVolume+"%";
-  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100,settings.ambienceVolume/100);
+  audio.setVolumes(settings.musicVolume / 100, settings.soundVolume / 100,settings.ambienceVolume/100, settings.radioVolume/100);
+  game.radio.refreshVolume();
 }
 
 function saveSettings() {
   const settings = {
     motion: motionInput.checked, lighting: lightingInput.value,
-    musicVolume: Number(musicInput.value), soundVolume: Number(soundInput.value), ambienceVolume: Number(ambienceInput.value)
+    musicVolume: Number(musicInput.value), radioVolume: Number(radioInput.value), soundVolume: Number(soundInput.value), ambienceVolume: Number(ambienceInput.value)
   };
   applySettings(settings);
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
@@ -151,6 +156,7 @@ lightingInput.addEventListener("change", () => { saveSettings(); audio.playEffec
 musicInput.addEventListener("input", saveSettings);
 soundInput.addEventListener("input", saveSettings);
 ambienceInput.addEventListener("input",saveSettings);
+radioInput.addEventListener("input",saveSettings);
 soundInput.addEventListener("change", () => audio.playEffect("select"));
 document.addEventListener("visibilitychange", () => {
   audio.setHidden(document.hidden);

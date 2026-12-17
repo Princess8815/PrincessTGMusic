@@ -63,7 +63,7 @@ export class FurnitureRadio{
   return this.stations.find(s=>s.id===value)??this.stations.find(s=>s.id==="mix")??this.stations[0];
  }
  canListen(){
-  const g=this.game;return g.active&&!g.entering&&!g.leaving&&!g.audio.hidden&&!document.hidden&&!g.sleeping&&!g.dying&&!g.audio.narrationActive&&g.audio.musicVolume>0&&!g.developer?.active;
+  const g=this.game;return g.active&&!g.entering&&!g.leaving&&!g.audio.hidden&&!document.hidden&&!g.sleeping&&!g.dying&&!g.audio.narrationActive&&g.audio.radioVolume>0&&!g.developer?.active;
  }
  clearTrack(){
   this.serial++;this.liveTarget=null;this.nextAlign=0;this.track=null;this.slot=null;this.station=null;this.endedSlot=null;this.failedSlot=null;this.blocked=false;this.started=false;this.starting=false;
@@ -102,9 +102,14 @@ export class FurnitureRadio{
   const position=Math.min(Number.isFinite(m.duration)?Math.max(0,m.duration-.10):Infinity,Math.max(0,(wall-slot.start)/1000));
   if(Math.abs(position-m.currentTime)>(force ? .32 : 1.25))try{m.currentTime=position;}catch{}
  }
+ refreshVolume(){
+  this.adjustVolume();
+  if(this.game.audio.radioVolume===0)this.suspend();
+  this.render();
+ }
  adjustVolume(){
   if(!this.media)return;
-  const gain=this.game.audio.musicVolume*(this.audible?.volume??0);
+  const gain=this.game.audio.radioVolume*(this.audible?.volume??0);
   this.media.muted=gain<=0;this.media.volume=Math.min(1,Math.max(0,gain));
  }
  start(){
@@ -189,7 +194,7 @@ export class FurnitureRadio{
   u.resume.hidden=!current||!this.blocked;u.retry.hidden=!u.error;
   u.schedule.hidden=!station?.program;
   if(station?.program){const current=this.airing(station);const text=(current?.live?"On air now · ":"Episode 1 · ")+STARLIGHT_SCHEDULE;if(u.schedule.textContent!==text)u.schedule.textContent=text;}
-  const status=u.error?"No stations are available right now.":!this.stations.length?"Loading stations…":this.notice||(!powered?"Radio is off. Choose a station, then turn it on.":this.game.audio.musicVolume<=0?"Radio is on. Music is muted in Options.":!current?"Radio is on. Move closer to hear it.":this.adMessage|| (this.track?(this.track.program?"Live broadcast: ":this.track.ad?"Station break: ":this.track.announcement?"":this.track.stationId?"Station ID: ":"Now playing: ")+this.track.title:"Tuning station…"));
+  const status=u.error?"No stations are available right now.":!this.stations.length?"Loading stations…":this.notice||(!powered?"Radio is off. Choose a station, then turn it on.":this.game.audio.radioVolume<=0?"Radio is on. Radio volume is muted in Options.":!current?"Radio is on. Move closer to hear it.":this.adMessage|| (this.track?(this.track.program?"Live broadcast: ":this.track.ad?"Station break: ":this.track.announcement?"":this.track.stationId?"Station ID: ":"Now playing: ")+this.track.title:"Tuning station…"));
   if(u.status.textContent!==status)u.status.textContent=status;
  }
 }

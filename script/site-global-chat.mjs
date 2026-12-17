@@ -493,7 +493,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
 if(window.top!==window.self&&!rpgRoom){/* Chat is in the outer site, not its embedded content. */}
 else if(useDemoChat){
  mount(localCommunityAuth,onLocalCommunityAuth);
-}else if(isLocalCommunity||location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
+}else if(liveRpgChat||isLocalCommunity||location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
  Promise.all([import("./firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")]).then(([{auth},{onAuthStateChanged}])=>{
   mount(auth,onAuthStateChanged,apply=>{
    Promise.all([import("./staff-membership.js"),import("./membership-presentation.mjs")]).then(([{watchSelfMembership},{currentTier}])=>{

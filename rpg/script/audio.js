@@ -32,6 +32,7 @@ export class RpgAudio {
     this.nextCreature = 0;
     this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
+    this.radioVolume = .55;
     this.effectsVolume = .70;
     this.narrationActive = false;
     this.radioActive = false;
@@ -44,10 +45,11 @@ export class RpgAudio {
     this.supported = Boolean(AudioContextClass);
   }
 
-  setVolumes(music, effects, ambience = this.ambienceVolume) {
+  setVolumes(music, effects, ambience = this.ambienceVolume, radio = this.radioVolume) {
     const wasMuted=this.musicVolume===0;
     this.ambienceVolume = Math.max(0,Math.min(1,ambience));
     this.musicVolume = Math.max(0, Math.min(1, music));
+    this.radioVolume = Math.max(0, Math.min(1, radio));
     this.effectsVolume = Math.max(0, Math.min(1, effects));
     this.applyVolumes();
     if(!wasMuted&&this.musicVolume===0)this.titleScore?.fadeOut();
