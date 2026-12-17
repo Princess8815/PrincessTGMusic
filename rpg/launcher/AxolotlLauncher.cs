@@ -17,7 +17,7 @@ internal static class AxolotlLauncher
         public override string ToString() { return Label; }
     }
     static readonly Build[] Builds = {
-        new Build("Godot C# Preview 0.1.0", "Native Windows x64 prototype. Includes the farmhouse and first farming lesson. No account or shared saves. Run the downloaded Setup, then click Play installed game or find Axolotl RPG Preview in Start.", Release+"Axolotl-RPG-Windows-x64-Setup.msi", "Portable ZIP", Release+"Axolotl-RPG-Windows-x64-Preview.zip"),
+        new Build("Godot C# 0.1.0 (early prototype)", "Native Windows x64 prototype. Includes the farmhouse and first farming lesson. No account or shared saves. Run the downloaded Setup, then click Play installed game or find Axolotl RPG Preview in Start.", Release+"Axolotl-RPG-Windows-x64-Setup.msi", "Portable ZIP", Release+"Axolotl-RPG-Windows-x64-Preview.zip"),
         new Build("Web Alpha 2.1.2 (preview branch)", "The full browser-game branch, not a Godot port. The default download is the latest published branch. The local snapshot button needs your VS Code Live Server at port 5502. To run the downloaded game, extract it and open rpg/launcher/Start-Web-Preview.cmd (Node.js required).", PublishedPreview, "Local 5502 snapshot", LocalPreview)
     };
 
@@ -74,6 +74,7 @@ internal static class AxolotlLauncher
             form.Dispose(); if(!ok) Environment.ExitCode=1;
             return;
         }
+        versions.SelectedIndex=1; // Open on the full branch, not the early native prototype.
         form.Shown+=(sender,evt)=>versions.Focus();
         Application.Run(form);
     }
