@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {WillowfinTutorial,TUTORIAL_ID,tutorialJournal,daggerEquipHint} from "../rpg/script/willowfin-tutorial.js";
 import {restoreOnboarding,BRONZE_GEAR,RANGED_GEAR} from "../rpg/script/willowfin-onboarding.js";
+import {puddletonVillageSpot,insideWillowfinVillage} from "../rpg/script/coralie-village-route.js";
 import {archeryRecipes} from "../rpg/script/archery.js";
 import {interactFarm} from "../rpg/script/farming.js";
 import {produce} from "../rpg/script/recipes.js";
@@ -291,6 +292,14 @@ test("Ember explains how to open Inventory using the active input and custom key
  assert(tutorial.talk(npc));assert.equal(lines[0][1],daggerEquipHint);
 });
 
+test("Puddleton only takes safe village tiles and never follows to the farm",()=>{
+ const w={width:90,tileSize:48,regions:[{id:"village",startX:30,endX:50,startY:25,endY:45}]},npc={collected:false};
+ assert.equal(puddletonVillageSpot(w,npc,{x:34,y:76},()=>true),null);
+ const spot=puddletonVillageSpot(w,npc,{x:49,y:44},()=>true,{x:47,y:43});
+ assert(spot&&insideWillowfinVillage(w,spot.x,spot.y));
+ assert(Math.hypot(spot.x-47,spot.y-43)>1);
+ assert.equal(npc.collected,false);
+});
 test("after Old Fin, Coralie walks up and starts the fishing lesson once",()=>{
  const {g,tutorial}=fixture("oldFin");
  const npc={id:"tutorial-marina",name:"Coralie",type:"npc",x:5,y:5,facing:"down"};

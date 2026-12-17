@@ -4,7 +4,7 @@ import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
-import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute} from "./coralie-village-route.js";
+import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
 import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
@@ -166,22 +166,24 @@ export class WillowfinTutorial{
   this.arriveAtHouse(s);
   const {x,y}=farm;
   const spots=[[0,-2],[2,-1],[-2,-1],[0,2],[2,1],[-2,1],[3,0],[-3,0],...[1,-1,2,-2,3,-3].flatMap(dx=>[3,-3,4,-4].map(dy=>[dx,dy]))];
-  for(const [name,style] of Object.entries(PEOPLE)){
-   const found=spots.find(([dx,dy])=>canOccupy(w,(x+dx+.5)*t,(y+dy+.5)*t,g.player.radius,{terrainSlopes:true})&&
-    Math.hypot(dx,dy)>1.6&&!w.farmPlots?.[(x+dx)+","+(y+dy)]&&!w.portals.some(p=>Math.hypot(p.x-x-dx,p.y-y-dy)<1.4));
-   if(!found)continue;
-   const npc={...style,id:name==="Coralie"?"tutorial-marina":"tutorial-aqualily",name,type:"npc",npcMotion:"scripted",facing:"down",x:x+found[0],y:y+found[1]};
-   if(name==="Coralie")npc.farmHome={x:npc.x,y:npc.y};
-   if(name==="Puddleton"){npc.home={x:npc.x,y:npc.y};const entry=spots.slice().reverse().find(([dx,dy])=>Math.hypot(x+dx-npc.x,y+dy-npc.y)>2&&canOccupy(w,(x+dx+.5)*t,(y+dy+.5)*t,g.player.radius,{terrainSlopes:true}));if(entry)npc.approach={x:x+entry[0],y:y+entry[1]};}
-   w.objects.push(npc);this.npcs.push(npc);
+  const add=npc=>{w.objects.push(npc);this.npcs.push(npc);};
+  const found=spots.find(([dx,dy])=>canOccupy(w,(x+dx+.5)*t,(y+dy+.5)*t,g.player.radius,{terrainSlopes:true})&&
+   Math.hypot(dx,dy)>1.6&&!w.farmPlots?.[(x+dx)+","+(y+dy)]&&!w.portals.some(p=>Math.hypot(p.x-x-dx,p.y-y-dy)<1.4));
+  if(found){
+   const farmHome={x:x+found[0],y:y+found[1]};
+   const coralie={...PEOPLE.Coralie,...farmHome,farmHome,id:"tutorial-marina",name:"Coralie",type:"npc",npcMotion:"scripted",facing:"down"};
+   add(coralie);
+   if(WILLOWFIN_CORALIE_STAGES.has(this.stage)){
+    const home=coralieRiverSpots(w,coralie,canOccupy)[0];
+    if(home){this.coralieRiverHome=home;Object.assign(coralie,{x:home.x,y:home.y,facing:home.facing,homeX:home.x,homeY:home.y});}
+   }
   }
+  const puddleton={...PEOPLE.Puddleton,id:"tutorial-aqualily",name:"Puddleton",type:"npc",npcMotion:"scripted",facing:"down"};
+  const riverSpots=coralieRiverSpots(w,puddleton,canOccupy),coralieHome=this.coralieRiverHome??riverSpots[0];
+  const villageHome=puddletonVillageSpot(w,puddleton,coralieHome,canOccupy,coralieHome)
+   ??riverSpots.find(o=>!coralieHome||Math.hypot(o.x-coralieHome.x,o.y-coralieHome.y)>1);
+  if(villageHome)add(Object.assign(puddleton,villageHome,{home:villageHome,homeX:villageHome.x,homeY:villageHome.y}));
   this.syncPeople();
-  // Rejoining at or after the handoff keeps Coralie at her new village spot.
-  const coralie=this.npcs.find(n=>n.id==="tutorial-marina");
-  if(coralie&&WILLOWFIN_CORALIE_STAGES.has(this.stage)){
-   const home=coralieRiverSpots(w,coralie,canOccupy)[0];
-   if(home){this.coralieRiverHome=home;Object.assign(coralie,{x:home.x,y:home.y,facing:home.facing,homeX:home.x,homeY:home.y});}
-  }
  }
  get stage(){return this.game.featureState?.[TUTORIAL_ID]?.stage;}
  get replaying(){return Boolean(this.replayState);}
@@ -241,19 +243,15 @@ export class WillowfinTutorial{
  joinFishingConversation(){
   const g=this.game,w=g.world,p=g.player,n=this.npcs.find(a=>a.id==="tutorial-aqualily");
   if(!n||g.scene!==w||!p||!w.tileSize)return;
-  const t=w.tileSize,bx=Math.floor(p.x/t),by=Math.floor(p.y/t),neighbors=[[2,-1],[-2,-1],[1,2],[-1,2],[2,1],[-2,1],[0,-2],[0,2],[3,-1],[-3,-1]];
-  const occupied=this.npcs.find(a=>a!==n&&!a.collected);
-  const safe=({x,y})=>!w.farmPlots?.[x+","+y]&&!(w.portals??[]).some(a=>Math.hypot(a.x-x,a.y-y)<1.5)&&(!occupied||Math.hypot(occupied.x-x,occupied.y-y)>1)&&canOccupy(w,(x+.5)*t,(y+.5)*t,p.radius,{terrainSlopes:true});
-  const spots=neighbors.map(([dx,dy])=>({x:bx+dx,y:by+dy})).filter(safe);
-  const end=spots[0];
-  if(end){n.home=end;Object.assign(n,end);}
-  n.collected=false;n.walkingIn=false;n.npcMoving=false;
-  if(end)faceNpcMotion(n,bx-n.x,by-n.y,true);
+  const t=w.tileSize,anchor={x:p.x/t-.5,y:p.y/t-.5},coralie=this.npcs.find(a=>a.id==="tutorial-marina");
+  const spot=puddletonVillageSpot(w,n,anchor,canOccupy,coralie);
+  if(spot)Object.assign(n,spot);
+  n.collected=false;n.npcMoving=false;
+  if(spot)faceNpcMotion(n,anchor.x-n.x,anchor.y-n.y,true);
  }
  syncPeople(){
   for(const n of this.npcs){
    const blue=n.name==="Puddleton",visible=blue?BLUE_AFTER.has(this.stage):this.stage!=="intro";
-   if(blue&&visible&&n.collected===true&&n.approach){Object.assign(n,n.approach);n.walkingIn=true;}
    n.collected=!visible;
   }
  }
@@ -690,12 +688,6 @@ export class WillowfinTutorial{
   if(g.paused()||g.mobile.menuOpen){this.hint.hidden=true;return;}
   if(s==="marina"&&this.firstGreeting(dt))return;
   if(WILLOWFIN_CORALIE_STAGES.has(s)&&this.villageCoralie(dt))return;
-  const npc=this.npcs.find(n=>n.walkingIn&&!n.collected);
-  if(npc&&g.scene===g.world){
-   const t=g.world.tileSize,remaining=walkScriptedNpc(npc,npc.home.x,npc.home.y,dt,1.4,"down");
-   npc.collected=true;const safe=canOccupy(g.world,(npc.x+.5)*t,(npc.y+.5)*t,g.player.radius,{terrainSlopes:true});npc.collected=false;
-   if(remaining<.04||!safe){Object.assign(npc,npc.home);npc.npcMoving=false;npc.walkingIn=false;}
-  }
   if(this.tracksEarlyActions()&&this.rangedEquipped()&&!this.state.early.rangedEquipped)this.recordEarly("rangedEquipped");
   this.checkEarly();
   if(["till","plant","water"].includes(s)){

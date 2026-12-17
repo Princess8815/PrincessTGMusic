@@ -27,6 +27,16 @@ export function coralieRiverSpots(w,npc,occupy){
  }
  return spots.sort((a,b)=>a.rank-b.rank);
 }
+export function puddletonVillageSpot(w,npc,anchor,occupy,companion){
+ if(!anchor||!insideWillowfinVillage(w,anchor.x,anchor.y))return null;
+ const bx=Math.round(anchor.x),by=Math.round(anchor.y);
+ for(const [dx,dy] of [[2,-1],[-2,-1],[1,2],[-1,2],[2,1],[-2,1],[0,-2],[0,2],[3,0],[-3,0],[0,-3],[0,3]]){
+  const x=bx+dx,y=by+dy;
+  if(insideWillowfinVillage(w,x,y)&&!w.farmPlots?.[x+","+y]&&!(w.portals??[]).some(p=>Math.hypot(p.x-x,p.y-y)<1.5)&&
+     (!companion||Math.hypot(companion.x-x,companion.y-y)>1)&&coralieTileClear(w,npc,x,y,occupy))return {x,y};
+ }
+ return null;
+}
 export function coralieVillageRoute(w,npc,goals,occupy,villageOnly=false){
  if(!goals.length)return [];
  const areas=(w.regions??[]).filter(r=>r.id==="village"||!villageOnly&&(r.id==="farm"||r.id==="south"));
