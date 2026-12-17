@@ -1,7 +1,8 @@
+import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-voice-guide-1";
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=alpha-220-merge-1";
-import { VillageGame } from "./game.js?v=alpha-220-merge-1";
+import { VillageGame } from "./game.js?v=willowfin-voice-guide-1";
 import {installRpgWiki} from "./rpg-wiki.js";
 import {installQuickWheel} from "./quick-wheel.js?v=alpha-220-merge-1";
 import {mountCombatLoadoutUI} from "./combat-loadout-ui.js";
@@ -17,6 +18,8 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+const willowfinGuideHost=document.getElementById("rpg-willowfin-guide");
+if(willowfinGuideHost)mountWillowfinVoiceGuide(willowfinGuideHost,game,{getInputMode:()=>game.mobile?.inputKind||(game.mobile?.touch?"touch":"keyboard")});
 const roster=new CharacterRoster(game);
 document.getElementById("open-rpg-mobile-chat")?.addEventListener("click",()=>{
  if(!game.active)return;

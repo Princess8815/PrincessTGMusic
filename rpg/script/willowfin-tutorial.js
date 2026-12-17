@@ -1,3 +1,4 @@
+import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-voice-guide-1";
 import {openingSkipHold} from "./opening-skip-hold.js";
 import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
 import {equippedVisuals} from "./world-art-3d.js";
@@ -535,8 +536,11 @@ export class WillowfinTutorial{
   const options=document.createElement("div");options.className="willow-control-options";options.setAttribute("role","group");options.setAttribute("aria-label","Input device");
   const rows=document.createElement("dl");rows.className="willow-control-rows";
   const next=document.createElement("button");next.type="button";next.textContent="Continue";next.dataset.willowContinue="";
+  const guideHost=document.createElement("div");
+  let voiceGuide, selectedDevice;
   const buttons={};
   const paint=device=>{
+   selectedDevice=device;voiceGuide?.setInputMode(device);
    for(const [id,button] of Object.entries(buttons))button.setAttribute("aria-pressed",String(id===device));
    rows.replaceChildren(...movementHelpRows(device,g.controls?.keys).map(({name,input,note})=>{
     const row=document.createElement("div"),action=document.createElement("dt"),binding=document.createElement("dd"),key=document.createElement("kbd");
@@ -555,7 +559,8 @@ export class WillowfinTutorial{
    if(this.replayState){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
    this.setStage("marina");
   };
-  this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,next);if(!d.open)d.showModal();next.focus();
+  this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,guideHost,next);if(!d.open)d.showModal();
+  voiceGuide=mountWillowfinVoiceGuide(guideHost,g,{inputMode:selectedDevice,chapter:"controls",isOpen:()=>d.open});next.focus();
  }
  refreshInputPrompt(){this.refreshDialogueCopy?.();}
  show(lines,done=()=>{}){

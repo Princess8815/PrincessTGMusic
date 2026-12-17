@@ -66,7 +66,9 @@ export function mountWillowfinVoiceGuide(container, game, options = {}) {
     game?.audio?.setNarrationActive?.(active);
   };
   const setInputMode = (mode) => {
-    inputMode = Object.hasOwn(controls, mode) ? mode : "keyboard";
+    const nextMode = Object.hasOwn(controls, mode) ? mode : "keyboard";
+    if (inputMode !== undefined && inputMode !== nextMode && chapter.value === "controls" && !audio.hidden) stop();
+    inputMode = nextMode;
     chapter.lastElementChild.textContent = "Controls (" + controls[inputMode] + ")";
   };
   setInputMode(options.inputMode);
@@ -83,6 +85,7 @@ export function mountWillowfinVoiceGuide(container, game, options = {}) {
     status.textContent = "Audio guide unavailable. You can still read the tutorial.";
   }
   async function start() {
+    if (options.getInputMode) setInputMode(options.getInputMode());
     const request = ++attempt;
     const url = new URL(willowfinVoiceFile(chapter.value, inputMode), base).href;
     if (audio.src !== url) audio.src = url;
