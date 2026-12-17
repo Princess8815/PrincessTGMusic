@@ -5,16 +5,27 @@ import {gearPalette,gearStyle} from "./world-art-3d.js";
 export function leftHandPose(pose={},occupied=false,shield=false){
  return {x:-.43-(pose.handX??0),y:(shield?-.49:occupied?-.49:-.65)+(pose.handY??0)*.7,z:-.93,roll:.12-(pose.handRoll??0)*.65};
 }
+// The glove covers the existing wrist, palm and fingers with a different
+// surface. It does not create a gauntlet shell or change the hand's shape.
+function handSurface(piece,skin,glove){
+ const [base]=glove?gearPalette(glove.id):[skin],finish=glove?gearStyle(glove):"skin";
+ const sphere=(c,material,x,y,z,w,h,d,rx=0,rz=0)=>{
+  const mesh=piece("ball",c,x,y,z,w,h,d,0,rz,material);
+  if(mesh?.rotation)mesh.rotation.x=rx;
+ };
+ return {
+  arm:(...args)=>sphere(skin,"skin",...args),
+  wrist:(...args)=>sphere(base,finish,...args),
+  palm:(...args)=>sphere(base,finish,...args),
+ };
+}
 export function leftHandModel(piece,skin,glove,occupied){
- const [base,edge,dark]=glove?gearPalette(glove.id):[skin,skin,skin],finish=glove?gearStyle(glove):"skin";
- const p=(type,c,x,y,z,w,h,d,rz=0,f="skin",rx=0)=>{const m=piece(type,c,x,y,z,w,h,d,0,rz,f);if(m?.rotation)m.rotation.x=rx;return m;};
- p("ball",base,-.035,-.20,.17,.145,.45,.16,-.14,finish,-.68);
- p("ball",base,-.015,-.065,.070,.155,.20,.15,-.08,finish,-.38);
- if(glove){p("ball",dark,-.024,-.14,.125,.175,.08,.18,-.10,finish,-.60);p("ball",edge,-.024,-.125,.113,.18,.043,.18,-.10,finish,-.60);}
- // Palm under the item, rounded digits curling around its near side.
- p("ball",base,0,.017,.045,.166,.115,.15,0,finish);
- for(let i=0;i<3;i++)p("ball",base,-.047+i*.046,occupied?.065:.035,.090,.055,occupied?.092:.070,.063,0,finish,-.22);
- p("ball",glove?edge:skin,.074,.038,.035,.070,.105,.080,.42,finish);
+ const hand=handSurface(piece,skin,glove);
+ hand.arm(-.034,-.244,.186,.129,.348,.132,-.64,-.14);
+ hand.wrist(-.015,-.082,.082,.150,.227,.146,-.54,-.08);
+ hand.palm(0,.017,.045,.166,.115,.15);
+ for(let i=0;i<3;i++)hand.palm(-.047+i*.046,occupied?.065:.035,.090,.055,occupied?.092:.070,.063,-.22);
+ hand.palm(.074,.038,.035,.070,.105,.080,0,.42);
 }
 export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand,buildItem,buildShield){
  const parent=view.hand,glove=appearance?.gear?.gloves,skin=appearance?.skin??"",key=JSON.stringify([skin,glove?.id??"",shield?.id??"",item?.id??""]);
@@ -36,19 +47,14 @@ export function rightHandPose(pose={},bow=false,occupied=true){
  if(occupied)return {x:.47+dx,y:-.33+dy,z:-1.04,pitch:-.17,yaw:.07,roll:-.36+roll};
  // The empty hand hangs diagonally by the shield. It should not read as
  // an upright fist in the middle of the view when the sword is sheathed.
- return {x:.48+dx*.65,y:-.36+dy*.65,z:-1.06,pitch:-.86,yaw:-.23,roll:.24+roll*.65};
+ return {x:.48+dx*.65,y:-.36+dy*.65,z:-1.06,pitch:-.71,yaw:-.23,roll:.24+roll*.65};
 }
 export function rightHandModel(piece,skin,glove,occupied){
  if(occupied)return leftHandModel((type,c,x,y,z,w,h,d,ry,rz,finish)=>piece(type,c,-x,y,z,w,h,d,-ry,-rz,finish),skin,glove,true);
- const [base,edge,dark]=glove?gearPalette(glove.id):[skin,skin,skin],finish=glove?gearStyle(glove):"skin";
- const add=(c,x,y,z,w,h,d,rx=0,rz=0,f=finish)=>{const mesh=piece("ball",c,x,y,z,w,h,d,0,rz,f);if(mesh?.rotation)mesh.rotation.x=rx;};
- // The forearm continues down/back toward the player, under a fitted cuff.
- add(base,.032,-.20,.14,.143,.36,.155,.44,-.13);
- add(base,.015,-.043,.030,.155,.17,.113,.12,-.12);
- if(glove){
-  add(dark,.027,-.105,.070,.157,.058,.14,.26,-.12);
-  add(edge,.026,-.093,.068,.160,.029,.141,.26,-.12);
- }
- for(let i=0;i<3;i++)add(base,-.039+i*.042,.052-(i===2?.007:0),.025,.050,.075,.061,-.37,.12-i*.10);
- add(glove?edge:skin,-.067,.013,.03,.054,.074,.063,-.20,.39);
+ const hand=handSurface(piece,skin,glove);
+ hand.arm(.036,-.259,.162,.112,.31,.117,.16,-.13);
+ hand.wrist(.016,-.102,.074,.132,.181,.125,.26,-.11);
+ hand.palm(.009,-.029,.029,.150,.152,.112,.10,-.10);
+ for(let i=0;i<3;i++)hand.palm(-.039+i*.042,.052-(i===2?.007:0),.025,.050,.075,.061,-.37,.12-i*.10);
+ hand.palm(-.067,.013,.030,.054,.074,.063,-.20,.39);
 }

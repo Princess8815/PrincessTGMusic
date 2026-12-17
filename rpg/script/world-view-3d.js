@@ -45,7 +45,7 @@ import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
-import {leftHandModel,syncLeftHand,rightHandModel,rightHandPose} from "./first-person-hands-3d.js?v=resting-glove-1";
+import {leftHandModel,syncLeftHand,rightHandModel,rightHandPose} from "./first-person-hands-3d.js?v=fitted-glove-1";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
