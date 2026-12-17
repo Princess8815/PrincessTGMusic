@@ -71,7 +71,7 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=rat-cellar-clues-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=starlight-ep2-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=starlight-poster-times-1";
 import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";

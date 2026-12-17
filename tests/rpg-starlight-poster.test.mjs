@@ -41,16 +41,25 @@ test("arcade and lounge placement skips the outside and lobby doors",()=>{
  assertAgainstWall({...facade(20,15,[0,7]),id:"willowfin-arcade-bar",arcadeBar:true});
 });
 
-test("poster art identifies Episode Two and Starlight Radio without a hardcoded time zone",()=>{
+test("poster art includes all credits and renders four airings in the viewer time zone",()=>{
  const labels=[],drawn=[];
  const noop=()=>{};
  const c=new Proxy({fillText:s=>labels.push(s),drawImage:source=>drawn.push(source),createLinearGradient:()=>({addColorStop:noop})},{
   get:(target,key)=>target[key]??noop
  });
- const canvas={getContext:()=>c};assert.equal(paintStarlightPoster(canvas),canvas);
- assert.equal(canvas.width,320);assert.equal(canvas.height,440);
+ const canvas={getContext:()=>c};assert.equal(paintStarlightPoster(canvas,null,"America/Chicago"),canvas);
+ assert.equal(canvas.width,320);assert.equal(canvas.height,550);
  assert.ok(labels.includes("STARLIGHT")&&labels.includes("EPISODE TWO")&&labels.includes("ON STARLIGHT RADIO"));
  for(const name of ["Starring PrincessTG","Cypher","Ian Pace","Patricia Underwood","Nepshade"])assert.ok(labels.some(x=>x.includes(name)),name);
  const logo={};paintStarlightPoster(canvas,logo);assert.deepEqual(drawn,[logo]);assert.ok(labels.includes("STARLIGHT REBELLION"));
- assert.ok(!labels.some(x=>/central|a\.m\.|p\.m\./i.test(x)));
+ assert.ok(labels.includes("YOUR LOCAL AIRINGS"));
+ assert.ok(labels.includes("Fri, Jan 1 · 12:00 AM CST"));
+ assert.ok(labels.includes("Fri, Jan 1 · 6:00 AM CST"));
+ assert.ok(labels.includes("Fri, Jan 1 · 12:00 PM CST"));
+ assert.ok(labels.includes("Fri, Jan 1 · 6:00 PM CST"));
+ labels.length=0;paintStarlightPoster(canvas,logo,"America/Los_Angeles");
+ assert.ok(labels.includes("Thu, Dec 31 · 10:00 PM PST"));
+ assert.ok(labels.includes("Fri, Jan 1 · 4:00 AM PST"));
+ assert.ok(labels.includes("Fri, Jan 1 · 10:00 AM PST"));
+ assert.ok(labels.includes("Fri, Jan 1 · 4:00 PM PST"));
 });

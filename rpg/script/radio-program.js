@@ -37,15 +37,18 @@ export function currentStarlightAiring(now,program=STARLIGHT_EPISODE){
 }
 export function episode2PromoActive(now){return Number.isFinite(now)&&now<EPISODE_2_AIRINGS.at(-1);}
 const scheduleCache=new Map();
-export function episode2LocalSchedule(timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone){
+export function episode2LocalAirings(timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone){
  if(scheduleCache.has(timeZone))return scheduleCache.get(timeZone);
  let date,time;
  try{date=new Intl.DateTimeFormat("en-US",{weekday:"short",month:"short",day:"numeric",timeZone});time=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",timeZone,timeZoneName:"short"});}
- catch{if(timeZone!=="America/Chicago")return episode2LocalSchedule("America/Chicago");throw Error("Central time unavailable");}
+ catch{if(timeZone!=="America/Chicago")return episode2LocalAirings("America/Chicago");throw Error("Central time unavailable");}
+ const rows=Object.freeze(EPISODE_2_AIRINGS.map(airing=>Object.freeze({date:date.format(airing),time:time.format(airing)})));
+ scheduleCache.set(timeZone,rows);return rows;
+}
+export function episode2LocalSchedule(timeZone){
  const days=new Map();
- for(const airing of EPISODE_2_AIRINGS){const day=date.format(airing);if(!days.has(day))days.set(day,[]);days.get(day).push(time.format(airing));}
- const label=[...days].map(([day,times])=>day+": "+times.join(", ")).join(" / ");
- scheduleCache.set(timeZone,label);return label;
+ for(const {date,time} of episode2LocalAirings(timeZone)){if(!days.has(date))days.set(date,[]);days.get(date).push(time);}
+ return [...days].map(([day,times])=>day+": "+times.join(", ")).join(" / ");
 }
 export function businessRadioStation(stations,id,now){
  if(!Array.isArray(stations)||!id||!Number.isFinite(now))return null;

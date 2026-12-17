@@ -1,3 +1,4 @@
+import {episode2LocalAirings} from "./radio-program.js?v=starlight-poster-times-1";
 // Render-only wall art, never an object, portal, interaction or save record.
 export const STARLIGHT_POSTER_BUSINESSES=Object.freeze(["shop","blacksmith","forge","bank","sawmill","ikea"]);
 const placements=Object.freeze({
@@ -14,10 +15,10 @@ export function starlightPosterPose(scene){
  const [side,offset]=place,width=scene.width??scene.tiles[0].length,height=scene.height??scene.tiles.length;
  const [x,z,dx,dz]=side==="north"?[offset,0,0,1]:side==="east"?[width-1,offset,-1,0]:[0,offset,1,0];
  if(scene.tiles[z]?.[x]!=="#"||scene.tiles[z+dz]?.[x+dx]!==".")return null;
- return {x:x+.5+dx*.515,z:z+.5+dz*.515,height:1.52,yaw:Math.atan2(dx,dz),width:.8,boardHeight:1.1};
+ return {x:x+.5+dx*.515,z:z+.5+dz*.515,height:1.39,yaw:Math.atan2(dx,dz),width:.90,boardHeight:.90*H/W};
 }
-const W=320,H=440;
-export function paintStarlightPoster(canvas,logo=null){
+const W=320,H=550;
+export function paintStarlightPoster(canvas,logo=null,timeZone){
  canvas.width=W;canvas.height=H;
  const c=canvas.getContext("2d");
  c.fillStyle="#241a2d";c.fillRect(0,0,W,H);
@@ -51,6 +52,10 @@ export function paintStarlightPoster(canvas,logo=null){
  c.fillStyle="#f5d7a9";c.font="600 14px system-ui";
  c.fillText("Cypher · Ian Pace",160,393,250);
  c.fillText("Patricia Underwood · Nepshade",160,409,255);
+ c.fillStyle="#182c43";c.fillRect(25,425,270,104);
+ c.fillStyle="#f6cd91";c.font="700 14px system-ui";c.fillText("YOUR LOCAL AIRINGS",160,439,245);
+ c.fillStyle="#fff5de";c.font="600 16px system-ui";
+ episode2LocalAirings(timeZone).forEach(({date,time},i)=>c.fillText(date+" · "+time,160,459+i*19,251));
  return canvas;
 }
 export function loadStarlightPosterLogo(canvas,onReady=()=>{}){
