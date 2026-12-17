@@ -12,7 +12,7 @@ function create(mode="manual"){
  const enemy={id:"slime",x:actor.x+tileSize*1.4,y:actor.y,hp:5,def:{name:"Slime",appearance:"slime",cooldown:2400}};
  const scene={id:"test-room",tileSize,enemies:[enemy],tiles:[]}, strikes=[],sounds=[];
  const game={scene,player:actor,canOccupy:()=>true,workQueue:{cancel(){}},notify(){},audio:{playEffect:s=>sounds.push(s)},tools:{currentType:"sword"}};
- const combat=Object.assign(Object.create(Combat.prototype),{game,attackMode:mode,time:0,nextAttack:0,hud:{},applyHit:e=>strikes.push(e)});
+ const combat=Object.assign(Object.create(Combat.prototype),{game,attackMode:mode,time:0,nextAttack:0,hud:{},label:{},hint:{},bar:{},switchTarget:{},applyHit:e=>strikes.push(e)});
  return {combat,game,actor,enemy,scene,strikes,sounds,equip:value=>{equip=value;}};
 }
 const tick=(f,ms)=>{f.combat.time=ms;f.combat.resolveMelee();};
@@ -43,11 +43,17 @@ for(const mode of ["manual","hybrid","auto"]){
   const f=create(mode);f.scene.enemies=[];
   assert.equal(f.combat.swingMelee(),true);
   assert.ok(f.actor.attackAnim);
+  assert.equal(f.combat.hud.hidden,false);
+  assert.match(f.combat.label.textContent,/Bronze Longsword cooldown/);
+  assert.equal(f.combat.bar.value,0);
   const swing=f.combat.meleeSwing;
   assert.equal(f.combat.swingMelee(),true);
   assert.equal(f.combat.meleeSwing,swing,"cooldown prevents restarting the swing");
-  finish(f);
+  finish(f);f.combat.renderCombatHud();
   assert.deepEqual(f.strikes,[]);
+  assert.ok(f.combat.bar.value>0&&f.combat.bar.value<1);
+  f.combat.time=f.combat.nextAttack;f.combat.renderCombatHud();
+  assert.equal(f.combat.hud.hidden,true);
  });
 }
 
