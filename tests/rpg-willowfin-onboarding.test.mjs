@@ -300,6 +300,22 @@ test("Puddleton only takes safe village tiles and never follows to the farm",()=
  assert(Math.hypot(spot.x-47,spot.y-43)>1);
  assert.equal(npc.collected,false);
 });
+test("Puddleton teaches live crafting bindings in both fletching lessons and repeats them if asked",()=>{
+ const npc={id:"tutorial-aqualily",name:"Puddleton"};
+ for(const [stage,recipe] of [["shaftsIntro","Arrow Shaft"],["shafts","Arrow Shaft"],["arrowsIntro","Bronze Arrow"],["arrows","Bronze Arrow"]]){
+  const {g,tutorial,counts}=fixture(stage);
+  Object.assign(counts,{wood:1,knife:1,arrow_shaft:100,feather:100,bronze_arrow_tip:100});
+  let hint;
+  tutorial.show=lines=>{hint=lines.at(-1)[1];return true;};
+  assert(tutorial.talk(npc));
+  assert.equal(typeof hint,"function");
+  for(const [inputKind,expected] of [["xbox","Press X"],["playstation","Press Square"],["keyboard","Press P"],["touch","Tap Menu, then Crafting"]]){
+   g.mobile={inputKind};g.controls={keys:{craft:"p"}};
+   assert(hint(g).startsWith(expected));
+   assert(hint(g).includes("Fletching tab, then select "+recipe));
+  }
+ }
+});
 test("after Old Fin, Coralie walks up and starts the fishing lesson once",()=>{
  const {g,tutorial}=fixture("oldFin");
  const npc={id:"tutorial-marina",name:"Coralie",type:"npc",x:5,y:5,facing:"down"};

@@ -130,6 +130,11 @@ function inventoryInput(game={}){
  const kind=game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard");
  return kind==="xbox"?"B":kind==="playstation"?"Circle":kind==="touch"?"Menu → Inventory":keyLabel(game.controls?.keys?.inventory??DEFAULT_KEYS.inventory);
 }
+export function fletchingMenuHint(game={},recipe="Arrow Shaft"){
+ const kind=game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard");
+ const open=kind==="touch"?"Tap Menu, then Crafting.":"Press "+(kind==="xbox"?"X":kind==="playstation"?"Square":keyLabel(game.controls?.keys?.craft??DEFAULT_KEYS.craft))+" to open Crafting.";
+ return open+" Choose the Fletching tab, then select "+recipe+" and choose how many batches to make.";
+}
 export function daggerEquipHint(game={}){
  const input=inventoryInput(game);
  const open=input==="Menu → Inventory"?"Tap Menu, then tap Inventory.":"Press "+input+" to open Inventory.";
@@ -563,6 +568,9 @@ export class WillowfinTutorial{
    else lines.splice(0,lines.length,[name,completeCopy[plan[2]]]);
   }else if(stage==="oreReturn"&&plan[1]==="smith")lines.unshift([name,"You've already smelted the bronze. Good."]);
   if(stage==="shaftsIntro"&&!s.early.shafts)lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
+  if((stage==="shaftsIntro"&&!s.early.shafts)||(stage==="arrowsIntro"&&!this.hasEarlyWork("arrows"))){
+   lines.push([name,game=>fletchingMenuHint(game,stage==="shaftsIntro"?"Arrow Shaft":"Bronze Arrow")]);
+  }
   if(stage==="villageIntro")lines.push(["Coralie",game=>marinaTalkHint(game,true)]);
   if(plan[1]==="equip"&&!this.hasEarlyWork("equip"))lines.push([name,daggerEquipHint]);
   if(stage==="rangedEquipment"&&!this.hasEarlyWork("rangedEquip"))lines.push([name,"Open Inventory and equip the shortbow, arrows, and leather pieces. Equipping a two-handed bow puts your shield away; keep a slot free for it."]);
@@ -581,6 +589,10 @@ export class WillowfinTutorial{
   }
   this.checkEarly();
   if(this.talkScene(name)||this.recover(name))return true;
+  if(name==="Puddleton"&&["shafts","arrows"].includes(this.stage)){
+   const recipe=this.stage==="shafts"?"Arrow Shaft":"Bronze Arrow";
+   return this.show([[name,game=>fletchingMenuHint(game,recipe)]]);
+  }
   if(name==="Blacksmith"&&this.stage==="equip")return this.show([[name,daggerEquipHint]]);
   if(name==="Blacksmith"&&!["mine","smelt","barReturn","smith","daggerReturn","equip","slime","bronzeReward"].includes(this.stage))return false;
   this.show([[name,OBJECTIVES[this.stage]??"Come by if you need a hand."]]);return true;
