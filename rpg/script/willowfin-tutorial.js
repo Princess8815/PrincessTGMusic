@@ -135,7 +135,7 @@ export function daggerEquipHint(game={}){
 export function fishingEquipHint(game={}){
  const input=inventoryInput(game),{tool,act}=lessonControls(game);
  const open=(game.mobile?.inputKind??(game.mobile?.touch?"touch":"keyboard"))==="touch"?"tap Menu, then tap Inventory.":"press "+input+" to open Inventory.";
- return "You’ll need a Fishing Rod for this lesson. A net won’t count. If the rod isn’t already equipped, "+open+" Choose the Fishing Rod and equip it. "+tool+" to select it as your active tool, then face the water and "+act+" to fish.";
+ return "You’ll need a Fishing Rod for this lesson. If the rod isn’t already equipped, "+open+" Choose the Fishing Rod and equip it. "+tool+" to select it as your active tool, then face the water and "+act+" to fish.";
 }
 export class WillowfinTutorial{
  get questId(){return TUTORIAL_ID;}

@@ -261,6 +261,7 @@ test("after Old Fin, Coralie walks up and starts the fishing lesson once",()=>{
  assert.match(shown[0].at(-2).text,/Find a fishing spot/);
  assert.deepEqual(shown[0].slice(0,-1),[...WILLOWFIN_ONBOARDING_DIALOGUE.oldFinDone,...WILLOWFIN_ONBOARDING_DIALOGUE.fish]);
  assert.match(shown[0].at(-1)[1](g),/need a Fishing Rod/);
+ assert.doesNotMatch(shown[0].at(-1)[1](g),/\bnet\b/i);
  finish();assert.equal(tutorial.stage,"fish");
  tutorial.tick(.2);assert.equal(shown.length,1);
 });

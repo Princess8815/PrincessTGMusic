@@ -1,4 +1,5 @@
 import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
+import {fishingLessonNeedsRod} from "./willowfin-onboarding.js?v=rod-lesson-1";
 import {fishingInput} from "./guides.js";
 import {achievementEvent} from "./achievements.js";
 import {fishItemIcon} from "./fish-visuals.js";
@@ -22,6 +23,8 @@ export async function loadLife(items){const [base,docs]=await Promise.all([lifeD
 export function eligibleFish(world,p,minutes,setup=null){const water=nearbyWater(world,p);if(!water)return [];const weather=regionalWeather(water.region,minutes).condition,season=calendarAt(minutes).season,period=periodAt(minutes);return Object.values(world.life.fish).filter(d=>(!setup||((d.method??"rod")===setup.method||setup.method==="net"&&d.small||setup.method==="rod"&&d.raw==="raw_pond_minnow")&&(!d.setup||d.setup.every(id=>setup.ids.includes(id))))&&p.skills.fishing.level>=d.level&&d.climates.includes(water.region.climate)&&d.waterTypes.includes(water.type)&&d.weather.includes(weather)&&d.seasons.includes(season)&&d.periods.includes(period));}
 export function riverNear(scene,p){return Boolean(nearbyWater(scene,p));}
 export function nearbyFire(scene,p,time){return scene.objects.find(o=>o.type==="fire"&&o.expiresAt>time&&Math.hypot((o.x+.5)*scene.tileSize-p.x,(o.y+.5)*scene.tileSize-p.y)<65);}
+const ROD_LESSON_NOTICE="Equip a Fishing Rod for Coralie's lesson.";
+const rodLessonBlocks=(game,gear)=>fishingLessonNeedsRod(game.tutorial?.stage)&&(gear?.fishingMethod??(gear?"rod":null))!=="rod";
 export class LifeSkills{
  constructor(game){
   this.game=game;this.dialog=document.getElementById("fishing-dialog");this.status=document.getElementById("fishing-status");this.inputHint=document.createElement("small");this.inputHint.className="fishing-input-hint";this.status.after(this.inputHint);this.meter=document.getElementById("fishing-meter");this.zone=document.getElementById("fishing-zone");this.marker=document.getElementById("fishing-marker");this.progress=document.getElementById("fishing-progress");this.keys=new Set();this.netCanvas=document.getElementById("net-fishing-canvas");this.netHud=document.getElementById("net-fishing-hud");this.netPad={x:0,y:0};this.netTouch=null;this.netRound=null;
@@ -45,6 +48,7 @@ export class LifeSkills{
   const g=this.game,p=g.player,rod=p.equipment.item("fishing_rod");
   if(p.tool?.toolType==="watering_can"||g.combat.hostile()||!riverNear(g.scene,p)||!p.completedQuests?.includes("fishermens_lost_rod"))return false;
   if(!characterSkillUnlocked(g,"fishing")){g.notify(skillUnlockMessage("fishing"));return true;}
+  if(rodLessonBlocks(g,rod)){g.notify(ROD_LESSON_NOTICE);return true;}
   if(!rod){g.notify("Equip fishing gear first.");return true;}
   if(p.skills.fishing.level<(rod.fishingLevel??1)){g.notify("Fishing level "+rod.fishingLevel+" required.");return true;}
   return this.chooseSetup(rod);
@@ -52,7 +56,8 @@ export class LifeSkills{
  cast(rod,setup){
   if(!characterSkillUnlocked(this.game,"fishing")){this.game.notify(skillUnlockMessage("fishing"));return true;}
   const g=this.game,p=g.player,method=setup.method,level=p.skills.fishing.level;
-  if(g.combat.hostile()||!riverNear(g.scene,p)||p.equipment.item("fishing_rod")!==rod)return true;
+  if(g.combat.hostile()||!riverNear(g.scene,p)||p.equipment.item("fishing_rod")!==rod||(rod.fishingMethod??"rod")!==method)return true;
+  if(rodLessonBlocks(g,rod)){g.notify(ROD_LESSON_NOTICE);return true;}
   if(setup.ids.some(id=>!FISH_ADDONS[id]||level<FISH_ADDONS[id].level||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.id!==id||p.equipment.get("fishing_"+FISH_ADDONS[id].kind)?.quantity<1)){g.notify("Your fishing setup is unavailable.");return true;}
   if(method==="fly"&&(p.equipment.get("fishing_bait")?.id!=="feather"||p.equipment.get("fishing_bait").quantity<1)){g.notify("Equip feathers in the Bait slot for fly fishing.");return true;}
   const water=nearbyWater(g.scene,p),weather=regionalWeather(water.region,g.clock.minutes).condition,eligible=eligibleFish({...g.scene,life:g.world.life},p,g.clock.minutes,setup),fish=eligible.filter(d=>g.inventory.capacityFor(d.raw)>0);if(!eligible.length){g.notify("No fish biting here in these conditions.");return true;}if(!fish.length){g.notify("Inventory full.");return true;}
@@ -80,7 +85,6 @@ export class LifeSkills{
    const result=Object.entries(counts).map(([id,n])=>n+" x "+g.world.items[id].name).join(", ");
    if(result){g.skillsHUD.render();g.audio.playEffect("pickup");}
    g.notify(result?"Caught "+result+"!":"No room for your catch.");
-   if(result&&method!=="rod"&&g.tutorial?.stage==="fish")g.notify("You kept your catch. For Coralie’s lesson, equip a Fishing Rod instead of the net or other gear.",true);
   }catch(err){console.error("Fishing catch finalization failed",err);g.notify("Couldn’t finish updating the catch. Check your inventory before trying again.",true);}
   finally{this.dialog.close();}
  }

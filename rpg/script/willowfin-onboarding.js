@@ -17,6 +17,8 @@ export const OBJECTIVES={
  arcadeDone:"Return to Puddleton after your arcade round.",[CHECKPOINT]:"Willowfin training checkpoint reached. Your tutorial continues in a future update."
 };
 export const FARM_STAGES=["intro","marina","till","plant","water"];
+const LESSON_STAGES=Object.keys(OBJECTIVES),ROD_LESSON_STAGES=new Set([...FARM_STAGES,...LESSON_STAGES.slice(0,LESSON_STAGES.indexOf("fishDone"))]);
+export const fishingLessonNeedsRod=stage=>ROD_LESSON_STAGES.has(stage);
 const OLD_STAGES=["aqualily","wood","fletch","fire","jump","melee","oldFin","fish","chapterBreak"];
 const EARLY_STEPS=["bar","dagger","slime","shafts","fire","cooked","arcade","rangedEquipped"];
 const AFTER_FIRST_LOG=["tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT];
