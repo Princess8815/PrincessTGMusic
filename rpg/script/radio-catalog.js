@@ -1,10 +1,11 @@
+import {customStationId,readRadioSetting,christianGenre,isRadioDuration} from "../../script/radio-song-settings.js";
 // Furniture receives only the public website's track keys, never member/private music.
 const lineupUrl=new URL("../json/radio-lineup.json",import.meta.url);
 const validPath=p=>typeof p==="string"&&/^audio\/[^/\\\p{Cc}]+\.mp3$/iu.test(p)&&!p.includes("..");
 const clean=v=>typeof v==="string"?v.trim():"";
 const tagged=(r,...keys)=>keys.flatMap(k=>Array.isArray(r[k])?r[k]:[r[k]]).flatMap(v=>clean(v).split(/\s*[,;|]\s*/)).filter(Boolean);
 const slug=s=>s.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-const restricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").toLowerCase())
+const restricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").trim().toLowerCase())
  || s.public===false||s.published===false||s.approved===false||s.hidden===true||s.private===true||s.memberOnly===true||s.membersOnly===true||s.localOnly===true||s.restricted===true
  || (typeof s.releaseDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.releaseDate)&&s.releaseDate>today);
 const GROUPS=[
@@ -63,10 +64,82 @@ export function buildFixedRadioStations(snapshot){
  // index merely resolves playable URLs and never affects anyone’s schedule.
  return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today:"9999-12-31"});
 }
+export function radioStationChoices(baseline, songs) {
+ const choices=new Map([...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
+ for(const song of songs){
+  const radio=readRadioSetting(song.radio);
+  if(radio?.mode==="station"&&radio.id==="custom")choices.set(customStationId(radio.name),radio.name);
+ }
+ return [...choices].filter(([id])=>id!=="starlight-radio").sort((a,b)=>a[1].localeCompare(b[1]));
+}
+export function applyRadioSongSettings(baseline, songs, streams, today=new Date().toISOString().slice(0,10)){
+ const fixed=new Map(baseline.find(s=>s.id==="mix")?.tracks.map(t=>[t.path,t])??[]);
+ const stations=new Map(baseline.map(s=>[s.id,{...s,tracks:s.tracks.slice()}]));
+ const choices=new Map(radioStationChoices(baseline,songs));
+ const remove=path=>{for(const s of stations.values())s.tracks=s.tracks.filter(t=>t.path!==path);};
+ const insert=(id,track)=>{if(!choices.has(id))return;const s=stations.get(id)??{id,label:choices.get(id),tracks:[]};s.tracks.push(track);stations.set(id,s);};
+ const blocked=new Set(songs.filter(s=>validPath(s.file)&&restricted(s,today)).map(s=>s.file));
+ for(const path of blocked)remove(path);
+ const processed=new Set();
+ for(const song of songs){
+  const path=song.file,setting=readRadioSetting(song.radio);
+  if(!validPath(path)||blocked.has(path)||!setting||setting.mode==="auto"||processed.has(path))continue;
+  processed.add(path);
+  if(setting.mode==="off"){remove(path);continue;}
+  const id=setting.id==="custom"?customStationId(setting.name):setting.id;
+  if(!choices.has(id)||(id==="faith"&&!christianGenre(tagged(song,"genre","genres").join(" "))))continue;
+  if(!fixed.has(path)&&(!streams.has(path)||!/^\d{4}-\d{2}-\d{2}$/.test(song.releaseDate??"")))continue;
+  if(!isRadioDuration(setting.durationSeconds)||!clean(song.title))continue;
+  const track={path,title:clean(song.title),genres:tagged(song,"genre","genres"),durationSeconds:setting.durationSeconds};
+  remove(path);insert("mix",track);if(id!=="mix")insert(id,track);
+ }
+ return [...stations.values()].filter(s=>s.tracks.length);
+}
 const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry/databases/(default)/documents/audioIndex";
 const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
 const LINKS_TTL=5*60*1000;
 let links=new Map(),linksChecked=0,linksPending,lineupPending;
+let stationRows=[],stationRowsChecked=0,stationRowsPending;
+const songIndex=publicIndex.replace(/audioIndex$/,"songs");
+const decode=v=>v?.stringValue??v?.booleanValue??v?.doubleValue??(v?.integerValue!=null?Number(v.integerValue):undefined)
+ ??(v?.arrayValue?(v.arrayValue.values??[]).map(decode):v?.mapValue?decodeFields(v.mapValue.fields):undefined);
+const decodeFields=fields=>Object.fromEntries(Object.entries(fields??{}).map(([k,v])=>[k,decode(v)]));
+const SONG_FIELDS=["file","title","genre","genres","visibility","access","public","published","approved","hidden","private","memberOnly","membersOnly","localOnly","restricted","releaseDate"];
+export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
+ if(stationRowsPending)return stationRowsPending;
+ if(!refresh&&stationRowsChecked&&Date.now()-stationRowsChecked<LINKS_TTL)return Promise.resolve(stationRows);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+ stationRowsPending=(async()=>{
+  const configUrl=new URL("../enums/rpgRadioStations",songIndex+"/");
+  const config=await fetcher(configUrl,{cache:"no-store",credentials:"omit",signal:controller.signal});
+  if(!config.ok&&config.status!==404)throw Error("Radio station settings unavailable.");
+  const data=config.ok?decodeFields((await config.json()).fields):{};
+  const settings=data.songs??{};
+  // Name-only records keep empty stations selectable by staff but not on air.
+  const names=Object.entries(data.names??{}).filter(([id,name])=>typeof name==="string"&&customStationId(name)===id).map(([id,name])=>({id,radio:{mode:"station",id:"custom",name,durationSeconds:2}}));
+  const rows=[];
+  const projectPath=new URL(songIndex).pathname.slice("/v1/".length);
+  const ids=Object.keys(settings).filter(id=>/^[a-z0-9-]{1,220}$/.test(id)&&["off","station"].includes(readRadioSetting(settings[id])?.mode)).sort();
+  for(let offset=0;offset<ids.length;offset+=100){
+   const batch=ids.slice(offset,offset+100);
+   const expected=new Set(batch.map(id=>projectPath+"/"+id));
+   const result=await fetcher(publicIndex.slice(0,-"/audioIndex".length)+":batchGet",{
+    method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",credentials:"omit",signal:controller.signal,
+    body:JSON.stringify({documents:[...expected],mask:{fieldPaths:SONG_FIELDS}})
+   });
+   if(!result.ok)throw Error("Radio station settings unavailable.");
+   for(const item of await result.json()){
+    const document=item.found;
+    if(!expected.delete(document?.name))continue;
+    const id=document.name.split("/").at(-1);
+    rows.push({...decodeFields(document.fields),id,radio:settings[id]});
+   }
+  }
+  rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  stationRows=[...names,...rows];stationRowsChecked=Date.now();return stationRows;
+ })().finally(()=>{clearTimeout(timer);stationRowsPending=null;});
+ return stationRowsPending;
+}
 export function radioPublicLinks(docs){
  const out=new Map();
  for(const d of Array.isArray(docs)?docs:[]){
@@ -95,11 +168,15 @@ export function refreshRadioLinks({refresh=false,fetcher=fetch}={}){
  })().catch(()=>links).finally(()=>{clearTimeout(timer);linksPending=null;});
  return linksPending;
 }
-export async function loadRadioStations({refresh=false}={}){
+export async function loadFixedRadioStations(){
  if(!lineupPending){
   lineupPending=fetch(lineupUrl).then(r=>{if(!r.ok)throw Error("Radio lineup unavailable.");return r.json()}).then(buildFixedRadioStations);
   lineupPending.catch(()=>{lineupPending=null;});
  }
- const [stations]=await Promise.all([lineupPending,refreshRadioLinks({refresh})]);return structuredClone(stations);
+ return lineupPending;
+}
+export async function loadRadioStations({refresh=false}={}){
+ const [stations,streams,rows]=await Promise.all([loadFixedRadioStations(),refreshRadioLinks({refresh}),refreshRadioSongRows({refresh}).catch(()=>stationRows)]);
+ return structuredClone(applyRadioSongSettings(stations,rows,streams));
 }
 export function radioTrackUrl(track){return links.get(track?.path)??null;}

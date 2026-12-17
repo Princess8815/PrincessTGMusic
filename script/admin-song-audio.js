@@ -98,7 +98,7 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
     const task=uploadBytesResumable(storageRef,blob,{contentType:"audio/mpeg",cacheControl:"public,max-age=300"});
     task.on("state_changed",s=>{const p=s.bytesTransferred/s.totalBytes;progress.value=45+Math.round(p*55);message("Uploading: "+Math.round(p*100)+"%");},reject,resolve);
    });
-   prepared={input,id,path};progress.value=100;message("Uploaded. Automatic Firestore indexing may take a moment.");
+   prepared={input,id,path,blob};progress.value=100;message("Uploaded. Automatic Firestore indexing may take a moment.");
    return {file:path};
   }catch(error){message("Audio upload failed: "+error.message);throw error;}finally{lock(false);}
  }
@@ -113,5 +113,20 @@ export function mountSongAudio(form,titleInput,{edit=false}={}){
    lock(true);await deleteObject(ref(getStorage(app),p));reset(selected);message("Audio deleted. The index will update automatically.");
   }catch(error){message("Removal failed: "+error.message);}finally{lock(false);}
  };
- return {prepare,reset,isBusy:()=>busy};
+ async function radioDuration(path){
+  const blobUrl=prepared?.path===path?URL.createObjectURL(prepared.blob):null;
+  const src=blobUrl??audioLink(path);
+  if(!src)throw Error("Audio is unavailable.");
+  const probe=new Audio();probe.preload="metadata";
+  try{
+   return await new Promise((resolve,reject)=>{
+    const fail=()=>reject(Error("Could not read the radio track length. Check the attached audio and try again."));
+    const timer=setTimeout(fail,8000);
+    probe.onloadedmetadata=()=>{clearTimeout(timer);resolve(probe.duration);};
+    probe.onerror=()=>{clearTimeout(timer);fail();};
+    probe.src=src;
+   });
+  }finally{probe.removeAttribute("src");probe.load();if(blobUrl)URL.revokeObjectURL(blobUrl);}
+ }
+ return {prepare,reset,isBusy:()=>busy,radioDuration,hasNewUpload:()=>!!file.files[0]};
 }
