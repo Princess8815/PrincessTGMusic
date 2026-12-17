@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {weaponZone,nearbyDungeonThreat,syncWeaponZone,safeZoneRects,paintSafeZones,SAFE_ZONE_STROKE} from "../rpg/script/weapon-zones.js";
+import {weaponZone,nearbyMonster,syncWeaponZone,safeZoneRects,paintSafeZones,SAFE_ZONE_STROKE} from "../rpg/script/weapon-zones.js";
 import {areaInfo} from "../rpg/script/world-atlas.js";
 import {areaTileBounds} from "../rpg/script/tile-coordinates.js";
 
@@ -38,7 +38,7 @@ test("safe-zone entry sheathes once and leaves manual draw available inside the 
 test("dungeon approach draws the weapon once; walls, dead creatures, distance and sprint matter",()=>{
  const p={x:128,y:128,weaponSheathed:true},events=[],monster={x:224,y:128,hp:5,def:{aggressive:true}};
  const g={scene:{...cave,enemies:[monster]},player:p,canOccupy:()=>false,unsheatheWeapon:(a,why)=>{events.push(why);p.weaponSheathed=false;}};
- assert.equal(nearbyDungeonThreat(g.scene,p,g.canOccupy),false);
+ assert.equal(nearbyMonster(g.scene,p,g.canOccupy),false);
  syncWeaponZone(g);assert.equal(events.length,0);
  g.canOccupy=()=>true;p.sprinting=true;syncWeaponZone(g);assert.equal(events.length,0);
  p.sprinting=false;syncWeaponZone(g);assert.deepEqual(events,["Monster nearby"]);
@@ -53,4 +53,16 @@ test("safe-zone map overlay paints the authored bounds, but not a dungeon",()=>{
  paintSafeZones(c,outdoors,r,(x,y)=>[x-r.x,y-r.y]);
  assert.equal(c.strokeStyle,SAFE_ZONE_STROKE);assert.deepEqual(calls,[[0,0,r.width,r.height]]);
  calls.length=0;paintSafeZones(c,cave,r,(x,y)=>[x,y]);assert.deepEqual(calls,[]);
+});
+
+test("a nearby neutral slime draws outside town, but towns and livestock do not",()=>{
+ const events=[],p={...center(area(50,49)),weaponSheathed:true};
+ const e={x:p.x+1.5*t,y:p.y,hp:5,def:{aggressive:false,appearance:"slime"}};
+ const g={scene:{...outdoors,enemies:[e]},player:p,canOccupy:()=>true,unsheatheWeapon:(a,why)=>{events.push(why);p.weaponSheathed=false;}};
+ syncWeaponZone(g);assert.deepEqual(events,["Monster nearby"]);
+ Object.assign(p,center(area(49,49)),{weaponSheathed:true});
+ Object.assign(e,{x:p.x+1.5*t,y:p.y});
+ syncWeaponZone(g);assert.equal(events.length,1);assert.equal(p.weaponSheathed,true);
+ Object.assign(p,center(area(50,49)));Object.assign(e,{x:p.x+t,y:p.y});e.def.appearance="cow";
+ syncWeaponZone(g);assert.equal(events.length,1);
 });

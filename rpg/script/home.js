@@ -1,7 +1,7 @@
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=chat-overlay-1";
-import { VillageGame } from "./game.js?v=weapon-zones-1";
+import { VillageGame } from "./game.js?v=meadow-glove-1";
 import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 

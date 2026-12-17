@@ -24,11 +24,11 @@ export function weaponZone(scene,p,rangeRun=false){
  return {kind:"safe",key,label:"Safe zone"};
 }
 
-export function nearbyDungeonThreat(scene,p,canOccupy,radius=4){
+export function nearbyMonster(scene,p,canOccupy,radius=4){
  if(!scene?.enemies?.length||!p||!canOccupy)return false;
  const t=scene.tileSize;
  return scene.enemies.some(e=>{
-  if(!(e.hp>0)||e.dummy||e.burrow||e.def?.aggressive===false&&!e.alert&&!e.boss)return false;
+  if(!(e.hp>0)||e.dummy||e.burrow||["cow","chicken","horse","range_target","range_axolotl"].includes(e.def?.appearance))return false;
   const dx=e.x-p.x,dy=e.y-p.y,steps=Math.ceil(Math.hypot(dx,dy)/Math.max(1,t/4));
   if(Math.hypot(dx,dy)>t*radius)return false;
   if(Math.abs(walkHeight(scene,e.x/t,e.y/t)-walkHeight(scene,p.x/t,p.y/t))>1.6)return false;
@@ -40,11 +40,13 @@ export function nearbyDungeonThreat(scene,p,canOccupy,radius=4){
 export function syncWeaponZone(game){
  const p=game.player,s=game.scene,zone=weaponZone(s,p,game.rangeRun),old=game.weaponZoneState;
  if(!p)return null;
- const same=zone?.key===old?.key,wasThreat=same&&!!old?.threat;
- // Never flicker when a threat is dancing on the four-tile boundary.
- const threat=zone?.kind==="dungeon"&&nearbyDungeonThreat(s,p,game.canOccupy,wasThreat?5:4);
+ const key=zone?.key??s?.id,same=key===old?.key,wasThreat=same&&!!old?.threat;
+ // Passive monsters count, but harmless livestock and training targets do not.
+ // One extra tile of hysteresis avoids toggling at the edge of a group.
+ const radius=zone?.kind==="dungeon"?4:3;
+ const threat=(zone?.kind==="dungeon"||!zone&&(s?.id==="outside"||s?.id==="expedition"))&&nearbyMonster(s,p,game.canOccupy,radius+(wasThreat?1:0));
  const pending=threat&&(!wasThreat||old?.pending)&&!!(p.sprinting||p.climb||p.swimY!=null);
- game.weaponZoneState=zone?{...zone,threat,pending}:null;
+ game.weaponZoneState=key?{...zone,key,threat,pending}:null;
  if((zone?.kind==="safe"&&!same||zone?.kind==="restricted")&&!p.weaponSheathed)game.sheatheWeapon?.(zone.kind==="safe"?"Weapon sheathed · Safe zone":"");
  if(threat&&(!wasThreat||old?.pending)&&!pending&&p.weaponSheathed)game.unsheatheWeapon?.(true,"Monster nearby");
  return game.weaponZoneState;

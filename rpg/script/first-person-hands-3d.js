@@ -8,7 +8,7 @@ export function leftHandPose(pose={},occupied=false,shield=false){
 export function leftHandModel(piece,skin,glove,occupied){
  const [base,edge,dark]=glove?gearPalette(glove.id):[skin,skin,skin],finish=glove?gearStyle(glove):"skin";
  const p=(type,c,x,y,z,w,h,d,rz=0,f="skin",rx=0)=>{const m=piece(type,c,x,y,z,w,h,d,0,rz,f);if(m?.rotation)m.rotation.x=rx;return m;};
- p("ball",skin,-.035,-.20,.17,.145,.45,.16,-.14,"skin",-.68);
+ p("ball",base,-.035,-.20,.17,.145,.45,.16,-.14,finish,-.68);
  p("ball",base,-.015,-.065,.070,.155,.20,.15,-.08,finish,-.38);
  if(glove){p("ball",dark,-.024,-.14,.125,.175,.08,.18,-.10,finish,-.60);p("ball",edge,-.024,-.125,.113,.18,.043,.18,-.10,finish,-.60);}
  // Palm under the item, rounded digits curling around its near side.
@@ -30,9 +30,25 @@ export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand
  const p=leftHandPose(pose,occupied,!!shield);root.position.set(p.x,p.y,p.z);root.rotation.set(0,-.12,p.roll);root.visible=true;return root;
 }
 
-export function rightHandPose(pose={},bow=false){
- return {x:(bow?-.23:.42)+(pose.handX??0),y:(bow?-.19:-.28)+(pose.handY??0),z:bow?-1.05:-1.02};
+export function rightHandPose(pose={},bow=false,occupied=true){
+ const dx=pose.handX??0,dy=pose.handY??0,roll=pose.handRoll??0;
+ if(bow)return {x:-.23+dx,y:-.19+dy,z:-1.05,pitch:0,yaw:0,roll:0};
+ if(occupied)return {x:.47+dx,y:-.33+dy,z:-1.04,pitch:-.17,yaw:.07,roll:-.36+roll};
+ // The empty hand hangs diagonally by the shield. It should not read as
+ // an upright fist in the middle of the view when the sword is sheathed.
+ return {x:.48+dx*.65,y:-.36+dy*.65,z:-1.06,pitch:-.86,yaw:-.23,roll:.24+roll*.65};
 }
 export function rightHandModel(piece,skin,glove,occupied){
- return leftHandModel((type,c,x,y,z,w,h,d,ry,rz,finish)=>piece(type,c,-x,y,z,w,h,d,-ry,-rz,finish),skin,glove,occupied);
+ if(occupied)return leftHandModel((type,c,x,y,z,w,h,d,ry,rz,finish)=>piece(type,c,-x,y,z,w,h,d,-ry,-rz,finish),skin,glove,true);
+ const [base,edge,dark]=glove?gearPalette(glove.id):[skin,skin,skin],finish=glove?gearStyle(glove):"skin";
+ const add=(c,x,y,z,w,h,d,rx=0,rz=0,f=finish)=>{const mesh=piece("ball",c,x,y,z,w,h,d,0,rz,f);if(mesh?.rotation)mesh.rotation.x=rx;};
+ // The forearm continues down/back toward the player, under a fitted cuff.
+ add(base,.032,-.20,.14,.143,.36,.155,.44,-.13);
+ add(base,.015,-.043,.030,.155,.17,.113,.12,-.12);
+ if(glove){
+  add(dark,.027,-.105,.070,.157,.058,.14,.26,-.12);
+  add(edge,.026,-.093,.068,.160,.029,.141,.26,-.12);
+ }
+ for(let i=0;i<3;i++)add(base,-.039+i*.042,.052-(i===2?.007:0),.025,.050,.075,.061,-.37,.12-i*.10);
+ add(glove?edge:skin,-.067,.013,.03,.054,.074,.063,-.20,.39);
 }

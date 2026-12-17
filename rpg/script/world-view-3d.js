@@ -45,7 +45,7 @@ import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
-import {leftHandModel,syncLeftHand,rightHandModel,rightHandPose} from "./first-person-hands-3d.js?v=right-hand-1";
+import {leftHandModel,syncLeftHand,rightHandModel,rightHandPose} from "./first-person-hands-3d.js?v=resting-glove-1";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
@@ -59,7 +59,7 @@ import {shadowTexture,createContactShadow,positionContactShadow} from "./contact
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
-import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
+import {gearPalette,gearStyle,treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js?v=swept-blades-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {farmTargets,cropDefs} from "./farming.js";
@@ -680,17 +680,17 @@ export class ThreeWorld{
  const id=tool?.id??tool?.toolType??tool?.name??"",first=mode==="first",bow=heldType(tool)==="bow",key=id+":"+(tool?.ballWeight??"")+":"+first+":"+(appearance?.skin??"")+":"+(appearance?.gear?.gloves?.id??"");
  if(this.toolStamp!==key||this.toolParent!==player){
   this.toolModel?.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);
-  const skin=color(appearance?.skin,0xe991b4);
-  if(first&&bow){this.piece(group,"ball",skin,0,-.035,.035,.17,.20,.18);this.armor(group,appearance?.gear,true);}else if(first)rightHandModel((...args)=>this.piece(group,...args),skin,appearance?.gear?.gloves,!!id);
+  const skin=color(appearance?.skin,0xe991b4),glove=appearance?.gear?.gloves;
+  if(first&&bow){const grip=new this.T.Group();grip.position.y=.055;group.add(grip);rightHandModel((...args)=>this.piece(grip,...args),skin,glove,true);}else if(first)rightHandModel((...args)=>this.piece(group,...args),skin,glove,!!id);
   const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
   if(id==="lane_ball")this.piece(art,"ball",ballColor(tool.ballWeight),0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
   if(bow&&bowDimensions(tool).strung){
    group.userData.bowStrings=Array.from({length:2},()=>this.piece(art,"cylinder",0xe3d8bf,0,0,0,.007,.44,.007,0,0,"cloth"));
-   if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);group.userData.drawHand=this.piece(art,"ball",skin,0,0,0,.16,.15,.16);arrow.visible=false;group.userData.drawHand.visible=false;}
+   if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);group.userData.drawHand=this.piece(art,"ball",glove?gearPalette(glove.id)[0]:skin,0,0,0,.16,.15,.16,0,0,glove?gearStyle(glove):"skin");arrow.visible=false;group.userData.drawHand.visible=false;}
   }
  }
- this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);const handPose=first?rightHandPose(pose,bow):{x:0,y:0,z:.045};model.position.set(handPose.x,handPose.y,handPose.z);
- model.rotation.set(bow?0:first?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0,0,bow?0:-.45+(first?(pose?.handRoll??0):0));model.visible=first||!!id;
+ this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);const handPose=first?rightHandPose(pose,bow,!!id):{x:0,y:0,z:.045,pitch:0,yaw:0,roll:-.45};model.position.set(handPose.x,handPose.y,handPose.z);
+ model.rotation.set(handPose.pitch+(first&&!bow?((working?Math.sin(time*11)*.45:0)-(q<1?Math.sin(q*Math.PI)*1.15:0)):0),handPose.yaw,handPose.roll);model.visible=first||!!id;
  if(bow){const art=model.userData.bowArt;art.rotation.y=first?Math.PI/2:-Math.PI/2;const segments=bowStringSegments(bowDimensions(tool).size,bowDraw);for(const [i,string] of (model.userData.bowStrings??[]).entries()){const s=segments[i];string.position.set(s.x,s.y,0);string.scale.set(.007,s.length,.007);string.rotation.z=s.angle;}const arrow=model.userData.nockedArrow,hand=model.userData.drawHand;if(arrow){arrow.visible=bowDrawing;arrow.position.set(segments[0].center[0],.018,.024);hand.visible=bowDrawing;hand.position.set(segments[0].center[0]-.035,0,0);}}
  }
  supplyArt(group,item){if(item.moonlightPlush){addMoonlightFurniture(this,group,item.moonlightPlush,0,0,0).scale.setScalar(.43);return;}heldModel((...args)=>this.piece(group,...args),item);if(!supplyLabelNeeded(item))return;const T=this.T,key=item.id??item.name;let mat=this.supplyLabelMaterials.get(key);if(!mat){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=128;const c=canvas.getContext("2d");c.fillStyle="#f6e8be";c.fillRect(0,0,256,128);c.strokeStyle="#8e704a";c.lineWidth=6;c.strokeRect(4,4,248,120);c.textAlign="center";c.textBaseline="middle";c.font="40px system-ui";c.fillText(item.icon??"◆",128,38);c.fillStyle="#463923";c.font="bold 24px system-ui";c.fillText(item.name??String(key).replaceAll("_"," "),128,91,240);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false});this.supplyLabelMaterials.set(key,mat);}const mesh=new T.Mesh(this.geo.box,mat);mesh.position.set(0,.12,.095);mesh.scale.set(.17,.085,.005);group.add(mesh);}
