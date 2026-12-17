@@ -116,8 +116,10 @@ test("only the story opening is a narrated film",()=>{
  assert.match(guide,/How to move/);
  assert.doesNotMatch(guide,/createElement\(["'](?:video|audio)|\.play\(|setNarrationActive/);
  assert.doesNotMatch(js,/willowfin-movement|elevenlabs|xi-api-key/i);
- assert.match(js,/Play with narration/);
- assert.match(js,/Mute narration/);
+ const video=js.slice(js.indexOf(' video(){'),js.indexOf(' controlsScreen(){'));
+ assert.match(video,/Hold A to skip/);
+ assert.match(video,/img\.onended=finish/);
+ assert.doesNotMatch(video,/Play with narration|Mute narration|Skip intro|createElement\(["']button/);
  assert.match(audio,/this.musicVolume\*\(narration \? \.17 : 1\)/);
 });
 

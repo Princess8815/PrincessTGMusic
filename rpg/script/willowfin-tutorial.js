@@ -1,3 +1,4 @@
+import {openingSkipHold} from "./opening-skip-hold.js";
 import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
 import {equippedVisuals} from "./world-art-3d.js";
 import {DEFAULT_KEYS,keyLabel} from "./controls.js";
@@ -429,41 +430,102 @@ export class WillowfinTutorial{
   const g=this.game,d=this.dialog;this.demo="intro";g.clearKeys();g.desktopMouse.release();
   const title=document.createElement("h2");title.id="willow-tutorial-title";title.textContent="A Place in Willowfin";
   const img=document.createElement("video");img.playsInline=true;img.preload="auto";
+  img.disablePictureInPicture=true;img.disableRemotePlayback=true;
   img.src=new URL("../assets/tutorial/"+OPENING_VIDEO+"?v=willowfin-family-1",import.meta.url).href;
   img.muted=this.narrationMuted===true;img.volume=.85;
   const subtitle=document.createElement("p");subtitle.className="willow-subtitle willow-story-caption";subtitle.setAttribute("aria-live","polite");
-  const skip=document.createElement("button");skip.type="button";skip.textContent="Skip intro";
-  const toggle=document.createElement("button"),mute=document.createElement("button"),actions=document.createElement("div");
-  toggle.type=mute.type="button";mute.textContent="Mute narration";actions.className="willow-film-actions";
-  const playback=()=>{
-   if(!img.isConnected||!d.open)return;
-   const playing=!img.paused&&!img.ended;
-   toggle.textContent=playing?"Pause":img.muted?"Play silently":"Play with narration";
-   mute.setAttribute("aria-pressed",String(img.muted));
-   g.audio?.setNarrationActive?.(playing&&!img.muted);
-  };
-  img.onpause=img.onplay=img.onvolumechange=playback;
+  const cue=document.createElement("div");cue.className="willow-opening-hold";
+  const cueLabel=document.createElement("span");cueLabel.textContent="Hold A to skip";
+  const progress=document.createElement("div");progress.className="willow-opening-progress";progress.setAttribute("aria-hidden","true");
+  cue.append(cueLabel,progress);
+  const listeners=new AbortController(),opts={signal:listeners.signal};
+  let frame=0,fallbackTime=0,last=0,ended=false,failed=false,padArmed=false,pointer=null,playPending=false,mutedFallback=false;
+  d.classList.add("willow-opening");
+  const playing=()=>{g.audio?.setNarrationActive?.(!ended&&!img.paused&&!img.ended&&!img.muted);};
+  img.onpause=img.onplay=img.onvolumechange=playing;
   guardOpeningMedia(img,document,window,d);
-  const play=()=>{if(openingMediaInForeground(document))void img.play().catch(playback);};
-  toggle.onclick=()=>{if(!img.paused)img.pause();else play();};
-  mute.onclick=()=>{this.narrationMuted=img.muted=!img.muted;playback();};
-  actions.append(toggle,mute,skip);
-  const update=()=>{const caption=openingCaptionAt(img.currentTime);if(subtitle.textContent!==caption)subtitle.textContent=caption;};
+  const play=()=>{
+   if(ended||failed||playPending||!img.paused||!openingMediaInForeground(document))return;
+   playPending=true;
+   void img.play().catch(error=>{
+    if(ended||failed||error?.name!=="NotAllowedError"||img.muted||!openingMediaInForeground(document))return;
+    // Browsers can block audible autoplay after asynchronous character loading.
+    mutedFallback=true;img.muted=true;return img.play().catch(()=>{});
+   }).finally(()=>{playPending=false;});
+  };
+  const update=()=>{if(failed)return;const caption=openingCaptionAt(img.currentTime);if(subtitle.textContent!==caption)subtitle.textContent=caption;};
+  const cleanup=()=>{
+   if(ended)return;
+   ended=true;listeners.abort();cancelAnimationFrame(frame);img.pause();g.audio?.setNarrationActive?.(false);
+   this.openingPadInput=null;d.classList.remove("willow-opening");
+  };
   const finish=()=>{
-   if(this.demo!=="intro")return;img.pause();g.audio?.setNarrationActive?.(false);
+   if(ended||this.demo!=="intro")return;cleanup();
    (this.replayState??g.featureState[TUTORIAL_ID]).openingSeen=true;
    if(!this.replayState)this.needsSave=true;
    this.demo=null;this.advance=null;d.close();this.openStartup();
   };
+  const hold=openingSkipHold(finish);
+  const reset=()=>{hold.clear();padArmed=false;pointer=null;last=0;progress.style.setProperty("--opening-hold","0");};
+  const wake=()=>{if(openingMediaInForeground(document))play();else reset();};
+  const gesture=()=>{
+   if(mutedFallback){mutedFallback=false;img.muted=this.narrationMuted===true;}
+   play();
+  };
+  this.openingPadInput=(down,now)=>{
+   if(!d.open||!openingMediaInForeground(document)){reset();return;}
+   if(down==null){hold.set("pad",false,now);padArmed=false;return;}
+   if(!down)padArmed=true;
+   hold.set("pad",down&&padArmed,now);
+  };
+  document.addEventListener("visibilitychange",wake,opts);
+  window.addEventListener("blur",reset,opts);
+  window.addEventListener("focus",wake,opts);
+  window.addEventListener("pagehide",reset,opts);
+  window.addEventListener("keydown",e=>{
+   if(!d.open||ended)return;
+   if(e.code==="KeyA"||e.key?.toLowerCase()==="a"){
+    if(!e.repeat){gesture();hold.set("key",true,performance.now());}
+   }
+   e.preventDefault();e.stopImmediatePropagation();
+  },{...opts,capture:true});
+  window.addEventListener("keyup",e=>{
+   if(e.code==="KeyA"||e.key?.toLowerCase()==="a")hold.set("key",false,performance.now());
+  },{...opts,capture:true});
+  d.addEventListener("contextmenu",e=>e.preventDefault(),opts);
+  cue.addEventListener("pointerdown",e=>{
+   if(pointer!=null||e.button!==0)return;
+   e.preventDefault();gesture();pointer=e.pointerId;cue.setPointerCapture(e.pointerId);hold.set("pointer",true,performance.now());
+  },opts);
+  const release=e=>{if(e.pointerId===pointer){pointer=null;hold.set("pointer",false,performance.now());}};
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])cue.addEventListener(type,release,opts);
+  d.addEventListener("close",cleanup,{once:true});
   img.onended=finish;img.ontimeupdate=img.onseeking=img.onloadedmetadata=update;
   img.onerror=()=>{
-   img.hidden=true;toggle.hidden=mute.hidden=true;g.audio?.setNarrationActive?.(false);
-   let i=0;subtitle.textContent=OPENING_FALLBACK[i];
-   const next=document.createElement("button");next.type="button";next.textContent="Continue";
-   next.onclick=()=>{if(++i>=OPENING_FALLBACK.length)finish();else subtitle.textContent=OPENING_FALLBACK[i];};skip.before(next);
+   if(ended||failed)return;
+   failed=true;img.hidden=true;playing();subtitle.textContent=OPENING_FALLBACK[0];
+   d.classList.add("willow-opening-text");
   };
-  this.advance=finish;skip.onclick=finish;d.replaceChildren(title,img,subtitle,actions);update();if(!d.open)d.showModal();
-  playback();toggle.focus();if(!matchMedia("(prefers-reduced-motion: reduce)").matches)play();
+  listeners.signal.addEventListener("abort",()=>d.classList.remove("willow-opening-text"),{once:true});
+  const tick=now=>{
+   if(ended||!d.open)return;
+   if(openingMediaInForeground(document)){
+    if(failed&&last){
+     fallbackTime+=Math.min(100,now-last);
+     const i=Math.floor(fallbackTime/5500);
+     if(i>=OPENING_FALLBACK.length){finish();return;}
+     if(subtitle.textContent!==OPENING_FALLBACK[i])subtitle.textContent=OPENING_FALLBACK[i];
+    }
+    last=now;const ratio=hold.update(now);if(ended)return;
+    progress.style.setProperty("--opening-hold",String(ratio));
+   }else reset();
+   const kind=g.mobile?.inputKind;
+   const label=kind==="playstation"?"Hold Cross to skip":kind==="touch"?"Hold here to skip":"Hold A to skip";
+   if(cueLabel.textContent!==label)cueLabel.textContent=label;
+   frame=requestAnimationFrame(tick);
+  };
+  this.advance=null;d.replaceChildren(title,img,subtitle,cue);update();if(!d.open)d.showModal();
+  play();frame=requestAnimationFrame(tick);
  }
  controlsScreen(){
   const g=this.game,d=this.dialog;this.demo="controls";g.clearKeys();g.desktopMouse.release();

@@ -72,7 +72,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=door-flow-1";
-import {GamepadControls} from "./gamepad-controls.js?v=recipe-up-fletching";
+import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -94,7 +94,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=fletching-controls";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=opening-hold-1";
 
 export class VillageGame {
   constructor(audio) {

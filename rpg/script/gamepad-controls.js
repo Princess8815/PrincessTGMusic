@@ -97,7 +97,7 @@ export class GamepadControls{
  focusPause(){this.primeMenu(this.game.mobile.actions,"rpg-resume-game");}
  releaseFishing(){if(this.fishingKey){this.game.life?.keys.delete(this.fishingKey);this.fishingKey=null;}if(this.game.life)this.game.life.netPad={x:0,y:0};}
  poll(now){requestAnimationFrame(t=>this.poll(t));const dt=Math.min(.05,Math.max(0,(now-this.last)/1000));this.last=now;const pad=this.detect();
-  if(!pad){if(this.index!==null)this.disconnect();return;}
+  if(!pad){this.game.tutorial?.openingPadInput?.(null,now);if(this.index!==null)this.disconnect();return;}
   if(this.index!==pad.index){
    const home=document.querySelector(".home"),atTitle=!this.game.active&&!this.game.entering&&home&&!home.hidden&&!activeDialog();
    // Some browsers expose the pad only on its first press. The title may use
@@ -125,6 +125,9 @@ export class GamepadControls{
  update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.developer?.active||!g.active||!!d;const l=this.labels();
   if(d?.id!==CHAT_DIALOG&&d!==this.chatKeyboard?.dialog)this.chatComposerPanel=null;
   if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
+  if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
+   this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;
+  }
   if(d?.id==="willow-tutorial"&&(edge(1)||edge(9))){g.tutorial.advance?.();return;}
   if(d?.dataset.puzzleComplete||g.player?.deepGateSequence){this.clearFocus();this.help.hidden=true;return;}
   if(d||!g.active){
