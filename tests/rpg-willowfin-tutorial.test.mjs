@@ -245,3 +245,17 @@ test("Coralie says hello once, then a separate interaction starts the first farm
  assert(t.firstGreeting(0));assert.equal(lines.length,5);assert.match(lines[2][1],/four cabbage seeds/);done();assert.equal(qty,4);assert.equal(state.stage,"marina");
  assert(!t.firstGreeting(0));assert(t.talk(npc));assert.equal(qty,4);assert.equal(state.stage,"till");
 });
+
+test("Puddleton grants 90 shafts after ten are carved and never duplicates the reward",()=>{
+ const stock={arrow_shaft:10},grants=[];
+ const g={featureState:{[TUTORIAL_ID]:{craftedArrows:0,claims:[],early:{shafts:true}}},world:{items:{arrow_shaft:{},feather:{},bronze_arrow_tip:{}}},inventory:{count:id=>stock[id]??0,capacityFor:()=>999,add:(id,n)=>{stock[id]=(stock[id]??0)+n;grants.push([id,n]);return true;}},player:{},notify(){}};
+ const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g});
+ t.supplies("arrows"); t.supplies("arrows");
+ assert.deepEqual(grants,[["arrow_shaft",90],["feather",100],["bronze_arrow_tip",100]]);
+ assert.equal(stock.arrow_shaft,100);
+ assert.deepEqual(t.state.claims,["arrows"]);
+});
+test("Puddleton counts arrows made and tops up actual supplies, not hypothetical shafts",()=>{
+ const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game:{featureState:{[TUTORIAL_ID]:{craftedArrows:20}}},owns:id=>id==="feather"?5:0});
+ assert.deepEqual(t.arrowMaterialNeeds(),[["arrow_shaft",80],["feather",75],["bronze_arrow_tip",80]]);
+});

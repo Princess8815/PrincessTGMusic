@@ -399,12 +399,13 @@ export class WillowfinTutorial{
   this.recordEarly("arcade");
  }
  owns(id){const g=this.game;return (g.inventory.count(id)||0)+(g.bank?.stacks?.[id]??0)+(g.dungeonRewards?.[id]??0)+Object.values(g.player.equipment?.slots??{}).filter(s=>s?.id===id).reduce((n,s)=>n+(s.quantity??1),0);}
+ arrowMaterialNeeds(){
+  const left=Math.max(0,100-this.state.craftedArrows);
+  return ["arrow_shaft","feather","bronze_arrow_tip"].map(id=>[id,Math.max(0,left-this.owns(id))]);
+ }
  supplies(claim){
   const g=this.game,s=this.state;if(!claim||s.claims.includes(claim))return;
-  const arrowsLeft=100-s.craftedArrows;
-  const shafts=this.owns("arrow_shaft")||(s.early.shafts?0:g.world.recipes.arrow_shaft?.quantity??10);
-  const extras=Math.max(0,arrowsLeft-shafts);
-  const packs={bronze:[...BRONZE_GEAR.map(id=>[id,1]),["cooked_shrimp",50,true]],tinder:[["tinderbox",1]],knife:[["knife",1]],arrows:[["feather",arrowsLeft],["bronze_arrow_tip",arrowsLeft],["arrow_shaft",extras]],ranged:RANGED_GEAR.map(id=>[id,1])};
+  const packs={bronze:[...BRONZE_GEAR.map(id=>[id,1]),["cooked_shrimp",50,true]],tinder:[["tinderbox",1]],knife:[["knife",1]],arrows:claim==="arrows"?this.arrowMaterialNeeds():[],ranged:RANGED_GEAR.map(id=>[id,1])};
   const deliveries=[];
   for(const [id,n,bank] of packs[claim])if(n>0&&(!["tinder","knife"].includes(claim)||!this.owns(id)))deliveries.push(safeTutorialReward(g,id,n,bank));
   s.claims.push(claim);this.needsSave=true;
@@ -423,7 +424,7 @@ export class WillowfinTutorial{
   if(name==="Puddleton"&&["fire","cook"].includes(s.stage)&&!this.owns("tinderbox")&&receive("tinderbox",[["tinderbox",1]]))return true;
   if(name==="Puddleton"&&s.stage==="shafts"&&!this.owns("knife")&&receive("knife",[["knife",1]]))return true;
   if(name==="Puddleton"&&s.stage==="rangedEquip"){const missing=RANGED_GEAR.filter(id=>!this.owns(id)).map(id=>[id,1]);if(!this.owns("bronze_arrow"))missing.push(["bronze_arrow",10]);if(missing.length&&receive("ranged_gear",missing))return true;}
-  if(name==="Puddleton"&&s.stage==="arrows"){const missing=100-s.craftedArrows,need=["arrow_shaft","feather","bronze_arrow_tip"].map(id=>[id,Math.max(0,missing-this.owns(id))]);if(need.some(([,n])=>n)&&receive("arrow_materials",need))return true;}
+  if(name==="Puddleton"&&s.stage==="arrows"){const need=this.arrowMaterialNeeds();if(need.some(([,n])=>n)&&receive("arrow_materials",need))return true;}
   return false;
  }
  video(){
@@ -630,6 +631,10 @@ export class WillowfinTutorial{
    else lines.splice(0,lines.length,[name,completeCopy[plan[2]]]);
   }else if(stage==="oreReturn"&&plan[1]==="smith")lines.unshift([name,"You've already smelted the bronze. Good."]);
   if(stage==="shaftsIntro"&&!s.early.shafts)lines.push([name,"The recipe makes "+(g.world.recipes.arrow_shaft?.quantity??10)+" shafts from one log. I'll supply the rest."]);
+  if(stage==="arrowsIntro"&&!s.claims.includes("arrows")){
+   const shafts=this.arrowMaterialNeeds()[0][1];
+   if(shafts>0)lines.push([name,"Here are "+shafts+" more arrow shafts, plus any feathers and bronze tips you still need to make all 100."]);
+  }
   if((stage==="shaftsIntro"&&!s.early.shafts)||(stage==="arrowsIntro"&&!this.hasEarlyWork("arrows"))){
    lines.push([name,game=>fletchingMenuHint(game,stage==="shaftsIntro"?"Arrow Shaft":"Bronze Arrow")]);
   }
