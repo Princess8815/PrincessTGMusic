@@ -419,7 +419,7 @@ export class ThreeWorld{
      }
     }
    }
-   if(plot){this.add("box",plot.watered===w.currentFarmDay?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
+   if(plot){this.add("box",(plot.wetUntilMs===undefined?plot.watered===w.currentFarmDay:plot.wetUntilMs>(w.farmWallMs??Date.now()))?0x634732:0x9c6c45,xx,y+.025,zz,.94,.06,.94);for(let i=0;i<3;i++)this.add("box",0x654631,xx,y+.06,zz-.27+i*.27,.87,.015,.045);if(plot.crop){const def=cropDefs(w)[plot.crop],growth=clamp((plot.growth??0)/(def?.days??3),0,1);plantModel((...args)=>this.add(...args),plot.crop,growth,xx,y+.055,zz,plot.dead);if(growth>=1&&!plot.dead)this.add("glow-ball",0xffdf88,xx+.36,y+.12,zz+.36,.045,.045,.045);}}
   }
   const near=(x,z,d=2)=>Math.abs(x-px)<=r+d&&Math.abs(z-pz)<=r+d;
   if(w.practiceYard)drawPracticeYard((...args)=>this.add(...args),(x,z)=>this.height(w,x,z),near,mode);

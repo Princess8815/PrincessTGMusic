@@ -23,7 +23,7 @@ export function sceneState(w,p,x,z,r){
  const near=(a,b)=>Math.abs(a-x)<=r+8&&Math.abs(b-z)<=r+8;
  const records=a=>(a??[]).filter(o=>near(o.x,o.y)).map(o=>[o.id,o.type,o.x,o.y,o.width,o.height,o.w,o.h,o.collected,o.target,o.rotation,o.building?.used,o.building?.kind,o.furniture?.kind,o.furniture?.rotation,o.fixture?.kind]);
  const depleted=map=>[...(map??[])].filter(([k,n])=>n===0&&near(...k.split(",").map(Number))).map(([k])=>k).sort();
- const plots=Object.entries(w.farmPlots??{}).filter(([k])=>near(...k.split(",").map(Number))).map(([k,o])=>[k,o.crop,o.growth,o.watered===w.currentFarmDay,o.dead]);
+ const plots=Object.entries(w.farmPlots??{}).filter(([k])=>near(...k.split(",").map(Number))).map(([k,o])=>[k,o.crop,o.growth,(o.wetUntilMs===undefined?o.watered===w.currentFarmDay:o.wetUntilMs>(w.farmWallMs??Date.now())),o.dead]);
  const rows=(renderTiles(w)??[]).slice(Math.max(0,z-r-8),Math.max(0,z+r+9)).map(row=>row.slice(Math.max(0,x-r-8),Math.max(0,x+r+9)));
  return JSON.stringify([w.assetRevision??0,p.devEditing===true,p.paidMembership,p.completedQuests?.includes("fishermens_lost_rod"),rows,records(w.buildings),records(w.estateObjects),records(w.modularConstructionSites),records(w.expansionSites),records(w.furniture),records((w.objects??[]).filter(o=>!o.monsterLoot&&o.type!=="npc"&&o.type!=="service")),records(w.portals),depleted(w.streamRockDamage),depleted(w.streamTreeDamage),plots,w.farmTerrain?.size,w.combatTerrain?.size]);
 }
