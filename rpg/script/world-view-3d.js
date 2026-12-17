@@ -45,7 +45,7 @@ import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,CHUNK_SIZE} from "./render-budget.js?v=perf-212-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
-import {addFirstPersonHand,addCompactRightHand,syncLeftHand,rightHandPose} from "./first-person-hands-3d.js?v=original-right-palm-1";
+import {addFirstPersonHand,addCompactRightHand,syncLeftHand,rightHandPose} from "./first-person-hands-3d.js?v=short-fingers-1";
 import {heldGeometry,heldModel,heldType,supplyLabelNeeded,bowDimensions,bowStringSegments} from "./held-items-3d.js?v=swept-blades-1";
 import {constructionMaterials,constructionSitePose,constructionReadout,constructionReadoutLines,paintConstructionReadout,unfinishedSites} from "./construction-materials-3d.js";
 import {buildingSign,merchantSign,facadeSignPose,paintSign,paintWorldSign} from "./shop-signs-3d.js?v=perf-212-1";
@@ -59,7 +59,7 @@ import {shadowTexture,createContactShadow,positionContactShadow} from "./contact
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
-import {gearPalette,gearStyle,treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
+import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js?v=swept-blades-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {farmTargets,cropDefs} from "./farming.js";
@@ -681,12 +681,12 @@ export class ThreeWorld{
  if(this.toolStamp!==key||this.toolParent!==player){
   this.toolModel?.removeFromParent();this.toolStamp=key;this.toolParent=player;const group=new this.T.Group();this.toolModel=group;(first?this.hand:player.userData.rig?.grip??player).add(group);
   const skin=color(appearance?.skin,0xe991b4),glove=appearance?.gear?.gloves;
-  if(first)addCompactRightHand(this,group,skin,glove,bow);
+  if(first)addCompactRightHand(this,group,skin,glove,bow,!!id);
   const art=bow?new this.T.Group():group;if(bow){group.add(art);group.userData.bowArt=art;}
   if(id==="lane_ball")this.piece(art,"ball",ballColor(tool.ballWeight),0,.15,.04,.27,.27,.27,0,0,"gloss");else if(id)heldModel((...args)=>this.piece(art,...args),tool,true);
   if(bow&&bowDimensions(tool).strung){
    group.userData.bowStrings=Array.from({length:2},()=>this.piece(art,"cylinder",0xe3d8bf,0,0,0,.007,.44,.007,0,0,"cloth"));
-   if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);group.userData.drawHand=this.piece(art,"ball",glove?gearPalette(glove.id)[0]:skin,0,0,0,.16,.15,.16,0,0,glove?gearStyle(glove):"skin");arrow.visible=false;group.userData.drawHand.visible=false;}
+   if(first){const arrow=new this.T.Group();art.add(arrow);group.userData.nockedArrow=arrow;this.piece(arrow,"cylinder",0xbda078,.34,0,0,.014,.68,.014,0,-Math.PI/2);this.piece(arrow,"cone",0xbfc8ca,.70,0,0,.047,.085,.047,0,-Math.PI/2,"metal");for(const side of [-1,1])this.piece(arrow,"box",0xe4d7ad,.055,0,side*.012,.10,.038,.012);const drawHand=new this.T.Group();art.add(drawHand);addCompactRightHand(this,drawHand,skin,glove,true,true);drawHand.scale.setScalar(.84);group.userData.drawHand=drawHand;arrow.visible=false;group.userData.drawHand.visible=false;}
   }
  }
  this.hand.visible=first;const model=this.toolModel;model.scale.setScalar(1);const handPose=first?rightHandPose(pose,bow,!!id):{x:0,y:0,z:.045,pitch:0,yaw:0,roll:-.45};model.position.set(handPose.x,handPose.y,handPose.z);

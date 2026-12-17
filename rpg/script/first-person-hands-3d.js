@@ -62,10 +62,17 @@ export function addFirstPersonHand(view,group,skin,glove,side,occupied){
  return body;
 }
 // Original first-person right palm dimensions. Equipping a glove changes
-// only the surface. There is no wrist mesh, forearm, or additional shell.
-export function addCompactRightHand(view,group,skin,glove,bow=false){
- const tint=glove?gearPalette(glove.id)[0]:skin,finish=glove?gearStyle(glove):"skin";
- return view.piece(group,"ball",tint,0,bow?-.035:-.12,.035,.17,.20,.18,0,0,finish);
+// only the surface. The same short digits are used on the bare hand
+// and every glove. Nothing extends behind the palm as a wrist or arm.
+export function addCompactRightHand(view,group,skin,glove,bow=false,occupied=true){
+ const tint=glove?gearPalette(glove.id)[0]:skin,finish=glove?gearStyle(glove):"skin",y=bow?-.035:-.12;
+ const add=(x,dy,z,w,h,d,roll=0)=>view.piece(group,"ball",tint,x,y+dy,z,w,h,d,0,roll,finish);
+ const palm=add(0,0,.035,.17,.20,.18);
+ for(const [x,dy,roll] of [[-.049,.074,.15],[.001,.088,0],[.049,.071,-.15]]){
+  add(x,dy+(occupied?0:.014),occupied?.098:.073,.047,occupied?.076:.068,.058,roll);
+ }
+ add(-.070,.021,.079,.048,.071,.061,-.49);
+ return palm;
 }
 export function syncLeftHand(view,appearance,item,shield,pose,occupied,buildHand,buildItem,buildShield){
  const parent=view.hand,glove=appearance?.gear?.gloves,skin=appearance?.skin??"",key=JSON.stringify([skin,glove?.id??"",shield?.id??"",item?.id??""]);

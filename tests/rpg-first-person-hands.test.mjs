@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "../rpg/vendor/three/three.module.min.js";
@@ -51,16 +52,23 @@ test("the shield hand keeps its bare mesh and finger placement when gloved",()=>
  }
 });
 
-test("right glove is the original compact palm with no wrist, arm or extra mesh",()=>{
+test("every glove uses the same compact palm, three fingers and thumb without an arm",()=>{
  const view={piece:(group,type,tint,x,y,z,w,h,d,ry,rz,finish)=>group.push({type,tint,shape:[x,y,z,w,h,d,ry,rz],finish})};
- const skin=0xf392b2,glove={id:"bronze_gloves"};
- for(const bow of [false,true]){
-  const bare=[],geared=[];
-  addCompactRightHand(view,bare,skin,null,bow);addCompactRightHand(view,geared,skin,glove,bow);
-  assert.equal(bare.length,1);assert.equal(geared.length,1);
-  assert.deepEqual(bare[0].shape,[0,bow?-.035:-.12,.035,.17,.20,.18,0,0]);
-  assert.deepEqual(geared[0].shape,bare[0].shape);
-  assert.notEqual(geared[0].tint,skin);assert.equal(geared[0].finish,"metal");
+ const skin=0xf392b2,items=JSON.parse(readFileSync(new URL("../rpg/json/items.json",import.meta.url),"utf8"));
+ const gloves=Object.entries(items).filter(([,item])=>item.equipmentSlot==="gloves").map(([id,item])=>({...item,id}));
+ assert.ok(gloves.length>=16);
+ const shape=rows=>rows.map(row=>[row.type,row.shape]);
+ for(const bow of [false,true])for(const occupied of [false,true]){
+  const bare=[];addCompactRightHand(view,bare,skin,null,bow,occupied);
+  assert.equal(bare.length,5);
+  const y=bow?-.035:-.12;
+  assert.deepEqual(bare[0].shape,[0,y,.035,.17,.20,.18,0,0]);
+  assert.ok(bare.slice(1).every(row=>row.shape[1]>y&&row.shape[4]<.08));
+  for(const glove of gloves){
+   const geared=[];addCompactRightHand(view,geared,skin,glove,bow,occupied);
+   assert.deepEqual(shape(geared),shape(bare),glove.id);
+   assert.ok(geared.every(part=>part.tint!==skin&&part.finish!=="skin"),glove.id);
+  }
  }
  assert.equal(rightHandPose({},true).y,-.19);
 });
