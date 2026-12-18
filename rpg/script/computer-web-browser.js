@@ -1,9 +1,12 @@
 import {showConsoleKeyboard} from "./console-keyboard.js?v=chat-keyboard-4";
 
+import {mountPrincessTGComputerAccount} from "./computer-princesstg-account.js";
+
 const PTG_HOST="princesstg-creations.com";
 const HOME="https://"+PTG_HOST+"/";
 const BOOKMARKS=[
  ["PrincessTG Creations",HOME],
+ ["YouTube","https://www.youtube.com/"],
  ["Axolotl field guide","https://en.wikipedia.org/wiki/Axolotl"],
  ["Wikimedia Commons","https://commons.wikimedia.org/"],
  ["Project Gutenberg","https://www.gutenberg.org/"],
@@ -30,6 +33,16 @@ export function computerWebAddress(input){
  }catch{return null;}
 }
 
+const youtubeHosts=new Set(["youtube.com","www.youtube.com","m.youtube.com","youtu.be"]);
+export function computerYouTubeEmbed(url){
+ const item=computerWebAddress(url);
+ if(!item||item.search)return null;
+ const address=new URL(item.url);
+ if(!youtubeHosts.has(address.hostname))return null;
+ const parts=address.pathname.split("/").filter(Boolean);
+ const id=address.hostname==="youtu.be"&&parts.length===1?parts[0]:address.pathname==="/watch"?address.searchParams.get("v"):parts.length===2&&["shorts","live","embed"].includes(parts[0])?parts[1]:null;
+ return id&&/^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube-nocookie.com/embed/"+id:null;
+}
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
 const button=(title,fn,key)=>{const b=el("button",title);b.type="button";b.addEventListener("click",fn);if(key)b.dataset.controllerKey="computer-web-"+key;return b;};
 const setupFocus=(game,picker)=>{
@@ -55,18 +68,34 @@ export function mountComputerWebBrowser(root,{game=null,homeUrl=HOME}={}){
  iframe.setAttribute("sandbox","allow-scripts");iframe.referrerPolicy="no-referrer";
  iframe.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'; payment 'none'; gamepad 'none'");
  iframe.style.cssText="display:none;width:100%;height:max(220px,calc(100dvh - 260px));box-sizing:border-box;border:1px solid #80938d;border-radius:6px;background:white";
- const stack=[];let cursor=-1,picker=null,closed=false,previewing=false;
+ const video=el("iframe"),accountPanel=el("section");
+ video.hidden=true;video.title="YouTube video player";video.tabIndex=-1;
+ video.referrerPolicy="strict-origin-when-cross-origin";
+ video.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
+ video.setAttribute("allow","encrypted-media; picture-in-picture; gamepad 'none'");
+ video.style.cssText="width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;max-height:65dvh;border:0";
+ accountPanel.hidden=true;
+ const stack=[];let cursor=-1,picker=null,closed=false,previewing=false,account=null;
  let keyButton;
- const hideFrame=()=>{previewing=false;iframe.hidden=true;iframe.style.display="none";iframe.removeAttribute("src");};
+ const hideFrame=()=>{previewing=false;iframe.hidden=true;iframe.style.display="none";iframe.removeAttribute("src");video.hidden=true;video.removeAttribute("src");};
+ const hideAccount=()=>{if(!accountPanel.hidden){picker?.dialog?.close("cancel");account?.hide();accountPanel.hidden=true;}};
+ const showAccount=()=>{hideFrame();preview.textContent="Preview in game";accountPanel.hidden=false;account??=mountPrincessTGComputerAccount(accountPanel,{typeField:type});account.show();status.textContent="PrincessTG account · Private session on this computer";};
+ const accountButton=button("PrincessTG account sign-in",showAccount,"princesstg-sign-in");
+ accountButton.hidden=true;
  const goPreview=()=>{
   const item=stack[cursor];if(!item||item.search||!item.url.startsWith("https:"))return;
   if(previewing){hideFrame();preview.textContent="Preview in game";return;}
-  previewing=true;iframe.hidden=false;iframe.style.display="block";iframe.src=item.url;preview.textContent="Hide preview";
-  status.textContent="Preview requested for "+new URL(item.url).hostname+". If it refuses to display, use Open in a new tab.";
+  hideAccount();const host=new URL(item.url).hostname,embed=computerYouTubeEmbed(item.url);
+  if(youtubeHosts.has(host)&&!embed){status.textContent="Enter a YouTube video link to watch here, or open YouTube in a new tab to browse or sign in.";return;}
+  previewing=true;preview.textContent="Hide preview";
+  if(embed){video.hidden=false;video.src=embed;status.textContent="YouTube video · If the uploader blocks embeds, use Open in a new tab.";return;}
+  iframe.hidden=false;iframe.style.display="block";iframe.src=item.url;
+  status.textContent="Preview requested for "+host+". If it refuses to display, use Open in a new tab.";
  };
  const preview=button("Preview in game",goPreview,"preview");
  const display=()=>{
-  const item=stack[cursor];hideFrame();
+  const item=stack[cursor];hideFrame();hideAccount();
+  accountButton.hidden=!item||item.search||new URL(item.url).hostname!==PTG_HOST;
   previous.disabled=cursor<=0;next.disabled=cursor>=stack.length-1;
   if(!item){open.removeAttribute("href");open.hidden=true;preview.disabled=true;return;}
   input.value=item.search?item.original:item.url;
@@ -84,17 +113,17 @@ export function mountComputerWebBrowser(root,{game=null,homeUrl=HOME}={}){
  const previous=button("Back",()=>{if(cursor>0){cursor--;display();}},"back");
  const next=button("Forward",()=>{if(cursor<stack.length-1){cursor++;display();}},"forward");
  const home=button("Home",()=>go(homeUrl,{embed:true}),"home");
- const type=()=>{
+ const type=(field=input)=>{
   if(picker?.dialog?.open)return;
-  picker=showConsoleKeyboard(input,result=>{
+  picker=showConsoleKeyboard(field,result=>{
    picker=null;if(closed)return;
-   if(game?.gamepad?.active){game.gamepad.clearFocus();game.gamepad.scope=app.closest("dialog");game.gamepad.setFocus(result==="apply"?submit:keyButton);}
-   else if(result==="apply")input.focus();
+   if(game?.gamepad?.active){game.gamepad.clearFocus();game.gamepad.scope=app.closest("dialog");game.gamepad.setFocus(field===input?(result==="apply"?submit:keyButton):field);}
+   else if(result==="apply")field.focus();
   });
   setupFocus(game,picker);
  };
- keyButton=button("Type with controller",type,"keyboard");
- input.addEventListener("computer-keyboard",type);
+ keyButton=button("Type with controller",()=>type(),"keyboard");
+ input.addEventListener("computer-keyboard",()=>type());
  // The explicit button also works with the existing, unmodified gamepad dialog.
  const submit=el("button","Go");submit.type="submit";submit.dataset.controllerKey="computer-web-go";
  form.addEventListener("submit",event=>{event.preventDefault();go(input.value,{embed:true});});
@@ -102,11 +131,11 @@ export function mountComputerWebBrowser(root,{game=null,homeUrl=HOME}={}){
  bookmarks.style.cssText="display:flex;flex-wrap:wrap;gap:6px";
  for(const [label,url] of BOOKMARKS)bookmarks.append(button(label,()=>go(url,{embed:true}),label.toLowerCase().replaceAll(" ","-")));
  const actions=el("div");actions.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:10px";
- actions.append(preview,open);
- note.textContent="Player-selected websites are external to Axolotl RPG. Some sites block embedded previews. Use a new tab for sign-in, search results, or full website controls.";
+ actions.append(preview,open,accountButton);
+ note.textContent="Use PrincessTG account sign-in here for your PrincessTG account. Other sites, including YouTube sign-in, use a new tab.";
  note.style.cssText="font-size:.85em;margin:0;opacity:.9";
- panel.append(status,iframe);
+ panel.append(status,accountPanel,iframe,video);
  app.append(form,bookmarks,actions,panel,note);root.append(app);
  if(!go(homeUrl,{embed:homeUrl===HOME}))go(HOME,{embed:true});
- return ()=>{if(closed)return;closed=true;picker?.dialog?.close("cancel");hideFrame();app.remove();};
+ return ()=>{if(closed)return;closed=true;picker?.dialog?.close("cancel");account?.dispose();hideFrame();app.remove();};
 }
