@@ -1,3 +1,4 @@
+import {nearestTalkTarget} from "../rpg/script/interaction-reach.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -258,4 +259,36 @@ test("Puddleton grants 90 shafts after ten are carved and never duplicates the r
 test("Puddleton counts arrows made and tops up actual supplies, not hypothetical shafts",()=>{
  const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game:{featureState:{[TUTORIAL_ID]:{craftedArrows:20}}},owns:id=>id==="feather"?5:0});
  assert.deepEqual(t.arrowMaterialNeeds(),[["arrow_shaft",80],["feather",75],["bronze_arrow_tip",80]]);
+});
+
+test("the introduction action hint requires an on-screen, reachable, un-met villager",()=>{
+ const person={id:"fresh-npc",type:"npc",x:4,y:5};
+ const coralie={id:"tutorial-marina",type:"npc",x:7,y:5};
+ const scene={tileSize:48,objects:[person,coralie]},player={x:168,y:264,facing:"right",character:{name:"Tester"}};
+ let visible=true,paused=false,menuOpen=false;
+ const game={scene,player,paused:()=>paused,mobile:{get menuOpen(){return menuOpen;}},
+  talkTarget:s=>nearestTalkTarget(s,player),
+  renderer:{firstPersonActive:false,view:{shown:true,lessonHintPosition:(_s,x,y)=>visible?{x:(x-100)/2,y:y/12}:null}}};
+ const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game,hint:{dataset:{},style:{setProperty(){}}}});
+ t.game.featureState={[TUTORIAL_ID]:restoreTutorial({stage:"introductions",met:["already-one","already-two"]})};
+ const check=()=>{t.updateHint("introductions");return !t.hint.hidden;};
+ assert.equal(check(),true);
+ assert.match(t.hint.textContent,/Talk \(2\/5\)/);
+ assert.equal(t.lessonAnchor("introductions").x,58);
+ player.facing="left";
+ assert.equal(check(),false,"turning away clears the prompt");
+ player.facing="right";player.x=95;
+ assert.equal(check(),false,"walking beyond talk reach clears the prompt");
+ player.x=168;visible=false;
+ assert.equal(check(),false,"an off-screen villager must not fall back to the player");
+ visible=true;paused=true;
+ assert.equal(check(),false,"an open conversation hides the prompt");
+ paused=false;menuOpen=true;
+ assert.equal(check(),false,"the game menu hides the prompt");
+ menuOpen=false;t.state.met.push(person.id);
+ assert.equal(check(),false,"finishing an introduction clears that villager's action prompt");
+ player.x=312;
+ assert.equal(game.talkTarget(scene),coralie);
+ assert.equal(check(),false,"tutorial Coralie cannot count as another introduction");
+ assert.deepEqual(t.state.met,["already-one","already-two","fresh-npc"],"hint refreshes do not alter progress");
 });

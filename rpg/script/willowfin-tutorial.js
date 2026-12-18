@@ -758,7 +758,7 @@ export class WillowfinTutorial{
   return false;
  }
  tick(dt){
-  const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked)return;
+  const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked){this.hint.hidden=true;return;}
   if(this.needsSave&&!g.saves?.pending&&!g.saves?.bankPending&&!g.saves?.resetting&&performance.now()>=(this.saveRetryAt??0)){
    this.needsSave=false;const latest=this.state;
    void g.saves?.save()?.then(ok=>{if(!ok&&this.state===latest&&g.active){this.needsSave=true;this.saveRetryAt=performance.now()+5000;}});
@@ -790,10 +790,14 @@ export class WillowfinTutorial{
   const teacherId=teacher==="Coralie"||["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
     teacher==="Blacksmith"||["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
   const near=(o)=>Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t);
-  let actor;
   if(stage==="introductions"){
-   let best=6*t;for(const o of scene.objects??[]){if(o.collected||o.type!=="npc"||o.id?.startsWith("tutorial-")||this.state.met.includes(o.id))continue;const d=near(o);if(d<best){best=d;actor=o;}}
-  }else actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
+   // This is an action prompt, not a quest marker. Anchor only to the
+   // un-met NPC the interact button can actually select, never the player.
+   if(p.mount||p.climb||p.railSeated||g.doorTravel||g.combat?.hostile?.()||g.combat?.drawnMelee?.())return null;
+   const actor=g.talkTarget(scene);
+   return isIntroduction(actor)&&!this.state.met.includes(actor.id)?project((actor.x+.5)*t,(actor.y+.5)*t,1.32)??null:null;
+  }
+  const actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
   const teacherAnchor=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
   // First person has no visible local character; never substitute the crosshair.
   return teacherAnchor??(!g.renderer.firstPersonActive?project(p.x,p.y,1.32+(p.jumpHeight??0)):null);
