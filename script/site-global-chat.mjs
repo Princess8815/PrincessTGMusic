@@ -206,6 +206,26 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  }
  window.addEventListener("storage",event=>{if(user&&event.key===seenKey())showUnread();});
  const overlayKey=()=>"ptg-rpg-chat-overlay:"+user?.uid;
+ function setRpgOverlayVisible(visible){
+  overlayVisible=visible;
+  try{localStorage.setItem(overlayKey(),visible?"on":"off");}catch{}
+ }
+ function focusRpgComposer(){
+  if(!chatInteractive||!panel.open)return;
+  if(view==="rules"){rulesTitle.focus();return;}
+  if(view!=="chat")return;
+  if(rulesStatus?.accepted===true&&!draft.disabled){
+   draft.focus();return;
+  }
+  if(rulesStatus){list.focus();return;}
+  // First open may still be checking rules. Don't steal focus if the player
+  // navigates away from the title or closes chat before that finishes.
+  load().then(()=>{
+   if(!chatInteractive||!panel.open||document.activeElement!==title)return;
+   if(view==="rules"){rulesTitle.focus();return;}
+   if(view==="chat"&&rulesStatus?.accepted===true)(draft.disabled?list:draft).focus();
+  }).catch(show);
+ }
  function setRpgMode(interactive,{fromMenu=false}={}){
   const mobile=mobileChat();
   const mode=rpgChatCornerState({enabled:overlayVisible||(fromMenu&&mobile),inGame:!!gameScreen&&!gameScreen.hidden,signedIn:!!user,interactive});
@@ -252,11 +272,16 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   panel.addEventListener("close",()=>{if(chatInteractive&&!panel.open)setRpgMode(false);});
   panel.addEventListener("ptg-rpg-chat-visibility",e=>{
    if(!user||!gameScreen||gameScreen.hidden)return;
-   overlayVisible=!overlayVisible;
-   try{localStorage.setItem(overlayKey(),overlayVisible?"on":"off");}catch{}
+   setRpgOverlayVisible(!overlayVisible);
    setRpgMode(false);e.preventDefault();
   });
   panel.addEventListener("ptg-rpg-chat-mode",e=>{if(setRpgMode(!chatInteractive))e.preventDefault();});
+  panel.addEventListener("ptg-rpg-chat-compose",e=>{
+   if(!user||!gameScreen||gameScreen.hidden||document.querySelector("dialog[open]:not(#ptg-global-chat-panel)"))return;
+   if(!overlayVisible)setRpgOverlayVisible(true);
+   if(!setRpgMode(true))return;
+   focusRpgComposer();e.preventDefault();
+  });
   panel.addEventListener("ptg-rpg-chat-settings",e=>{
    if(!chatInteractive||!rulesStatus?.accepted||view!=="chat")return;
    setView("settings");e.preventDefault();
@@ -417,11 +442,17 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   if(busy)return;busy=true;updateComposer();
   try{await fn();}catch(e){show(e);}finally{busy=false;updateComposer();}
  }
- accept.onclick=()=>mutate(async()=>{
-  if(!rulesStatus||rulesStatus.accepted)return;
-  await call("/chat/rules",{version:rulesStatus.version,accept:true});
-  notice("Chat Rules accepted.");await load(true);if(!draft.disabled)draft.focus();
- });
+ accept.onclick=async()=>{
+  let acceptedNow=false;
+  await mutate(async()=>{
+   if(!rulesStatus||rulesStatus.accepted)return;
+   await call("/chat/rules",{version:rulesStatus.version,accept:true});
+   notice("Chat Rules accepted.");await load(true);acceptedNow=true;
+  });
+  // mutate reenables the composer in its finally block.
+  if(acceptedNow&&(!rpgRoom||chatInteractive)&&!panel.hidden&&view==="chat"&&!draft.disabled&&
+     [document.body,accept,title,rulesTitle].includes(document.activeElement))draft.focus();
+ };
  form.onsubmit=e=>{
   e.preventDefault();const body=draft.value.trim();if(!body||overLimit())return;
   mutate(async()=>{const result=await call("/chat",{id:crypto.randomUUID(),body});draft.value="";draft.setCustomValidity("");if(result.held){state.dataset.kind="info";state.textContent=result.autoMuted?"Message held. Repeated targeted harassment: chat posting paused for 15 minutes.":"Message held for moderator review. It hasn’t been posted.";}else notice("Message sent.");await load();draft.focus();});

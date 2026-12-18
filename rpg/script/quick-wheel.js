@@ -6,7 +6,7 @@ const sections=[
  ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],
  ["calculator","🧮","Combat Calc","Compare accuracy, damage and gear."],
- ["chat","💬","Chat","Show or hide the chat feed. D-pad Right switches chat and gaming modes."],
+ ["chat","💬","Chat","Show or hide the chat feed. Press / to type, or use D-pad Right."],
  ["admin","⚙","Admin","Manage item balance and requirements."],
  ["close","×","Close","Return to the game."]
 ];
@@ -14,6 +14,18 @@ const sections=[
 function chatCommand(type,doc){
  const panel=doc.querySelector("#ptg-global-chat-panel");
  return !!panel&&!panel.dispatchEvent(new Event(type,{cancelable:true}));
+}
+export function handleRpgChatSlash(event,game,doc=document){
+ const target=event.target;
+ if(event.key!=="/"||event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||
+    target?.isContentEditable||target?.closest?.("input,select,textarea,[role=textbox]")||
+    !game.active||!game.world||game.mobile?.menuOpen||game.developer?.active||game.developer?.busy||game.paused())return false;
+ event.preventDefault();
+ if(event.repeat)return true;
+ if(chatCommand("ptg-rpg-chat-compose",doc)){
+  game.clearKeys();game.desktopMouse?.release();
+ }else game.notify("Chat is unavailable. Sign in on the site or try reopening the game.");
+ return true;
 }
 export function openRpgWheelChat(doc=document){
  return chatCommand("ptg-rpg-chat-visibility",doc);

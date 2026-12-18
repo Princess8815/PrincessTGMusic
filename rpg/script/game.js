@@ -1,3 +1,4 @@
+import {handleRpgChatSlash} from "./quick-wheel.js?v=chat-slash-1";
 import {normalizeCharacterMode,characterMode,modeXpMultiplier,canUsePurchasedStarCoins,characterSkillUnlocked,skillUnlockMessage,initializeAdventurousCharacter} from "./character-modes.js";
 import {setSelectedSlot} from "./character-slots.js";
 import {attachEasyDeathEscrow} from "./easy-death-client.js";
@@ -409,6 +410,7 @@ export class VillageGame {
     if(this.developer?.busy&&!this.developer.active)return;
     if(this.developer?.keyboard(event))return;
     if(event.key==="F8"&&!event.repeat&&this.developer?.allowed){event.preventDefault();void this.developer.switch();return;}
+    if(handleRpgChatSlash(event,this))return;
     const key=event.key.toLowerCase(),action=this.controls.action(key);
     if(this.hallBowling?.holding&&(key==="b"||key==="backspace")){event.preventDefault();if(!event.repeat)bowlingDrop(this);return;}
     if(key==="tab"&&this.life?.dialog.open){event.preventDefault();if(!event.repeat){this.life.dialog.close();this.mobile.setMenu(true);}return;}
