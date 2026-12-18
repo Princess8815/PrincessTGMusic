@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 import {tvGuide,tvGuideTime,tvBroadcastAt,tvLineupSlates,TV_SHOWS,TV_SETS,TV_CHANNELS,tvChannelStep,TV_BREAKS} from "../rpg/script/tv-guide.js";
 import {PRINCESSTG_MUSIC_VIDEOS} from "../rpg/script/tv-princesstg.js";
 import {URIAH_MOVIES} from "../rpg/script/tv-uriah.js";
+import {POKEMON_TV_EPISODES} from "../rpg/script/tv-pokemon.js";
 import {nearbyTV,tvTuningPose} from "../rpg/script/television.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {axkeaFurniture,dailyFurniture,FURNITURE,normalizeConstruction} from "../rpg/script/construction.js";
@@ -16,7 +17,7 @@ test("Channel 1 lists exact five-minute show starts and fills every gap to midni
  assert(guide.filter(s=>s.kind==="video").every(s=>s.start%300===0&&s.end-s.start===s.seconds));
  assert.equal(tvGuideTime(86400),"12:00 AM");
  assert.equal(tvGuideTime(29400),"8:10 AM");
- assert.equal(TV_CHANNELS.length,3);assert.equal(tvChannelStep(2,1),3);assert.equal(tvChannelStep(3,1),1);assert.equal(tvChannelStep(1,1),2);assert.equal(tvChannelStep(2,-1),1);
+ assert.equal(TV_CHANNELS.length,4);assert.equal(tvChannelStep(4,1),1);assert.equal(tvChannelStep(1,-1),4);assert.equal(tvChannelStep(2,1),3);assert.equal(tvChannelStep(3,1),4);assert.equal(tvChannelStep(1,1),2);assert.equal(tvChannelStep(2,-1),1);
  assert.equal(tvChannelStep(1,1,[{number:1},{number:2}]),2);
  assert.equal(tvChannelStep(2,-1,[{number:1},{number:2}]),1);
 });
@@ -101,4 +102,17 @@ test("Channel 3 carries Uriah uploads and joins movies at the scheduled offset",
  const movie=videos.find(v=>v.seconds>3600),live=tvBroadcastAt(midnight+(movie.start+1227)*1000,3);
  assert.equal(live.slot.id,movie.id);assert.equal(live.elapsed,1227);
  assert.equal(tvBroadcastAt(midnight+movie.end*1000,3).slot.kind,"break");
+});
+
+test("Channel 4 schedules the whole verified official Pok\u00e9mon TV library",()=>{
+ const midnight=Date.parse("2026-12-18T06:00:00Z");
+ const all=new Set(POKEMON_TV_EPISODES.map(v=>v.id)),seen=new Set();
+ assert(all.size>100);assert.equal(all.size,POKEMON_TV_EPISODES.length);
+ assert(POKEMON_TV_EPISODES.every(v=>/full episode/i.test(v.title)&&v.seconds>=1080&&v.seconds<=2100));
+ for(let day=0;day<tvLineupSlates(POKEMON_TV_EPISODES).length;day++){
+  const now=midnight+day*86400000,live=tvBroadcastAt(now,4);
+  assert.equal(live.elapsed,0);assert.equal(live.slot.kind,"video");
+  for(const slot of live.guide)if(slot.kind==="video"){assert(all.has(slot.id));seen.add(slot.id);}
+ }
+ assert.deepEqual(seen,all);
 });

@@ -2,14 +2,15 @@ import {centralCivilMinute} from "./central-world-clock.js?v=central-1";
 import {BE_AMAZED_SHOWS} from "./tv-be-amazed.js";
 import {PRINCESSTG_MUSIC_VIDEOS} from "./tv-princesstg.js";
 import {URIAH_MOVIES} from "./tv-uriah.js";
-export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"},{number:2,name:"PrincessTG Music Videos"},{number:3,name:"UriahMovies"}]);
+import {POKEMON_TV_EPISODES} from "./tv-pokemon.js";
+export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"},{number:2,name:"PrincessTG Music Videos"},{number:3,name:"UriahMovies"},{number:4,name:"Pokémon TV"}]);
 export const TV_SETS=Object.freeze({
  bargain_tv:{name:"Willowfin Bargain TV",price:35,w:1,h:1,screenY:.78},
  reef_tv:{name:"Reef Color Television",price:120,w:1,h:1,screenY:.96},
  starlight_tv:{name:"Starlight Widescreen TV",price:245,w:2,h:1,screenY:1.04}
 });
 export const TV_SHOWS=BE_AMAZED_SHOWS;
-const SHOWS_BY_CHANNEL=new Map([[1,TV_SHOWS],[2,PRINCESSTG_MUSIC_VIDEOS],[3,URIAH_MOVIES]]);
+const SHOWS_BY_CHANNEL=new Map([[1,TV_SHOWS],[2,PRINCESSTG_MUSIC_VIDEOS],[3,URIAH_MOVIES],[4,POKEMON_TV_EPISODES]]);
 export const TV_BREAKS=Object.freeze([
  {title:"Axkea Assembly",text:"Every box includes instructions. We never said they went with your box.",audio:"ad-axkea.mp3",model:"Willowfin Axolotl Statue.glb"},
  {title:"Slime Meadow Fitness",text:"No membership fee. Just run. The slimes are your trainers.",audio:"ad-slime-fitness.mp3"},
@@ -82,7 +83,7 @@ export function tvDayGuide(now,channel=1){
  if(guides.has(cacheKey))return guides.get(cacheKey);
  const start=midnightFor(day,now-mod(civil,1440)*60000),next=midnightFor(day+1,start+DAY*1000);
  const record={day,dayStart:start,nextMidnight:next,guide:tvGuide(day,SHOWS_BY_CHANNEL.get(channel)??TV_SHOWS,(next-start)/1000)};
- if(guides.size>=6)guides.delete(guides.keys().next().value);guides.set(cacheKey,record);return record;
+ if(guides.size>=TV_CHANNELS.length*2+2)guides.delete(guides.keys().next().value);guides.set(cacheKey,record);return record;
 }
 export const tvWallTime=millis=>wallTime.format(millis);
 export function tvBroadcastAt(now,channel=1){
