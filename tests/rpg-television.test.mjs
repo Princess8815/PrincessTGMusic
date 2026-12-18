@@ -109,8 +109,8 @@ test("Channel 3 carries Uriah uploads and joins movies at the scheduled offset",
 test("Channel 4 schedules the whole verified official Pok\u00e9mon TV library",()=>{
  const midnight=Date.parse("2026-12-18T06:00:00Z");
  const all=new Set(POKEMON_TV_EPISODES.map(v=>v.id)),seen=new Set();
- assert.equal(all.size,26);assert.equal(all.size,POKEMON_TV_EPISODES.length);assert(!all.has("cM4XO3WBExc"));
- assert(POKEMON_TV_EPISODES.every(v=>/full episode/i.test(v.title)&&/season 1\s*$/i.test(v.title)&&v.seconds>=1080&&v.seconds<=2100));
+ assert.equal(all.size,46);assert.equal(all.size,POKEMON_TV_EPISODES.length);assert(!all.has("cM4XO3WBExc"));
+ assert(POKEMON_TV_EPISODES.every(v=>/full episode/i.test(v.title)&&v.seconds>=1080&&v.seconds<=2100));
  for(let day=0;day<tvLineupSlates(POKEMON_TV_EPISODES).length;day++){
   const now=midnight+day*86400000,live=tvBroadcastAt(now,4);
   assert.equal(live.elapsed,0);assert.equal(live.slot.kind,"video");
