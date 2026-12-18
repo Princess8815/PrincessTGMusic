@@ -1,3 +1,17 @@
+// Snapshot blockers once per scenery build, rather than scanning all objects and portals for each tile.
+export function sceneryTileBlockers(w){
+ const tiles=new Set(),add=o=>tiles.add(Math.floor(o.x)+","+Math.floor(o.y));
+ for(const o of w.objects??[])if(!o.collected)add(o);
+ for(const o of w.portals??[])add(o);
+ return tiles;
+}
+// Preview only: action handlers still validate against current world state.
+export function refreshFarmPreview(state,w,p,time){
+ const type=p.tool?.toolType,tool=["hoe","seed_bag","watering_can"].includes(type)?type:"";
+ const key=tool?[tool,p.tool.radius,p.facing,Math.floor(p.x/w.tileSize),Math.floor(p.y/w.tileSize),w.assetRevision??0].join("|"):"";
+ if(state.world===w&&state.key===key&&(!key||time>=state.time&&time-state.time<.12))return false;
+ state.world=w;state.key=key;state.time=time;return true;
+}
 // Render scheduling only: simulation, collisions, and game time are independent.
 export const CHUNK_SIZE=8,SCENERY_STEP=4;
 export function terrainWindow(x,z,r,previous){const a=Math.floor((x-r)/CHUNK_SIZE),b=Math.floor((z-r)/CHUNK_SIZE),c=Math.floor((x+r)/CHUNK_SIZE),d=Math.floor((z+r)/CHUNK_SIZE);const key=[a,b,c,d].join(",");if(previous?.key===key)return previous;const chunks=[];for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)chunks.push({key:i+","+j,x:i*CHUNK_SIZE,z:j*CHUNK_SIZE});return {key,chunks,wanted:new Set(chunks.map(c=>c.key)),x0:a*CHUNK_SIZE,z0:b*CHUNK_SIZE,x1:(c+1)*CHUNK_SIZE-1,z1:(d+1)*CHUNK_SIZE-1};}
