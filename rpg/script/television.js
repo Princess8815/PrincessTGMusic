@@ -1,6 +1,7 @@
 import {worldTimestamp,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import {TV_SETS,TV_CHANNELS,tvBroadcastAt,tvDayGuide,tvWallTime,tvChannelStep} from "./tv-guide.js";
-import {tvTuningPose} from "./tv-interaction.js";
+import {tvTuningPose} from "./tv-interaction.js?v=power-1";
+import {storeTVState,tvStateFor} from "./tv-sets.js?v=power-1";
 import {mountComedy} from "./tv-comedy.js";
 import {tvEmbedUrl,watchYouTubeFrame,tvReplacementIds} from "./tv-youtube.js";
 
@@ -9,7 +10,7 @@ const promoImages={"Willowfin Axolotl Statue.glb":"willowfin_axolotl_statue.svg"
 
 const el=(tag,value)=>{const e=document.createElement(tag);if(value)e.textContent=value;return e;};
 const button=(text,action)=>{const b=el("button",text);b.type="button";b.onclick=action;return b;};
-export {nearbyTV,tvTuningPose} from "./tv-interaction.js";
+export {nearbyTV,tvTuningPose} from "./tv-interaction.js?v=power-1";
 // Fit the real glass to the player rectangle, not the other way around.
 // This keeps every part of the embedded player visible and interactive.
 export function tvScreenCamera(set,ground,canvas,stage){
@@ -32,21 +33,22 @@ export function openTelevision(g,tv){
  const dialog=el("dialog");dialog.id="rpg-tv-dialog";dialog.className="game-dialog rpg-tv-dialog";
  dialog.setAttribute("aria-label","Watch "+TV_SETS[tv.set.kind].name);
  const stage=el("main"),bar=el("footer"),remote=el("section"),schedule=el("ol");
- const leave=button("Stop watching",leaveTV),remoteButton=button("Remote",toggleRemote);
- leave.autofocus=true;remoteButton.setAttribute("aria-expanded","false");
+ const leave=button("Stop watching",leaveTV),remoteButton=button("Guide",toggleRemote),power=button("Turn on",togglePower);
+ power.autofocus=true;power.title="TV power (A / Cross)";remoteButton.title="TV guide (Y / Triangle)";remoteButton.setAttribute("aria-expanded","false");
  let captions=false;try{captions=localStorage.getItem(ccKey)==="on";}catch{}
  const cc=button("Captions",toggleCaptions);cc.title="Toggle sitcom captions (C / R3)";cc.hidden=true;
  function toggleCaptions(){captions=!captions;cc.textContent="CC: "+(captions?"On":"Off");cc.setAttribute("aria-pressed",String(captions));try{localStorage.setItem(ccKey,captions?"on":"off");}catch{}dispose.setCaptions?.(captions);}
- bar.append(cc,remoteButton,leave);
- stage.className="rpg-tv-stage";stage.setAttribute("aria-label","Channel 1: BE AMAZED");
+ bar.append(cc,remoteButton,power,leave);
+ stage.className="rpg-tv-stage";stage.setAttribute("aria-label","TV screen");
  const cheap=tv.set.kind==="bargain_tv",spec=TV_SETS[tv.set.kind];
  stage.style.setProperty("--tv-ratio",String(spec.w*(cheap?.60:.74)/(cheap?.38:.52)));
  remote.className="rpg-tv-remote";remote.hidden=true;
- remote.append(el("h3","TV Guide · Central time"),button("Channel −",()=>tune(-1)),button("Channel +",()=>tune(1)),el("p","A / Cross: Remote · D-pad Up / Down: Channel · B / Circle: Exit"),schedule);
+ remote.append(el("h3","TV Guide · Central time"),button("Channel −",()=>tune(-1)),button("Channel +",()=>tune(1)),el("p","A / Cross: Power · D-pad Up / Down: Channel · B / Circle: Exit"),schedule);
  dialog.append(stage,remote,bar);
  const view=renderer.view,screenCamera=(world,canvas)=>world===g.scene?
   tvScreenCamera(tv.set,(x,z)=>view.height(world,x,z),canvas,stage.getBoundingClientRect()):null;
- let channel=1,current=null,dispose=()=>{},seenDay=null,closed=false,animation=null,layoutDirty=true;
+ const initial=tvStateFor(g.featureState?.television,tv.set);
+ let channel=initial.channel,on=initial.on,current=null,dispose=()=>{},seenDay=null,closed=false,animation=null,layoutDirty=true;
  const observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{layoutDirty=true;}):null;
  observer?.observe(stage);if(g.canvas)observer?.observe(g.canvas);
  const resize=()=>{layoutDirty=true;};window.addEventListener("resize",resize);
@@ -58,11 +60,18 @@ export function openTelevision(g,tv){
   for(const slot of entries)schedule.append(el("li",(slot.day>state.day?"Tomorrow ":"")+tvWallTime(slot.when)+" · "+slot.title+(slot.day===state.day&&slot.start<=state.seconds?" (on now)":"")));
  }
  function toggleRemote(){
+  if(!on)return;
   remote.hidden=!remote.hidden;layoutDirty=true;remoteButton.setAttribute("aria-expanded",String(!remote.hidden));
   if(!remote.hidden)paintGuide(tvBroadcastAt(worldTimestamp(),channel));
  }
  function channelName(){return TV_CHANNELS.find(x=>x.number===channel).name.split(" · ")[0];}
- function tune(delta){channel=tvChannelStep(channel,delta);update();}
+ function tune(delta){if(!on)return;channel=tvChannelStep(channel,delta);storeTVState(g,tv.set,{on,channel});update();}
+ function syncPowerUI(){power.textContent=on?"Turn off":"Turn on";power.setAttribute("aria-pressed",String(on));remoteButton.hidden=!on;stage.classList.toggle("rpg-tv-off",!on);}
+ function togglePower(){
+  on=!on;storeTVState(g,tv.set,{on,channel});current=null;layoutDirty=true;syncPowerUI();
+  if(!on){remote.hidden=true;remoteButton.setAttribute("aria-expanded","false");}
+  update();
+ }
  function resetStage(){dispose();dispose=()=>{};stage.replaceChildren();}
  function render(state){
   resetStage();const {slot,elapsed,clip}=state;
@@ -109,6 +118,7 @@ export function openTelevision(g,tv){
  }
  function update(){
   clearTimeout(animation);if(closed||!dialog.open)return;
+  if(!on){resetStage();current=null;cc.hidden=true;stage.setAttribute("aria-label","TV is off");return;}
   if(document.hidden){if(current!==null)resetStage();current=null;return;}
   const state=tvBroadcastAt(worldTimestamp(),channel);
   if(seenDay!==state.day){seenDay=state.day;void syncCentralClock({force:true}).then(update); }
@@ -117,10 +127,11 @@ export function openTelevision(g,tv){
   const next=state.slot.kind==="break"?Math.min(state.slot.end,state.slot.start+(state.intermission+1)*22):state.slot.end;
   animation=setTimeout(update,Math.max(40,Math.ceil((next-state.seconds)*1000)+15));
  }
- dialog.televisionInput={toggleRemote,tune,close:leaveTV,resumeSound:()=>dispose.resumeSound?.(),toggleCaptions:()=>{if(!cc.hidden)toggleCaptions();}};
+ dialog.televisionInput={togglePower,toggleRemote,tune,close:leaveTV,resumeSound:()=>dispose.resumeSound?.(),toggleCaptions:()=>{if(!cc.hidden)toggleCaptions();}};
  dialog.addEventListener("keydown",e=>{
   if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();tune(e.key==="ArrowUp"?1:-1);}
-  else if(e.key.toLowerCase()==="a"){e.preventDefault();toggleRemote();}
+  else if(e.key.toLowerCase()==="a"){e.preventDefault();if(!e.repeat)togglePower();}
+  else if(e.key.toLowerCase()==="g"){e.preventDefault();if(!e.repeat)toggleRemote();}
   else if(e.key.toLowerCase()==="c"&&!cc.hidden){e.preventDefault();if(!e.repeat)toggleCaptions();}
   else if(e.key.toLowerCase()==="x"&&dispose.resumeSound){e.preventDefault();dispose.resumeSound();}
  });
@@ -132,5 +143,5 @@ export function openTelevision(g,tv){
   document.body.classList.remove("rpg-watching-tv");renderer.setMode(old.mode);renderer.yaw=old.yaw;renderer.pitch=old.pitch;g.clearKeys?.();g.canvas?.focus?.();
  }
  dialog.addEventListener("close",cleanupTV,{once:true});
- document.body.classList.add("rpg-watching-tv");document.body.append(dialog);dialog.showModal();if(view)view.televisionView=screenCamera;update();return true;
+ document.body.classList.add("rpg-watching-tv");document.body.append(dialog);dialog.showModal();if(view)view.televisionView=screenCamera;syncPowerUI();update();return true;
 }

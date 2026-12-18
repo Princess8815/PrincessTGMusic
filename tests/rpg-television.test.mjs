@@ -132,3 +132,16 @@ test("Channel 5 plays the three original half-hour episodes with timed captions"
  }
  const next=tvBroadcastAt(midnight+1800000,5);assert.equal(next.elapsed,0);assert.notEqual(next.slot.id,guide[0].id);
 });
+
+test("TV power and last channel survive a save and belong to each individual set",async()=>{
+ const {tvStateFor,storeTVState,tvStandbyGlass}=await import("../rpg/script/tv-sets.js");
+ const g={featureState:{},player:{}};const a={id:"owned1",kind:"bargain_tv",x:4,y:4},other={...a,id:"owned2"},demo={...a,tvKind:"bargain_tv",scene:"shop"};
+ assert.deepEqual(tvStateFor(g.featureState.television,a),{on:false,channel:1});
+ storeTVState(g,a,{on:true,channel:5});storeTVState(g,a,{on:false,channel:5});
+ const saved=JSON.parse(JSON.stringify(g.featureState)).television;
+ assert.deepEqual(tvStateFor(saved,a),{on:false,channel:5});
+ assert.deepEqual(tvStateFor(saved,other),{on:false,channel:1});
+ assert.deepEqual(tvStateFor(saved,demo),{on:false,channel:1});
+ assert.equal(g.player.tvDisplayRevision,2);
+ assert.ok(Math.abs(tvStandbyGlass({...a,rotation:1},()=>2).y-2.79)<1e-9);
+});

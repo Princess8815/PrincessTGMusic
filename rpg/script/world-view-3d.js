@@ -1,3 +1,4 @@
+import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
@@ -78,7 +79,7 @@ import {ESSENCE_ORE} from "./essence-mine.js";
 import {rockGeometries,drawNaturalRock} from "./rock-model-3d.js";
 import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from "./building-access-3d.js";
-import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,terrainStreamBudget,outdoorRenderBudget,CHUNK_SIZE} from "./render-budget.js";
+import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,terrainStreamBudget,outdoorRenderBudget,CHUNK_SIZE} from "./render-budget.js?v=tv-power-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
 import {slimeJiggle} from "./mountain-terrain.js";
 import {addFirstPersonHand,addCompactRightHand,syncLeftHand,rightHandPose} from "./first-person-hands-3d.js?v=short-fingers-1";
@@ -509,12 +510,17 @@ export class ThreeWorld{
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d),p=>matchedDoorFinish(w,p,this.worldSource?.()));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f),entry=exteriorDoor(w,b),finish=entry?matchedDoorFinish(w,entry,w):undefined;if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,entry,f,finish);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,entry,f,finish);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.shopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
+  const addPoweredGlass=set=>{
+   if(!Object.hasOwn(TV_SETS,set.kind??set.tvKind)||!tvStateFor(p.tvSettings,set).on)return;
+   const glass=tvStandbyGlass(set,(x,z)=>this.height(w,x,z));
+   this.add("glow-box",0x599bc3,glass.x,glass.y,glass.z,glass.width,glass.height,.006,glass.yaw);
+  };
   for(const o of [...(w.estateObjects??[]),...(w.modularConstructionSites??[]),...(w.expansionSites??[])]){const a=o.w??1,b=o.h??1,x=o.x+a/2,z=o.y+b/2,y=this.height(w,x,z);if(!near(x,z,8))continue;
    if(o.building){const complete=stage(o.building)===3;if(complete&&!o.indoor){if(w.id==="outside")drawExteriorFoundation((...args)=>this.add(...args),exteriorLayout(w,{x:o.x,y:o.y,width:a,height:b},(a,b)=>this.height(w,a,b)),(a,b)=>this.height(w,a,b));const style=buildingStyle(o.building);this.building(x,y,z,a,b,style[0],style[1],true,1,style);architectureDetails((...args)=>this.add(...args),o.building,x,y,z,a,b);}else if(!complete){if(!o.indoor){this.add("box",0xb49870,x,y+.025,z,a*.95,.05,b*.95);if(stage(o.building)>=2)this.building(x,y,z,a,b,0xc39b72,0x7e6151,false);}constructionMaterials((...args)=>this.add(...args),o,PLANS[o.building.kind],w,(a,b)=>this.height(w,a,b));}}
-   else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def?.moonlightPlush)addMoonlightFurniture(this,this.doorRoot,def.moonlightPlush,x,y,z,record.rotation??0);else if(def&&!this.addFurnitureAsset(this.doorRoot,record.kind,def.name,x,y,z,def.w,def.h,record.rotation??0))this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);}
+   else{const record=o.furniture??o.fixture,def=o.furniture?FURNITURE[record?.kind]:PLANS[record?.kind];if(def?.moonlightPlush)addMoonlightFurniture(this,this.doorRoot,def.moonlightPlush,x,y,z,record.rotation??0);else if(def&&!this.addFurnitureAsset(this.doorRoot,record.kind,def.name,x,y,z,def.w,def.h,record.rotation??0))this.furniture(def.name,x,y,z,def.w,def.h,record.rotation??0);if(o.furniture)addPoweredGlass(record);}
   }
   if(p.devEditing===true)for(const asset of w.devAssetPlacements??[]){if(near(asset.x,asset.z,8))addDevImportedAsset(this,this.doorRoot,asset);}
-  for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);}
+  for(const f of w.furniture??[]){const a=f.width??1,b=f.height??1,x=f.x+a/2,z=f.y+b/2,y=this.height(w,x,z);if(!near(x,z))continue;this.furniture(f.type,x,y,z,a,b,f.rotation??0);if(f.tvKind)addPoweredGlass({...f,scene:w.id});}
   for(const o of w.objects??[]){if(o.collected&&!(cellar&&o.type==="rat-door")||isMapSign(o)||o.type==="npc"||o.type==="service"||o.type==="cellar-stairs"&&w.id==="townhall"||!near(o.x,o.y)||o.monsterLoot)continue;const x=o.x+.5,z=o.y+.5,y=this.height(w,x,z);
    if(cellar&&o.type==="rat-door"){drawCellarDoor((...args)=>this.add(...args),o,x,y,z);continue;}
    if(cellar&&o.type==="rat-key"){drawCellarKey((...args)=>this.add(...args),o,x,y,z);continue;}
