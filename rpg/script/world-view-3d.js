@@ -1,4 +1,4 @@
-import {WorldTVScreen,ambientTVProjection,worldTVSets} from "./tv-world-screen.js";
+import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=room-live-1";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js";
@@ -1884,8 +1884,11 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
    if(!cache||cache.w!==w||cache.owned!==w.estateObjects||cache.fixed!==w.furniture||cache.rev!==p.tvDisplayRevision||cache.settings!==p.tvSettings)
     this.worldTVCandidates={w,owned:w.estateObjects,fixed:w.furniture,rev:p.tvDisplayRevision,settings:p.tvSettings,sets:worldTVSets(w,p.tvSettings)};
    const sets=this.worldTVCandidates.sets;
-   const projected=sets.length&&!document.querySelector("dialog[open]")?ambientTVProjection(w,sets,camera,this.worldTVPoint??=new T.Vector3(),width,height,(x,z)=>this.height(w,x,z),blocked):null;
-   if(projected)(this.worldTV??=new WorldTVScreen(this.canvas.parentElement)).draw(w,p.tvSettings,projected);
+   const available=sets.length&&!document.querySelector("dialog[open]");
+   const ground=(x,z)=>this.height(w,x,z);
+   const projected=available?ambientTVProjection(w,sets,camera,this.worldTVPoint??=new T.Vector3(),width,height,ground,blocked):null;
+   const nearby=available&&!projected?nearbyPoweredTV(sets,{x:px,y:py+.65,z:pz},ground,blocked):null;
+   if(projected||nearby)(this.worldTV??=new WorldTVScreen(this.canvas.parentElement)).draw(w,p.tvSettings,projected,nearby);
    else if(this.worldTV?.el)this.worldTV.clear();
   }
  }

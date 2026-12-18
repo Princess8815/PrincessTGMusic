@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../rpg/vendor/three/three.module.min.js";
-import {ambientTVProjection,tvQuadTransform,worldTVSets} from "../rpg/script/tv-world-screen.js";
+import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,tvQuadTransform,worldTVSets} from "../rpg/script/tv-world-screen.js";
 import {tvEmbedUrl} from "../rpg/script/tv-youtube.js";
 const tv={id:"tv",kind:"bargain_tv",x:0,y:0},w={id:"outside",estateObjects:[{furniture:tv}]};
 const camera=new T.PerspectiveCamera(65,1200/850,.025,160);
@@ -23,9 +23,40 @@ test("only lit TVs face the camera, and distant glass cannot autoplay a tiny You
  const far={...tv,id:"further",y:-1};assert.equal(select([far,tv]).set.id,"tv");
  camera.position.set(.43,.79,-.7);camera.lookAt(.43,.79,.875);camera.updateMatrixWorld(true);assert.equal(select(),null);
 });
-test("room videos use the original official embed and native controls with muted autoplay",()=>{
+test("a powered television can be heard behind the camera, but not at long range or through a solid wall",()=>{
+ camera.position.set(.43,.79,2.05);camera.lookAt(.43,.79,4);camera.updateMatrixWorld(true);
+ assert.equal(select(),null);
+ assert.equal(nearbyPoweredTV([tv],camera.position,()=>0,()=>false),tv);
+ assert.equal(nearbyPoweredTV([tv],camera.position,()=>0,()=>true),null);
+ assert.equal(nearbyPoweredTV([tv],{x:.43,y:.79,z:12},()=>0,()=>false),null);
+});
+test("room videos use the original official embed with native controls and unmuted autoplay",()=>{
  const url=new URL(tvEmbedUrl("abcdefghijk",20,"https://example.com",{muted:true}));
  assert.equal(url.hostname,"www.youtube-nocookie.com");assert.equal(url.searchParams.get("mute"),"1");
  assert.equal(url.searchParams.get("start"),"20");assert.equal(url.searchParams.get("controls"),null);
  assert.equal(new URL(tvEmbedUrl("abcdefghijk",21,"https://example.com")).searchParams.get("mute"),null);
+});
+
+// Regression: camera visibility changes the presentation, not the tuned TV.
+test("turning away keeps the same broadcast mounted until the set is powered off",async()=>{
+ const elements=[];
+ const host={hidden:false,append(el){elements.push(el);}};
+ const mockDocument={hidden:false,addEventListener(){},removeEventListener(){},createElement(){return {style:{},setAttribute(){},remove(){this.removed=true;}};}};
+ const originals={document:globalThis.document,MutationObserver:globalThis.MutationObserver};
+ globalThis.document=mockDocument;
+ globalThis.MutationObserver=class{observe(){} disconnect(){}};
+ try{
+  const calls=[];
+  const screen=new WorldTVScreen(host,{load:async()=>({mountRoomBroadcast(_root,ch,mode){
+   calls.push(["mount",ch,mode]);return {resize(next){calls.push(["mode",next]);},dispose(){calls.push(["dispose"]);}};
+  }})});
+  const settings={"owned:tv":{on:true,channel:2}},picture={set:tv,transform:"matrix3d(test)",full:true};
+  screen.draw(w,settings,picture,tv);await Promise.resolve();
+  screen.draw(w,settings,null,tv);assert.equal(elements[0].hidden,true);
+  screen.draw(w,settings,{...picture,full:false},tv);assert.equal(elements[0].hidden,false);
+  screen.draw(w,settings,picture,tv);assert.equal(elements.length,1);
+  settings["owned:tv"].on=false;screen.draw(w,settings,null,tv);assert.equal(elements[0].removed,true);
+  assert.deepEqual(calls,[["mount",2,"full"],["mode","away"],["mode","small"],["mode","full"],["dispose"]]);
+  screen.dispose();
+ }finally{Object.assign(globalThis,originals);}
 });

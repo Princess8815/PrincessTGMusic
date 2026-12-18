@@ -1,4 +1,4 @@
-import {tvStandbyGlass,tvStateFor,tvStateKey} from "./tv-sets.js?v=power-1";
+import {TV_SETS,tvStandbyGlass,tvStateFor,tvStateKey} from "./tv-sets.js?v=power-1";
 export const ROOM_TV_WIDTH=480,ROOM_TV_HEIGHT=270;
 // CSS projective transform, taking an uncut player rectangle to four projected screen corners.
 export function tvQuadTransform(q,width=ROOM_TV_WIDTH,height=ROOM_TV_HEIGHT){
@@ -17,7 +17,24 @@ export function worldTVSets(world,settings){
  if(!settings||!Object.keys(settings).length)return [];
  return [...(world.estateObjects??[]).flatMap(o=>o.furniture?[o.furniture]:[]),
   ...(world.furniture??[]).flatMap(o=>o.tvKind?[{...o,kind:o.tvKind,scene:world.id}]:[])]
-  .filter(set=>tvStateFor(settings,set).on);
+  .filter(set=>Object.hasOwn(TV_SETS,set.kind??set.tvKind)&&tvStateFor(settings,set).on);
+}
+export function nearbyPoweredTV(sets,position,ground,blocks){
+ let result=null,best=6;
+ for(const set of sets){
+  const screen=tvStandbyGlass(set,ground);if(!screen)continue;
+  const dist=Math.hypot(position.x-screen.x,position.y-screen.y,position.z-screen.z);
+  if(dist>best)continue;
+  // Face direction does not affect audible range; intervening solid walls do.
+  const steps=Math.max(2,Math.ceil(dist*5));
+  let clear=true;
+  for(let i=1;i<steps;i++){
+   const t=i/steps;
+   if(blocks(position.x+(screen.x-position.x)*t,position.y+(screen.y-position.y)*t,position.z+(screen.z-position.z)*t)){clear=false;break;}
+  }
+  if(clear){best=dist;result=set;}
+ }
+ return result;
 }
 const edgePad=4;
 export function ambientTVProjection(w,sets,camera,point,width,height,ground,blocks){
@@ -50,7 +67,7 @@ export function ambientTVProjection(w,sets,camera,point,width,height,ground,bloc
  return best;
 }
 export class WorldTVScreen{
- constructor(host,{load=()=>import("./tv-room-broadcast.js")}={}){
+ constructor(host,{load=()=>import("./tv-room-broadcast.js?v=room-live-1")}={}){
   this.host=host;this.load=load;this.slot=null;this.generation=0;
   this.visibility=()=>{if(document.hidden)this.clear();};document.addEventListener("visibilitychange",this.visibility);
   this.hostObserver=new MutationObserver(()=>{if(host.hidden)this.clear();});this.hostObserver.observe(host,{attributes:true,attributeFilter:["hidden"]});
@@ -59,23 +76,25 @@ export class WorldTVScreen{
   this.generation++;this.slot=null;this.onSize=null;this.stop?.();this.stop=null;this.el?.remove();this.el=null;
  }
  dispose(){this.clear();this.hostObserver.disconnect();document.removeEventListener("visibilitychange",this.visibility);}
- draw(world,settings,projection){
-  if(!projection||document.hidden||this.host.hidden){if(this.el)this.clear();return;}
-  const {set,transform,full}=projection,state=tvStateFor(settings,set);
+ draw(world,settings,projection,nearby=null){
+  if((!projection&&!nearby)||document.hidden||this.host.hidden){if(this.el)this.clear();return;}
+  const set=projection?.set??nearby,transform=projection?.transform,mode=projection?(projection.full?"full":"small"):"away",state=tvStateFor(settings,set);
   if(!state.on){if(this.el)this.clear();return;}
   const key=world.id+":"+tvStateKey(set)+":"+state.channel;
   if(this.slot===key){
-   if(this.el.style.transform!==transform)this.el.style.transform=transform;
-   this.full=full;this.onSize?.(full);return;
+   if(transform&&this.el.style.transform!==transform)this.el.style.transform=transform;
+   this.el.hidden=mode==="away";
+   if(this.mode!==mode){this.mode=mode;this.onSize?.(mode);}
+   return;
   }
-  this.clear();this.onSize=null;this.slot=key;this.full=full;
+  this.clear();this.onSize=null;this.slot=key;this.mode=mode;
   const el=document.createElement("div");el.className="rpg-world-tv-picture";
   el.setAttribute("aria-label","Live TV channel "+state.channel);
-  el.style.transform=transform;el.textContent="CH "+state.channel;this.host.append(el);this.el=el;
+  el.hidden=mode==="away";if(transform)el.style.transform=transform;el.textContent="CH "+state.channel;this.host.append(el);this.el=el;
   const started=this.generation;
   void (this.module??=this.load()).then(({mountRoomBroadcast})=>{
    if(started!==this.generation||this.host.hidden||document.hidden)return;
-   const media=mountRoomBroadcast(el,state.channel,this.full);
+   const media=mountRoomBroadcast(el,state.channel,this.mode);
    this.onSize=media.resize;this.stop=media.dispose;
   }).catch(()=>{this.module=null;if(started===this.generation)el.textContent="TV signal unavailable";});
  }
