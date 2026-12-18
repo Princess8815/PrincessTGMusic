@@ -3,14 +3,15 @@ import {BE_AMAZED_SHOWS} from "./tv-be-amazed.js";
 import {PRINCESSTG_MUSIC_VIDEOS} from "./tv-princesstg.js";
 import {URIAH_MOVIES} from "./tv-uriah.js";
 import {POKEMON_TV_EPISODES} from "./tv-pokemon.js";
-export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"},{number:2,name:"PrincessTG Music Videos"},{number:3,name:"UriahMovies"},{number:4,name:"Pokémon TV"}]);
+import {COMEDY_EPISODES} from "./tv-comedy-lineup.js";
+export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"},{number:2,name:"PrincessTG Music Videos"},{number:3,name:"UriahMovies"},{number:4,name:"Pokémon TV"},...(COMEDY_EPISODES.length?[{number:5,name:"Gills & Grievances"}]:[])]);
 export const TV_SETS=Object.freeze({
  bargain_tv:{name:"Willowfin Bargain TV",price:35,w:1,h:1,screenY:.78},
  reef_tv:{name:"Reef Color Television",price:120,w:1,h:1,screenY:.96},
  starlight_tv:{name:"Starlight Widescreen TV",price:245,w:2,h:1,screenY:1.04}
 });
 export const TV_SHOWS=BE_AMAZED_SHOWS;
-const SHOWS_BY_CHANNEL=new Map([[1,TV_SHOWS],[2,PRINCESSTG_MUSIC_VIDEOS],[3,URIAH_MOVIES],[4,POKEMON_TV_EPISODES]]);
+const SHOWS_BY_CHANNEL=new Map([[1,TV_SHOWS],[2,PRINCESSTG_MUSIC_VIDEOS],[3,URIAH_MOVIES],[4,POKEMON_TV_EPISODES],[5,COMEDY_EPISODES]]);
 export const TV_BREAKS=Object.freeze([
  {title:"Axkea Assembly",text:"Every box includes instructions. We never said they went with your box.",audio:"ad-axkea.mp3",model:"Willowfin Axolotl Statue.glb"},
  {title:"Slime Meadow Fitness",text:"No membership fee. Just run. The slimes are your trainers.",audio:"ad-slime-fitness.mp3"},
@@ -26,7 +27,7 @@ export function tvChannelStep(channel,delta,channels=TV_CHANNELS){
  const i=channels.findIndex(c=>c.number===channel);
  return channels[mod(Math.max(0,i)+Math.sign(delta),channels.length)].number;
 }
-const scheduleCache=new WeakMap(),MIN_DAY=23*3600,slotLength=show=>Math.ceil((show.seconds+25)/300)*300;
+const scheduleCache=new WeakMap(),MIN_DAY=23*3600,slotLength=show=>show.local?show.seconds:Math.ceil((show.seconds+25)/300)*300;
 function episodeOrder(id){
  let hash=2166136261;for(const c of id){hash=Math.imul(hash^c.charCodeAt(0),16777619);}return hash>>>0;
 }
@@ -52,7 +53,8 @@ export function tvGuide(day,shows=TV_SHOWS,daySeconds=DAY){
   const next=start+slotLength(show);
   if(next>daySeconds)return false;
   const end=start+show.seconds;
-  entries.push({kind:"video",...show,start,end},{kind:"break",start:end,end:next,title:"Willowfin Station Break"});
+  entries.push({kind:"video",...show,start,end});
+  if(end<next)entries.push({kind:"break",start:end,end:next,title:"Willowfin Station Break"});
   aired.add(show.id);start=next;return true;
  }
  const slate=slates[index],shift=slates.length===1?mod(day,slate.length):0;

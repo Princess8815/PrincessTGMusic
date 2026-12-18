@@ -5,6 +5,8 @@ import {tvGuide,tvGuideTime,tvBroadcastAt,tvLineupSlates,TV_SHOWS,TV_SETS,TV_CHA
 import {PRINCESSTG_MUSIC_VIDEOS} from "../rpg/script/tv-princesstg.js";
 import {URIAH_MOVIES} from "../rpg/script/tv-uriah.js";
 import {POKEMON_TV_EPISODES} from "../rpg/script/tv-pokemon.js";
+import {COMEDY_EPISODES} from "../rpg/script/tv-comedy-lineup.js";
+import {comedyCueAt} from "../rpg/script/tv-comedy.js";
 import {nearbyTV,tvTuningPose} from "../rpg/script/television.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {axkeaFurniture,dailyFurniture,FURNITURE,normalizeConstruction} from "../rpg/script/construction.js";
@@ -17,7 +19,7 @@ test("Channel 1 lists exact five-minute show starts and fills every gap to midni
  assert(guide.filter(s=>s.kind==="video").every(s=>s.start%300===0&&s.end-s.start===s.seconds));
  assert.equal(tvGuideTime(86400),"12:00 AM");
  assert.equal(tvGuideTime(29400),"8:10 AM");
- assert.equal(TV_CHANNELS.length,4);assert.equal(tvChannelStep(4,1),1);assert.equal(tvChannelStep(1,-1),4);assert.equal(tvChannelStep(2,1),3);assert.equal(tvChannelStep(3,1),4);assert.equal(tvChannelStep(1,1),2);assert.equal(tvChannelStep(2,-1),1);
+ assert.equal(TV_CHANNELS.length,5);assert.equal(tvChannelStep(4,1),5);assert.equal(tvChannelStep(5,1),1);assert.equal(tvChannelStep(1,-1),5);assert.equal(tvChannelStep(2,1),3);assert.equal(tvChannelStep(3,1),4);assert.equal(tvChannelStep(1,1),2);assert.equal(tvChannelStep(2,-1),1);
  assert.equal(tvChannelStep(1,1,[{number:1},{number:2}]),2);
  assert.equal(tvChannelStep(2,-1,[{number:1},{number:2}]),1);
 });
@@ -115,4 +117,18 @@ test("Channel 4 schedules the whole verified official Pok\u00e9mon TV library",(
   for(const slot of live.guide)if(slot.kind==="video"){assert(all.has(slot.id));seen.add(slot.id);}
  }
  assert.deepEqual(seen,all);
+});
+
+test("Channel 5 plays the three original half-hour episodes with timed captions",()=>{
+ const midnight=Date.parse("2026-12-18T06:00:00Z"),guide=tvBroadcastAt(midnight,5).guide;
+ assert.equal(COMEDY_EPISODES.length,3);
+ assert.equal(guide.length,48);
+ assert(guide.every((v,i)=>v.local&&v.start===i*1800&&v.end-v.start===1800));
+ assert.equal(new Set(guide.map(v=>v.id)).size,3);
+ for(const v of COMEDY_EPISODES){
+  assert.equal(v.seconds,1800);assert(v.cues.length>150);
+  assert(v.cues.every((cue,i)=>cue.start>=0&&cue.end<=1800&&cue.end>cue.start&&(!i||cue.start>=v.cues[i-1].start)));
+  assert.deepEqual(comedyCueAt(v.cues,(v.cues[0].start+v.cues[0].end)/2),v.cues[0]);
+ }
+ const next=tvBroadcastAt(midnight+1800000,5);assert.equal(next.elapsed,0);assert.notEqual(next.slot.id,guide[0].id);
 });

@@ -1,5 +1,6 @@
 import {worldTimestamp,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import {TV_SETS,TV_CHANNELS,tvBroadcastAt,tvDayGuide,tvWallTime,tvChannelStep} from "./tv-guide.js";
+import {mountComedy} from "./tv-comedy.js";
 import {showTVPromoModel} from "./tv-promo-model.js";
 
 const el=(tag,value)=>{const e=document.createElement(tag);if(value)e.textContent=value;return e;};
@@ -72,7 +73,8 @@ export function openTelevision(g,tv){
  function render(state){
   resetStage();const {slot,elapsed,clip}=state;
   stage.setAttribute("aria-label","CH "+channel+" · "+channelName()+" · "+(slot.kind==="video"?slot.title:"Station break"));
-  if(slot.kind==="video"){
+  if(slot.local){dispose=mountComedy(stage,slot,elapsed);}
+  else if(slot.kind==="video"){
    const frame=el("iframe");frame.title=slot.title+" on "+channelName()+" (YouTube)";frame.tabIndex=-1;frame.referrerPolicy="strict-origin-when-cross-origin";
    frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");frame.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; gamepad 'none'");
    frame.src="https://www.youtube-nocookie.com/embed/"+slot.id+"?autoplay=1&start="+Math.floor(elapsed)+"&playsinline=1";
@@ -96,10 +98,11 @@ export function openTelevision(g,tv){
   const key=state.key+":"+channel;
   if(current!==key){current=key;render(state);}
  }
- dialog.televisionInput={toggleRemote,tune,close:leaveTV};
+ dialog.televisionInput={toggleRemote,tune,close:leaveTV,resumeSound:()=>dispose.resumeSound?.()};
  dialog.addEventListener("keydown",e=>{
   if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();tune(e.key==="ArrowUp"?1:-1);}
   else if(e.key.toLowerCase()==="a"){e.preventDefault();toggleRemote();}
+  else if(e.key.toLowerCase()==="x"&&dispose.resumeSound){e.preventDefault();dispose.resumeSound();}
  });
  const visible=()=>update();document.addEventListener("visibilitychange",visible);
  function leaveTV(){if(dialog.open)dialog.close();cleanupTV();}
