@@ -464,3 +464,6 @@ dialog.deep-puzzle-complete{width:min(330px,84vw);min-width:0;max-width:84vw;pad
 #world-map-town-list button{min-height:36px;padding:.3rem .45rem;text-align:left;border:1px solid #72968b;border-radius:.3rem;background:#214b50;color:#fff1cf;cursor:pointer}
 
 #rpg-map-safe-tools[hidden]{display:none}#rpg-map-safe-tools button:disabled{opacity:.52;cursor:default}#rpg-map-safe-status{font-size:.85rem;color:#f5ebd1}
+
+#rpg-fps-counter{justify-self:start;width:max-content;border:1px solid #d7ba8066;border-radius:6px;background:#153132eb;color:#fff3d6;padding:3px 7px;font:700 .72rem/1.15 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
+#rpg-fps-counter[hidden]{display:none!important}

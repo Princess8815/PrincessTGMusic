@@ -1,3 +1,4 @@
+import {mountFpsCounter} from "./fps-counter.js";
 import {starlightPosterPose,paintStarlightPoster,loadStarlightPosterLogo} from "./starlight-poster.js?v=starlight-poster-times-1";
 import {cellarAnchors,drawCellarTile,drawCellarDoor,drawCellarKey,drawCellarClue,drawCellarSconce,drawCellarExit,cellarSconcePose} from "./cellar-models-3d.js?v=rat-cellar-clues-1";
 import {hockeyPlayfield} from "./air-hockey-art.js";
@@ -108,6 +109,7 @@ export class WorldView extends WorldRenderer{
   this.setting=document.getElementById("rpg-camera-mode");this.status=document.getElementById("rpg-camera-status");
   this.cameraButtons=[...document.querySelectorAll("[data-rpg-camera]")];this.hudStatus=document.getElementById("rpg-camera-hud-status");this.crosshair=document.getElementById("rpg-camera-crosshair");
   this.qualitySetting=document.getElementById("rpg-graphics-quality");this.perfLabel=document.getElementById("rpg-performance");this.quality="auto";try{const q=localStorage.getItem("rpg-graphics-quality");if(["auto","low","balanced","high"].includes(q))this.quality=q;}catch{}this.qualitySetting.value=this.quality;this.qualitySetting.onchange=()=>{this.quality=this.qualitySetting.value;try{localStorage.setItem("rpg-graphics-quality",this.quality);}catch{}};this.setting.value=this.mode;this.setting.onchange=()=>this.setMode(this.setting.value);for(const b of this.cameraButtons)b.onclick=()=>this.setMode(b.dataset.rpgCamera);document.getElementById("rpg-camera-retry").onclick=()=>this.setMode(normalizeCameraMode(this.mode));this.syncCameraUI();
+  this.fpsCounter=mountFpsCounter(document.getElementById("rpg-show-fps"),document.getElementById("rpg-fps-counter"));
   document.getElementById("rpg-camera-reset").onclick=()=>{this.yaw=this.pitch=0;};
   canvas.addEventListener("pointerdown",e=>{if(!this.editorMouse?.()||this.mode==="classic"||e.pointerType!=="mouse"||e.button!==2)return;e.preventDefault();this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch{}});
   canvas.addEventListener("pointermove",e=>{if(!this.editorMouse?.()||this.drag?.id!==e.pointerId)return;this.yaw+=(e.clientX-this.drag.x)*.006;this.pitch=cameraPitch(this.mode,this.pitch-(e.clientY-this.drag.y)*.005);this.drag.x=e.clientX;this.drag.y=e.clientY;});
@@ -133,11 +135,17 @@ export class WorldView extends WorldRenderer{
   finally{this.loading3D=false;}
  }
  fail(message){const old=this.view;this.view=null;try{old?.dispose();}catch(e){console.warn("3D cleanup",e);this.canvas.classList.remove("rpg-world-overlay");}this.syncCameraUI();this.setStatus("3D unavailable: "+String(message).slice(0,180)+". Showing 2D temporarily. Select a camera to retry.","error");}
+ publishFps(time,render3D){
+  if(!this.fpsCounter?.enabled){this.fallbackFps=null;return;}
+  if(render3D){this.fallbackFps=null;this.fpsCounter.sample(this.view?.frameStats?.fps);return;}
+  const state=this.fallbackFps??={};
+  observeFrame(state,time,"fixed");this.fpsCounter.sample(state.fps);
+ }
  draw(world,player,time,weather=null,combatTime=0){
-  this.lastPlayerFacing=player.facing;if(this.mobileDevice&&!this.loadAttempted){this.loadAttempted=true;setTimeout(()=>void this.load(),0);}if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;return super.draw(world,player,time,weather,combatTime);}
-  try{this.resize();this.view.worldSource=this.worldSource;this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=!!player.arcadePlay||this.mode!=="first"&&!this.canvas.closest(".rpg-mouselook");
+  this.lastPlayerFacing=player.facing;if(this.mobileDevice&&!this.loadAttempted){this.loadAttempted=true;setTimeout(()=>void this.load(),0);}if(this.mode==="classic"||!this.view){this.view?.hide();this.crosshair.hidden=true;this.publishFps(time,false);return super.draw(world,player,time,weather,combatTime);}
+  try{this.resize();this.view.worldSource=this.worldSource;this.view.draw(world,player,time,weather,combatTime,this.mode,this.yaw,this.pitch,this.width,this.height,this.dpr,this.mobileDevice&&this.quality==="auto"?"low":this.quality);this.publishFps(time,true);if(this.view.performanceText&&this.perfLabel.textContent!==this.view.performanceText)this.perfLabel.textContent=this.view.performanceText;this.crosshair.hidden=!!player.arcadePlay||this.mode!=="first"&&!this.canvas.closest(".rpg-mouselook");
    const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.width,this.height);if(!player.devEditing)this.drawCriticalVitals(c,this.width,this.height,player.stats,time,world.dungeon);
-  }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");super.draw(world,player,time,weather,combatTime);}
+  }catch(e){console.warn("3D render failed",e);this.fail(e?.message??"3D rendering failed");this.publishFps(time,false);super.draw(world,player,time,weather,combatTime);}
  }
 }
 export class ThreeWorld{
