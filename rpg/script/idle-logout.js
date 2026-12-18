@@ -41,6 +41,7 @@ export function installIdleLogout(game){
     if(!game.active||deadline.until===null)return true;
     if(!deadline.check())return true;
     if(!dialog.open){
+      game.saves?.stop();
       game.clearKeys();
       game.desktopMouse?.release();
       document.getElementById("rpg-tv-dialog")?.close();
@@ -70,10 +71,10 @@ export function installIdleLogout(game){
     window.addEventListener(type,input,{capture:true,passive:false});
   }
   for(const event of ["focus","pageshow"])window.addEventListener(event,wake,true);
-  window.addEventListener("online",()=>{if(dialog.open&&!busy)void exit();else wake();});
+  window.addEventListener("online",wake);
   for(const event of ["visibilitychange","resume"])document.addEventListener(event,wake,true);
   return {
     start(){notice.hidden=true;deadline.start();wake();},
-    stop:finish, activity, check
+    stop:finish, activity, check, expired:()=>deadline.check()
   };
 }
