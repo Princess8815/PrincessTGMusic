@@ -69,6 +69,7 @@ export function ambientTVProjection(w,sets,camera,point,width,height,ground,bloc
  }
  return best;
 }
+const roomSlot=(world,set,channel)=>world.id+":"+tvStateKey(set)+":"+channel;
 export class WorldTVScreen{
  constructor(host,{load=()=>import("./tv-room-broadcast.js?v=room-live-2")}={}){
   this.host=host;this.load=load;this.slot=null;this.generation=0;
@@ -76,14 +77,28 @@ export class WorldTVScreen{
   this.hostObserver=new MutationObserver(()=>{if(host.hidden)this.clear();});this.hostObserver.observe(host,{attributes:true,attributeFilter:["hidden"]});
  }
  clear(){
-  this.generation++;this.slot=null;this.onSize=null;this.stop?.();this.stop=null;this.el?.remove();this.el=null;
+  clearTimeout(this.handoffTimer);this.generation++;this.slot=null;this.onSize=null;this.stop?.();this.stop=null;this.el?.remove();this.el=null;
  }
  dispose(){this.clear();this.hostObserver.disconnect();document.removeEventListener("visibilitychange",this.visibility);}
+ // Moving an already attached stage atomically preserves the iframe's browsing context,
+ // including playback and ads. appendChild would reload it; leave fallback to the room.
+ takeStage(world,settings,projection,stage,{stop,until,requiresVisible}){
+  if(!projection?.full||document.hidden||this.host.hidden||!stage.isConnected||typeof this.host.moveBefore!=="function")return false;
+  const {set,transform}=projection,state=tvStateFor(settings,set);
+  if(!state.on||until<=0)return false;
+  try{this.host.moveBefore(stage,null);}catch{return false;}
+  this.clear();
+  this.el=stage;this.slot=roomSlot(world,set,state.channel);this.mode="full";this.stop=stop;
+  stage.classList.add("rpg-world-tv-picture");stage.style.transform=transform;
+  this.onSize=mode=>{if(requiresVisible&&mode!=="full")this.clear();};
+  this.handoffTimer=setTimeout(()=>this.clear(),until);
+  return true;
+ }
  draw(world,settings,projection,nearby=null){
   if((!projection&&!nearby)||document.hidden||this.host.hidden){if(this.el)this.clear();return;}
   const set=projection?.set??nearby,transform=projection?.transform,mode=projection?(projection.full?"full":"small"):"away",state=tvStateFor(settings,set);
   if(!state.on){if(this.el)this.clear();return;}
-  const key=world.id+":"+tvStateKey(set)+":"+state.channel;
+  const key=roomSlot(world,set,state.channel);
   if(this.slot===key){
    if(transform&&this.el.style.transform!==transform)this.el.style.transform=transform;
    this.el.hidden=mode==="away";

@@ -4,6 +4,7 @@ import {tvTuningPose} from "./tv-interaction.js?v=power-1";
 import {storeTVState,sessionTVState} from "./tv-sets.js?v=session-power-1";
 import {mountComedy} from "./tv-comedy.js";
 import {tvEmbedUrl,watchYouTubeFrame,tvReplacementIds} from "./tv-youtube.js";
+import {WorldTVScreen} from "./tv-world-screen.js?v=tv-handoff-1";
 
 const tvRejected=new Set(),ccKey="rpg-tv-sitcom-captions";
 const promoImages={"Willowfin Axolotl Statue.glb":"willowfin_axolotl_statue.svg","Willowfin Pocket Radio.glb":"pocket_radio.svg"};
@@ -28,13 +29,15 @@ export function openTelevision(g,tv){
  const renderer=g.renderer,old={mode:renderer.mode,yaw:renderer.yaw,pitch:renderer.pitch};
  const ground=(x,z)=>renderer.view?.height?.(g.scene,x,z)??0;
  const pose=tvTuningPose(g.player,tv.set,g.world.tileSize,ground)??tv.pose;
+ const room=g.scene,returnPicture=renderer.view?.captureTVProjection?.(tv.set);
+ const roomWidth=g.canvas?.parentElement?.clientWidth,roomHeight=g.canvas?.parentElement?.clientHeight;
  renderer.view?.worldTV?.clear();
  g.clearKeys?.();g.desktopMouse?.release?.();
  renderer.setMode("first");renderer.yaw=pose.yaw;renderer.pitch=pose.pitch;
  const dialog=el("dialog");dialog.id="rpg-tv-dialog";dialog.className="game-dialog rpg-tv-dialog";
  dialog.setAttribute("aria-label","Watch "+TV_SETS[tv.set.kind].name);
  const stage=el("main"),bar=el("footer"),remote=el("section"),schedule=el("ol");
- const leave=button("Stop watching",leaveTV),remoteButton=button("Guide",toggleRemote),power=button("Turn on",togglePower);
+ const leave=button("Close TV controls",leaveTV),remoteButton=button("Guide",toggleRemote),power=button("Turn on",togglePower);
  power.autofocus=true;power.title="TV power (A / Cross)";remoteButton.title="TV guide (Y / Triangle)";remoteButton.setAttribute("aria-expanded","false");
  let captions=false;try{captions=localStorage.getItem(ccKey)==="on";}catch{}
  const cc=button("Captions",toggleCaptions);cc.title="Toggle sitcom captions (C / R3)";cc.hidden=true;
@@ -117,6 +120,7 @@ export function openTelevision(g,tv){
   }
   if(!remote.hidden)paintGuide(state);
  }
+ function nextBoundary(state){return state.slot.kind==="break"?Math.min(state.slot.end,state.slot.start+(state.intermission+1)*22):state.slot.end;}
  function update(){
   clearTimeout(animation);if(closed||!dialog.open)return;
   if(!on){resetStage();current=null;cc.hidden=true;stage.setAttribute("aria-label","TV is off");return;}
@@ -125,7 +129,7 @@ export function openTelevision(g,tv){
   if(seenDay!==state.day){seenDay=state.day;void syncCentralClock({force:true}).then(update); }
   const key=state.key+":"+channel;
   if(current!==key){current=key;render(state);}
-  const next=state.slot.kind==="break"?Math.min(state.slot.end,state.slot.start+(state.intermission+1)*22):state.slot.end;
+  const next=nextBoundary(state);
   animation=setTimeout(update,Math.max(40,Math.ceil((next-state.seconds)*1000)+15));
  }
  dialog.televisionInput={togglePower,toggleRemote,tune,close:leaveTV,resumeSound:()=>dispose.resumeSound?.(),toggleCaptions:()=>{if(!cc.hidden)toggleCaptions();}};
@@ -139,9 +143,20 @@ export function openTelevision(g,tv){
  const visible=()=>update();document.addEventListener("visibilitychange",visible);
  function leaveTV(){if(dialog.open)dialog.close();cleanupTV();}
  function cleanupTV(){
-  if(closed)return;closed=true;clearTimeout(animation);observer?.disconnect();window.removeEventListener("resize",resize);delete g.televisionView;document.removeEventListener("visibilitychange",visible);resetStage();dialog.remove();
+  if(closed)return;closed=true;clearTimeout(animation);observer?.disconnect();window.removeEventListener("resize",resize);delete g.televisionView;document.removeEventListener("visibilitychange",visible);
   if(view?.televisionView===screenCamera)view.televisionView=null;
-  document.body.classList.remove("rpg-watching-tv");renderer.setMode(old.mode);renderer.yaw=old.yaw;renderer.pitch=old.pitch;g.clearKeys?.();g.canvas?.focus?.();
+  document.body.classList.remove("rpg-watching-tv");renderer.setMode(old.mode);renderer.yaw=old.yaw;renderer.pitch=old.pitch;
+  let transferred=false;
+  if(on&&g.active&&room===g.scene&&view&&returnPicture?.full&&stage.hasChildNodes()&&sessionTVState(g,tv.set).on&&
+   g.canvas?.parentElement?.clientWidth===roomWidth&&g.canvas?.parentElement?.clientHeight===roomHeight&&!document.querySelector("dialog[open]")){
+   const state=tvBroadcastAt(worldTimestamp(),channel),until=Math.ceil((nextBoundary(state)-state.seconds)*1000)+15;
+   if(current===state.key+":"+channel){
+    const screen=view.worldTV??=new WorldTVScreen(view.canvas.parentElement);
+    transferred=screen.takeStage(room,g.player.tvSettings,returnPicture,stage,{stop:dispose,until,requiresVisible:state.slot.kind==="video"&&!state.slot.local});
+   }
+  }
+  if(!transferred)resetStage();
+  dialog.remove();g.clearKeys?.();g.canvas?.focus?.();
  }
  dialog.addEventListener("close",cleanupTV,{once:true});
  document.body.classList.add("rpg-watching-tv");document.body.append(dialog);dialog.showModal();if(view)view.televisionView=screenCamera;syncPowerUI();update();return true;
