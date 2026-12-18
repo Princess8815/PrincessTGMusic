@@ -130,7 +130,7 @@ document.addEventListener("keydown", event => {
   if (!event.repeat) activateAudio();
 }, true);
 
-document.getElementById("play-button").addEventListener("click", () => roster.open({auto:true}));
+const playNow=()=>roster.open({auto:true});
 document.getElementById("rpg-characters-button").addEventListener("click",()=>roster.open());
 document.getElementById("rpg-switch-character").addEventListener("click",()=>roster.open());
 document.getElementById("game-options").addEventListener("click", () => {
@@ -185,3 +185,5 @@ applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
 try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}else roster.resume();}catch{}
+if(typeof window.rpgPlayReady==="function")window.rpgPlayReady(playNow);
+else document.getElementById("play-button").addEventListener("click",playNow);
