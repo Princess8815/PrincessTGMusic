@@ -93,7 +93,7 @@ export function comedyCueAt(cues,time){
  while(lo<hi){const mid=(lo+hi)>>1;if(cues[mid].start<=time)lo=mid+1;else hi=mid;}
  const cue=cues[lo-1];return cue&&time<cue.end?cue:null;
 }
-export function mountComedy(stage,episode,elapsed){
+export function mountComedy(stage,episode,elapsed,{captions=true}={}){
  const card=node("section");card.className="tv-comedy";
  const art=svg("svg",{viewBox:"0 0 700 420",preserveAspectRatio:"xMidYMid slice","aria-hidden":"true"},card);
  drawSet(art,episode.set);
@@ -104,27 +104,33 @@ export function mountComedy(stage,episode,elapsed){
  const line=node("p");line.className="tv-comedy-caption";line.hidden=true;
  const audio=node("audio"),sound=node("button","Enable sound");sound.type="button";sound.className="tv-comedy-sound";sound.hidden=true;
  const started=performance.now(),current=()=>elapsed+(performance.now()-started)/1000;
- audio.preload="auto";audio.src=new URL("../assets/comedy/"+episode.audio,import.meta.url).href;
+ audio.preload="metadata";audio.src=new URL("../assets/comedy/"+episode.audio,import.meta.url).href;
  card.append(top,intro,line,audio,sound);stage.append(card);
- let running=true,frame,last,shot=-1;
+ let running=true,frame,last,shot=-1,lastMouth="",lastSpeaking;
  function listen(){if(!running)return;if(audio.readyState>=1&&Math.abs(audio.currentTime-current())>.7)audio.currentTime=Math.min(audio.duration-.01,current());void audio.play().then(()=>sound.hidden=true,()=>{if(running)sound.hidden=false;});}
  sound.onclick=listen;audio.addEventListener("loadedmetadata",listen,{once:true});audio.addEventListener("error",()=>{sound.hidden=false;sound.textContent="Sound unavailable";sound.disabled=true;},{once:true});
- function animate(now){
+ function animate(){
+  const now=performance.now();
   if(!running)return;
   const time=audio.paused?current():audio.currentTime;
   const cue=comedyCueAt(episode.cues,time);
   const block=Math.floor(time/60),camera=block%6;
   if(camera!==shot){shot=camera;art.setAttribute("viewBox",["0 0 700 420","-12 28 645 387","48 21 632 379","0 0 700 420","31 9 658 395","0 0 700 420"][camera]);}
-  intro.hidden=time>6;line.hidden=!cue||time<6;
+  const showIntro=time<=6,showLine=captions&&!!cue&&time>=6;
+  if(intro.hidden===showIntro)intro.hidden=!showIntro;if(line.hidden===showLine)line.hidden=!showLine;
   if(cue!==last){line.textContent=cue?(cue.name?cue.name+": ":"")+cue.text:"";last=cue;}
-  for(const [name,sprite] of Object.entries(sprites)){
-   const speaking=cue?.name===name;
-   sprite.g.classList.toggle("is-speaking",speaking);sprite.mouth.setAttribute("d",speaking&&Math.floor(now/110)%3?"M-8 25 q8 -5 16 0 q-8 13 -16 0Z":"M-9 26 q9 8 18 0");sprite.mouth.setAttribute("fill",speaking&&Math.floor(now/110)%3?sprite.eyes:"none");
+  const speaking=cue?.name??"",mouth=speaking&&Math.floor(now/110)%3?speaking:"";
+  if(speaking!==lastSpeaking||mouth!==lastMouth){
+   for(const [name,sprite] of Object.entries(sprites)){
+    sprite.g.classList.toggle("is-speaking",name===speaking);
+    sprite.mouth.setAttribute("d",mouth===name?"M-8 25 q8 -5 16 0 q-8 13 -16 0Z":"M-9 26 q9 8 18 0");sprite.mouth.setAttribute("fill",mouth===name?sprite.eyes:"none");
+   }
+   lastMouth=mouth;lastSpeaking=speaking;
   }
-  frame=requestAnimationFrame(animate);
+  frame=setTimeout(animate,83);
  }
- frame=requestAnimationFrame(animate);
- function dispose(){running=false;cancelAnimationFrame(frame);audio.pause();audio.removeAttribute("src");audio.load();}
- dispose.resumeSound=listen;return dispose;
+ animate();
+ function dispose(){running=false;clearTimeout(frame);audio.pause();audio.removeAttribute("src");audio.load();}
+ dispose.resumeSound=listen;dispose.setCaptions=on=>{captions=on;if(!on)line.hidden=true;};return dispose;
 }
 export {COMEDY_EPISODES};

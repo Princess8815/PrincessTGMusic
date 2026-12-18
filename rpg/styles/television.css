@@ -1,4 +1,4 @@
-body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,#rpg-chat-hud-alert,#game-message,#rpg-camera-crosshair,#interaction-prompt,#rpg-resume-camera){display:none!important}
+body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,.rpg-map-rail,#rpg-chat-hud-alert,#game-message,#rpg-camera-crosshair,#interaction-prompt,#rpg-resume-camera){display:none!important}
 #rpg-tv-dialog[open]{position:fixed;inset:0;box-sizing:border-box;margin:0;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;border:0;border-radius:0;box-shadow:none;background:transparent;color:#fff7df;overflow:auto;pointer-events:none}
 #rpg-tv-dialog::backdrop{background:transparent;backdrop-filter:none}
 #rpg-tv-dialog .rpg-tv-stage{align-self:center;box-sizing:border-box;width:max(200px,min(72vw,calc(70dvh * var(--tv-ratio)),1250px));min-height:200px;aspect-ratio:var(--tv-ratio);background:#080c12;pointer-events:auto;position:relative}
@@ -7,7 +7,7 @@ body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,#rpg-chat-hud-a
 #rpg-tv-dialog footer{display:flex;gap:.5rem;justify-self:end;padding:.45rem max(.6rem,env(safe-area-inset-right)) max(.45rem,env(safe-area-inset-bottom));pointer-events:auto}
 #rpg-tv-dialog button{min-height:36px;padding:.35rem .65rem;border:1px solid #8fa5ad;border-radius:.35rem;background:#172b36;color:#fff7df;color-scheme:dark}
 #rpg-tv-dialog .rpg-tv-bumper{position:absolute;inset:0;box-sizing:border-box;overflow:auto;background:radial-gradient(at 20% 0%,#513f74,#194253);padding:clamp(.65rem,2.5vw,2rem)}
-#rpg-tv-dialog .rpg-tv-bumper canvas{float:right;width:min(40%,240px)!important;height:auto!important;margin-left:1rem}
+#rpg-tv-dialog .rpg-tv-bumper img{float:right;width:min(40%,240px)!important;height:auto!important;margin-left:1rem}
 #rpg-tv-dialog .rpg-tv-remote{box-sizing:border-box;max-height:24dvh;overflow:auto;width:min(90vw,760px);padding:.6rem 1rem;border:1px solid #bba27a;border-radius:.5rem;background:#18212c;pointer-events:auto}
 #rpg-tv-dialog .rpg-tv-remote[hidden]{display:none}
 #rpg-tv-dialog .rpg-tv-remote :is(h3,p){margin:.3rem 0}

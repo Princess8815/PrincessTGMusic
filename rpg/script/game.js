@@ -99,7 +99,7 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
-import {nearbyTV,openTelevision} from "./television.js";
+import {nearbyTV,openTelevisionOnDemand} from "./tv-interaction.js";
 import {openComputerBench,openComputerDesktop,openComputerStore} from "./computer-desktop.js";
 import {advanceFarm,interactFarm,chooseFarmSeed,clearFarmSeedUnlessBag,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js?v=central-crops-1";
 import {openJobs} from "./village-jobs.js";
@@ -686,7 +686,7 @@ export class VillageGame {
       }
     }
     this.workQueue.cancel("Production stopped.");
-    if(!forcedPortal&&!this.paused()&&openTelevision(this,nearbyTV(this)))return;
+    if(!forcedPortal&&!this.paused()&&openTelevisionOnDemand(this,nearbyTV(this)))return;
     const scene=this.scene;this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
     if(portal){
       if(interactDeepPortal(this,portal))return;
@@ -822,6 +822,8 @@ export class VillageGame {
   tick(now) {
     this.frame=null;
     if(!this.active||!this.world) return;
+    if(this.televisionView&&!this.recorder.busy&&this.lastTVTick!=null&&now-this.lastTVTick<78){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    this.lastTVTick=this.televisionView?now:null;
     if(now>=this.nextClockSync){this.nextClockSync=now+60000;void syncCentralClock();}
     const sharedMinute=worldMinute(this);
     if(this.deathGraveScene!==this.scene||now-(this.lastDeathGraveSync??-Infinity)>=1000){this.deathGraveScene=this.scene;this.lastDeathGraveSync=now;syncDeathGraves(this);}
@@ -873,6 +875,11 @@ export class VillageGame {
     this.syncContextTools(this.scene);this.workQueue.tick(now);tickConstruction(this,now);syncMount(this);this.player.furniturePreview=furniturePreview(this);this.player.estateHammer=this.inventory.slots[this.inventory.selected]?.id==="construction_hammer";const selectedSupplyId=this.inventory.slots[this.inventory.selected]?.id;this.player.selectedSupply=selectedSupplyId&&!isEdibleFood(this.world.items[selectedSupplyId])&&(this.tools.farmContext||!farmOnlyItem(this.world.items[selectedSupplyId],selectedSupplyId))?{...this.world.items[selectedSupplyId],id:selectedSupplyId}:null;
     const weather=weatherForPlayer(this.world,this.player,sharedMinute);this.audio.updateSoundscape(scene,this.player,{...weather,minutes:sharedMinute},this.combat.hostile()||!!this.player.bossCinematic,true);this.renderBossEncounter(scene,now);
     // A full-screen world atlas covers the 3D view. Keep simulation and recording independent.
+    const tvView=this.televisionView;
+    if(tvView&&!this.recorder.busy){
+      if(tvView.shouldDraw())this.renderer.draw(scene,this.player,now/1000,{...weather,minutes:sharedMinute},this.combat.time);
+      this.frame=requestAnimationFrame(time=>this.tick(time));return;
+    }
     const atlasOpen=this.mapHUD.dialog.open&&this.mapHUD.mode==="world"&&!this.recorder.busy;
     const skipWorldFrame=atlasOpen&&this.lastAtlasScene===scene&&now-(this.lastAtlasFrame??-Infinity)<90;
     if(skipWorldFrame||!this.mobile.shouldRender(now,scene)){this.frame=requestAnimationFrame(time=>this.tick(time));return;}

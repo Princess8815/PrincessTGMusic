@@ -193,7 +193,7 @@ export class GamepadControls{
  }
  update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();
   if(d?.televisionInput){this.keys.clear();this.clearFocus();this.help.hidden=true;
-   if(edge(BUTTON.b))d.televisionInput.close();else{if(edge(BUTTON.a))d.televisionInput.toggleRemote();if(edge(BUTTON.x))d.televisionInput.resumeSound?.();if(edge(BUTTON.up))d.televisionInput.tune(1);if(edge(BUTTON.down))d.televisionInput.tune(-1);}return;
+   if(edge(BUTTON.b))d.televisionInput.close();else{if(edge(BUTTON.a))d.televisionInput.toggleRemote();if(edge(BUTTON.x))d.televisionInput.resumeSound?.();if(edge(BUTTON.y))d.televisionInput.toggleCaptions?.();if(edge(BUTTON.up))d.televisionInput.tune(1);if(edge(BUTTON.down))d.televisionInput.tune(-1);}return;
   }
   if(d?.dataset?.retroOwnsPad==="1"){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}
  if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){

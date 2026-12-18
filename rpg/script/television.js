@@ -1,28 +1,15 @@
 import {worldTimestamp,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import {TV_SETS,TV_CHANNELS,tvBroadcastAt,tvDayGuide,tvWallTime,tvChannelStep} from "./tv-guide.js";
+import {tvTuningPose} from "./tv-interaction.js";
 import {mountComedy} from "./tv-comedy.js";
-import {showTVPromoModel} from "./tv-promo-model.js";
+import {tvEmbedUrl,watchYouTubeFrame,tvReplacementIds} from "./tv-youtube.js";
+
+const tvRejected=new Set(),ccKey="rpg-tv-sitcom-captions";
+const promoImages={"Willowfin Axolotl Statue.glb":"willowfin_axolotl_statue.svg","Willowfin Pocket Radio.glb":"pocket_radio.svg"};
 
 const el=(tag,value)=>{const e=document.createElement(tag);if(value)e.textContent=value;return e;};
 const button=(text,action)=>{const b=el("button",text);b.type="button";b.onclick=action;return b;};
-export function tvTuningPose(player,set,tileSize,ground=()=>0){
- const large=TV_SETS[set.kind],rot=((set.rotation??0)%4+4)%4,angle=-rot*Math.PI/2;
- if(!large||!tileSize)return null;
- const width=rot%2?large.h:large.w,depth=rot%2?large.w:large.h,cx=set.x+width/2,cz=set.y+depth/2,px=player.x/tileSize,pz=player.y/tileSize;
- const dx=cx-px,dz=cz-pz,distance=Math.hypot(dx,dz),fromFront=-dx*Math.sin(angle)-dz*Math.cos(angle);
- const [fx,fz]=({up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]})[player.facing]??[0,1];
- if(distance>2.35||fromFront<.22||dx*fx+dz*fz<distance*.42)return null;
- const sx=cx+.27*Math.sin(angle),sz=cz+.27*Math.cos(angle);
- return {yaw:Math.atan2(sx-px,pz-sz),pitch:Math.atan2(ground(cx,cz)+large.screenY-ground(px,pz)-1.05,Math.hypot(sx-px,sz-pz)),distance};
-}
-export function nearbyTV(g){
- const p=g.player,t=g.world?.tileSize;
- if(!p||!t||p.mount)return null;
- const placed=(g.featureState?.construction?.furniture??[]).filter(f=>f.scene===p.mapId&&Object.hasOwn(TV_SETS,f.kind));
- for(const f of g.scene?.furniture??[])if(f.tvKind)placed.push({...f,kind:f.tvKind,scene:p.mapId});
- const matches=placed.flatMap(set=>{const pose=tvTuningPose(p,set,t);return pose?[{set,pose}]:[];});
- return matches.sort((a,b)=>a.pose.distance-b.pose.distance)[0]??null;
-}
+export {nearbyTV,tvTuningPose} from "./tv-interaction.js";
 // Fit the real glass to the player rectangle, not the other way around.
 // This keeps every part of the embedded player visible and interactive.
 export function tvScreenCamera(set,ground,canvas,stage){
@@ -47,7 +34,10 @@ export function openTelevision(g,tv){
  const stage=el("main"),bar=el("footer"),remote=el("section"),schedule=el("ol");
  const leave=button("Stop watching",leaveTV),remoteButton=button("Remote",toggleRemote);
  leave.autofocus=true;remoteButton.setAttribute("aria-expanded","false");
- bar.append(remoteButton,leave);
+ let captions=true;try{captions=localStorage.getItem(ccKey)!=="off";}catch{}
+ const cc=button("Captions",toggleCaptions);cc.title="Toggle sitcom captions (C / Y / Triangle)";cc.hidden=true;
+ function toggleCaptions(){captions=!captions;cc.textContent="CC: "+(captions?"On":"Off");cc.setAttribute("aria-pressed",String(captions));try{localStorage.setItem(ccKey,captions?"on":"off");}catch{}dispose.setCaptions?.(captions);}
+ bar.append(cc,remoteButton,leave);
  stage.className="rpg-tv-stage";stage.setAttribute("aria-label","Channel 1: BE AMAZED");
  const cheap=tv.set.kind==="bargain_tv",spec=TV_SETS[tv.set.kind];
  stage.style.setProperty("--tv-ratio",String(spec.w*(cheap?.60:.74)/(cheap?.38:.52)));
@@ -56,7 +46,11 @@ export function openTelevision(g,tv){
  dialog.append(stage,remote,bar);
  const view=renderer.view,screenCamera=(world,canvas)=>world===g.scene?
   tvScreenCamera(tv.set,(x,z)=>view.height(world,x,z),canvas,stage.getBoundingClientRect()):null;
- let channel=1,current=null,dispose=()=>{},seenDay=null,closed=false,animation=null;
+ let channel=1,current=null,dispose=()=>{},seenDay=null,closed=false,animation=null,layoutDirty=true;
+ const observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{layoutDirty=true;}):null;
+ observer?.observe(stage);if(g.canvas)observer?.observe(g.canvas);
+ const resize=()=>{layoutDirty=true;};window.addEventListener("resize",resize);
+ g.televisionView={shouldDraw(){if(!layoutDirty||document.hidden)return false;layoutDirty=false;return true;}};
  function paintGuide(state){
   schedule.replaceChildren();remote.querySelector("h3").textContent="CH "+channel+" · "+channelName()+" · Central time";
   let entries=state.guide.filter(s=>s.kind==="video"&&s.end>state.seconds).slice(0,6).map(s=>({...s,day:state.day,when:state.dayStart+s.start*1000}));
@@ -64,7 +58,7 @@ export function openTelevision(g,tv){
   for(const slot of entries)schedule.append(el("li",(slot.day>state.day?"Tomorrow ":"")+tvWallTime(slot.when)+" · "+slot.title+(slot.day===state.day&&slot.start<=state.seconds?" (on now)":"")));
  }
  function toggleRemote(){
-  remote.hidden=!remote.hidden;remoteButton.setAttribute("aria-expanded",String(!remote.hidden));
+  remote.hidden=!remote.hidden;layoutDirty=true;remoteButton.setAttribute("aria-expanded",String(!remote.hidden));
   if(!remote.hidden)paintGuide(tvBroadcastAt(worldTimestamp(),channel));
  }
  function channelName(){return TV_CHANNELS.find(x=>x.number===channel).name.split(" · ")[0];}
@@ -73,44 +67,70 @@ export function openTelevision(g,tv){
  function render(state){
   resetStage();const {slot,elapsed,clip}=state;
   stage.setAttribute("aria-label","CH "+channel+" · "+channelName()+" · "+(slot.kind==="video"?slot.title:"Station break"));
-  if(slot.local){dispose=mountComedy(stage,slot,elapsed);}
+  cc.hidden=!slot.local;cc.textContent="CC: "+(captions?"On":"Off");cc.setAttribute("aria-pressed",String(captions));
+  if(slot.local){dispose=mountComedy(stage,slot,elapsed,{captions});}
   else if(slot.kind==="video"){
-   const frame=el("iframe");frame.title=slot.title+" on "+channelName()+" (YouTube)";frame.tabIndex=-1;frame.referrerPolicy="strict-origin-when-cross-origin";
-   frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");frame.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; gamepad 'none'");
-   frame.src="https://www.youtube-nocookie.com/embed/"+slot.id+"?autoplay=1&start="+Math.floor(elapsed)+"&playsinline=1";
-   stage.append(frame);dispose=()=>frame.removeAttribute("src");
+   const ch=channel,queue=ch===4?[...(tvRejected.has(slot.id)?[]:[slot.id]),...tvReplacementIds(state,tvRejected)]:[slot.id];
+   const scheduled=slot.id;
+   function unavailable(code){
+    resetStage();const card=el("section");card.className="rpg-tv-bumper";
+    card.append(el("strong",channelName()),el("h3",code===153?"This player needs a valid website address.":"This broadcast isn't available here."),el("p","The channel will try again at the next scheduled program."),button("Retry broadcast",()=>{current=null;update();}));stage.append(card);
+   }
+   function attempt(index){
+    const id=queue[index];if(!id){unavailable();return;}
+    const candidate=id===scheduled?slot:state.guide.find(q=>q.id===id);
+    const frame=el("iframe");frame.title=candidate.title+" on "+channelName()+" (YouTube)";frame.tabIndex=-1;
+    frame.referrerPolicy="strict-origin-when-cross-origin";
+    frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
+    frame.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; gamepad 'none'");
+    const offset=Math.max(0,(worldTimestamp()-state.dayStart)/1000-slot.start);
+    frame.src=tvEmbedUrl(id,id===scheduled?offset:offset%candidate.seconds,location.origin);
+    stage.setAttribute("aria-label",frame.title+(id===scheduled?"":" (substitute broadcast)"));
+    stage.append(frame);
+    dispose=watchYouTubeFrame(frame,code=>{
+     if(closed||ch!==channel||!frame.isConnected)return;
+     if(ch===4&&[5,100,101,150].includes(code)&&index+1<queue.length){
+      if(code!==5){if(tvRejected.size>=128)tvRejected.delete(tvRejected.values().next().value);tvRejected.add(id);}
+      resetStage();attempt(index+1);
+     }else unavailable(code);
+    });
+   }
+   attempt(0);
   }else{
    const card=el("section"),offset=Math.floor(elapsed)%22;
    card.className="rpg-tv-bumper";card.append(el("strong","WILLOWFIN TV · STATION BREAK"),el("h3",clip.title),el("p",clip.text));
-   stage.append(card);const modelCleanup=clip.model?showTVPromoModel(card,clip.model):()=>{};
+   const art=promoImages[clip.model];if(art){const img=el("img");img.src=new URL("../assets/furniture-3d/"+art,import.meta.url).href;img.alt="";card.prepend(img);}stage.append(card);
    let audio=null,ended=false;
    if(clip.audio&&offset<9){audio=new Audio(new URL("../assets/radio/"+clip.audio,import.meta.url));audio.volume=.65;
     audio.addEventListener("loadedmetadata",()=>{if(!ended&&offset<audio.duration){audio.currentTime=offset;void audio.play().catch(()=>{});}},{once:true});}
-   dispose=()=>{ended=true;modelCleanup();if(audio){audio.pause();audio.removeAttribute("src");audio.load();}};
+   dispose=()=>{ended=true;if(audio){audio.pause();audio.removeAttribute("src");audio.load();}};
   }
   if(!remote.hidden)paintGuide(state);
  }
  function update(){
-  if(closed||!dialog.open)return;
+  clearTimeout(animation);if(closed||!dialog.open)return;
   if(document.hidden){if(current!==null)resetStage();current=null;return;}
   const state=tvBroadcastAt(worldTimestamp(),channel);
-  if(seenDay!==state.day){seenDay=state.day;void syncCentralClock({force:true});}
+  if(seenDay!==state.day){seenDay=state.day;void syncCentralClock({force:true}).then(update); }
   const key=state.key+":"+channel;
   if(current!==key){current=key;render(state);}
+  const next=state.slot.kind==="break"?Math.min(state.slot.end,state.slot.start+(state.intermission+1)*22):state.slot.end;
+  animation=setTimeout(update,Math.max(40,Math.ceil((next-state.seconds)*1000)+15));
  }
- dialog.televisionInput={toggleRemote,tune,close:leaveTV,resumeSound:()=>dispose.resumeSound?.()};
+ dialog.televisionInput={toggleRemote,tune,close:leaveTV,resumeSound:()=>dispose.resumeSound?.(),toggleCaptions:()=>{if(!cc.hidden)toggleCaptions();}};
  dialog.addEventListener("keydown",e=>{
   if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();tune(e.key==="ArrowUp"?1:-1);}
   else if(e.key.toLowerCase()==="a"){e.preventDefault();toggleRemote();}
+  else if(e.key.toLowerCase()==="c"&&!cc.hidden){e.preventDefault();if(!e.repeat)toggleCaptions();}
   else if(e.key.toLowerCase()==="x"&&dispose.resumeSound){e.preventDefault();dispose.resumeSound();}
  });
  const visible=()=>update();document.addEventListener("visibilitychange",visible);
  function leaveTV(){if(dialog.open)dialog.close();cleanupTV();}
  function cleanupTV(){
-  if(closed)return;closed=true;clearInterval(animation);document.removeEventListener("visibilitychange",visible);resetStage();dialog.remove();
+  if(closed)return;closed=true;clearTimeout(animation);observer?.disconnect();window.removeEventListener("resize",resize);delete g.televisionView;document.removeEventListener("visibilitychange",visible);resetStage();dialog.remove();
   if(view?.televisionView===screenCamera)view.televisionView=null;
   document.body.classList.remove("rpg-watching-tv");renderer.setMode(old.mode);renderer.yaw=old.yaw;renderer.pitch=old.pitch;g.clearKeys?.();g.canvas?.focus?.();
  }
  dialog.addEventListener("close",cleanupTV,{once:true});
- document.body.classList.add("rpg-watching-tv");document.body.append(dialog);dialog.showModal();if(view)view.televisionView=screenCamera;update();animation=setInterval(update,250);return true;
+ document.body.classList.add("rpg-watching-tv");document.body.append(dialog);dialog.showModal();if(view)view.televisionView=screenCamera;update();return true;
 }

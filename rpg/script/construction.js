@@ -1,4 +1,4 @@
-import {TV_SETS} from "./tv-guide.js";
+import {TV_SETS} from "./tv-sets.js";
 import {isTravelDoor,travelDoorFrame,doorLocal} from "./house.js";
 import {itemRequirement} from "./item-requirements.js";
 import {characterSkillUnlocked,skillUnlockMessage,modeXpMultiplier,characterMode} from "./character-modes.js";

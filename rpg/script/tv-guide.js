@@ -5,11 +5,7 @@ import {URIAH_MOVIES} from "./tv-uriah.js";
 import {POKEMON_TV_EPISODES} from "./tv-pokemon.js";
 import {COMEDY_EPISODES} from "./tv-comedy-lineup.js";
 export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"},{number:2,name:"PrincessTG Music Videos"},{number:3,name:"UriahMovies"},{number:4,name:"Pokémon TV"},...(COMEDY_EPISODES.length?[{number:5,name:"Gills & Grievances"}]:[])]);
-export const TV_SETS=Object.freeze({
- bargain_tv:{name:"Willowfin Bargain TV",price:35,w:1,h:1,screenY:.78},
- reef_tv:{name:"Reef Color Television",price:120,w:1,h:1,screenY:.96},
- starlight_tv:{name:"Starlight Widescreen TV",price:245,w:2,h:1,screenY:1.04}
-});
+export {TV_SETS} from "./tv-sets.js";
 export const TV_SHOWS=BE_AMAZED_SHOWS;
 const SHOWS_BY_CHANNEL=new Map([[1,TV_SHOWS],[2,PRINCESSTG_MUSIC_VIDEOS],[3,URIAH_MOVIES],[4,POKEMON_TV_EPISODES],[5,COMEDY_EPISODES]]);
 export const TV_BREAKS=Object.freeze([
