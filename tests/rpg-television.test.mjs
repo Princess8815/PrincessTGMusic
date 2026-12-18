@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {tvGuide,tvGuideTime,tvBroadcastAt,TV_SETS,TV_CHANNELS,tvChannelStep,TV_BREAKS} from "../rpg/script/tv-guide.js";
+import {tvGuide,tvGuideTime,tvBroadcastAt,tvLineupSlates,TV_SHOWS,TV_SETS,TV_CHANNELS,tvChannelStep,TV_BREAKS} from "../rpg/script/tv-guide.js";
 import {nearbyTV,tvTuningPose} from "../rpg/script/television.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {axkeaFurniture,dailyFurniture,FURNITURE,normalizeConstruction} from "../rpg/script/construction.js";
@@ -64,4 +64,21 @@ test("the TV guide stays continuous on both Central daylight-saving transition d
  assert.equal(fall.nextMidnight-fall.dayStart,25*3600000);
  const first=tvBroadcastAt(Date.parse("2027-11-07T06:30:00Z")),second=tvBroadcastAt(Date.parse("2027-11-07T07:30:00Z"));
  assert.equal(second.seconds-first.seconds,3600);
+});
+
+test("Channel 1 schedules the entire verified library across a rotation without replaying a title on the same day",()=>{
+ assert(TV_SHOWS.length>=100);
+ const distinct=new Set(TV_SHOWS.map(s=>s.id));
+ assert.equal(distinct.size,TV_SHOWS.length);
+ assert(TV_SHOWS.every(s=>/^[A-Za-z0-9_-]{11}$/.test(s.id)&&s.title&&s.seconds>0));
+ const slates=tvLineupSlates(),seen=new Set();
+ assert(slates.length>=2);
+ for(let day=0;day<slates.length;day++){
+  const today=tvGuide(day,TV_SHOWS,82800).filter(slot=>slot.kind==="video");
+  const ids=new Set(today.map(slot=>slot.id));
+  assert.equal(ids.size,today.length);
+  for(const s of slates[day])assert(ids.has(s.id),s.id);
+  for(const id of ids)seen.add(id);
+ }
+ assert.deepEqual(seen,distinct);
 });
