@@ -29,7 +29,7 @@ export function mountRoomBroadcast(root,channel,initialMode){
    return;
   }
   if(mode!=="full"){
-   if(mode!=="away")card(slot.title,"Move closer to watch live.");
+   if(mode!=="away")card(slot.title,"Keep the TV screen clear to watch live.");
    return;
   }
   const ids=channel===4?[...(rejected.has(slot.id)?[]:[slot.id]),...tvReplacementIds(state,rejected)]:[slot.id];

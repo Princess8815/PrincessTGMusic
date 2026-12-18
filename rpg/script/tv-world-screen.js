@@ -62,12 +62,15 @@ export function ambientTVProjection(w,sets,camera,point,width,height,ground,bloc
   if(!clear)continue;
   const left=Math.min(280,width*.26),right=width-Math.min(300,width*.24),bottom=height-Math.min(130,height*.22);
   const unobscured=quad.every(p=>p.x>=left&&p.x<=right&&p.y>=Math.min(82,height*.16)&&p.y<=bottom);
-  best={set,dist,transform,full:unobscured&&size.width>=200&&size.height>=200};
+  // The iframe keeps its full CSS layout viewport; perspective only draws it onto the TV.
+  // Do not use the projected bounding box as the player's viewport. That restarts its
+  // video when the camera backs up even though the whole player remains visible.
+  best={set,dist,transform,full:unobscured};
  }
  return best;
 }
 export class WorldTVScreen{
- constructor(host,{load=()=>import("./tv-room-broadcast.js?v=room-live-1")}={}){
+ constructor(host,{load=()=>import("./tv-room-broadcast.js?v=room-live-2")}={}){
   this.host=host;this.load=load;this.slot=null;this.generation=0;
   this.visibility=()=>{if(document.hidden)this.clear();};document.addEventListener("visibilitychange",this.visibility);
   this.hostObserver=new MutationObserver(()=>{if(host.hidden)this.clear();});this.hostObserver.observe(host,{attributes:true,attributeFilter:["hidden"]});

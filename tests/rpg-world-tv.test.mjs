@@ -15,9 +15,10 @@ test("a projected screen follows all four corners including perspective skew",()
   assert(Math.hypot(px-q[i].x,py-q[i].y)<.001);
  }
 });
-test("only lit TVs face the camera, and distant glass cannot autoplay a tiny YouTube player",()=>{
+test("a visible TV still plays when you step back; a blocked or backward TV does not",()=>{
  assert.deepEqual(worldTVSets(w,{"owned:tv":{on:false,channel:1}}),[]);
- aim(2.65);assert.equal(select().full,false);
+ aim(2.65);assert.equal(select().full,true);
+ aim(4);assert.equal(select().full,true);
  aim(2.05);assert.equal(select().full,true);
  assert.equal(select(undefined,()=>true),null);
  const far={...tv,id:"further",y:-1};assert.equal(select([far,tv]).set.id,"tv");
@@ -52,6 +53,8 @@ test("turning away keeps the same broadcast mounted until the set is powered off
   }})});
   const settings={"owned:tv":{on:true,channel:2}},picture={set:tv,transform:"matrix3d(test)",full:true};
   screen.draw(w,settings,picture,tv);await Promise.resolve();
+  aim(4);screen.draw(w,settings,select(),tv);assert.equal(elements.length,1);
+  assert.deepEqual(calls,[["mount",2,"full"]]);
   screen.draw(w,settings,null,tv);assert.equal(elements[0].hidden,true);
   screen.draw(w,settings,{...picture,full:false},tv);assert.equal(elements[0].hidden,false);
   screen.draw(w,settings,picture,tv);assert.equal(elements.length,1);
