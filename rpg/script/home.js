@@ -2,7 +2,7 @@ import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-v
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=release-main-sync-1";
-import { VillageGame } from "./game.js?v=willowfin-byte-shop-1-farm-assets-1";
+import { VillageGame } from "./game.js?v=willowfin-byte-shop-1-farm-assets-1-idle-1";
 import {installRpgWiki} from "./rpg-wiki.js";
 import {installQuickWheel} from "./quick-wheel.js?v=alpha-220-merge-1";
 import {mountCombatLoadoutUI} from "./combat-loadout-ui.js";

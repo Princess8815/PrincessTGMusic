@@ -179,7 +179,7 @@ export class GamepadControls{
   if(document.hidden||(!document.hasFocus()&&!tvFrameFocus)){if(!this.resumeInput)this.suspend();this.previous=down;return;}
   // An OS capture overlay can steal focus while a stick is held. On return
   // suppress held button edges, but let the sticks move immediately.
-  const used=down.some(Boolean)||x||y||cx||cy;
+  const used=down.some(Boolean)||x||y||cx||cy;if(used&&!this.game.idleLogout?.activity()){this.previous=down;this.keys.clear();return;}
   if(this.neutral){
    // Show prompts for the pad even when its first press is suppressed.
    if(used&&activeDialog()?.id==="willow-tutorial")this.activate(pad);

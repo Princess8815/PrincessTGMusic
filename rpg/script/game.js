@@ -1,3 +1,4 @@
+import {installIdleLogout} from "./idle-logout.js?v=1";
 import {nearestTalkTarget} from "./interaction-reach.js";
 import {tickRailImpact} from "./rail-impact.js";
 import {terminalServiceNear} from "./terminal-one-services.js";
@@ -94,7 +95,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1";
-import {GamepadControls} from "./gamepad-controls.js";
+import {GamepadControls} from "./gamepad-controls.js?v=idle-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -189,7 +190,7 @@ export class VillageGame {
     window.addEventListener("keyup",e=>{if(e.key==="PrintScreen")this.resumeAfterScreenshot();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
-    this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);this.tutorial=new WillowfinTutorial(this);
+    this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);this.idleLogout=installIdleLogout(this);this.tutorial=new WillowfinTutorial(this);
   }
   resumeAfterScreenshot(){resumeScreenshotGameplay(this);}
   clearKeys() { this.combat?.cancelBowDraw();this.keys.clear();this.heldKeys.clear();this.mobile?.stop();if(this.player)this.player.sprinting=false; }
@@ -246,6 +247,7 @@ export class VillageGame {
   }
   useHotbar(){if(parkRideLocked(this))return;if(this.combatLoadouts?.active&&!this.paused()){if(this.combatLoadouts.currentStyle()==="magic"&&this.combat.autoCastToggle?.())return;if(this.combatLoadouts.currentStyle()!=="magic"&&this.combatLoadouts.eatManual())return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(!this.player.mount&&chooseFarmSeed(this))return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
+    if(this.reloadAfterIdle){this.confirmedReload=true;location.reload();return;}
     if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
     if(this.entering||(this.active&&this.world)) return;
     this.entering=true;
@@ -298,7 +300,7 @@ export class VillageGame {
       if(this.player.characterModes?.difficulty==="hardcore"&&this.player.character.name)await this.saves.reserveLegacyHardcoreName?.(this.player.character);
       if(this.player.characterModes?.difficulty==="easy")void this.saves.syncEasyDeathGraves?.().catch(e=>console.warn("Could not refresh Easy-mode graves",e));
       this.saveOptions.hidden=false;this.saves.start();if(claimMoonlightPrizes(this))void this.saves.save();this.adminTest.refresh();void this.adminTest.checkAccess();
-      this.loading.hidden=true;this.canvas.focus();this.tutorial.openStartup();
+      this.loading.hidden=true;this.canvas.focus();this.idleLogout.start();this.tutorial.openStartup();
       this.notify(this.player.mapId==="outside"?(inFarmableArea(this.world,this.player)?"You’re at Willowfin Farm.":"Welcome back to Willowfin."):"Interact at the doorway to leave "+this.scene.name+".");
       this.lastTime=performance.now();
       if(this.frame===null) this.frame=requestAnimationFrame(time=>this.tick(time));
@@ -333,16 +335,16 @@ export class VillageGame {
     carry[id]=tenths%2;
     return Math.floor(tenths/2);
   }
-  async leave() {
+  async leave({idle=false}={}) {
     if(this.arcadeRun?.open)this.arcadeRun.close();
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
-    if(this.developer?.active){await this.developer.exit();return;}
-    if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return;
-    if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){this.notify("Finish saving defeat recovery before leaving.");return;}
+    if(this.developer?.active){await this.developer.exit();return idle?"waiting":undefined;}
+    if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return idle?"waiting":undefined;
+    if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){if(idle)return "waiting";this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon&&!isHardcoreRetired(this.featureState));
-    if(inDungeon){if(!(isEssenceMining(this)?abandonEssenceMine(this):this.scene.essenceTrial?leaveEssenceTrials(this):exitDungeon(this)))return;}
-    else if(this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
+    if(!idle&&inDungeon){if(!(isEssenceMining(this)?abandonEssenceMine(this):this.scene.essenceTrial?leaveEssenceTrials(this):exitDungeon(this)))return;}
+    else if(!idle&&this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
     this.combat.clearEncounter();
     this.workQueue.cancel("");
     if(this.world&&this.saves){
@@ -351,12 +353,13 @@ export class VillageGame {
       catch(error){console.error("Save before logout failed",error);this.notify("Could not save. Retry before leaving.");this.saves.start();return;}
       finally{this.leaving=false;exit.disabled=false;}
     }
+    if(idle){this.reloadAfterIdle=true;this.saves?.dispose();}
     this.saveOptions.hidden=true;
-    for(const o of this.manualTravelDoors?.keys()??[])o.open=false;this.manualTravelDoors?.clear();if(this.doorTravel){this.doorTravel.portal.open=false;if(this.doorTravel.plan?.back)this.doorTravel.plan.back.open=false;this.doorTravel=null;}if(this.player)delete this.player.doorPassage;if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();if(this.player){delete this.player.bossCinematic;delete this.player.deepGateSequence;}this.screen.classList.remove("deep-gate-sequence");this.renderBossEncounter({enemies:[]},performance.now());this.active=false;this.radio.reset();this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
+    for(const o of this.manualTravelDoors?.keys()??[])o.open=false;this.manualTravelDoors?.clear();if(this.doorTravel){this.doorTravel.portal.open=false;if(this.doorTravel.plan?.back)this.doorTravel.plan.back.open=false;this.doorTravel=null;}if(this.player)delete this.player.doorPassage;if(this.doorClosing){this.doorClosing.portal.open=false;this.doorClosing=null;}for(const o of this.autoLandscapeDoors?.keys()??[])o.open=false;this.autoLandscapeDoors?.clear();if(this.player){delete this.player.bossCinematic;delete this.player.deepGateSequence;}this.screen.classList.remove("deep-gate-sequence");this.renderBossEncounter({enemies:[]},performance.now());this.active=false;this.idleLogout.stop();this.radio.reset();this.audio.updateSoundscape(null,null,null,false,false);this.desktopMouse.cursorMode=false;this.desktopMouse.release();this.desktopMouse.syncCursor();this.clearKeys();this.servicesHUD.close();this.mapHUD.close();this.weatherHUD.close();this.questLog.close();this.wardrobe.close();this.messages.close();this.dialogueHUD.close();
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
-    this.frame=null;this.screen.hidden=true;document.body.classList.remove("in-game");
+    this.frame=null;this.screen.hidden=true;if(idle){for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();}document.body.classList.remove("in-game");
     document.querySelector(".home").hidden=false;document.querySelector(".village").hidden=false;
     this.mobile.releaseLandscape();if(this.gamepad.active)this.gamepad.focusTitle();else document.getElementById("play-button").focus();
   }
@@ -822,6 +825,7 @@ export class VillageGame {
   tick(now) {
     this.frame=null;
     if(!this.active||!this.world) return;
+    if(!this.idleLogout.check())return;
     if(this.televisionView&&!this.recorder.busy&&this.lastTVTick!=null&&now-this.lastTVTick<78){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     this.lastTVTick=this.televisionView?now:null;
     if(now>=this.nextClockSync){this.nextClockSync=now+60000;void syncCentralClock();}
