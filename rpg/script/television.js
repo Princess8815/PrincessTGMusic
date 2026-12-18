@@ -51,28 +51,29 @@ export function openTelevision(g,tv){
  const cheap=tv.set.kind==="bargain_tv",spec=TV_SETS[tv.set.kind];
  stage.style.setProperty("--tv-ratio",String(spec.w*(cheap?.60:.74)/(cheap?.38:.52)));
  remote.className="rpg-tv-remote";remote.hidden=true;
- remote.append(el("h3","TV Guide · Central time"),el("p","A / Cross: Remote · D-pad Up / Down: Channel · B / Circle: Exit"),schedule);
+ remote.append(el("h3","TV Guide · Central time"),button("Channel −",()=>tune(-1)),button("Channel +",()=>tune(1)),el("p","A / Cross: Remote · D-pad Up / Down: Channel · B / Circle: Exit"),schedule);
  dialog.append(stage,remote,bar);
  const view=renderer.view,screenCamera=(world,canvas)=>world===g.scene?
   tvScreenCamera(tv.set,(x,z)=>view.height(world,x,z),canvas,stage.getBoundingClientRect()):null;
  let channel=1,current=null,dispose=()=>{},seenDay=null,closed=false,animation=null;
  function paintGuide(state){
-  schedule.replaceChildren();
+  schedule.replaceChildren();remote.querySelector("h3").textContent="CH "+channel+" · "+channelName()+" · Central time";
   let entries=state.guide.filter(s=>s.kind==="video"&&s.end>state.seconds).slice(0,6).map(s=>({...s,day:state.day,when:state.dayStart+s.start*1000}));
-  if(entries.length<6){const tomorrow=tvDayGuide(state.nextMidnight);entries.push(...tomorrow.guide.filter(s=>s.kind==="video").slice(0,6-entries.length).map(s=>({...s,day:tomorrow.day,when:tomorrow.dayStart+s.start*1000})));}
+  if(entries.length<6){const tomorrow=tvDayGuide(state.nextMidnight,channel);entries.push(...tomorrow.guide.filter(s=>s.kind==="video").slice(0,6-entries.length).map(s=>({...s,day:tomorrow.day,when:tomorrow.dayStart+s.start*1000})));}
   for(const slot of entries)schedule.append(el("li",(slot.day>state.day?"Tomorrow ":"")+tvWallTime(slot.when)+" · "+slot.title+(slot.day===state.day&&slot.start<=state.seconds?" (on now)":"")));
  }
  function toggleRemote(){
   remote.hidden=!remote.hidden;remoteButton.setAttribute("aria-expanded",String(!remote.hidden));
-  if(!remote.hidden)paintGuide(tvBroadcastAt(worldTimestamp()));
+  if(!remote.hidden)paintGuide(tvBroadcastAt(worldTimestamp(),channel));
  }
+ function channelName(){return TV_CHANNELS.find(x=>x.number===channel).name.split(" · ")[0];}
  function tune(delta){channel=tvChannelStep(channel,delta);update();}
  function resetStage(){dispose();dispose=()=>{};stage.replaceChildren();}
  function render(state){
   resetStage();const {slot,elapsed,clip}=state;
-  stage.setAttribute("aria-label","CH "+channel+" · "+TV_CHANNELS.find(x=>x.number===channel).name+" · "+(slot.kind==="video"?slot.title:"Station break"));
+  stage.setAttribute("aria-label","CH "+channel+" · "+channelName()+" · "+(slot.kind==="video"?slot.title:"Station break"));
   if(slot.kind==="video"){
-   const frame=el("iframe");frame.title="BE AMAZED video on YouTube";frame.tabIndex=-1;frame.referrerPolicy="strict-origin-when-cross-origin";
+   const frame=el("iframe");frame.title=slot.title+" on "+channelName()+" (YouTube)";frame.tabIndex=-1;frame.referrerPolicy="strict-origin-when-cross-origin";
    frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");frame.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; gamepad 'none'");
    frame.src="https://www.youtube-nocookie.com/embed/"+slot.id+"?autoplay=1&start="+Math.floor(elapsed)+"&playsinline=1";
    stage.append(frame);dispose=()=>frame.removeAttribute("src");
@@ -90,7 +91,7 @@ export function openTelevision(g,tv){
  function update(){
   if(closed||!dialog.open)return;
   if(document.hidden){if(current!==null)resetStage();current=null;return;}
-  const state=tvBroadcastAt(worldTimestamp());
+  const state=tvBroadcastAt(worldTimestamp(),channel);
   if(seenDay!==state.day){seenDay=state.day;void syncCentralClock({force:true});}
   const key=state.key+":"+channel;
   if(current!==key){current=key;render(state);}

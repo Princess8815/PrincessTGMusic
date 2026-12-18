@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {tvGuide,tvGuideTime,tvBroadcastAt,tvLineupSlates,TV_SHOWS,TV_SETS,TV_CHANNELS,tvChannelStep,TV_BREAKS} from "../rpg/script/tv-guide.js";
+import {PRINCESSTG_MUSIC_VIDEOS} from "../rpg/script/tv-princesstg.js";
 import {nearbyTV,tvTuningPose} from "../rpg/script/television.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {axkeaFurniture,dailyFurniture,FURNITURE,normalizeConstruction} from "../rpg/script/construction.js";
@@ -14,7 +15,7 @@ test("Channel 1 lists exact five-minute show starts and fills every gap to midni
  assert(guide.filter(s=>s.kind==="video").every(s=>s.start%300===0&&s.end-s.start===s.seconds));
  assert.equal(tvGuideTime(86400),"12:00 AM");
  assert.equal(tvGuideTime(29400),"8:10 AM");
- assert.equal(TV_CHANNELS.length,1);assert.equal(tvChannelStep(1,1),1);
+ assert.equal(TV_CHANNELS.length,2);assert.equal(tvChannelStep(1,1),2);assert.equal(tvChannelStep(2,-1),1);
  assert.equal(tvChannelStep(1,1,[{number:1},{number:2}]),2);
  assert.equal(tvChannelStep(2,-1,[{number:1},{number:2}]),1);
 });
@@ -81,4 +82,13 @@ test("Channel 1 schedules the entire verified library across a rotation without 
   for(const id of ids)seen.add(id);
  }
  assert.deepEqual(seen,distinct);
+});
+
+test("Channel 2 schedules only PrincessTG music videos and syncs to Central midnight",()=>{
+ const midnight=Date.parse("2026-12-18T06:00:00Z");
+ const a=tvBroadcastAt(midnight,1),b=tvBroadcastAt(midnight,2),ids=new Set(PRINCESSTG_MUSIC_VIDEOS.map(v=>v.id));
+ assert.notEqual(a.key,b.key);assert.equal(b.elapsed,0);assert.equal(b.slot.kind,"video");
+ assert(b.guide.filter(v=>v.kind==="video").every(v=>ids.has(v.id)));
+ assert.deepEqual(new Set(b.guide.filter(v=>v.kind==="video").map(v=>v.id)),ids);
+ assert.notEqual(tvBroadcastAt(midnight+86400000,2).slot.id,b.slot.id);
 });

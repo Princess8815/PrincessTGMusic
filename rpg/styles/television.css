@@ -1,6 +1,6 @@
 body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,#rpg-chat-hud-alert,#game-message,#rpg-camera-crosshair,#interaction-prompt,#rpg-resume-camera){display:none!important}
 #rpg-tv-dialog[open]{position:fixed;inset:0;box-sizing:border-box;margin:0;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;border:0;border-radius:0;box-shadow:none;background:transparent;color:#fff7df;overflow:auto;pointer-events:none}
-#rpg-tv-dialog::backdrop{background:transparent}
+#rpg-tv-dialog::backdrop{background:transparent;backdrop-filter:none}
 #rpg-tv-dialog .rpg-tv-stage{align-self:center;box-sizing:border-box;width:max(200px,min(72vw,calc(70dvh * var(--tv-ratio)),1250px));min-height:200px;aspect-ratio:var(--tv-ratio);background:#080c12;pointer-events:auto;position:relative}
 #rpg-tv-dialog:has(.rpg-tv-remote:not([hidden])) .rpg-tv-stage{width:max(200px,min(72vw,calc(43dvh * var(--tv-ratio)),1250px))}
 #rpg-tv-dialog iframe{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -13,3 +13,5 @@ body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,#rpg-chat-hud-a
 #rpg-tv-dialog .rpg-tv-remote :is(h3,p){margin:.3rem 0}
 #rpg-tv-dialog .rpg-tv-remote ol{font-variant-numeric:tabular-nums;padding-left:1.5rem}
 @media(max-height:430px){#rpg-tv-dialog[open]{grid-template-rows:minmax(200px,1fr) auto auto}#rpg-tv-dialog .rpg-tv-remote{max-height:20dvh}}
+
+#rpg-tv-dialog .rpg-tv-remote button{margin-right:.4rem}

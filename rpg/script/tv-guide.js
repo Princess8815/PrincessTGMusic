@@ -1,6 +1,7 @@
 import {centralCivilMinute} from "./central-world-clock.js?v=central-1";
 import {BE_AMAZED_SHOWS} from "./tv-be-amazed.js";
-export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"}]);
+import {PRINCESSTG_MUSIC_VIDEOS} from "./tv-princesstg.js";
+export const TV_CHANNELS=Object.freeze([{number:1,name:"BE AMAZED · Willowfin TV"},{number:2,name:"PrincessTG Music Videos"}]);
 export const TV_SETS=Object.freeze({
  bargain_tv:{name:"Willowfin Bargain TV",price:35,w:1,h:1,screenY:.78},
  reef_tv:{name:"Reef Color Television",price:120,w:1,h:1,screenY:.96},
@@ -51,7 +52,8 @@ export function tvGuide(day,shows=TV_SHOWS,daySeconds=DAY){
   entries.push({kind:"video",...show,start,end},{kind:"break",start:end,end:next,title:"Willowfin Station Break"});
   aired.add(show.id);start=next;return true;
  }
- const todaysSlate=slates[index];
+ const slate=slates[index],shift=slates.length===1?mod(day,slate.length):0;
+ const todaysSlate=shift?[...slate.slice(shift),...slate.slice(0,shift)]:slate;
  for(const show of todaysSlate)air(show);
  if(slates.length===1){
   // Tiny local/test catalogs can still run a full day after the first cycle.
@@ -72,19 +74,20 @@ function midnightFor(day,estimate){
  for(let i=0;i<3;i++){const off=centralCivilMinute(guess)-day*1440;if(!off)break;guess-=off*60000;}
  return guess;
 }
-export function tvDayGuide(now){
+export function tvDayGuide(now,channel=1){
  const civil=centralCivilMinute(now),day=Math.floor(civil/1440);
- if(guides.has(day))return guides.get(day);
+ const cacheKey=channel+":"+day;
+ if(guides.has(cacheKey))return guides.get(cacheKey);
  const start=midnightFor(day,now-mod(civil,1440)*60000),next=midnightFor(day+1,start+DAY*1000);
- const record={day,dayStart:start,nextMidnight:next,guide:tvGuide(day,TV_SHOWS,(next-start)/1000)};
- if(guides.size>=3)guides.delete(guides.keys().next().value);guides.set(day,record);return record;
+ const record={day,dayStart:start,nextMidnight:next,guide:tvGuide(day,channel===2?PRINCESSTG_MUSIC_VIDEOS:TV_SHOWS,(next-start)/1000)};
+ if(guides.size>=6)guides.delete(guides.keys().next().value);guides.set(cacheKey,record);return record;
 }
 export const tvWallTime=millis=>wallTime.format(millis);
-export function tvBroadcastAt(now){
- const daily=tvDayGuide(now),{day,guide}=daily,seconds=(now-daily.dayStart)/1000;
+export function tvBroadcastAt(now,channel=1){
+ const daily=tvDayGuide(now,channel),{day,guide}=daily,seconds=(now-daily.dayStart)/1000;
  const slot=guide.find(s=>seconds>=s.start&&seconds<s.end)??guide[0],elapsed=seconds-slot.start;
  const intermission=slot.kind==="break"?Math.floor(elapsed/22):0;
- return {...daily,key:day+":"+slot.start+":"+intermission,seconds,slot,elapsed,intermission,clip:TV_BREAKS[mod(day+slot.start+intermission,TV_BREAKS.length)]};
+ return {...daily,key:channel+":"+day+":"+slot.start+":"+intermission,seconds,slot,elapsed,intermission,clip:TV_BREAKS[mod(day+slot.start+intermission,TV_BREAKS.length)]};
 }
 export function tvGuideTime(seconds){
  const minutes=mod(Math.floor(seconds/60),1440),h=Math.floor(minutes/60);
