@@ -9,7 +9,7 @@ import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
-import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
+import {awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -229,7 +229,7 @@ export class WillowfinTutorial{
   const g=this.game,s=g.saves,p=g.player,features=g.featureState;
   if(!g.adminTest?.allowed||!g.active||!p?.character?.name||!features||!s?.uid||s.auth?.currentUser?.uid!==s.uid||
      s.blocked||s.resetting||s.bankPending||s.deathPending||s.pending||this.replaying||this.demo||g.developer?.active||!g.loading.hidden)return false;
-  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro",claims:previous?.claims?.filter(id=>id!=="seeds"),recovery:previous?.recovery});
+  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro",claims:previous?.claims?.filter(id=>id!=="seeds"),recovery:previous?.recovery,coinClaims:previous?.coinClaims});
   const spot=Object.fromEntries(["mapId","x","y","facing","elevation","moving","recoveryRoute","recoveryAnchor","needsRecovery","jumpHeight"].map(k=>[k,p[k]]));
   if(!moveToTutorialHouse(g.world,p,next))return false;
   features[TUTORIAL_ID]=next;
@@ -263,7 +263,11 @@ export class WillowfinTutorial{
   }
  }
  dirty(){this.needsSave=true;this.game.renderQuest();}
- setStage(stage){const s=this.state;if(!s||s.stage===stage)return;s.stage=stage;s.felled=false;this.syncPeople();this.dirty();}
+ setStage(stage){
+  const s=this.state;if(!s||s.stage===stage)return;
+  if(!this.replaying&&COIN_TASKS[s.stage]?.includes(stage))awardTutorialCoins(this.game,s,s.stage);
+  s.stage=stage;s.felled=false;this.syncPeople();this.dirty();
+ }
  event(id){
   const s=this.state;if(!s||this.replaying)return;
   if(["till","plant","water"].includes(s.stage)&&["till","plant","water"].includes(id))this.checkFarm();
