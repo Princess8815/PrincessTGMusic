@@ -1,4 +1,4 @@
-import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js?v=lobster-radio-1";
+import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js?v=radio-year-album-1";
 import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL} from "./radio-song-settings.js";
 
 const elem=(tag,props={})=>Object.assign(document.createElement(tag),props);
@@ -17,7 +17,7 @@ export function stationWrite(id,radio,FieldPath){
  return [data,{mergeFields:fields}];
 }
 function radioError(message){return Object.assign(Error(message),{songRadioIssue:true});}
-export function mountSongRadio(form,anchor,{loadFixed=loadFixedRadioStations,loadRows=refreshRadioSongRows}={}){
+export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations({today:"9999-12-31"}),loadRows=refreshRadioSongRows}={}){
  const panel=elem("fieldset",{className:"form-field full-width"});
  panel.style.gridColumn="1 / -1";
  const select=elem("select",{disabled:true}),name=elem("input",{type:"text",maxLength:MAX_STATION_LABEL,placeholder:"e.g. Willowfin After Dark"});
