@@ -25,7 +25,7 @@ import { canOccupy } from "./world.js";
 import {ejectFromPaidArea,areaAccess} from "./expansion-areas.js";
 import {reservoirShore} from "./moonmere-reservoir.js";
 import {walkHeight,slopeAt} from "./landscape-3d.js";
-import {captureFarmPlots,restoreFarm} from "./farming.js?v=central-crops-1";
+import {captureFarmPlots,restoreFarm} from "./farming.js?v=central-crops-farm-assets-1";
 import {initConstruction,retireLegacyExpansions} from "./construction.js";
 import {restoreLand} from "./farm-land.js";
 import {dungeonSavePosition} from "./dungeon-exit.js";

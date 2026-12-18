@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {rectangleForRadius,advanceFarm,cropReady,CROPS,captureFarmPlots,restoreFarm,seedBagPlots,emptyPlotReverts,farmPrompt,interactFarm,priorityWateringCan,clearFarmSeedUnlessBag} from "../rpg/script/farming.js";
+import {farmTargets,farmTile,rectangleForRadius,advanceFarm,cropReady,CROPS,captureFarmPlots,restoreFarm,seedBagPlots,emptyPlotReverts,farmPrompt,interactFarm,priorityWateringCan,clearFarmSeedUnlessBag} from "../rpg/script/farming.js";
 import {advanceCropTiming,cropDurationMs,FULL_MOISTURE_MS,soilMoisture,wetCropPlot} from "../rpg/script/crop-timing.js";
 test("hoe radius yields exactly n tiles and chooses closest factor pair",()=>{assert.deepEqual([1,2,3,4,6,9].map(rectangleForRadius),[{width:1,length:1},{width:1,length:2},{width:1,length:3},{width:2,length:2},{width:2,length:3},{width:3,length:3}]);});
 
@@ -98,4 +98,40 @@ test("a dry empty plot alone uses water once; untilled tiles never use water",()
  const g={world,scene:world,clock:{minutes:360},player:{x:55,y:55,facing:"down",tool:{toolType:"watering_can",radius:2,capacity:5}},tools:{currentId:"can"},waterSupply:{can:5},audio:{playEffect(){}},notify(){}};
  assert(interactFarm(g));assert.equal(farmPlots["5,6"].watered,0);assert.equal(g.waterSupply.can,4);
  assert(!interactFarm(g));assert.equal(g.waterSupply.can,4);assert.equal(farmPlots["5,7"],undefined);
+});
+
+test("maximum farm-tool targeting scans distant object occupancy once per refresh",()=>{
+ let reads=0;
+ const objects=Array.from({length:1200},(_,i)=>({get x(){reads++;return 1000+i;},y:1000}));
+ const world={id:"outside",tileSize:10,areaAt:()=>({x:49,y:51}),visualTile:()=>"G",objects};
+ const player={x:55,y:55,facing:"down",tool:{toolType:"hoe",radius:30}};
+ assert.equal(farmTargets(world,player).length,30);
+ assert.equal(reads,1200,"scan each object once instead of once per eligible tile");
+});
+
+test("batch farming retains facing order and live blockers, plots and construction",()=>{
+ const movingNpc={x:4.8,y:6.4},gone={x:5.3,y:6.2,collected:true};
+ const world={id:"outside",tileSize:10,areaAt:(x,y)=>x===2?{x:47,y:51}:{x:49,y:51},
+  visualTile:(x,y)=>x===3&&y===10?"W":"G",objects:[movingNpc,gone],estateObjects:[{x:5,y:7,w:1,h:1}],
+  farmPlots:{"4,6":{},"5,6":{},"4,7":{crop:"turnip"},"5,7":{},"5,8":{dead:true},"5,9":{}}};
+ const player={x:55,y:55,facing:"down",tool:{toolType:"hoe",radius:30}};
+ const reference=()=>{
+  const [dx,dy]=({up:[0,-1],down:[0,1],right:[1,0],left:[-1,0]})[player.facing],{width,length}=rectangleForRadius(player.tool.radius);
+  const next=[];
+  for(let d=1;d<=length;d++)for(let i=0;i<width;i++){
+   const side=i-Math.floor((width-1)/2),x=5+dx*d-dy*side,y=5+dy*d+dx*side,plot=world.farmPlots[x+","+y];
+   if(farmTile(world,x,y)&&(player.tool.toolType!=="seed_bag"||plot&&!plot.crop&&!plot.dead))next.push({x,y});
+  }
+  return next;
+ };
+ for(const facing of ["down","up","left","right"])for(const toolType of ["hoe","watering_can","seed_bag"]){
+  player.facing=facing;player.tool.toolType=toolType;
+  assert.deepEqual(farmTargets(world,player),reference(),facing+" "+toolType);
+ }
+ player.facing="down";player.tool.toolType="seed_bag";
+ assert.deepEqual(farmTargets(world,player),[{x:5,y:6},{x:5,y:9}]);
+ movingNpc.x=5.2;movingNpc.y=6.9;
+ assert.deepEqual(farmTargets(world,player),[{x:4,y:6},{x:5,y:9}],"moving objects take effect immediately");
+ movingNpc.collected=true;
+ assert.deepEqual(farmTargets(world,player),[{x:5,y:6},{x:4,y:6},{x:5,y:9}],"collected objects no longer block targets");
 });
