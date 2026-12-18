@@ -5,6 +5,7 @@ import {eligibleExteriorWall,exteriorWallSide,sharedRoomWall} from "./estate-wal
 import {MOONLIGHT_PRIZES,moonlightFurnitureKind} from "./moonlight-claw-catalog.js";
 import {drawFurniture} from "./furniture-art.js";
 import {ownedLand} from "./farm-land.js";
+import {COMPUTER_FURNITURE} from "./computer-store.js";
 import {levelForXp,parseXp,encodeXp,formatXp} from "./skills.js";
 export const PLANS={
  room:{name:"Room",level:1,w:1,h:1,xp:180,materials:{plank:20,iron_nails:20,stone:8},room:true},
@@ -53,6 +54,7 @@ const radioSet=new Set(RADIO_FURNITURE);
 for(const [kind,name,price,w] of [["tabletop_radio","Tabletop Radio",28,1],["boombox_radio","Reef Boombox Radio",45,1],["console_radio","Starlight Console Radio",75,2]])FURNITURE[kind]={name,icon:"📻",price,w,h:1,walkable:false,radio:true};
 FURNITURE.pocket_radio = { ...FURNITURE.tabletop_radio, name: "Willowfin Pocket Radio", price: 0 };
 FURNITURE.willowfin_axolotl_statue={name:"Willowfin Axolotl Statue",icon:"🗿",price:65,w:1,h:1,walkable:false};
+FURNITURE[COMPUTER_FURNITURE]={name:"Willowfin Desktop",icon:"🖥️",price:0,w:1,h:1,walkable:false};
 for(const prize of MOONLIGHT_PRIZES)FURNITURE[moonlightFurnitureKind(prize.id)]={name:prize.name+" Plush",icon:"🧸",price:0,w:1,h:1,walkable:false,moonlightPlush:prize};
 export function dailyFurniture(now=Date.now()){
  const day=Math.floor(now/86400000),ids=Object.keys(FURNITURE).filter(id=>FURNITURE[id].price>0);let seed=(day^0x9e3779b9)>>>0;
@@ -310,6 +312,19 @@ function placementAllowed(g,scene,x,y,d,ignore=null){const s=scene==="outside"?g
 export function furniturePreview(g){const p=g.player,kind=furnitureKind(g.inventory?.slots[g.inventory.selected]?.id);if(!p||!kind||p.mount||!estateScene(g)||!g.featureState?.construction)return null;const d=FURNITURE[kind],rotation=g.furnitureRotation??0,shape=footprint(d,rotation),t=g.world.tileSize,[dx,dy]=faceSteps[p.facing]??[0,1],cx=Math.floor(p.x/t),cy=Math.floor(p.y/t);const x=dx>0?cx+1:dx<0?cx-shape.w:cx-Math.floor((shape.w-1)/2),y=dy>0?cy+1:dy<0?cy-shape.h:cy-Math.floor((shape.h-1)/2);const valid=(kind!=="f48"||p.mapId==="outside")&&(kind!=="spinning_wheel"||p.mapId!=="outside")&&g.featureState.construction.furniture.length<200&&placementAllowed(g,p.mapId,x,y,shape);return {kind,name:d.name,x,y,w:shape.w,h:shape.h,baseW:d.w,baseH:d.h,rotation,valid};}
 export function rotateFurnitureHotbar(g){if(!furnitureKind(g.inventory?.slots[g.inventory.selected]?.id))return false;g.furnitureRotation=((g.furnitureRotation??0)+1)%4;g.notify("Furniture rotation: "+g.furnitureRotation*90+"°");return true;}
 export function placeFurnitureHotbar(g){const slot=g.inventory?.slots[g.inventory.selected];if(!furnitureKind(slot?.id))return false;if(g.inventory.isBusy?.()||g.combat?.hostile?.())return true;const q=furniturePreview(g);if(!q?.valid){g.notify("Cannot place furniture here. Face an open floor or owned farm tile.");return true;}const id=crypto.randomUUID();if(!g.inventory.exchange([{id:slot.id,quantity:1}],[]))return true;g.featureState.construction.furniture.push({id,kind:q.kind,scene:g.player.mapId,x:q.x,y:q.y,rotation:q.rotation});syncConstruction(g);g.audio?.playEffect("interact");g.notify(q.name+" placed.");if(FURNITURE[q.kind].moonlightPlush)void g.saves?.save();return true;}
+export function nearbyComputer(g){
+ const p=g.player,t=g.world?.tileSize,placed=g.featureState?.construction?.furniture;
+ if(!p||!t||!placed||!estateScene(g)||p.mount)return null;
+ const px=p.x/t,py=p.y/t,[dx,dy]=faceSteps[p.facing]??[0,1];
+ let best=null,score=Infinity;
+ for(const f of placed){
+  if(f.kind!==COMPUTER_FURNITURE||f.scene!==p.mapId)continue;
+  const x=f.x+.5-px,y=f.y+.5-py,dist=Math.hypot(x,y),forward=x*dx+y*dy;
+  if(dist>1.65||forward<.22||forward<dist*.46)continue;
+  if(dist<score){best=f;score=dist;}
+ }
+ return best;
+}
 export function nearbyRadio(g){
  const p=g.player,placed=g.featureState?.construction?.furniture;
  if(!p||!placed||!estateScene(g)||p.mount||!g.world?.tileSize)return null;
