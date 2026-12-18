@@ -8,6 +8,8 @@ const slug=s=>s.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").r
 const restricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").trim().toLowerCase())
  || s.public===false||s.published===false||s.approved===false||s.hidden===true||s.private===true||s.memberOnly===true||s.membersOnly===true||s.localOnly===true||s.restricted===true
  || (typeof s.releaseDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.releaseDate)&&s.releaseDate>today);
+const LOBSTER_STATION={id:"lobster-party",label:"Lobster Party"};
+const LOBSTER_STARTER_TRACKS=new Set(["audio/Lobster Party.mp3","audio/Detour Dreamin.mp3"]);
 const GROUPS=[
  ["metal","Metal",/\bmetal(?:core)?\b/i],
  ["rock","Rock & Punk",/\b(?:rock|punk|grunge|emo)\b/i],
@@ -39,6 +41,8 @@ export function buildRadioStations(paths,details,{today=new Date().toISOString()
   tracks.push({path,title:clean(s?.title)||filename,genres,...(Number.isFinite(s?.durationSeconds)?{durationSeconds:s.durationSeconds}:{})});
  }
  const stations=[{id:"mix",label:"PrincessTG Mix",tracks}];
+ const lobsterTracks=tracks.filter(track=>LOBSTER_STARTER_TRACKS.has(track.path));
+ if(lobsterTracks.length)stations.push({...LOBSTER_STATION,tracks:lobsterTracks});
  const other=new Map();
  for(const t of tracks)for(const genre of t.genres){
   if(GROUPS.some(([, ,pattern])=>pattern.test(genre)))continue;
@@ -65,7 +69,7 @@ export function buildFixedRadioStations(snapshot){
  return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today:"9999-12-31"});
 }
 export function radioStationChoices(baseline, songs) {
- const choices=new Map([...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
+ const choices=new Map([[LOBSTER_STATION.id,LOBSTER_STATION.label],...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
  for(const song of songs){
   const radio=readRadioSetting(song.radio);
   if(radio?.mode==="station"&&radio.id==="custom")choices.set(customStationId(radio.name),radio.name);
@@ -88,7 +92,7 @@ export function applyRadioSongSettings(baseline, songs, streams, today=new Date(
   if(setting.mode==="off"){remove(path);continue;}
   const id=setting.id==="custom"?customStationId(setting.name):setting.id;
   if(!choices.has(id)||(id==="faith"&&!christianGenre(tagged(song,"genre","genres").join(" "))))continue;
-  if(!fixed.has(path)&&(!streams.has(path)||!/^\d{4}-\d{2}-\d{2}$/.test(song.releaseDate??"")))continue;
+  if(!fixed.has(path)&&!streams.has(path))continue;
   if(!isRadioDuration(setting.durationSeconds)||!clean(song.title))continue;
   const track={path,title:clean(song.title),genres:tagged(song,"genre","genres"),durationSeconds:setting.durationSeconds};
   remove(path);insert("mix",track);if(id!=="mix")insert(id,track);

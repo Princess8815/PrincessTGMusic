@@ -28,7 +28,7 @@ function gcd(a,b){return b?gcd(b,a%b):a;}
 function lineup(station,presentation){
  const known=cache.get(station);if(known?.presentation===presentation)return known;
  const tracks=rows(station.tracks).filter(x=>!x.track.ad&&!x.track.program);
- const idClip=presentation.ids?.[station.id]??(station.id.startsWith("custom-")?null:presentation.ids?.mix);
+ const idClip=presentation.ids?.[station.id]??((station.id.startsWith("custom-")||station.id==="lobster-party")?null:presentation.ids?.mix);
  const stationId=idClip?.stationId?rows([idClip])[0]:null;
  const intros=new Map();
  for(const song of tracks){const dj=presentation.dj?.[song.track.path];const row=dj?.announcement?rows([dj])[0]:null;if(row)intros.set(song.track.path,row);}

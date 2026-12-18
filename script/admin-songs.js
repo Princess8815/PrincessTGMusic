@@ -1,4 +1,4 @@
-import {mountSongRadio,stationWrite} from "./admin-song-radio.js";
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=lobster-radio-1";
 import {
   compareRecentPlaylists, ensurePlaylists, getPlaylists, getAudioIndex, keyForSong,
   stageSongAtPlaylistTop

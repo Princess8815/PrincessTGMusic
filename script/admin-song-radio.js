@@ -1,4 +1,4 @@
-import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js";
+import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js?v=lobster-radio-1";
 import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL} from "./radio-song-settings.js";
 
 const elem=(tag,props={})=>Object.assign(document.createElement(tag),props);
@@ -25,7 +25,7 @@ export function mountSongRadio(form,anchor,{loadFixed=loadFixedRadioStations,loa
  const nameLabel=label("New station name",name),status=elem("p",{className:"helper",role:"status"});
  const refresh=elem("button",{type:"button",textContent:"Refresh stations"});
  panel.append(elem("legend",{textContent:"RPG radio"}),label("Station",select),nameLabel,refresh,
-  elem("p",{className:"helper",textContent:"Choose a station or start one with this song. Assigned songs also play on PrincessTG Mix. Only released songs with public audio can air."}),status);
+  elem("p",{className:"helper",textContent:"Choose a station or start one with this song. Assigned songs also play on PrincessTG Mix. The radio needs public audio. A future release date delays airplay; TBD does not."}),status);
  (anchor.closest(".form-field")||anchor.parentElement).after(panel);
  let baseline=[],choices=new Map(),settings=new Map(),current=null,previous=null,loaded=false,touched=false;
  const saved=()=>previous?.mode==="off"?"off":previous?.mode==="station"?(previous.id==="custom"?customStationId(previous.name):previous.id):"auto";

@@ -1,8 +1,8 @@
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks} from "./radio-catalog.js?v=radio-editor-1";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks} from "./radio-catalog.js?v=lobster-radio-1";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
-import {radioMusicSlot,radioClipUrl} from "./radio-music-clock.js?v=radio-editor-1";
+import {radioMusicSlot,radioClipUrl} from "./radio-music-clock.js?v=lobster-radio-1";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=starlight-ep2-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO})).catch(error=>{presentationPromise=null;throw error;});

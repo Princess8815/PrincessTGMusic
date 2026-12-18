@@ -18,14 +18,14 @@ test("an existing song can start a new named station without changing the static
  assert.ok(baseline.some(s=>s.id==="rock"));
  assert.ok(radioStationChoices(baseline,[row]).some(([k,v])=>k===id&&v===name));
 });
-test("new audio needs a public stream and a reached release day; private and draft-style tracks cannot air",()=>{
+test("new audio needs a public stream and no future release date; private and draft-style tracks cannot air",()=>{
  const newSong={...row,file:"audio/New.mp3"};
  const publicIndex=new Map([[newSong.file,"test-stream"]]);
  assert.ok(!applyRadioSongSettings(baseline,[newSong],new Map(),today).some(s=>s.id===id));
- for(const patch of [{releaseDate:"2026-12-18"},{releaseDate:"tbd"},{visibility:" Members-only "},{published:false},{private:true}]){
+ for(const patch of [{releaseDate:"2026-12-18"},{visibility:" Members-only "},{published:false},{private:true}]){
   assert.ok(!applyRadioSongSettings(baseline,[{...newSong,...patch}],publicIndex,today).some(s=>s.id===id));
  }
- assert.ok(applyRadioSongSettings(baseline,[newSong],publicIndex,today).some(s=>s.id===id));
+ assert.ok(applyRadioSongSettings(baseline,[{...newSong,releaseDate:"tbd"}],publicIndex,today).some(s=>s.id===id));
 });
 test("edits can move a track, opt out, or restore automatic stations",()=>{
  const run=radio=>applyRadioSongSettings(baseline,[{...row,radio}],new Map(),today);
@@ -51,4 +51,13 @@ test("public radio reads a small shared registry, then loads metadata only for a
  assert.match(calls[0],/\/documents\/enums\/rpgRadioStations$/);
  assert.match(calls[1],/\/documents:batchGet$/);
  assert.deepEqual(rows,[{id:"skyward",title,file:old.path,genre:"Rock",radio:custom}]);
+});
+
+test("Lobster Party starts with Lobster Party and Detour Dreamin, and accepts later assignments",()=>{
+ const lobsterTracks=["Lobster Party","Detour Dreamin"].map(title=>({...old,title,path:"audio/"+title+".mp3"}));
+ const built=buildFixedRadioStations({version:1,tracks:[old,...lobsterTracks]});
+ assert.deepEqual(built.find(s=>s.id==="lobster-party").tracks.map(t=>t.title),["Lobster Party","Detour Dreamin"]);
+ assert.ok(radioStationChoices(built,[]).some(([id,name])=>id==="lobster-party"&&name==="Lobster Party"));
+ const updated=applyRadioSongSettings(built,[{...row,releaseDate:"tbd",radio:{mode:"station",id:"lobster-party",durationSeconds:189}}],new Map(),today);
+ assert.equal(updated.find(s=>s.id==="lobster-party").tracks.length,3);
 });
