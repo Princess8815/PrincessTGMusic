@@ -1686,7 +1686,8 @@ export class ThreeWorld{
  if(w.customMineFloor||w.deepMineFloor||w.batCave)for(const group of this.terrainChunks.values())for(const m of group.children)if(m.userData.caveCeiling)m.visible=(mode!=="top")&&!(p.devEditing&&flying&&(p.jumpHeight??0)>1.65);
   this.updateFarmMarkers(w,p);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
-  const camera=arcade?.id==="bowling"||arcade?.id===MOONLIGHT_CLAW||isBallCabinet(arcade?.id)?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
+  const tv=this.televisionView?.(w,this.dom.getBoundingClientRect());
+  const camera=tv?this.orthographic:arcade?.id==="bowling"||arcade?.id===MOONLIGHT_CLAW||isBallCabinet(arcade?.id)?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py,pz,aspect);
   if(camera===this.orthographic){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
   else{camera.aspect=aspect;camera.fov=65;}
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor||w.batCave),cellar=w.id==="rat-cellar",roof=cellar?this.height(w,px,pz)+2.20:enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
@@ -1758,6 +1759,11 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
    // Stand between the selected cabinet and the next row. Orthographic framing does not require a distant camera.
    pose.position=[x,y+q.h,z+1.35];pose.target=[x,y+q.h,z+.56];this.hand.visible=false;}
   else if(arcade){const q=arcadeStationLayout(arcade.id),o=arcade.station,x=o.x+.5,z=o.y+.5,y=this.height(w,x,z),span=Math.max((q.screenH+(arcade.id==="hockey"?1.15:arcade.id==="wheel"?1.02:.60))/2,(q.screenW+.75)/(2*aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();pose.position=q.table?[x,y+6,z+.001]:[x,y+q.h,z+5];pose.target=q.table?[x,y+q.h,z]:[x,y+q.h,z+(q.faceZ??.53)];this.hand.visible=false;}
+  if(tv){
+   const {left,right,top,bottom,position,target}=tv;
+   Object.assign(camera,{left,right,top,bottom});camera.updateProjectionMatrix();
+   pose.position=position;pose.target=target;this.hand.visible=false;
+  }
   camera.position.set(...pose.position);
   // At very tight corners, hide the local body instead of putting the camera
   // inside its head. First person already uses separate hand models.
