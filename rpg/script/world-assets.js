@@ -168,7 +168,6 @@ export function assetCatalogue(w,root=w){
   {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
   ...(w.id==="outside"?[railCatalogue()]:[]),
   ...LANDSCAPE_CATALOGUE,
-  ...(w.customMineFloor?[]:[{name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]}]),
   {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},{kind:"object",id:"willowfin_axolotl_statue",name:"Willowfin Axolotl Statue",w:1,h:1,rotation:0,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
   {name:"Enemies",items:entries(w.monsters??root.monsters,"enemy")},
   ...(w.id==="outside"?[arcaneAltarCatalogue()]:[]),
@@ -332,7 +331,7 @@ function applyCaveAsset(root,e){
  return applyLocalAsset(f,e);
 }
 export function applyAssetEdit(w,e){
- if(e?.kind==="object"&&e.id==="sign"&&w.interiors?.[e.mapId]?.customMineFloor)return true; // Preserve ignored legacy cave signs.
+ if(e?.kind==="object"&&e.id==="sign")return true; // Preserve the release branch no-signboards rule.
  if(e?.kind==="arcane-altar")return applyArcaneAltarEdit(w,e,placementCheck);
  if(e?.kind==="safe-area")return applySafeAreaEdit(w,e);
  if(e?.kind==="railway")return applyRailEdit(w,e);
