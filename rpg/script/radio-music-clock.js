@@ -2,6 +2,27 @@
 // while the station and cycle number seed a fresh, reproducible shuffle.
 export const RADIO_MUSIC_EPOCH=Date.UTC(2026,11,16);
 export const TRACKS_PER_BREAK=4;
+// Advance Holiday airplay repeats every three elapsed hours on a shared clock.
+export const YEAR_ALBUM_PREMIERE=Date.UTC(2026,11,17,6);
+export const YEAR_ALBUM_STREAMING_DAY=Date.UTC(2027,0,1,6);
+export const YEAR_ALBUM_INTERVAL=3*60*60*1000;
+const YEAR_ALBUM_PREORDER=Date.UTC(2026,11,25,6);
+export function yearAlbumPromoPhase(now){
+ return now>=YEAR_ALBUM_STREAMING_DAY?2:now>=YEAR_ALBUM_PREORDER?1:0;
+}
+const yearAlbums=new WeakMap();
+function yearAlbumSchedule(station){
+ if(yearAlbums.has(station))return yearAlbums.get(station);
+ const tracks=station.yearAlbum??[],durations=new Map(rows(tracks).map(row=>[row.track.path,row.duration]));
+ let length=0;
+ const slots=tracks.map(track=>{
+  const from=length;length+=durations.get(track.path)??0;
+  return {track,from,to:length};
+ });
+ const result=slots.length===12&&durations.size===12&&length<YEAR_ALBUM_INTERVAL?slots:[];
+ yearAlbums.set(station,result);
+ return result;
+}
 const cache=new WeakMap();
 function hash(text){
  let h=2166136261;
@@ -34,32 +55,47 @@ function lineup(station,presentation){
  for(const song of tracks){const dj=presentation.dj?.[song.track.path];const row=dj?.announcement?rows([dj])[0]:null;if(row)intros.set(song.track.path,row);}
  const promos=shuffle(rows(presentation.ads).filter(x=>x.track.ad),station.id+":ads");
  const feature=presentation.featuredPromo?.ad?rows([presentation.featuredPromo])[0]:null;
- const breaksEnabled=promos.length>0||!!feature;
+ const releasePromo=presentation.releasePromo?.ad?rows([presentation.releasePromo])[0]:null;
+ const breaksEnabled=promos.length>0||!!feature||!!releasePromo;
  const repeats=tracks.length&&breaksEnabled?TRACKS_PER_BREAK/gcd(TRACKS_PER_BREAK,tracks.length):1;
  const breaks=Array.from({length:breaksEnabled?tracks.length*repeats/TRACKS_PER_BREAK:0},(_,i)=>promos[i%promos.length]);
- const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+(feature?.duration??0),0);
- const result={presentation,tracks,stationId,intros,breaks,feature,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
+ const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+(feature?.duration??0)+(releasePromo?.duration??0),0);
+ const result={presentation,tracks,stationId,intros,breaks,feature,releasePromo,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
 }
 function cycleRows(schedule,stationId,cycle){
  if(schedule.cycle===cycle)return schedule.slots;
- const {tracks,repeats,stationId:ident,intros,breaks,feature}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
+ const {tracks,repeats,stationId:ident,intros,breaks,feature,releasePromo}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
  let cursor=0,count=0;
  const add=row=>{if(row){out.push({...row,from:cursor,until:cursor+row.duration});cursor+=row.duration;}};
  for(let pass=0;pass<repeats;pass++){
   const order=shuffle(tracks,stationId+":song:"+cycle+":"+pass);
-  for(const t of order){add(ident);add(intros.get(t.track.path));add(t);if(++count%TRACKS_PER_BREAK===0){add(feature);add(spots[count/TRACKS_PER_BREAK-1]);}}
+  for(const t of order){add(ident);add(intros.get(t.track.path));add(t);if(++count%TRACKS_PER_BREAK===0){add(feature);add(releasePromo);add(spots[count/TRACKS_PER_BREAK-1]);}}
  }
  schedule.cycle=cycle;schedule.slots=out;return out;
 }
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({})});
 export function radioMusicSlot(station,ts,presentation=emptyPresentation){
  if(!station||!Number.isFinite(ts))return null;const now=Math.floor(ts);
+ const album=station.id==="holiday"?yearAlbumSchedule(station):[];
+ let nextAlbum=Infinity;
+ if(album.length){
+  if(now<YEAR_ALBUM_PREMIERE)nextAlbum=YEAR_ALBUM_PREMIERE;
+  else{
+   const elapsed=(now-YEAR_ALBUM_PREMIERE)%YEAR_ALBUM_INTERVAL,base=now-elapsed;
+   const song=album.find(row=>elapsed<row.to);
+   if(song){
+    const start=base+song.from;
+    return {key:station.id+":year:"+start,track:song.track,start,end:base+song.to,offsetSeconds:(now-start)/1000};
+   }
+   nextAlbum=base+YEAR_ALBUM_INTERVAL;
+  }
+ }
  const schedule=lineup(station,presentation),total=schedule.total;if(!total)return null;
  const cycle=Math.floor((now-RADIO_MUSIC_EPOCH)/total),base=RADIO_MUSIC_EPOCH+cycle*total,position=now-base;
  const slots=cycleRows(schedule,station.id,cycle);
  let lo=0,hi=slots.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(position>=slots[mid].until)lo=mid+1;else hi=mid;}
  const row=slots[lo],start=base+row.from;
- return {key:station.id+":"+start,track:row.track,start,end:base+row.until,offsetSeconds:(now-start)/1000};
+ return {key:station.id+":"+start,track:row.track,start,end:Math.min(base+row.until,nextAlbum),offsetSeconds:(now-start)/1000};
 }
 export function radioClipUrl(track,base=import.meta.url){
  if(!(track?.ad||track?.announcement||track?.stationId)||typeof track.path!=="string")return null;

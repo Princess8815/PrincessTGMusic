@@ -5,10 +5,11 @@ import { RADIO_DJ } from '../rpg/script/radio-dj.js';
 
 const { tracks } = JSON.parse(readFileSync(new URL('../rpg/json/radio-lineup.json', import.meta.url), 'utf8'));
 
-test('every fixed public song has its own timed, vendored radio intro', () => {
-  assert.deepEqual(Object.keys(RADIO_DJ), tracks.map(track => track.path));
+test('all songs with recorded intros have a timed, vendored radio clip', () => {
+  const announced=tracks.filter(track=>track.djIntro!==false);
+  assert.deepEqual(Object.keys(RADIO_DJ), announced.map(track => track.path));
   const seen = new Set();
-  for (const track of tracks) {
+  for (const track of announced) {
     const intro = RADIO_DJ[track.path];
     assert.equal(intro.announcement, true, track.path);
     assert.equal(intro.title, 'Up next: ' + track.title);

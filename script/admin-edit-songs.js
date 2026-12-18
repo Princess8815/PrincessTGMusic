@@ -1,4 +1,4 @@
-import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=lobster-radio-1";
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-year-album-1";
 import {invalidateSongCatalog} from "./song-data.js";
 import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";

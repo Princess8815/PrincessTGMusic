@@ -61,3 +61,15 @@ test("Lobster Party starts with Lobster Party and Detour Dreamin, and accepts la
  const updated=applyRadioSongSettings(built,[{...row,releaseDate:"tbd",radio:{mode:"station",id:"lobster-party",durationSeconds:189}}],new Map(),today);
  assert.equal(updated.find(s=>s.id==="lobster-party").tracks.length,3);
 });
+
+test("January songs unlock at Central midnight, and scheduled additions cannot be forced onto a station early",async()=>{
+ const {radioReleaseDay}=await import("../rpg/script/radio-catalog.js");
+ const future={...old,releaseDate:"2027-01-01"};
+ assert.equal(radioReleaseDay(Date.UTC(2027,0,1,5,59,59)),"2026-12-31");
+ assert.equal(radioReleaseDay(Date.UTC(2027,0,1,6)),"2027-01-01");
+ const fixed={version:1,tracks:[future]};
+ const early=buildFixedRadioStations(fixed,{today:"2026-12-31"});
+ assert.equal(early.length,0);
+ assert.equal(applyRadioSongSettings(early,[row],new Map([[row.file,"stream"]]),"2026-12-31",new Set([row.file])).length,0);
+ assert.deepEqual(buildFixedRadioStations(fixed,{today:"2027-01-01"})[0].tracks,[old]);
+});

@@ -8,8 +8,10 @@ const slug=s=>s.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").r
 const restricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").trim().toLowerCase())
  || s.public===false||s.published===false||s.approved===false||s.hidden===true||s.private===true||s.memberOnly===true||s.membersOnly===true||s.localOnly===true||s.restricted===true
  || (typeof s.releaseDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.releaseDate)&&s.releaseDate>today);
+export const YEAR_ALBUM_PATHS=Object.freeze(["January","Febuary","March","April","May","June","July","August","September","October","November","December"].map(month=>"audio/"+month+".mp3"));
 const LOBSTER_STATION={id:"lobster-party",label:"Lobster Party"};
 const LOBSTER_STARTER_TRACKS=new Set(["audio/Lobster Party.mp3","audio/Detour Dreamin.mp3"]);
+const HOLIDAY_STARTER_TRACKS=new Set(["audio/Home Before Christmas.mp3","audio/One Christmas Day.mp3","audio/Snowy Nights.mp3"]);
 const GROUPS=[
  ["metal","Metal",/\bmetal(?:core)?\b/i],
  ["rock","Rock & Punk",/\b(?:rock|punk|grunge|emo)\b/i],
@@ -51,12 +53,17 @@ export function buildRadioStations(paths,details,{today=new Date().toISOString()
   if(!g.tracks.includes(t))g.tracks.push(t);other.set(id,g);
  }
  for(const [id,label,pattern] of GROUPS){
-  const matching=tracks.filter(t=>t.genres.some(g=>pattern.test(g)));
+  const matching=tracks.filter(t=>t.genres.some(g=>pattern.test(g))||(id==="holiday"&&HOLIDAY_STARTER_TRACKS.has(t.path)));
   if(matching.length)stations.push({id,label,tracks:matching});
  }
  return tracks.length?[...stations,...[...other.values()].sort((a,b)=>a.label.localeCompare(b.label))]:[];
 }
-export function buildFixedRadioStations(snapshot){
+const centralDate=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"});
+export function radioReleaseDay(time=Date.now()){
+ const parts=Object.fromEntries(centralDate.formatToParts(time).map(p=>[p.type,p.value]));
+ return parts.year+"-"+parts.month+"-"+parts.day;
+}
+export function buildFixedRadioStations(snapshot,{today=radioReleaseDay()}={}){
  if(snapshot?.version!==1||!Array.isArray(snapshot.tracks)||!snapshot.tracks.length)throw Error("Radio lineup unavailable.");
  const paths=new Set();
  for(const t of snapshot.tracks){
@@ -66,7 +73,7 @@ export function buildFixedRadioStations(snapshot){
  }
  // Only the release-owned manifest controls station membership/order; the live
  // index merely resolves playable URLs and never affects anyone’s schedule.
- return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today:"9999-12-31"});
+ return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today});
 }
 export function radioStationChoices(baseline, songs) {
  const choices=new Map([[LOBSTER_STATION.id,LOBSTER_STATION.label],...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
@@ -76,7 +83,7 @@ export function radioStationChoices(baseline, songs) {
  }
  return [...choices].filter(([id])=>id!=="starlight-radio").sort((a,b)=>a[1].localeCompare(b[1]));
 }
-export function applyRadioSongSettings(baseline, songs, streams, today=new Date().toISOString().slice(0,10)){
+export function applyRadioSongSettings(baseline, songs, streams, today=radioReleaseDay(),scheduled=null,albumSource=baseline){
  const fixed=new Map(baseline.find(s=>s.id==="mix")?.tracks.map(t=>[t.path,t])??[]);
  const stations=new Map(baseline.map(s=>[s.id,{...s,tracks:s.tracks.slice()}]));
  const choices=new Map(radioStationChoices(baseline,songs));
@@ -92,12 +99,24 @@ export function applyRadioSongSettings(baseline, songs, streams, today=new Date(
   if(setting.mode==="off"){remove(path);continue;}
   const id=setting.id==="custom"?customStationId(setting.name):setting.id;
   if(!choices.has(id)||(id==="faith"&&!christianGenre(tagged(song,"genre","genres").join(" "))))continue;
-  if(!fixed.has(path)&&!streams.has(path))continue;
+  // Explicit station edits cannot bypass the schedule embedded in the lineup.
+  if(scheduled?.has(path)||(!fixed.has(path)&&!streams.has(path)))continue;
   if(!isRadioDuration(setting.durationSeconds)||!clean(song.title))continue;
   const track={path,title:clean(song.title),genres:tagged(song,"genre","genres"),durationSeconds:setting.durationSeconds};
   remove(path);insert("mix",track);if(id!=="mix")insert(id,track);
  }
- return [...stations.values()].filter(s=>s.tracks.length);
+ // Only Holiday gets an advance airing. The published release date still
+ // applies to the Mix and every other station. Private and Off always win.
+ const albumBlocked=new Set(songs.filter(s=>validPath(s.file)&&(restricted(s,"9999-12-31")||
+  readRadioSetting(s.radio)?.mode==="off")).map(s=>s.file));
+ const albumTracks=new Map(albumSource.find(s=>s.id==="mix")?.tracks.map(track=>[track.path,track]));
+ const yearAlbum=YEAR_ALBUM_PATHS.map(path=>albumBlocked.has(path)?null:albumTracks.get(path));
+ if(yearAlbum.every(Boolean)){
+  const holiday=stations.get("holiday")??{id:"holiday",label:choices.get("holiday"),tracks:[]};
+  const albumPaths=new Set(YEAR_ALBUM_PATHS);
+  stations.set("holiday",{...holiday,tracks:holiday.tracks.filter(track=>!albumPaths.has(track.path)),yearAlbum});
+ }
+ return [...stations.values()].filter(s=>s.tracks.length||s.yearAlbum?.length);
 }
 const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry/databases/(default)/documents/audioIndex";
 const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
@@ -172,15 +191,17 @@ export function refreshRadioLinks({refresh=false,fetcher=fetch}={}){
  })().catch(()=>links).finally(()=>{clearTimeout(timer);linksPending=null;});
  return linksPending;
 }
-export async function loadFixedRadioStations(){
+export async function loadFixedRadioStations({today=radioReleaseDay()}={}){
  if(!lineupPending){
-  lineupPending=fetch(lineupUrl).then(r=>{if(!r.ok)throw Error("Radio lineup unavailable.");return r.json()}).then(buildFixedRadioStations);
+  lineupPending=fetch(lineupUrl).then(r=>{if(!r.ok)throw Error("Radio lineup unavailable.");return r.json()});
   lineupPending.catch(()=>{lineupPending=null;});
  }
- return lineupPending;
+ return buildFixedRadioStations(await lineupPending,{today});
 }
-export async function loadRadioStations({refresh=false}={}){
- const [stations,streams,rows]=await Promise.all([loadFixedRadioStations(),refreshRadioLinks({refresh}),refreshRadioSongRows({refresh}).catch(()=>stationRows)]);
- return structuredClone(applyRadioSongSettings(stations,rows,streams));
+export async function loadRadioStations({refresh=false,today=radioReleaseDay()}={}){
+ const [stations,all,streams,rows]=await Promise.all([loadFixedRadioStations({today}),loadFixedRadioStations({today:"9999-12-31"}),refreshRadioLinks({refresh}),refreshRadioSongRows({refresh}).catch(()=>stationRows)]);
+ const active=new Set(stations.find(s=>s.id==="mix")?.tracks.map(t=>t.path));
+ const scheduled=new Set((all.find(s=>s.id==="mix")?.tracks??[]).map(t=>t.path).filter(path=>!active.has(path)));
+ return structuredClone(applyRadioSongSettings(stations,rows,streams,today,scheduled,all));
 }
 export function radioTrackUrl(track){return links.get(track?.path)??null;}
