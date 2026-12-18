@@ -7,7 +7,7 @@ import {Inventory} from "../rpg/script/inventory.js";
 import {normalizeConstruction,nearbyComputer,FURNITURE,registerFurnitureItems,furniturePreview} from "../rpg/script/construction.js";
 import {COMPUTER_SHOP,COMPUTER_PARTS,COMPUTER_BUILD,COMPUTER_ITEM,registerComputerParts,buyComputerPart,assembleComputer} from "../rpg/script/computer-store.js";
 
-test("the Byte Shop is a real travel destination with an accessible workbench and demo",async()=>{
+test("the Byte Shop is a real travel destination with an accessible parts counter and assembly bench",async()=>{
  const oldFetch=globalThis.fetch,oldWarn=console.warn;
  globalThis.fetch=async url=>new Response(await readFile(new URL(url)));console.warn=()=>{};
  try{
@@ -19,9 +19,19 @@ test("the Byte Shop is a real travel destination with an accessible workbench an
   assert.equal(sceneFor(world,player.mapId),room);
   assert.ok(canOccupy(room,player.x,player.y,11));
   assert.equal(nearestObject(room,{...player,x:6.5*tile,y:4.5*tile}).type,"computer-shop-counter");
-  assert.equal(nearestObject(room,{...player,x:2.5*tile,y:4.5*tile}).type,"computer-shop-demo");
+  assert.equal(nearestObject(room,{...player,x:2.5*tile,y:4.5*tile}).type,"computer-shop-bench");
+  assert.ok(room.furniture.some(f=>f.type==="workbench"&&f.x===2&&f.y===3));
+  assert.ok(!room.furniture.some(f=>f.type==="Willowfin Desktop"));
+  assert.equal(canOccupy(room,2.5*tile,3.5*tile,11),false);
   assert.equal(moveThroughPortal(world,player,room.portals[0]).id,"outside");
   assert.ok(world.items[COMPUTER_ITEM]);assert.ok(COMPUTER_PARTS.every(p=>world.items[p.id]));
+  const art=COMPUTER_PARTS.map(p=>world.items[p.id].iconAsset);
+  assert.equal(new Set(art).size,4);
+  for(const [i,asset] of art.entries()){
+   assert.equal(asset,COMPUTER_PARTS[i].iconAsset);
+   assert.match(asset,/^assets\/item-icons\/pc-.*\.svg$/);
+   assert.match(await readFile(new URL("../rpg/"+asset,import.meta.url),"utf8"),/<svg\b[^>]*viewBox="0 0 64 64"/);
+  }
  }finally{globalThis.fetch=oldFetch;console.warn=oldWarn;}
 });
 test("buying all four parts and assembling is atomic and leaves one placeable computer",()=>{

@@ -3,14 +3,14 @@ export const COMPUTER_FURNITURE="willowfin_desktop";
 export const COMPUTER_ITEM="furniture_"+COMPUTER_FURNITURE;
 export const COMPUTER_SHOP_NAME="Willowfin Byte Shop";
 export const COMPUTER_PARTS=Object.freeze([
- {id:"computer_case",name:"PC case and power supply",icon:"🖥️",price:25},
- {id:"computer_board",name:"Motherboard and processor",icon:"▦",price:45},
- {id:"computer_memory",name:"Memory and storage",icon:"▤",price:30},
- {id:"computer_display_kit",name:"Monitor and keyboard",icon:"⌨️",price:40}
+ {id:"computer_case",iconAsset:"assets/item-icons/pc-case.svg",name:"PC case and power supply",icon:"🖥️",price:25},
+ {id:"computer_board",iconAsset:"assets/item-icons/pc-board.svg",name:"Motherboard and processor",icon:"▦",price:45},
+ {id:"computer_memory",iconAsset:"assets/item-icons/pc-memory.svg",name:"Memory and storage",icon:"▤",price:30},
+ {id:"computer_display_kit",iconAsset:"assets/item-icons/pc-display.svg",name:"Monitor and keyboard",icon:"⌨️",price:40}
 ].map(Object.freeze));
 export const COMPUTER_BUILD=Object.freeze(COMPUTER_PARTS.map(p=>Object.freeze({id:p.id,quantity:1})));
 export function registerComputerParts(items){
- for(const p of COMPUTER_PARTS)items[p.id]={name:p.name,icon:p.icon,category:"Material",stackLimit:10,sellPrice:Math.floor(p.price/2),description:"Assemble a Willowfin Desktop at the Byte Shop."};
+ for(const p of COMPUTER_PARTS)items[p.id]={name:p.name,icon:p.icon,iconAsset:p.iconAsset,category:"Material",stackLimit:10,sellPrice:Math.floor(p.price/2),description:"Assemble a Willowfin Desktop at the Byte Shop."};
 }
 export function buyComputerPart(inventory,id){
  const part=COMPUTER_PARTS.find(p=>p.id===id);
@@ -45,9 +45,9 @@ export function addComputerStore(w,createHouse){
  w.computerShopReturn=door;
  w.interiors[COMPUTER_SHOP]=createHouse({
   id:COMPUTER_SHOP,name:COMPUTER_SHOP_NAME,width:10,height:10,spawn:{x:5,y:8},
-  tiles:["##########","#........#","#........#","#....JJJ.#","#........#","#........#","#........#","#........#","#........#","#####D####"],
-  furniture:[{type:"counter",x:5,y:3,width:3,height:1},{type:"Willowfin Desktop",x:2,y:3,width:1,height:1}],
-  objects:[{id:"byte-shop-counter",type:"computer-shop-counter",label:"Buy parts or assemble a PC",x:6,y:3},{id:"byte-shop-demo",type:"computer-shop-demo",label:"Try the demo PC",x:2,y:3}],
+  tiles:["##########","#........#","#........#","#.J..JJJ.#","#........#","#........#","#........#","#........#","#........#","#####D####"],
+  furniture:[{type:"counter",x:5,y:3,width:3,height:1},{type:"workbench",x:2,y:3,width:1,height:1}],
+  objects:[{id:"byte-shop-counter",type:"computer-shop-counter",label:"Buy computer parts",x:6,y:3},{id:"byte-shop-bench",type:"computer-shop-bench",label:"Assemble a computer",x:2,y:3}],
   portals:[{id:COMPUTER_SHOP+"-exit",target:"outside",label:"Leave "+COMPUTER_SHOP_NAME,x:5,y:9}],tileSize:w.tileSize
  },w);
  return true;
