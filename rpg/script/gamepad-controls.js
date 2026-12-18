@@ -166,6 +166,15 @@ export class GamepadControls{
   }
   const down=pad.buttons.map((b,i)=>i===BUTTON.lt||i===BUTTON.rt?(this.previous[i]?b.value>.30:b.value>.70):!!b.pressed||b.value>.55),edge=i=>down[i]&&!this.previous[i],lx=pad.axes[0]??0,ly=pad.axes[1]??0,rx=pad.axes[2]??0,ry=pad.axes[3]??0;
   const [x,y]=stickVector(lx,ly),[cx,cy]=stickVector(rx,ry,.18);const dpadX=Number(!!down[15])-Number(!!down[14]),dpadY=Number(!!down[13])-Number(!!down[12]);
+  // PTGInternet owns B before dialog navigation, including its on-screen keyboard.
+  // Keep this escape route even when an embedded page is the active element.
+  if(!document.hidden&&edge(BUTTON.b)){
+   const internet=document.querySelector("#rpg-computer-dialog[open][data-pc-internet-active]");
+   const focus=document.activeElement;
+   if(internet&&(document.hasFocus()||(focus?.tagName==="IFRAME"&&internet.contains(focus)))){
+    this.previous=down;this.keys.clear();this.clearFocus();this.help.hidden=true;internet.close();return;
+   }
+  }
   if(document.hidden||!document.hasFocus()){if(!this.resumeInput)this.suspend();this.previous=down;return;}
   // An OS capture overlay can steal focus while a stick is held. On return
   // suppress held button edges, but let the sticks move immediately.
@@ -496,7 +505,7 @@ export class GamepadControls{
   if(e.matches(".bank-slot,.trade-tile,[data-controller-slot]")){e.dispatchEvent(new Event("rpg-transfer-all",{bubbles:false}));this.restore(root,e.id,e.dataset.slotIndex,e.getAttribute("aria-label"),index);return;}
   if(e.matches(".inventory-slot"))context(e);
  }
- menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(root.id==="achievements-dialog"){const text="Right stick scroll · "+l.lb+"/"+l.rb+" Tabs · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id===CHAT_DIALOG){const text=l.a+" Select · "+l.x+" Type · "+l.y+" Send · Right stick scroll · D-pad Up settings · Right game mode · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(calcControllerScope(root)){
+ menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(document.querySelector("#rpg-computer-dialog[open][data-pc-internet-active]")){const text=l.a+" Select · D-pad Move · "+l.b+" Shut down computer";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="achievements-dialog"){const text="Right stick scroll · "+l.lb+"/"+l.rb+" Tabs · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id===CHAT_DIALOG){const text=l.a+" Select · "+l.x+" Type · "+l.y+" Send · Right stick scroll · D-pad Up settings · Right game mode · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(calcControllerScope(root)){
   const picker=root.dataset.calcPadPicker,focused=this.focus,num=calcNumber(focused),select=focused?.tagName==="SELECT";
   const label=focused?.getAttribute("aria-label")??focused?.labels?.[0]?.textContent?.trim()??"";
   const text=picker==="number"?"D-pad Move · "+l.a+" Select · "+l.b+" Cancel"

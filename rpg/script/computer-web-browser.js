@@ -53,7 +53,7 @@ export function mountComputerWebBrowser(root,{game=null,homeUrl=HOME}={}){
  status.setAttribute("role","status");status.style.margin="0";panel.style.minWidth="0";
  const iframe=el("iframe");iframe.title="Isolated website preview";iframe.hidden=true;iframe.tabIndex=-1;
  iframe.setAttribute("sandbox","allow-scripts");iframe.referrerPolicy="no-referrer";
- iframe.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'; payment 'none'");
+ iframe.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'; payment 'none'; gamepad 'none'");
  iframe.style.cssText="display:none;width:100%;height:max(220px,calc(100dvh - 260px));box-sizing:border-box;border:1px solid #80938d;border-radius:6px;background:white";
  const stack=[];let cursor=-1,picker=null,closed=false,previewing=false;
  let keyButton;

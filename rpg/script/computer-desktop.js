@@ -64,7 +64,7 @@ export function openComputerDesktop(g){
  const back=button("Back to desktop",()=>showHome());
  const close=button("Shut down",()=>dialog.close());
  header.append(title,back,close);
- function clear(){version++;cleanup?.();cleanup=null;pauseControls(false);header.hidden=false;header.style.display="flex";app.replaceChildren();}
+ function clear(){version++;delete dialog.dataset.pcInternetActive;close.textContent="Shut down";cleanup?.();cleanup=null;pauseControls(false);header.hidden=false;header.style.display="flex";app.replaceChildren();}
  function shortcut(name,key,asset){
   const launch=button("",()=>void openApp(key));
   launch.dataset.controllerKey="pc-desktop-"+key;
@@ -82,6 +82,7 @@ export function openComputerDesktop(g){
  }
  async function openApp(kind){
   clear();back.hidden=false;const job=version;
+  if(kind==="web"){dialog.dataset.pcInternetActive="1";close.textContent="Shut down (B / Circle)";}
   app.append(node("p","Starting app…"));
   try{
    const mod=kind==="web"?await import("./computer-web-browser.js"):await import("./retro-computer-rpg.js");
