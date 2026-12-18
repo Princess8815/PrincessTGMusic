@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../rpg/vendor/three/three.module.min.js";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,tvQuadTransform,worldTVSets} from "../rpg/script/tv-world-screen.js";
+import {sessionTVState,stopTVSession,storeTVState} from "../rpg/script/tv-sets.js";
 import {tvEmbedUrl} from "../rpg/script/tv-youtube.js";
 const tv={id:"tv",kind:"bargain_tv",x:0,y:0},w={id:"outside",estateObjects:[{furniture:tv}]};
 const camera=new T.PerspectiveCamera(65,1200/850,.025,160);
@@ -62,4 +63,27 @@ test("turning away keeps the same broadcast mounted until the set is powered off
   assert.deepEqual(calls,[["mount",2,"full"],["mode","away"],["mode","small"],["mode","full"],["dispose"]]);
   screen.dispose();
  }finally{Object.assign(globalThis,originals);}
+});
+
+test("power starts off even for legacy saves, turns on within this login, and stops on logout",()=>{
+ const closed=[],g={player:{},featureState:{television:{"owned:tv":{on:true,channel:3}}},
+  televisionView:{stop(){closed.push("focus");}},renderer:{view:{worldTV:{clear(){closed.push("room");}}}}};
+ assert.deepEqual(sessionTVState(g,tv),{on:false,channel:3});
+ assert.deepEqual(worldTVSets(w,g.player.tvSettings),[]);
+ storeTVState(g,tv,{on:true,channel:3});
+ assert.deepEqual(sessionTVState(g,tv),{on:true,channel:3});
+ assert.deepEqual(worldTVSets(w,g.player.tvSettings),[tv]);
+ storeTVState(g,tv,{on:true,channel:4});
+ assert.deepEqual(JSON.parse(JSON.stringify(g.featureState.television)),{"owned:tv":{on:false,channel:4}});
+ stopTVSession(g);
+ assert.deepEqual(closed,["focus","room"]);
+ assert.deepEqual(worldTVSets(w,g.player.tvSettings),[]);
+ assert.deepEqual(sessionTVState(g,tv),{on:false,channel:4});
+});
+test("switching off is immediate and preserves the channel without affecting other sets",()=>{
+ const other={...tv,id:"other"},g={player:{},featureState:{}};
+ storeTVState(g,tv,{on:true,channel:2});storeTVState(g,other,{on:true,channel:5});
+ storeTVState(g,tv,{on:false,channel:2});
+ assert.deepEqual(sessionTVState(g,tv),{on:false,channel:2});
+ assert.deepEqual(sessionTVState(g,other),{on:true,channel:5});
 });

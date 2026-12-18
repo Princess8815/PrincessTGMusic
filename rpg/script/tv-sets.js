@@ -4,7 +4,7 @@ export const TV_SETS=Object.freeze({
  starlight_tv:{name:"Starlight Widescreen TV",price:245,w:2,h:1,screenY:1.04}
 });
 
-// Power and preset belong to the placed set, not to its temporary viewer.
+// Each placed set remembers its channel; power only lives in the current RPG session.
 const maxTVPresets=250;
 export function tvStateKey(set){
  const builtIn=Boolean(set.tvKind),scene=set.scene??"";
@@ -14,13 +14,26 @@ export function tvStateFor(settings,set){
  const key=tvStateKey(set),s=settings&&Object.hasOwn(settings,key)?settings[key]:null;
  return {on:s?.on===true,channel:Number.isInteger(s?.channel)&&s.channel>=1&&s.channel<=5?s.channel:1};
 }
+export function sessionTVState(g,set){
+ const saved=tvStateFor(g.featureState?.television,set),live=tvStateFor(g.player?.tvSettings,set);
+ return {on:live.on,channel:saved.channel};
+}
+export function stopTVSession(g){
+ if(g.player){g.player.tvSettings=null;g.player.tvDisplayRevision=(g.player.tvDisplayRevision??0)+1;}
+ g.televisionView?.stop?.();
+ g.renderer?.view?.worldTV?.clear();
+}
 export function storeTVState(g,set,state){
  const features=g.featureState??={};
  if(!features.television||typeof features.television!=="object"||Array.isArray(features.television))features.television={};
  const settings=features.television,key=tvStateKey(set);
  if(!Object.hasOwn(settings,key)&&Object.keys(settings).length>=maxTVPresets)delete settings[Object.keys(settings)[0]];
- settings[key]={on:state.on===true,channel:state.channel};
- if(g.player){g.player.tvSettings=settings;g.player.tvDisplayRevision=(g.player.tvDisplayRevision??0)+1;}
+ settings[key]={on:false,channel:state.channel};
+ if(g.player){
+  const running=g.player.tvSettings??=Object.create(null);
+  if(state.on===true)running[key]={on:true,channel:state.channel};else delete running[key];
+  g.player.tvDisplayRevision=(g.player.tvDisplayRevision??0)+1;
+ }
 }
 // A lit screen is visible in the room without running a hidden media player.
 export function tvStandbyGlass(set,ground){

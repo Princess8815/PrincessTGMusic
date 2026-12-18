@@ -1,4 +1,4 @@
-import {TV_SETS,tvStandbyGlass,tvStateFor,tvStateKey} from "./tv-sets.js?v=power-1";
+import {TV_SETS,tvStandbyGlass,tvStateFor,tvStateKey} from "./tv-sets.js?v=session-power-1";
 export const ROOM_TV_WIDTH=480,ROOM_TV_HEIGHT=270;
 // CSS projective transform, taking an uncut player rectangle to four projected screen corners.
 export function tvQuadTransform(q,width=ROOM_TV_WIDTH,height=ROOM_TV_HEIGHT){

@@ -44,7 +44,7 @@ export function installIdleLogout(game){
       game.saves?.stop();
       game.clearKeys();
       game.desktopMouse?.release();
-      document.getElementById("rpg-tv-dialog")?.close();
+      game.stopTelevision?.();
       document.getElementById("rpg-computer-dialog")?.close();
       dialog.showModal();void exit();
     }else if(!busy&&retry.hidden)void exit();

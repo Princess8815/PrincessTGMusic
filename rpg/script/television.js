@@ -1,7 +1,7 @@
 import {worldTimestamp,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import {TV_SETS,TV_CHANNELS,tvBroadcastAt,tvDayGuide,tvWallTime,tvChannelStep} from "./tv-guide.js";
 import {tvTuningPose} from "./tv-interaction.js?v=power-1";
-import {storeTVState,tvStateFor} from "./tv-sets.js?v=power-1";
+import {storeTVState,sessionTVState} from "./tv-sets.js?v=session-power-1";
 import {mountComedy} from "./tv-comedy.js";
 import {tvEmbedUrl,watchYouTubeFrame,tvReplacementIds} from "./tv-youtube.js";
 
@@ -48,12 +48,12 @@ export function openTelevision(g,tv){
  dialog.append(stage,remote,bar);
  const view=renderer.view,screenCamera=(world,canvas)=>world===g.scene?
   tvScreenCamera(tv.set,(x,z)=>view.height(world,x,z),canvas,stage.getBoundingClientRect()):null;
- const initial=tvStateFor(g.featureState?.television,tv.set);
+ const initial=sessionTVState(g,tv.set);
  let channel=initial.channel,on=initial.on,current=null,dispose=()=>{},seenDay=null,closed=false,animation=null,layoutDirty=true;
  const observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{layoutDirty=true;}):null;
  observer?.observe(stage);if(g.canvas)observer?.observe(g.canvas);
  const resize=()=>{layoutDirty=true;};window.addEventListener("resize",resize);
- g.televisionView={shouldDraw(){if(!layoutDirty||document.hidden)return false;layoutDirty=false;return true;}};
+ g.televisionView={stop:leaveTV,shouldDraw(){if(!layoutDirty||document.hidden)return false;layoutDirty=false;return true;}};
  function paintGuide(state){
   schedule.replaceChildren();remote.querySelector("h3").textContent="CH "+channel+" · "+channelName()+" · Central time";
   let entries=state.guide.filter(s=>s.kind==="video"&&s.end>state.seconds).slice(0,6).map(s=>({...s,day:state.day,when:state.dayStart+s.start*1000}));
