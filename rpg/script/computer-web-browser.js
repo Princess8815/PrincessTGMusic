@@ -1,8 +1,10 @@
 import {showConsoleKeyboard} from "./console-keyboard.js?v=chat-keyboard-4";
 
-const HOME="https://en.wikipedia.org/wiki/Axolotl";
+const PTG_HOST="princesstg-creations.com";
+const HOME="https://"+PTG_HOST+"/";
 const BOOKMARKS=[
- ["Axolotl field guide",HOME],
+ ["PrincessTG Creations",HOME],
+ ["Axolotl field guide","https://en.wikipedia.org/wiki/Axolotl"],
  ["Wikimedia Commons","https://commons.wikimedia.org/"],
  ["Project Gutenberg","https://www.gutenberg.org/"],
  ["Internet Archive","https://archive.org/"]
@@ -23,6 +25,7 @@ export function computerWebAddress(input){
  try{
   const address=new URL(candidate),host=address.hostname.replace(/\.$/,"");
   if(address.username||address.password||address.port||badHost.test(host)||!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/i.test(host))return null;
+  if(host===PTG_HOST||host==="www."+PTG_HOST){address.hostname=PTG_HOST;address.protocol="https:";}
   return {url:address.href,search:false};
  }catch{return null;}
 }
@@ -80,7 +83,7 @@ export function mountComputerWebBrowser(root,{game=null,homeUrl=HOME}={}){
  };
  const previous=button("Back",()=>{if(cursor>0){cursor--;display();}},"back");
  const next=button("Forward",()=>{if(cursor<stack.length-1){cursor++;display();}},"forward");
- const home=button("Home",()=>go(homeUrl),"home");
+ const home=button("Home",()=>go(homeUrl,{embed:true}),"home");
  const type=()=>{
   if(picker?.dialog?.open)return;
   picker=showConsoleKeyboard(input,result=>{
@@ -104,6 +107,6 @@ export function mountComputerWebBrowser(root,{game=null,homeUrl=HOME}={}){
  note.style.cssText="font-size:.85em;margin:0;opacity:.9";
  panel.append(status,iframe);
  app.append(form,bookmarks,actions,panel,note);root.append(app);
- if(!go(homeUrl))go(HOME);
+ if(!go(homeUrl,{embed:homeUrl===HOME}))go(HOME,{embed:true});
  return ()=>{if(closed)return;closed=true;picker?.dialog?.close("cancel");hideFrame();app.remove();};
 }
