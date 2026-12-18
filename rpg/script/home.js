@@ -1,8 +1,8 @@
 import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-voice-guide-1";
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=alpha-220-merge-1";
-import { VillageGame } from "./game.js?v=willowfin-voice-guide-1";
+import { RpgAudio } from "./audio.js?v=release-main-sync-1";
+import { VillageGame } from "./game.js?v=release-main-sync-1";
 import {installRpgWiki} from "./rpg-wiki.js";
 import {installQuickWheel} from "./quick-wheel.js?v=alpha-220-merge-1";
 import {mountCombatLoadoutUI} from "./combat-loadout-ui.js";
@@ -40,7 +40,7 @@ function volume(value, fallback) {
 function loadSettings() {
   const defaults = {
     motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    lighting: "day", musicVolume: 55, radioVolume: 55, soundVolume: 70, ambienceVolume: 45
+    lighting: "day", musicVolume: 55, radioVolume: 100, soundVolume: 70, ambienceVolume: 45
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -48,7 +48,7 @@ function loadSettings() {
       motion: typeof saved.motion === "boolean" ? saved.motion : defaults.motion,
       lighting: saved.lighting === "evening" ? "evening" : "day",
       musicVolume: volume(saved.musicVolume, defaults.musicVolume),
-      radioVolume: volume(saved.radioVolume, volume(saved.musicVolume, defaults.radioVolume)),
+      radioVolume: volume(saved.radioVolume, defaults.radioVolume),
       soundVolume: volume(saved.soundVolume, defaults.soundVolume), ambienceVolume: volume(saved.ambienceVolume, defaults.ambienceVolume)
     };
   } catch { return defaults; }

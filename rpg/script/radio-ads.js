@@ -105,3 +105,8 @@ export const RADIO_STATION_IDS = Object.freeze({...{
     "stationId": true
   }
 });
+
+// One paid-credit-free local announcer take for each phase of the release.
+export const YEAR_ALBUM_PROMOS=Object.freeze([{"path":"/rpg/assets/radio/ad-music-from-the-year-coming.mp3","title":"Music From the Year","durationSeconds":12.752381,"ad":true,"text":"Twelve songs. One trip around the calendar. Music From the Year, by Princess T G, lands on streaming January first. Preorders open Christmas Day!"},
+{"path":"/rpg/assets/radio/ad-music-from-the-year-order.mp3","title":"Music From the Year","durationSeconds":12.052608,"ad":true,"text":"Twelve songs. One trip around the calendar. Music From the Year, by Princess T G, lands on streaming January first. Preorder it now!"},
+{"path":"/rpg/assets/radio/ad-music-from-the-year-out.mp3","title":"Music From the Year","durationSeconds":11.452744,"ad":true,"text":"Twelve songs. One trip around the calendar. Music From the Year, by Princess T G, is out now on streaming. Which month is yours?"}].map(Object.freeze));

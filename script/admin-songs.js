@@ -1,3 +1,4 @@
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-year-album-1";
 import {
   compareRecentPlaylists, ensurePlaylists, getPlaylists, getAudioIndex, keyForSong,
   stageSongAtPlaylistTop
@@ -13,6 +14,7 @@ import {
   collection,
   getDocsFromServer,
   getDocFromServer,
+  FieldPath,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -158,6 +160,7 @@ form.addEventListener("reset", () => {
 
   if (!allowed) return;
   const songAudio=mountSongAudio(form,titleInput);
+  const songRadio=mountSongRadio(form,genreSelect);
   const playlistCheck=document.getElementById("song-add-to-playlist");
   const playlistSelect=document.getElementById("song-playlist");
   const playlistStatus=document.getElementById("song-playlist-status");
@@ -475,9 +478,12 @@ if (translation.length > 100000) {
       // ====================================
 
       const queuedForNewsletter = document.getElementById("add-newsletter-queue").checked;
+      const radioIntent=songRadio.intent(genre);
       const audioFields=await songAudio.prepare(title,pageId);
+      const {radio,...radioFields}=await songRadio.prepare(radioIntent,audioFields,songAudio,title);
       const newSong = {
         ...audioFields,
+        ...radioFields,
         title,
         pageId,
         description,
@@ -533,6 +539,7 @@ translationCollapsed: translationCollapsedInput.checked,
           ?await stageSongAtPlaylistTop(transaction,user.uid,requestedPlaylist,playlistKey)
           :"";
         transaction.set(songRef, newSong);
+        if(radio)transaction.set(doc(db,"enums","rpgRadioStations"),...stationWrite(pageId,radio,FieldPath));
         return name;
       });
 
@@ -557,7 +564,7 @@ translationCollapsed: translationCollapsedInput.checked,
 
       showStatus(
         (playlistName?"Song saved and added to the top of “"+playlistName+"”.":"Song saved.")+
-        (queuedForNewsletter?" Queued for the next Sunday newsletter. Check Email Campaigns to verify its link.":"")
+        (radio?" Radio setting saved.":"")+(queuedForNewsletter?" Queued for the next Sunday newsletter. Check Email Campaigns to verify its link.":"")
       );
 
     } catch (error) {
@@ -566,7 +573,8 @@ translationCollapsed: translationCollapsedInput.checked,
         error
       );
 
-      if(error.playlistIssue==="missing"){
+      if(error.songRadioIssue){showStatus(error.message,true);}
+      else if(error.playlistIssue==="missing"){
         showStatus("That playlist no longer exists. Choose another playlist or uncheck the option. The song was not saved.",true);
       }else if(error.playlistIssue==="full"){
         showStatus("That playlist is full (1,000 songs). Choose another playlist or uncheck the option. The song was not saved.",true);

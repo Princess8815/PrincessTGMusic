@@ -1,3 +1,4 @@
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-year-album-1";
 import {invalidateSongCatalog} from "./song-data.js";
 import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
@@ -10,6 +11,7 @@ import {
   doc,
   getDocFromServer,
   getDocsFromServer,
+  FieldPath,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
@@ -245,6 +247,7 @@ let originalTitlesById = new Map();
   // ========================================
 
   const songAudio=mountSongAudio(editor,titleInput,{edit:true});
+  const songRadio=mountSongRadio(editor,genreSelect);
   let saving=false;
   async function loadCatalog() {
     searchStatus.textContent =
@@ -779,6 +782,7 @@ translationCollapsedInput.checked =
       // ====================================
 
       songAudio.reset(song);
+      songRadio.reset(song);
       source.textContent =
         selectedExistsInDatabase
           ? "Saved song"
@@ -917,11 +921,14 @@ translationCollapsedInput.checked =
       // FIELDS THAT THE EDITOR MAY CHANGE
       // ====================================
 
+const radioIntent=songRadio.intent(genre);
 const audioFields=await songAudio.prepare(title,id);
+const {radio,...radioFields}=await songRadio.prepare(radioIntent,audioFields,songAudio,title);
 const desiredNewsletterQueue = newsletterQueue.checked;
 const queueChanged = desiredNewsletterQueue !== originalNewsletterQueue;
 const changes = {
   ...audioFields,
+  ...radioFields,
   ...(queueChanged ? {newsletterQueued:desiredNewsletterQueue} : {}),
   title,
   description,
@@ -992,6 +999,7 @@ const changes = {
           });
 
         }
+        if(radio)transaction.set(doc(db,"enums","rpgRadioStations"),...stationWrite(id,radio,FieldPath));
       });
 
       // ====================================
@@ -1021,13 +1029,14 @@ const changes = {
       albumRecords=freshRecords;
       previewRelease();
       lyricsInput.value = lyrics;
-      if(audioFields.file)audioInput.value=audioFields.file;
+      if(changes.file)audioInput.value=changes.file;
+      songRadio.savedSong({pageId:id,title,file:changes.file??audioInput.value},radio);
       songAudio.reset({...allSongs.find(s=>s.pageId===id),...audioFields,title,pageId:id});
 
       showSaveStatus(
         wasImported
           ? `Song imported into Firestore as songs/${id}!${originalNewsletterQueue ? " Queued for next Sunday." : ""}`
-          : `Song "${title}" updated successfully!${originalNewsletterQueue ? " Queued for next Sunday." : queueChanged ? " Removed from newsletter queue." : ""}`
+          : `Song "${title}" updated successfully!${radio ? " Radio setting saved." : ""}${originalNewsletterQueue ? " Queued for next Sunday." : queueChanged ? " Removed from newsletter queue." : ""}`
       );
 
       // Refresh filters so an imported song
@@ -1051,7 +1060,7 @@ const changes = {
       );
 
       showSaveStatus(
-        publicError(error,"PTG-901"),
+        error.songRadioIssue?error.message:publicError(error,"PTG-901"),
         true
       );
 

@@ -33,7 +33,7 @@ export class RpgAudio {
     this.nextCreature = 0;
     this.listener=null;this.animalVoice=null;this.animalCooldown=new Map();this.creatureCooldown=new WeakMap();this.animalBuffers=new Map();this.animalLoads=new Map();
     this.musicVolume = .55;
-    this.radioVolume = .55;
+    this.radioVolume = 1;
     this.effectsVolume = .70;
     this.narrationActive = false;
     this.radioActive = false;

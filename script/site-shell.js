@@ -191,6 +191,7 @@ const GROUPS=[
     ["PrincessTG Docs","pages/docs.html","docs"],
     ["Staff Voice Studio","pages/voice-studio.html","docs"],
     ["Starlight Novel Crafter","pages/novel-crafter.html","docs"],
+    ["Sheet Studio","pages/sheet-studio.html","docs"],
     ["Starlight Video Studio","pages/video-studio.html","docs"],
     ["PTG Map Editor","pages/map-editor.html","docs"],
     ["Public Doc Board","pages/docs-board.html","docs"]]},

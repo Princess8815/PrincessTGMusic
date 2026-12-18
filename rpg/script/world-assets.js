@@ -168,7 +168,8 @@ export function assetCatalogue(w,root=w){
   {name:"Paths",items:PATH_PRESETS.map(p=>({kind:"path",id:p.id,name:p.name,w:1,h:1,rotation:0,entries:[]}))},
   ...(w.id==="outside"?[railCatalogue()]:[]),
   ...LANDSCAPE_CATALOGUE,
-  {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
+  {name:"Signs",items:[{kind:"object",id:"sign",name:"Wooden sign",text:"Welcome",w:1,h:1,entries:[]}]},
+  {name:"Objects",items:[{kind:"object",id:"npc",name:"Village NPC",npcName:"Villager",w:1,h:1,entries:[]},{kind:"object",id:"willowfin_axolotl_statue",name:"Willowfin Axolotl Statue",w:1,h:1,rotation:0,entries:[]},...MINE_PROPS.map(([id,name])=>({kind:"object",id,name,w:1,h:1,rotation:0,entries:[]}))]},
   {name:"Enemies",items:entries(w.monsters??root.monsters,"enemy")},
   ...(w.id==="outside"?[arcaneAltarCatalogue()]:[]),
   roomCatalogue(root,w),
@@ -421,8 +422,8 @@ function applyLocalAsset(w,e){
   w.mineSites.push(layout);
   }
  }else if(kind==="object"){
-  if(id!=="npc"&&id!=="sign"&&!isMineProp(id))return false;
-  w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?(typeof e.name==="string"?signText(e.name).trim().slice(0,40)||"Villager":"Villager"):id==="sign"?"Sign":MINE_PROPS.find(([p])=>p===id)?.[1],...(id==="npc"?{homeX:x,homeY:y}:{}),text:id==="sign"?signText(e.text):"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
+  if(id!=="npc"&&id!=="sign"&&id!=="willowfin_axolotl_statue"&&!isMineProp(id))return false;
+  w.objects.push({id:"asset-"+e.uid,assetId:"object:"+e.uid,type:id,x,y,name:id==="npc"?(typeof e.name==="string"?signText(e.name).trim().slice(0,40)||"Villager":"Villager"):id==="sign"?"Sign":id==="willowfin_axolotl_statue"?"Willowfin Axolotl Statue":MINE_PROPS.find(([p])=>p===id)?.[1],...(id==="npc"?{homeX:x,homeY:y}:{}),text:id==="sign"?signText(e.text):"Welcome",skin:"#d8b98c",gills:"#b97554",facing:rotateFacing("down",rotation),rotation,collected:false});
  }else if(kind==="enemy"){
   if(!spawnSettings(w.monsters?.[id],e.settings))return false;w.enemySpawns.push({id:e.uid,monster:id,x,y,rotation,settings:e.settings??{},boss:e.boss===true});
  }else return false;

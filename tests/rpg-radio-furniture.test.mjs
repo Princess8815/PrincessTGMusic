@@ -5,8 +5,9 @@ import {RADIO_FURNITURE,FURNITURE,nearbyRadio,normalizeConstruction,registerFurn
 import {furnitureModel} from "../rpg/script/furniture-3d.js";
 test("three radios are part of the normal rotating catalogue",()=>{
  const items={};registerFurnitureItems(items,{});
- assert.equal(RADIO_FURNITURE.length,3);
- for(const kind of RADIO_FURNITURE){
+ const catalogRadios=RADIO_FURNITURE.filter(kind=>FURNITURE[kind].price>0);
+ assert.deepEqual(catalogRadios,["tabletop_radio","boombox_radio","console_radio"]);
+ for(const kind of catalogRadios){
   const def=FURNITURE[kind],item=items["furniture_"+kind];
   assert.ok(def.price>0&&def.radio);assert.equal(item.furnitureKind,kind);
   assert.match(readFileSync(new URL("../rpg/"+item.iconAsset,import.meta.url),"utf8"),/^<svg/);

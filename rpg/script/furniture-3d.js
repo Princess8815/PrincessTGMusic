@@ -1,6 +1,6 @@
 // Furniture meshes use original footprint coordinates, rotated about the placement center.
 // All artwork is render-only; the construction catalogue and collision rules remain authoritative.
-export const CATALOG_MODELS=["oak chair","pine chair","rocking chair","dining table","coffee table","writing desk","bookcase","small bookcase","blue sofa","rose sofa","green armchair","floor lamp","table lamp","potted fern","potted palm","flower pot","red rug","blue rug","kitchen counter","kitchen sink","stove","refrigerator","cupboard","sideboard","garden bench","picnic table","garden lantern","birdbath","stone fountain","flower planter","garden statue","barrel","wooden crate","decorative basket","coat rack","mirror","clock","display cabinet","tea trolley","nightstand","toy axolotl","painting","outdoor umbrella","hedge planter","stone seat","storage chest","vanity","aquarium decoration","iron sprinkler","bed","dragon statue","spinning wheel","tannery","tabletop radio","reef boombox radio","starlight console radio"];
+export const CATALOG_MODELS=["oak chair","pine chair","rocking chair","dining table","coffee table","writing desk","bookcase","small bookcase","blue sofa","rose sofa","green armchair","floor lamp","table lamp","potted fern","potted palm","flower pot","red rug","blue rug","kitchen counter","kitchen sink","stove","refrigerator","cupboard","sideboard","garden bench","picnic table","garden lantern","birdbath","stone fountain","flower planter","garden statue","barrel","wooden crate","decorative basket","coat rack","mirror","clock","display cabinet","tea trolley","nightstand","toy axolotl","painting","outdoor umbrella","hedge planter","stone seat","storage chest","vanity","aquarium decoration","iron sprinkler","bed","dragon statue","spinning wheel","tannery","tabletop radio","reef boombox radio","starlight console radio","willowfin pocket radio","willowfin axolotl statue"];
 export const FIXTURE_MODELS=["range","sink","fridge","trophy display","workbench","grinder","small aquarium","medium aquarium","large aquarium","worldwide music upgrade","personal lodestone","nexus portal"];
 export const LEGACY_MODELS=["bed","wardrobe","counter","bank-counter","anvil","furnace"];
 export function furnitureModel(add,name,x,y,z,w=1,d=1,rotation=0){
@@ -19,6 +19,21 @@ export function furnitureModel(add,name,x,y,z,w=1,d=1,rotation=0){
  if(n==="dragon statue"){const stone=0x6e8793,light=0x9eb1b8,dark=0x465b6c;box(dark,0,.09,0,.88,.18,.82);box(light,0,.20,0,.77,.10,.71);ball(stone,0,.48,.06,.40,.55,.48);ball(stone,0,.77,-.10,.26,.48,.28,0,0,-.30);ball(light,0,1.00,-.23,.34,.25,.38);ball(stone,0,.94,-.42,.25,.16,.24);for(const s of [-1,1]){ball(dark,s*.12,1.04,-.37,.045,.05,.055);cone(light,s*.11,1.16,-.12,.10,.23,.10,0,-s*.24);ball(stone,s*.20,.33,.16,.21,.18,.25);ball(light,s*.17,.34,-.12,.14,.16,.24);for(let i=0;i<5;i++){const f=i/4;box(stone,s*(.20+.17*f),.70+.23*f,.10+.11*f,.09,.36-.12*f,.065,0,-s*.62);box(light,s*(.20+.17*f),.78+.23*f,.13+.11*f,.07,.035,.08,0,-s*.62);}cone(dark,s*.37,1.03,.20,.10,.29,.075,0,-s*.64);}for(let i=0;i<7;i++){const a=i*.38;ball(stone,.28*Math.sin(a),.35-i*.017,.16+.25*Math.cos(a),.17-i*.012,.17-i*.012,.17-i*.012);}for(let i=0;i<4;i++)cone(light,0,.73-i*.095,.16+i*.04,.09,.13,.09);return n;}
  if(n==="spinning wheel"){box(D,0,.12,0,.85,.11,.60);for(const i of [-1,1])box(W,i*.28,.48,0,.075,.73,.10);for(let i=0;i<12;i++){const a=i*Math.PI/6;box(W,.29*Math.cos(a),.65+.29*Math.sin(a),0,.17,.065,.09,0,a);box(L,.15*Math.cos(a),.65+.15*Math.sin(a),0,.29,.025,.04,0,a);}ball(D,0,.65,0,.13,.13,.15);box(W,.33,.31,.05,.18,.52,.08);ball(C,.35,.48,.1,.14,.18,.15);return n;}
  if(n==="tannery"){for(const i of [-1,1]){box(D,i*.38,.29,0,.08,.58,.75);box(W,0,.62,i*.35,.85,.13,.09);}box(W,0,.37,0,.85,.12,.70);box(0x705137,0,.45,0,.70,.04,.55);box(0xbe9566,0,.64,0,.60,.06,.48,0,.05);for(const i of [-1,1])box(D,i*.36,.85,0,.055,.45,.06);box(W,0,1.04,0,.80,.06,.06);return n;}
+ if(n==="willowfin pocket radio"){
+  box(0x2c857e,0,.25,0,.81,.42,.46);box(0xf2e1b3,0,.26,.235,.74,.33,.038);
+  ball(0xb79952,-.19,.26,.25,.30,.29,.06);ball(0x253038,-.19,.26,.28,.25,.24,.045);
+  box(0x243538,.18,.34,.264,.29,.10,.04);box(0xf3d882,.18,.345,.288,.24,.064,.014);box(0xd36c66,.19,.345,.3,.012,.055,.01);
+  for(const u of [.10,.25])ball(0x273537,u,.199,.267,.084,.082,.045);
+  box(0xd5c6a1,0,.53,-.055,.40,.052,.07);for(const u of [-.17,.17])box(0x324847,u,.48,-.055,.063,.14,.077);
+  box(0xafbfb9,.29,.56,-.135,.023,.32,.025,0,-.42);return n;
+ }
+ if(n==="willowfin axolotl statue"){
+  const stone=0x9baba9;box(0x596d6d,0,.075,0,.81,.15,.69);box(0xafc8b7,0,.156,0,.71,.047,.59);
+  ball(stone,0,.365,.015,.32,.35,.36);ball(0xb8c3bf,0,.56,.06,.51,.30,.37);ball(stone,.20,.26,-.10,.40,.16,.22,.42);
+  for(const s of [-1,1]){ball(0x455555,s*.12,.58,.236,.046,.053,.033);ball(stone,s*.16,.20,.15,.17,.13,.2);
+   for(let i=0;i<3;i++)box(i%2?0xa9c4b3:stone,s*(.29+i*.01),.60-i*.075,.055,.23,.062,.085,0,s*(.53-i*.32));}
+  return n;
+ }
  if(n.endsWith(" radio")){
   const retro=n.startsWith("tabletop"),console=n.includes("console"),body=retro?0xb17341:console?0x73503d:0x348d87,front=retro?0xf0c682:console?0xd39c5c:0x8edaad;
   const height=console?.86:retro?.43:.37, depth=console?.74:.52;
