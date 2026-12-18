@@ -118,11 +118,11 @@ export function advanceFarm(g,now=farmWallNow(),worldMinutes=g.worldMinute?.()??
  const legacyDay=g.farmMigrationDay??day;
  const sprinklers=(g.featureState?.construction?.furniture??[]).filter(f=>f.kind==="f48"&&f.scene==="outside");
  const irrigated=new Set();for(const f of sprinklers)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)irrigated.add(key(f.x+dx,f.y+dy));
- const plots=g.world.farmPlots??{},raining=rainingOnFarm(g,worldMinutes);
+ const plots=g.world.farmPlots??{},raining=rainingOnFarm(g,worldMinutes),crops=cropDefs(g.world);
  if(raining&&!g.farmRaining&&Object.values(plots).some(p=>!p.dead&&soilMoisture(p,now,legacyDay)<100))g.notify?.("Rain watered your farm.");
  g.farmRaining=raining;
  for(const [k,p] of Object.entries(plots)){
-  advanceCropTiming(p,cropDefs(g.world)[p.crop],now,{legacyDay,irrigated:irrigated.has(k),raining});
+  advanceCropTiming(p,crops[p.crop],now,{legacyDay,irrigated:irrigated.has(k),raining});
   p.watered=soilMoisture(p,now,legacyDay)>0?day:-1;
  }
  g.farmMigrationDay=undefined;

@@ -1,3 +1,17 @@
+// Snapshot blockers once per scenery build, rather than scanning all objects and portals for each tile.
+export function sceneryTileBlockers(w){
+ const tiles=new Set(),add=o=>tiles.add(Math.floor(o.x)+","+Math.floor(o.y));
+ for(const o of w.objects??[])if(!o.collected)add(o);
+ for(const o of w.portals??[])add(o);
+ return tiles;
+}
+// Preview only: action handlers still validate against current world state.
+export function refreshFarmPreview(state,w,p,time){
+ const type=p.tool?.toolType,tool=["hoe","seed_bag","watering_can"].includes(type)?type:"";
+ const key=tool?[tool,p.tool.radius,p.facing,Math.floor(p.x/w.tileSize),Math.floor(p.y/w.tileSize),w.assetRevision??0].join("|"):"";
+ if(state.world===w&&state.key===key&&(!key||time>=state.time&&time-state.time<.12))return false;
+ state.world=w;state.key=key;state.time=time;return true;
+}
 // Render scheduling only: simulation, collisions, and game time are independent.
 export const CHUNK_SIZE=8,SCENERY_STEP=4;
 // Move work from precise collision-matched terrain into cheaper horizon ground.

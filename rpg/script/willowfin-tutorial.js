@@ -6,7 +6,7 @@ import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
-import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
+import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieVillageHome,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
 import {MAGIC_INTRO,MAGIC_PRACTICE,MAGIC_RETURN,TUTORIAL_DONE,TUTORIAL_MAGIC_STAGES,TUTORIAL_AIR_WAND,NOVICE_WIZARD_GEAR,TUTORIAL_RUNES,awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
@@ -179,14 +179,11 @@ export class WillowfinTutorial{
   const add=npc=>{w.objects.push(npc);this.npcs.push(npc);};
   const found=spots.find(([dx,dy])=>canOccupy(w,(x+dx+.5)*t,(y+dy+.5)*t,g.player.radius,{terrainSlopes:true})&&
    Math.hypot(dx,dy)>1.6&&!w.farmPlots?.[(x+dx)+","+(y+dy)]&&!w.portals.some(p=>Math.hypot(p.x-x-dx,p.y-y-dy)<1.4));
-  if(found){
-   const farmHome={x:x+found[0],y:y+found[1]};
+  if(found||WILLOWFIN_CORALIE_STAGES.has(this.stage)){
+   const farmHome={x:x+(found?.[0]??0),y:y+(found?.[1]??0)};
    const coralie={...PEOPLE.Coralie,...farmHome,farmHome,id:"tutorial-marina",name:"Coralie",type:"npc",npcMotion:"scripted",facing:"down"};
    add(coralie);
-   if(WILLOWFIN_CORALIE_STAGES.has(this.stage)){
-    const home=coralieRiverSpots(w,coralie,canOccupy)[0];
-    if(home){this.coralieRiverHome=home;Object.assign(coralie,{x:home.x,y:home.y,facing:home.facing,homeX:home.x,homeY:home.y});}
-   }
+   this.ensureCoralieVillage(coralie);
   }
   const puddleton={...PEOPLE.Puddleton,id:"tutorial-aqualily",name:"Puddleton",type:"npc",npcMotion:"scripted",facing:"down"};
   const riverSpots=coralieRiverSpots(w,puddleton,canOccupy),coralieHome=this.coralieRiverHome??riverSpots[0];
@@ -259,8 +256,21 @@ export class WillowfinTutorial{
   n.collected=false;n.npcMoving=false;
   if(spot)faceNpcMotion(n,anchor.x-n.x,anchor.y-n.y,true);
  }
+ ensureCoralieVillage(n){
+  if(!WILLOWFIN_CORALIE_STAGES.has(this.stage))return true;
+  const w=this.game.world;
+  // Placement runs on stage changes and reload, not on every render frame.
+  if(!w?.tileSize||!w.regions)return true;
+  if(this.coralieRiverHome&&insideWillowfinVillage(w,n.x,n.y))return true;
+  const home=this.coralieRiverHome??coralieVillageHome(w,n,canOccupy);
+  if(!home)return false; // Never send her back to the farm as a fallback.
+  this.coralieRiverHome=home;this.coralieRoute=null;this.coralieRouteKey=null;
+  Object.assign(n,{...home,homeX:home.x,homeY:home.y,npcMoving:false});
+  return true;
+ }
  syncPeople(){
   for(const n of this.npcs){
+   if(n.id==="tutorial-marina"){n.collected=this.stage==="intro"||!this.ensureCoralieVillage(n);continue;}
    const blue=n.name==="Puddleton",visible=blue?BLUE_AFTER.has(this.stage):this.stage!=="intro";
    n.collected=n.id===VEY_LESSON_ID?!TUTORIAL_MAGIC_STAGES.includes(this.stage):!visible;
   }

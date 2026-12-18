@@ -1,8 +1,9 @@
 import {nearbyWater} from "./geography.js";
 
 export const WILLOWFIN_CORALIE_STAGES=new Set([
+ "villageIntro","introductions","villageDone","smithIntro","mine","oreReturn","smelt","barReturn","smith","daggerReturn","equip","slimeIntro","slime","bronzeReward",
  "oldFin","oldFinDone","fishIntro","fish","fishDone","logsIntro","logs","tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog",
- "shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone","arcadeCheckpoint"
+ "shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone","arcadeCheckpoint","magicIntro","magicPractice","magicReturn","magicComplete"
 ]);
 const directions=[{x:1,y:0,facing:"right"},{x:-1,y:0,facing:"left"},{x:0,y:-1,facing:"up"},{x:0,y:1,facing:"down"}];
 const key=p=>p.x+","+p.y;
@@ -26,6 +27,19 @@ export function coralieRiverSpots(w,npc,occupy){
   spots.push({x,y,facing:shore?.facing??"down",waterfront:!!shore,rank:Math.abs(dist-2.5)+(shore?0:10)});
  }
  return spots.sort((a,b)=>a.rank-b.rank);
+}
+export function coralieVillageHome(w,npc,occupy){
+ const river=coralieRiverSpots(w,npc,occupy)[0];
+ if(river)return river;
+ const village=w.regions?.find(r=>r.id==="village");
+ if(!village)return null;
+ const x=Math.floor(((village.startX??0)+(village.endX??w.width))/2),y=Math.floor((village.startY+village.endY)/2);
+ for(let r=0;r<=8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+  if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+  const tx=x+dx,ty=y+dy;
+  if(insideWillowfinVillage(w,tx,ty)&&!w.farmPlots?.[tx+","+ty]&&!(w.portals??[]).some(p=>Math.hypot(p.x-tx,p.y-ty)<1.5)&&coralieTileClear(w,npc,tx,ty,occupy))return {x:tx,y:ty,facing:"down"};
+ }
+ return null;
 }
 export function puddletonVillageSpot(w,npc,anchor,occupy,companion){
  if(!anchor||!insideWillowfinVillage(w,anchor.x,anchor.y))return null;
