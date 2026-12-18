@@ -10,6 +10,8 @@ import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramU
 
 import {audibleRadio,farmhouseRadio,outdoorStoreRadio,RADIO_KINDS} from "./radio-acoustics.js?v=radio-neighborhood-1";
 export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=radio-neighborhood-1";
+// Firebase authorizes Web Audio access only from the production origin.
+export const radioMediaCors=origin=>origin==="https://princesstg-creations.com"?"anonymous":null;
 const validId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id);
 const element=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
 export class FurnitureRadio{
@@ -38,7 +40,7 @@ export class FurnitureRadio{
  }
  ensureMedia(){
   if(this.media)return this.media;
-  const m=this.media=this.audioFactory();m.preload="none";m.crossOrigin="anonymous";
+  const m=this.media=this.audioFactory();m.preload="none";const cors=radioMediaCors(window.location.origin);if(cors)m.crossOrigin=cors;
   m.hidden=true;
   const promo=element("div");promo.className="rpg-radio-promo";
   const caption=this.promoCaption=element("p");caption.className="rpg-radio-episode-promo";caption.hidden=true;caption.setAttribute("role","status");
@@ -145,7 +147,7 @@ export class FurnitureRadio{
  }
  filterSound(){
   const ctx=this.game.audio.context;
-  if(!ctx||ctx.state!=="running"||this.filterUnavailable)return;
+  if(this.media?.crossOrigin!=="anonymous"||!ctx||ctx.state!=="running"||this.filterUnavailable)return;
   if(!this.radioFilter){
    let filter;
    try{

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {audibleRadio,FurnitureRadio,RADIO_RANGE} from "../rpg/script/furniture-radio.js";
+import {audibleRadio,FurnitureRadio,RADIO_RANGE,radioMediaCors} from "../rpg/script/furniture-radio.js";
 import {farmhouseRadio,outdoorStoreRadio} from "../rpg/script/radio-acoustics.js";
 const tile=48;
 const place=(id,x,y=4,kind="tabletop_radio")=>({x,y,w:1,h:1,furniture:{id,kind}});
@@ -69,10 +69,26 @@ test("radio gain uses only its own slider",()=>{
 test("a single audio filter smooths from muffled to clear when the listener goes through the door",()=>{
  const targets=[],context={state:"running",sampleRate:48000,currentTime:9,destination:{},createBiquadFilter:()=>({frequency:{setTargetAtTime:(value,...rest)=>targets.push([value,...rest])},Q:{},connect(){}}),createMediaElementSource:()=>({connect(){}})};
  const radio=Object.create(FurnitureRadio.prototype);
- radio.game={audio:{context,radioVolume:1}};radio.media={};radio.audible={volume:.3,muffled:true};
+ radio.game={audio:{context,radioVolume:1}};radio.media={crossOrigin:"anonymous"};radio.audible={volume:.3,muffled:true};
  radio.adjustVolume();const filter=radio.radioFilter;assert.equal(filter.type,"lowpass");
  radio.adjustVolume();radio.audible={volume:.7};radio.adjustVolume();
  assert.equal(radio.radioFilter,filter);
  assert.deepEqual(targets,[[850,9,.08],[20000,9,.08]]);
  assert.equal(radio.media.volume,.7);
+});
+
+
+test("non-production origins retain native playback without requesting Web Audio CORS",()=>{
+ assert.equal(radioMediaCors("https://princesstg-creations.com"),"anonymous");
+ for(const origin of ["http://127.0.0.1:5500","http://localhost:5502","https://preview.pages.dev"]){
+  const cors=radioMediaCors(origin);
+  assert.equal(cors,null);
+  const radio=Object.create(FurnitureRadio.prototype);
+  const context={state:"running",createBiquadFilter(){assert.fail("native preview playback must not connect to Web Audio");}};
+  radio.media={crossOrigin:cors};radio.audible={volume:.35,muffled:true};
+  radio.game={audio:{context,radioVolume:1}};
+  radio.adjustVolume();
+  assert.equal(radio.media.volume,.35);
+  assert.equal(radio.media.muted,false);
+ }
 });
