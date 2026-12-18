@@ -1,4 +1,4 @@
-import {installIdleLogout} from "./idle-logout.js?v=1";
+import {installIdleLogout} from "./idle-logout.js?v=2";
 import {handleRpgChatSlash} from "./quick-wheel.js?v=chat-slash-1";
 import {normalizeCharacterMode,characterMode,modeXpMultiplier,canUsePurchasedStarCoins,characterSkillUnlocked,skillUnlockMessage,initializeAdventurousCharacter} from "./character-modes.js";
 import {setSelectedSlot} from "./character-slots.js";
@@ -88,7 +88,7 @@ import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js?v=smithing-item-art";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js?v=smithing-item-art";
 import { VitalsHUD } from "./stats.js";
-import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1";
+import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2";
 import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
@@ -317,7 +317,7 @@ export class VillageGame {
     if(this.rangeRun)endRange(this);
     if(this.developer?.active){await this.developer.exit();return idle?"waiting":undefined;}
     if(this.leaving||this.sleeping||this.dying||this.dungeonVictoryPending)return idle?"waiting":undefined;
-    if(this.adminTest?.busy||this.saves?.resetting||this.saves?.deathPending||this.saves?.bankPending){if(idle)return "waiting";this.notify("Finish saving defeat recovery before leaving.");return;}
+    if(this.adminTest?.busy||this.saves?.resetting||(!idle&&this.saves?.deathPending)||this.saves?.bankPending){if(idle)return "waiting";this.notify("Finish saving defeat recovery before leaving.");return;}
     const inDungeon=Boolean(this.world&&this.player&&this.scene?.dungeon&&!isHardcoreRetired(this.featureState));
     if(!idle&&inDungeon){if(!exitDungeon(this))return;}
     else if(!idle&&this.combat.hostile()){this.notify("Run away until the monster loses interest before leaving.");return;}
@@ -325,8 +325,8 @@ export class VillageGame {
     this.workQueue.cancel("");
     if(this.world&&this.saves){
       this.leaving=true;this.clearKeys();const exit=document.getElementById("exit-game");exit.disabled=true;this.saves.stop();
-      try{if(!await this.saves.flush()){this.notify("Could not save. You are still in the game; retry before leaving.");this.saves.start();return;}}
-      catch(error){console.error("Save before logout failed",error);this.notify("Could not save. Retry before leaving.");this.saves.start();return;}
+      try{if(!await this.saves.flush({idleExit:idle})){this.notify(idle?"Session expired. Retry saving before leaving.":"Could not save. You are still in the game; retry before leaving.");if(!idle)this.saves.start();return;}}
+      catch(error){console.error("Save before logout failed",error);this.notify("Could not save. Retry before leaving.");if(!idle)this.saves.start();return;}
       finally{this.leaving=false;exit.disabled=false;}
     }
     if(idle){this.reloadAfterIdle=true;this.saves?.dispose();}

@@ -14,3 +14,25 @@ test("genuine activity before expiry extends the deadline",()=>{
  now+=RPG_IDLE_MS-1;assert.equal(clock.check(),false);
  now++;assert.equal(clock.check(),true);
 });
+
+test("scheduled saves do not write or restart at the deadline",async()=>{
+ const {SaveManager}=await import("../rpg/script/save-manager.js");
+ const manager=Object.create(SaveManager.prototype);
+ manager.game={idleLogout:{expired:()=>true}};
+ assert.equal(await manager.save(),false);
+ manager.start();
+ assert.equal(manager.timer,undefined);
+ assert.equal(manager.idleWriteClosed(true),false);
+});
+test("a background transaction waking at the deadline cannot commit",async()=>{
+ const {SaveManager}=await import("../rpg/script/save-manager.js");
+ const manager=Object.create(SaveManager.prototype);
+ let expired=false,writes=0;
+ Object.assign(manager,{game:{idleLogout:{expired:()=>expired}},uid:"test",auth:{currentUser:{uid:"test"}},revision:null,
+  sdk:{runTransaction:(_db,fn)=>fn({
+    get:async()=>{expired=true;return {exists:()=>false,data:()=>undefined};},
+    set:()=>{writes++;}
+  })}});
+ await assert.rejects(manager.write(null),/RPG_IDLE_DEADLINE/);
+ assert.equal(writes,0);
+});
