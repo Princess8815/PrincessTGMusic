@@ -37,7 +37,7 @@ import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
 import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1";
 import {upgradeCost,initLivestock,advanceLivestock,advanceSeedMakers,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
 import {FurnitureRadio} from "./furniture-radio.js?v=asset-preview-1";
-import {FURNITURE,nearbyComputer,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt} from "./construction.js";
+import {FURNITURE,nearbyComputer,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt,nearbyRotatableFurniture,stepOutOfPlacedFurniture} from "./construction.js";
 import {milkCow,nearbyMilkCow} from "./clover-farm.js";
 import {tileCoordinates} from "./tile-coordinates.js";
 import {openExchange} from "./grand-exchange.js";
@@ -686,6 +686,7 @@ export class VillageGame {
       }
     }
     this.workQueue.cancel("Production stopped.");
+    if(!forcedPortal&&!this.paused()&&openTelevision(this,nearbyTV(this)))return;
     const scene=this.scene;this.player.fishingFacingYaw=this.renderer.firstPersonActive?this.renderer.yaw:null;this.syncContextTools(scene);if(!forcedPortal){const shieldRock=miningRockNear(this);if(shieldRock){mineShieldRock(this,shieldRock);this.vitals.render(this.player.stats);return;}if(interactDeepObject(this))return;const opening=nearbyOpening(scene,this.player);if(opening){const before=Boolean(opening.open);this.notify(toggleOpening(scene,opening,this.player));if(before!==Boolean(opening.open)){this.doorSound(opening,opening.open);const doors=this.autoLandscapeDoors??=new Map();if(opening.open)doors.set(opening,{scene,opened:performance.now()});else doors.delete(opening);}return;}const ratObject=ratObjectNear(this);if(ratObject){interactRatObject(this,ratObject);return;}}const portal=forcedPortal??portalNear(scene,this.player);
     if(portal){
       if(interactDeepPortal(this,portal))return;
@@ -716,7 +717,6 @@ export class VillageGame {
     if(interactEssenceTrial(this)||interactEssenceMine(this)||interactPark(this))return;
     const npc=this.talkTarget(scene);
     if(npc&&!this.combat.hostile()){this.interactObject(npc,scene);return;}
-    if(openTelevision(this,nearbyTV(this)))return;
     if(this.radio.open())return;
     if(nearbyComputer(this)&&openComputerDesktop(this))return;
     if(wardrobeNear(this)){this.wardrobe.open();return;}
@@ -852,6 +852,7 @@ export class VillageGame {
     if(!railClockActive(this)&&!this.scene?.dungeon&&!this.paused())advanceActivityClock(this.clock,elapsed);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
+    if(!this.paused()&&!this.doorTravel&&stepOutOfPlacedFurniture(this,(scene,x,y,r)=>canOccupy(scene,x,y,r,{terrainSlopes:true})))this.notify("Moved clear of the furniture.");
     let scene=this.scene;const gateSequence=tickDeepGateSequence(this,now,dt);this.screen.classList.toggle("deep-gate-sequence",gateSequence);syncWeaponZone(this);this.enforceArcadeSheath();if(this.player.bossCinematic?.sceneId!==scene.id)delete this.player.bossCinematic;tickDeepBoss(this,now);this.syncContextTools(scene);const healthBefore=this.player.stats.health;let damage=0;
     if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.railSeated||airFallDepth(scene,this.player)>.15?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves,now):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
       if(!this.rangeRun&&!this.doorTravel&&!tickLoomFairy(this,dt)&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
@@ -943,7 +944,6 @@ export class VillageGame {
     const textile=nearbyTextileWorkshop(this);if(textile&&!npc&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · Use "+(textile.kind==="spinning_wheel"?"Spinning Wheel":"Tannery");}
     if(farmService&&!npc&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!npc&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
-    if(!npc&&!portal&&!opening&&!lodestone&&!this.combat.hostile()&&nearbyTV(this)){const key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.hidden=false;this.prompt.textContent=key+" · Watch TV";return;}
     const placedRadio=!npc&&!portal&&!opening&&!lodestone&&!this.player.mount&&!this.combat.hostile()?nearbyRadio(this):null;
     if(placedRadio){this.prompt.hidden=false;this.prompt.textContent="E · Tune "+FURNITURE[placedRadio.kind].name;}
     if(!npc&&!portal&&!opening&&!lodestone&&!this.combat.hostile()&&nearbyComputer(this)){this.prompt.hidden=false;this.prompt.textContent="E · Use Willowfin Desktop";}
@@ -953,7 +953,8 @@ export class VillageGame {
     if(altarFocus&&!this.player.mount){this.prompt.hidden=false;this.prompt.textContent="E · "+altarFocus.label;}
     if(this.player.mount){this.prompt.hidden=false;this.prompt.textContent=enemy?"E · Attack":"Dismount to interact";}
     updateConstructionPanel(document.getElementById("rpg-construction-remaining"),nearbyConstructionReadout(this));
-    const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){notice.hidden=!preview;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.x:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":"";if(notice.textContent!==msg)notice.textContent=msg;}
+    const preview=this.player.furniturePreview,notice=document.getElementById("rpg-furniture-hint");if(notice){const placed=preview?null:nearbyRotatableFurniture(this);notice.hidden=!preview&&!placed;const l=this.gamepad.active?this.gamepad.labels():null,msg=preview?(preview.valid?"Place ":"Blocked: ")+preview.name+" · "+(l?l.lt+"/"+l.y:keyLabel(this.controls.keys.use)+"/"+keyLabel(this.controls.keys.tool))+" place / rotate":placed?(l?l.y:keyLabel(this.controls.keys.tool))+" · Rotate "+FURNITURE[placed.kind].name:"";if(notice.textContent!==msg)notice.textContent=msg;}
+    if(!this.combat.drawnMelee()&&!this.combat.hostile()&&!this.player.climb&&nearbyTV(this)){const key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??keyLabel(this.controls.keys.interact);this.prompt.hidden=false;this.prompt.textContent=key+" · Watch TV";}
     const escapeLadder=this.player.climb||climbNearby(this);if(escapeLadder){this.prompt.hidden=false;this.prompt.textContent=this.player.climb?"Climbing · Move up / down":"Interact or walk toward the ladder to climb";}
     if(!escapeLadder&&!isWeaponSheathed(this.player)&&this.player.equipment.item("sword")?.weaponClass==="bow"&&(this.combat.draw||this.prompt.hidden)){this.prompt.hidden=false;this.prompt.textContent="E · Hold to draw bow · Release to shoot";}
     if(this.hallBowling?.holding){this.prompt.hidden=false;this.prompt.textContent="E · Bowl at foul line";}

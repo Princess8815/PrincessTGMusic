@@ -1,4 +1,5 @@
 import {TV_SETS} from "./tv-guide.js";
+import {isTravelDoor,travelDoorFrame,doorLocal} from "./house.js";
 import {itemRequirement} from "./item-requirements.js";
 import {characterSkillUnlocked,skillUnlockMessage,modeXpMultiplier,characterMode} from "./character-modes.js";
 import {constructionReadout} from "./construction-materials-3d.js";
@@ -55,8 +56,8 @@ const radioSet=new Set(RADIO_FURNITURE);
 for(const [kind,name,price,w] of [["tabletop_radio","Tabletop Radio",28,1],["boombox_radio","Reef Boombox Radio",45,1],["console_radio","Starlight Console Radio",75,2]])FURNITURE[kind]={name,icon:"📻",price,w,h:1,walkable:false,radio:true};
 FURNITURE.pocket_radio = { ...FURNITURE.tabletop_radio, name: "Willowfin Pocket Radio", price: 0 };
 FURNITURE.willowfin_axolotl_statue={name:"Willowfin Axolotl Statue",icon:"🗿",price:65,w:1,h:1,walkable:false};
-for(const [kind,spec] of Object.entries(TV_SETS))FURNITURE[kind]={...spec,icon:"TV",walkable:false,television:true};
 FURNITURE[COMPUTER_FURNITURE]={name:"Willowfin Desktop",icon:"🖥️",price:0,w:1,h:1,walkable:false};
+for(const [kind,spec] of Object.entries(TV_SETS))FURNITURE[kind]={...spec,icon:"TV",walkable:false,television:true};
 for(const prize of MOONLIGHT_PRIZES)FURNITURE[moonlightFurnitureKind(prize.id)]={name:prize.name+" Plush",icon:"🧸",price:0,w:1,h:1,walkable:false,moonlightPlush:prize};
 export const AXKEA_TVS=Object.freeze(["reef_tv","starlight_tv"]);
 export function axkeaFurniture(now=Date.now()){return [...dailyFurniture(now),...AXKEA_TVS];}
@@ -312,10 +313,67 @@ export function registerFurnitureItems(items,stock){for(const [kind,d] of Object
 export function migrateFurnitureStock(g){const c=g.featureState?.construction;if(!c||!g.inventory||g.inventory.isBusy?.())return 0;let moved=0;for(const [kind,n] of Object.entries(c.stock)){const id=furnitureItemId(kind),qty=Math.min(n,g.inventory.capacityFor(id));if(qty>0&&g.inventory.add(id,qty)){c.stock[kind]-=qty;moved+=qty;}if(!c.stock[kind])delete c.stock[kind];}return moved;}
 const faceSteps={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 function estateScene(g){const id=g.player?.mapId;return id==="house"||id?.startsWith("estate-")||id==="outside";}
-function placementAllowed(g,scene,x,y,d,ignore=null){const s=scene==="outside"?g.world:g.world.interiors[scene];if(!s||!siteClear(g,scene,x,y,d,ignore))return false;const q={x,y,w:d.w,h:d.h};return !(s.furniture??[]).some(f=>overlap(q,{x:f.x,y:f.y,w:f.width??1,h:f.height??1}))&&!(s.buildings??[]).some(f=>overlap(q,{x:f.x,y:f.y,w:f.width??1,h:f.height??1}));}
+function placementAllowed(g,scene,x,y,d,ignore=null){const s=scene==="outside"?g.world:g.world.interiors[scene];if(!s||!siteClear(g,scene,x,y,d,ignore))return false;const q={x,y,w:d.w,h:d.h};
+ if(!d.walkable&&((g.player?.mapId===scene&&furnitureHitsPlayer(q,g.player,g.world.tileSize))||blocksFurnitureDoorway(g.world,s,q)))return false;return !(s.furniture??[]).some(f=>overlap(q,{x:f.x,y:f.y,w:f.width??1,h:f.height??1}))&&!(s.buildings??[]).some(f=>overlap(q,{x:f.x,y:f.y,w:f.width??1,h:f.height??1}));}
 export function furniturePreview(g){const p=g.player,kind=furnitureKind(g.inventory?.slots[g.inventory.selected]?.id);if(!p||!kind||p.mount||!estateScene(g)||!g.featureState?.construction)return null;const d=FURNITURE[kind],rotation=g.furnitureRotation??0,shape=footprint(d,rotation),t=g.world.tileSize,[dx,dy]=faceSteps[p.facing]??[0,1],cx=Math.floor(p.x/t),cy=Math.floor(p.y/t);const x=dx>0?cx+1:dx<0?cx-shape.w:cx-Math.floor((shape.w-1)/2),y=dy>0?cy+1:dy<0?cy-shape.h:cy-Math.floor((shape.h-1)/2);const valid=(kind!=="f48"||p.mapId==="outside")&&(kind!=="spinning_wheel"||p.mapId!=="outside")&&g.featureState.construction.furniture.length<200&&placementAllowed(g,p.mapId,x,y,shape);return {kind,name:d.name,x,y,w:shape.w,h:shape.h,baseW:d.w,baseH:d.h,rotation,valid};}
-export function rotateFurnitureHotbar(g){if(!furnitureKind(g.inventory?.slots[g.inventory.selected]?.id))return false;g.furnitureRotation=((g.furnitureRotation??0)+1)%4;g.notify("Furniture rotation: "+g.furnitureRotation*90+"°");return true;}
-export function placeFurnitureHotbar(g){const slot=g.inventory?.slots[g.inventory.selected];if(!furnitureKind(slot?.id))return false;if(g.inventory.isBusy?.()||g.combat?.hostile?.())return true;const q=furniturePreview(g);if(!q?.valid){g.notify("Cannot place furniture here. Face an open floor or owned farm tile.");return true;}const id=crypto.randomUUID();if(!g.inventory.exchange([{id:slot.id,quantity:1}],[]))return true;g.featureState.construction.furniture.push({id,kind:q.kind,scene:g.player.mapId,x:q.x,y:q.y,rotation:q.rotation});syncConstruction(g);g.audio?.playEffect("interact");g.notify(q.name+" placed.");if(FURNITURE[q.kind].moonlightPlush)void g.saves?.save();return true;}
+const playerFootprint=(p,t)=>{const r=(p.radius??11)/t;return {x:p.x/t-r,y:p.y/t-r,w:r*2,h:r*2};};
+export function furnitureHitsPlayer(bounds,p,t){
+ if(!p||!t)return false;
+ const q=playerFootprint(p,t);
+ // Include touching the leading edge, matching canOccupy's corner samples.
+ return q.x+q.w>=bounds.x&&q.x<bounds.x+bounds.w&&q.y+q.h>=bounds.y&&q.y<bounds.y+bounds.h;
+}
+export function blocksFurnitureDoorway(world,scene,bounds){
+ for(const portal of scene.portals??[]){
+  // Fast reject remote doors on the overworld before resolving their frames.
+  if(Math.abs(portal.x-bounds.x)>bounds.w+3||Math.abs(portal.y-bounds.y)>bounds.h+3||!isTravelDoor(scene,portal,world))continue;
+  const f=travelDoorFrame(scene,portal);
+  const corners=[bounds.x,bounds.x+bounds.w].flatMap(x=>[bounds.y,bounds.y+bounds.h].map(y=>doorLocal(f,x,y)));
+  const side=corners.map(v=>v.side),depth=corners.map(v=>v.depth);
+  if(Math.min(...side)<.60&&Math.max(...side)>-.60&&Math.min(...depth)<1.35&&Math.max(...depth)>-.08)return true;
+ }
+ return false;
+}
+export function stepOutOfPlacedFurniture(g,canStand){
+ const p=g.player,scene=g.scene,t=scene?.tileSize;
+ if(!p||!t||p.mount||p.jumpActive||p.climb||p.testFlight||p.swimY!=null||g.combat?.hostile?.())return false;
+ const pieces=scene.estateObjects??[];
+ const stuck=pieces.filter(o=>o.furniture&&!o.walkable&&furnitureHitsPlayer(o,p,t));
+ if(!stuck.length||canStand(scene,p.x,p.y,p.radius??11))return false;
+ // Only ignore objects overlapping the player at the start, and require an
+ // unobstructed path and a safe final point. Furniture and saves stay intact.
+ const pathScene={...scene,estateObjects:pieces.filter(o=>!stuck.includes(o))},r=p.radius??11;
+ if(!canStand(pathScene,p.x,p.y,r))return false;
+ for(let step=1;step<=10;step++){
+  const distance=t*step*.08;
+  for(let i=0;i<16;i++){
+   const a=i*Math.PI/8,dx=Math.cos(a)*distance,dy=Math.sin(a)*distance,x=p.x+dx,y=p.y+dy;
+   if(!canStand(scene,x,y,r)||![.25,.5,.75].every(q=>canStand(pathScene,p.x+dx*q,p.y+dy*q,r)))continue;
+   Object.assign(p,{x,y,motionX:x,motionY:y,moving:false,sliding:false,needsRecovery:false,recoveryAnchor:null,recoveryRoute:null});
+   return true;
+  }
+ }
+ return false;
+}
+export function nearbyRotatableFurniture(g){
+ const p=g.player,slot=g.inventory?.slots[g.inventory.selected];
+ if(!p||p.mount||!g.featureState?.construction||(slot&&slot.id!==HAMMER_ITEM)||!estateScene(g)||g.combat?.hostile?.())return null;
+ return hammerTarget(g)?.item??null;
+}
+export function rotateFurnitureHotbar(g){
+ if(furnitureKind(g.inventory?.slots[g.inventory.selected]?.id)){
+  g.furnitureRotation=((g.furnitureRotation??0)+1)%4;g.notify("Furniture rotation: "+g.furnitureRotation*90+"°");return true;
+ }
+ const item=nearbyRotatableFurniture(g);
+ if(!item)return false;
+ if(g.inventory.isBusy?.())return true;
+ const def=FURNITURE[item.kind],rotation=((item.rotation??0)+1)%4,shape=footprint(def,rotation),old=rect(item,def);
+ if((shape.w!==old.w||shape.h!==old.h)&&!placementAllowed(g,item.scene,item.x,item.y,shape,item.id)){
+  g.notify("Not enough clear space to turn "+def.name+".");return true;
+ }
+ item.rotation=rotation;syncConstruction(g);g.notify(def.name+" turned.");return true;
+}
+export function placeFurnitureHotbar(g){const slot=g.inventory?.slots[g.inventory.selected];if(!furnitureKind(slot?.id))return false;if(g.inventory.isBusy?.()||g.combat?.hostile?.())return true;const q=furniturePreview(g);if(!q?.valid){g.notify("Cannot place furniture here. Keep doorways and the space around your feet clear.");return true;}const id=crypto.randomUUID();if(!g.inventory.exchange([{id:slot.id,quantity:1}],[]))return true;g.featureState.construction.furniture.push({id,kind:q.kind,scene:g.player.mapId,x:q.x,y:q.y,rotation:q.rotation});syncConstruction(g);g.player.furniturePreview=null;g.audio?.playEffect("interact");g.notify(q.name+" placed.");if(FURNITURE[q.kind].moonlightPlush)void g.saves?.save();return true;}
 export function nearbyComputer(g){
  const p=g.player,t=g.world?.tileSize,placed=g.featureState?.construction?.furniture;
  if(!p||!t||!placed||!estateScene(g)||p.mount)return null;
