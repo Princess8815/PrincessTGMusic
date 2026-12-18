@@ -5,6 +5,7 @@ const profiles={
  blacksmith:[0x82766a,0x454e58,0x3f4145,0xadb9c0,"smith"],
  shop:[0xe4c99a,0x708e53,0x765139,0xe7c889,"market"],
  bank:[0xbfc7bb,0x42645d,0x687b73,0xd9b66b,"bank"],
+ "willowfin-computer-shop":[0x82a6a4,0x324d60,0x315b66,0x9cdbb0,"showroom"],
  ikea:[0xd5d6c7,0x285b99,0x365b80,0xf3ce52,"showroom"],
  sawmill:[0xb58c5b,0x79604a,0x684930,0xd7ad6b,"mill"],
  "player-house":[0xe7bdad,0xa85c73,0x755347,0xf0d0a6,"home"],
@@ -43,6 +44,7 @@ export function buildingKind(b){
  if(/stable/.test(s))return "stable";
  if(/player-house|your house/.test(s))return "player-house";
  if(/farmhouse|house|cottage/.test(s))return "farmhouse";
+ if(s.includes("willowfin-computer-shop"))return "willowfin-computer-shop";
  if(/shop|store|market/.test(s))return "shop";
  return "city";
 }
@@ -115,6 +117,7 @@ export function architectureDetails(add,b,x,y,z,w,d,floors=1){
 }
 export function interiorStyle(w){
  if(w.id==="willowfin-library")return "library";
+ if(w.id==="willowfin-computer-shop")return "ikea";
  if(w.arcadeBar)return "lounge";
  if(w.arcade)return "arcade";
  if(w.id==="outside"||w.dungeon||w.mine||w.id?.startsWith("estate-"))return null;

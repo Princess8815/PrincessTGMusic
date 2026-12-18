@@ -182,6 +182,7 @@ export class GamepadControls{
   this.previous=down;
  }
  update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();
+  if(d?.dataset?.retroOwnsPad==="1"){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}
  if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
    this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;
   }
@@ -373,7 +374,8 @@ export class GamepadControls{
  }
  confirm(root){const e=this.focus;if(!e||!visible(e))return;const id=e.id,slot=e.dataset.slotIndex,aria=e.getAttribute("aria-label"),index=this.candidates(root).indexOf(e);
   if(e.tagName==="CANVAS"){if(!this.cursor){this.cursor={x:.5,y:.5};this.moveCursor(0,0);}else this.canvasAction("click");return;}
-  if(e.tagName==="SELECT"){this.openSelectPicker(e);return;}
+   if(e.dataset.controllerKeyboard==="computer-address"){e.dispatchEvent(new Event("computer-keyboard"));return;}
+ if(e.tagName==="SELECT"){this.openSelectPicker(e);return;}
   if(root.id===CHAT_DIALOG&&(e.matches(CHAT_COMPOSE)||e.matches('.gc-report input:not([type=hidden])'))){this.openRpgChatKeyboard(root,e);return;}
   if(root.id==="wardrobe-dialog"&&(e.id==="wardrobe-name"||e.id==="wardrobe-pronouns"||e.matches("input[type=color]"))){
    const picker=(e.type==="color"?showConsoleColor:showConsoleKeyboard)(e,()=>this.restoreWardrobeFocus(root,e));

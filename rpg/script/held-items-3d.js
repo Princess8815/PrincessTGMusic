@@ -6,6 +6,7 @@ export const ROTATING_TOOLS=["sword","hoe","seed_bag","watering_can"];
 export function heldType(item){
  const k=String(item?.id??item?.name??"").toLowerCase(),cat=item?.category;
  if(item?.furnitureKind)return "furniture";
+ if(["computer_case","computer_board","computer_memory","computer_display_kit"].includes(k))return "computer_part";
  if(item?.fishingMethod==="net"||/fishing_net/.test(k))return "fishing_net";
  if(item?.fishingMethod==="harpoon"||/harpoon/.test(k))return "harpoon";
  if(k==="bow_string")return "material";
@@ -61,6 +62,13 @@ export function heldModel(add,item,dynamicBow=false){
  const id=String(item?.id??item?.name??"").toLowerCase().replaceAll(" ","_"),type=heldType(item),[metal,edge,dark]=heldPalette(id),wood=woods[Object.keys(woods).sort((a,b)=>b.length-a.length).find(k=>id===k||id.startsWith(k+"_"))]??woods.wood,hash=itemHash(id),variation=(hash%997)/997;
  const p=(k,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>add(k,c,x,y,z,w,h,d,ry,rz,finish);
  const shaft=(h=.52)=>{p("cylinder",wood,0,h*.23,0,.052,h,.052);p("cylinder",0x513b2d,0,-.03,0,.065,.16,.065,0,0,"leather");for(let i=0;i<4;i++)p("cylinder",0x8d7155,0,-.09+i*.038,0,.068,.009,.068);};
+ if(type==="computer_part"){
+  if(id==="computer_case"){p("box",0x36545d,0,.07,0,.25,.36,.24);p("box",0x222e35,0,.08,.127,.21,.31,.025);p("ball",0x81e6b1,0,.18,.15,.032,.032,.018);}
+  if(id==="computer_board"){p("box",0x427d5b,0,.08,0,.31,.26,.045);p("box",0xa5ab9c,-.02,.11,.03,.11,.10,.025);for(let i=0;i<4;i++)p("box",0xa79a4c,-.095+i*.064,0,.03,.04,.031,.024);}
+  if(id==="computer_memory"){p("box",0x4f7d55,0,.056,0,.30,.13,.046);for(let i=0;i<4;i++)p("box",0x253038,-.10+i*.069,.066,.031,.058,.065,.026);p("box",0xb9a55b,0,.01,.01,.27,.023,.045);}
+  if(id==="computer_display_kit"){p("box",0xd0d1bb,0,.16,0,.31,.23,.11);p("box",0x387f83,0,.177,.063,.25,.17,.02);p("box",0xb5beb5,0,.018,.035,.29,.034,.13);}
+  return type;
+ }
  if(type==="staff"){const hue=Number.parseInt((item.arcaneColor??"#b49b78").slice(1),16);shaft(.76);p("cylinder",wood,0,-.27,0,.05,.43,.05);p("cylinder",metal,0,.59,0,.078,.05,.078,0,0,"metal");p("rock",hue,0,.69,0,.10,.16,.12,0,0,item.arcaneType?"gloss":"skin");return type;}
  if(type==="maul"){shaft(.55);p("box",metal,0,.49,0,.36,.24,.28,0,0,"metal");p("box",edge,0,.49,0,.39,.12,.30,0,0,"metal");return type;}
  if(["sword","dagger","short_sword","long_sword","two_handed_sword","scimitar"].includes(type)){const h=BLADE_LENGTH[type];shaft(.23);p("ball",metal,0,-.14,0,.085,.08,.075,0,0,"metal");p("box",dark,0,.12,0,.245,.045,.085,0,0,"metal");for(const s of [-1,1])p("ball",edge,s*.115,.12,0,.065,.06,.08,0,0,"metal");p("blade",metal,0,.15+h/2,0,.115,h,.055,0,0,"metal");p("box",edge,0,.19+h*.25,.024,.016,h*.43,.008,0,0,"metal");return type;}
