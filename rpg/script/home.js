@@ -1,7 +1,7 @@
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=radio-mixer-1";
-import { VillageGame } from "./game.js?v=radio-year-album-1";
+import { RpgAudio } from "./audio.js?v=radio-neighborhood-1";
+import { VillageGame } from "./game.js?v=radio-neighborhood-1";
 import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
@@ -33,7 +33,7 @@ function volume(value, fallback) {
 function loadSettings() {
   const defaults = {
     motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    lighting: "day", musicVolume: 55, radioVolume: 55, soundVolume: 70, ambienceVolume: 45
+    lighting: "day", musicVolume: 55, radioVolume: 100, soundVolume: 70, ambienceVolume: 45
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -41,7 +41,7 @@ function loadSettings() {
       motion: typeof saved.motion === "boolean" ? saved.motion : defaults.motion,
       lighting: saved.lighting === "evening" ? "evening" : "day",
       musicVolume: volume(saved.musicVolume, defaults.musicVolume),
-      radioVolume: volume(saved.radioVolume, volume(saved.musicVolume, defaults.radioVolume)),
+      radioVolume: volume(saved.radioVolume, defaults.radioVolume),
       soundVolume: volume(saved.soundVolume, defaults.soundVolume), ambienceVolume: volume(saved.ambienceVolume, defaults.ambienceVolume)
     };
   } catch { return defaults; }
