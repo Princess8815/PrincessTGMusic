@@ -26,10 +26,12 @@ export function rectangleForRadius(radius){
 }
 export function inFarmableArea(world,p){if(world?.id!=="outside"||!p)return false;const t=world.tileSize,x=Math.floor(p.x/t),y=Math.floor(p.y/t),area=world.areaAt?.(x,y);return !!area&&ownedLand(world,area.x,area.y);}
 export function farmOnlyItem(item,id){return !!item&&(["hoe","seed_bag","watering_can"].includes(item.toolType)||String(id??item.id??"").endsWith("_seed"));}
-export function farmTile(world,x,y){
+function farmGroundAllows(world,x,y){
  const area=world.areaAt?.(x,y);
- return !!area&&ownedLand(world,area.x,area.y)&&!constructionBlocked(world,x,y)&&["G","L"].includes(world.visualTile?.(x,y)??world.tiles[y]?.[x])&&!world.objects.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===y);
+ return !!area&&ownedLand(world,area.x,area.y)&&!constructionBlocked(world,x,y)&&["G","L"].includes(world.visualTile?.(x,y)??world.tiles[y]?.[x]);
 }
+const farmObjectAt=(world,x,y)=>world.objects.some(o=>!o.collected&&Math.floor(o.x)===x&&Math.floor(o.y)===y);
+export function farmTile(world,x,y){return farmGroundAllows(world,x,y)&&!farmObjectAt(world,x,y);}
 export function farmTargets(world,p){
  if(world.id!=="outside"||!["hoe","seed_bag","watering_can"].includes(p.tool?.toolType))return [];
  const {width,length}=rectangleForRadius(p.tool.radius),t=world.tileSize;
@@ -37,12 +39,26 @@ export function farmTargets(world,p){
  const x=Math.floor(p.x/t),y=Math.floor(p.y/t),out=[];
  for(let d=1;d<=length;d++)for(let i=0;i<width;i++){
   const side=i-Math.floor((width-1)/2),tx=x+dx*d-dy*side,ty=y+dy*d+dx*side;
-  if(!farmTile(world,tx,ty))continue;
+  if(!farmGroundAllows(world,tx,ty))continue;
   const plot=world.farmPlots?.[key(tx,ty)];
   if(p.tool.toolType==="seed_bag"&&(!plot||plot.crop||plot.dead))continue;
   out.push({x:tx,y:ty});
  }
- return out;
+ if(!out.length||!world.objects.length)return out;
+ if(out.length===1)return farmObjectAt(world,out[0].x,out[0].y)?[]:out;
+ // The render loop checks these targets before it can reuse the previous
+ // marker mesh. Inspect live objects once for the whole rectangle, rather
+ // than rescan the world for every tile in an upgraded tool's footprint.
+ let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+ for(const {x,y} of out){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+ let blocked;
+ for(const object of world.objects){
+  if(object.collected)continue;
+  const x=Math.floor(object.x);if(!(x>=minX&&x<=maxX))continue;
+  const y=Math.floor(object.y);
+  if(y>=minY&&y<=maxY)(blocked??=new Set()).add(key(x,y));
+ }
+ return blocked?out.filter(({x,y})=>!blocked.has(key(x,y))):out;
 }
 // Store plots as ordinary records with numeric coordinates rather than dynamic
 // coordinate field names. Read both formats for older characters.
