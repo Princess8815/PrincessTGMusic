@@ -28,3 +28,25 @@ export function sceneState(w,p,x,z,r){
 export function terrainState(w,p){return JSON.stringify([w.railTerrainRevision??0,[...(w.customMines?.values()??[])].map(m=>[m.uid,m.x,m.y,m.w,m.h,m.bottom,m.rotation,m.wall?.cut]),(w.portals??[]).filter(o=>o.target==="slime-dungeon"||o.devShaft).map(o=>[o.target,o.x,o.y,o.devRotation]),p.paidMembership,p.completedQuests?.includes("fishermens_lost_rod"),w.farmTerrain?.size,w.combatTerrain?.size,w.id!=="outside"?renderTiles(w):null]);}
 export function graphicsScale(mode,dpr,adaptive=1){const cap=mode==="high"?1.5:mode==="low"?.75:mode==="balanced"?1:adaptive;return Math.min(dpr||1,cap);}
 export function observeFrame(state,time,mode){const dt=time-(state.last??time);state.last=time;if(dt<=0||dt>2){state.start=time;state.frames=0;return false;}state.start??=time;state.frames=(state.frames??0)+1;const elapsed=time-state.start;if(elapsed<1.5)return false;state.fps=Math.round(state.frames/elapsed);state.frames=0;state.start=time;if(mode==="auto"){const old=state.scale??1;state.scale=state.fps<28?Math.max(.65,old-.15):state.fps>53?Math.min(1,old+.05):old;}return true;}
+
+// Only adapt after measured frame windows, not one loading hitch or an inactive tab.
+export function updateRenderRelief(state){
+ const fps=state.fps;
+ if(!Number.isFinite(fps))return;
+ if(state.relief){
+  state.recoverFrames=fps>=48?(state.recoverFrames??0)+1:0;
+  if(state.recoverFrames>=3){state.relief=false;state.slowFrames=0;}
+ }else{
+  state.slowFrames=fps<22?(state.slowFrames??0)+1:0;
+  if(fps<13||state.slowFrames>=2){state.relief=true;state.recoverFrames=0;}
+ }
+}
+export function outdoorRelief(quality,state,mobile=false){
+ if(quality!=="low"&&!(quality==="auto"&&state.relief))return null;
+ return mobile?{terrain:14,scenery:9,fogNear:15,fogFar:38}:{terrain:16,scenery:13,fogNear:19,fogFar:44};
+}
+export function shouldRefreshSunShadow(state,now,x,y,z,day,dirty){
+ const elapsed=now-(state.at??-Infinity);
+ if(!dirty&&elapsed>=0&&(elapsed<.22||elapsed<.75&&Math.hypot(x-state.x,y-state.y,z-state.z)<.42&&Math.abs(day-state.day)<.025))return false;
+ Object.assign(state,{at:now,x,y,z,day});return true;
+}
