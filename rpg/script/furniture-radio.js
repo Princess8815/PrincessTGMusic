@@ -8,8 +8,8 @@ let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
 import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
 
-import {audibleRadio,farmhouseRadio,outdoorStoreRadio,RADIO_KINDS} from "./radio-acoustics.js?v=radio-neighborhood-1";
-export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=radio-neighborhood-1";
+import {audibleRadio,farmhouseRadio,outdoorStoreRadio,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
+export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
 // Firebase authorizes Web Audio access only from the production origin.
 export const radioMediaCors=origin=>origin==="https://princesstg-creations.com"?"anonymous":null;
 const validId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id);

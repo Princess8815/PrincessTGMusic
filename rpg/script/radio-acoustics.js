@@ -2,7 +2,7 @@ import {travelDoorFrame} from "./house.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 
 export const RADIO_RANGE=24;
-export const RADIO_KINDS=new Set(["tabletop_radio","boombox_radio","console_radio"]);
+export const RADIO_KINDS=new Set(["tabletop_radio","boombox_radio","console_radio","pocket_radio"]);
 const HOUSE_RANGE=6, STORE_RANGE=5;
 const entranceCache=new WeakMap();
 const fade=(distance,range)=>Math.max(0,1-(distance/range)**1.7);
