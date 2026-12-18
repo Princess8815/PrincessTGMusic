@@ -28,6 +28,17 @@ export function buildSitcomBackdrop(art,set){
  for(let i=0;i<25;i++){const x=(i*139+23)%701,y=224-i%7*7;add(back,"path",{d:`M${x} ${y}q-2-15 -6-22m6 22q4-18 9-26m-9 26q9-12 13-13`,stroke:i%2?green:hill,fill:"none","stroke-width":2,opacity:.65});}
  if(set==="keyboard"){
   back.insertAdjacentHTML("beforeend",`<rect x="23" y="39" width="654" height="271" rx="11" fill="${url("wall")}" stroke="#231d32" stroke-width="9"/><path d="M28 90H672M28 186H672M28 270H672" stroke="${trim}" stroke-width="4" opacity=".58"/><rect x="52" y="111" width="140" height="112" rx="10" fill="#1e354f" stroke="#513749" stroke-width="8"/><path d="M58 119L154 119L60 184Z" fill="#71d6db" opacity=".22"/><path d="M123 112V223M51 166H192" stroke="#b68771" stroke-width="7"/><rect x="497" y="103" width="140" height="126" rx="7" fill="#322b42"/><path d="M499 143H636M499 184H636" stroke="#a57e80" stroke-width="5"/><g fill="#79d3c0"><rect x="513" y="113" width="37" height="25" rx="4"/><rect x="575" y="152" width="48" height="27" rx="4"/><rect x="531" y="196" width="40" height="25" rx="4"/></g><path d="M195 40H495L470 94H218Z" fill="#232946" stroke="#f8be91" stroke-width="3"/><text x="345" y="76" text-anchor="middle" fill="#aef5e1" font-size="27" font-weight="900" letter-spacing="6">BYTE SHOP</text><path d="M5 312H695L671 355H24Z" fill="#894f50" stroke="#513144" stroke-width="6"/>`);
+ }else if(set==="hotel"){
+  back.insertAdjacentHTML("beforeend",`<path d="M0 273H700V420H0Z" fill="#6e6579"/><path d="M0 321H700M0 359H700M0 401H700M100 274l-30 146m132-146-18 146m133-146v146m119-146 19 146m102-146 37 146" fill="none" stroke="#b0989d" stroke-width="2" opacity=".45"/>
+  <rect x="54" y="97" width="592" height="194" rx="6" fill="${url("wall")}" stroke="#59374e" stroke-width="8"/><path d="M39 107L89 59H603L663 107Z" fill="#85546e" stroke="#472e4f" stroke-width="8"/><path d="M73 93H625M89 76H607" stroke="#b47c8a" stroke-width="4"/>
+  <g fill="#e4a78e" stroke="#704759" stroke-width="6"><path d="M106 269V169Q144 137 182 169v100Z"/><path d="M516 269V169Q554 137 592 169v100Z"/></g>
+  <g stroke="#fee0aa" stroke-width="6" fill="none"><path d="M113 184h62m-31-29v105M523 184h62m-31-29v105"/></g>
+  <path d="M246 289v-91Q246 154 285 143h130q39 11 39 55v91" fill="#37364e" stroke="#edc393" stroke-width="8"/>
+  <path d="M261 208H439M270 216v56m162-56v56" stroke="#996c73" stroke-width="4"/><ellipse cx="350" cy="296" rx="173" ry="25" fill="#492d4a" opacity=".32"/>
+  <path d="M226 110h248l-13 39H239Z" fill="#3d3a58" stroke="#f0be90" stroke-width="4"/>
+  <text x="350" y="137" text-anchor="middle" font-size="17" letter-spacing="3" font-weight="900" fill="#ffdeac">GRAND BUCKET HOTEL</text>
+  <path d="M258 291H443L467 330H233Z" fill="#bc8184" stroke="#59374e" stroke-width="4"/><path d="M240 316H461" stroke="#efb9a0" stroke-width="3"/>
+  <g fill="#ffc885"><circle cx="217" cy="212" r="9"/><circle cx="483" cy="212" r="9"/></g>`);
  }else{
   back.insertAdjacentHTML("beforeend",`<path d="M-15 329Q119 237 241 278T476 291L730 343V440H-15Z" fill="#d9bb91"/><path d="M-15 343Q119 249 241 293T476 303L730 360" fill="none" stroke="#e9cfab" stroke-width="3" opacity=".7"/><path d="M52 318Q151 274 261 314Q354 364 240 374Q82 400 43 351Q28 332 52 318Z" fill="${url("water")}" stroke="#96d9c7" stroke-width="5"/><path d="M65 345Q120 328 156 337m37 24q66 -8 85 -28" stroke="#e5f7db" fill="none" opacity=".6" stroke-width="3"/><path d="M442 228V129L543 67L647 127V227Z" fill="${url("wall")}" stroke="#542f48" stroke-width="5"/><path d="M420 139L541 64L666 135L651 148L541 86L435 150Z" fill="${trim}" stroke="#48263c" stroke-width="5"/><rect x="516" y="162" width="49" height="74" rx="8" fill="#5d3e50"/><rect x="464" y="155" width="33" height="33" rx="4" fill="#ffdfa0"/><rect x="588" y="155" width="33" height="33" rx="4" fill="#ffdfa0"/>`);
   for(let i=0;i<13;i++){let x=(i*113+21)%697,y=275+(i*23)%128;add(back,"circle",{cx:x,cy:y,r:2+i%4,fill:i%2?"#ffcb95":"#f5a8a7",opacity:.66});}
@@ -78,6 +89,8 @@ const fxNames={splash:"water","water splash":"water","water pour":"gutter","wate
 export function buildSitcomDirector(art,set,sprites,atmosphere){
  const still=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
  const layer=add(art,"g",{"data-sitcom-action":"",display:"none"});
+ const platform=add(layer,"g",{display:"none"});
+ platform.innerHTML='<rect width="700" height="420" fill="#394d64"/><circle cx="580" cy="86" r="51" fill="#ffd19f" opacity=".82"/><path d="M0 170Q94 94 202 154T402 158Q524 129 700 160V420H0Z" fill="#4b6270"/><path d="M18 196H683L668 236H4Z" fill="#e9af8a"/><path d="M0 234H700V420H0Z" fill="#5a5970"/><path d="M0 277H700M0 306H700" stroke="#ad9d9f" stroke-width="5"/><path d="M0 401H700" stroke="#f9cb90" stroke-width="7"/><g fill="#42425b" stroke="#dcac9a" stroke-width="4"><rect x="74" y="118" width="230" height="52" rx="5"/><path d="M98 169v64m181-64v64"/></g><text x="189" y="150" text-anchor="middle" fill="#ffe2ae" font-family="system-ui" font-weight="900" font-size="17" letter-spacing="2">WILLOWFIN STATION</text>';
  const shadow=add(layer,"ellipse",{cx:350,cy:287,rx:151,ry:17,fill:"#111f35",opacity:.26});
  const motion=add(layer,"g",{stroke:"#463445","stroke-width":4,"stroke-linejoin":"round","stroke-linecap":"round"});
  const marks=add(layer,"g",{fill:"#ffedca",opacity:0});for(let i=0;i<7;i++)add(marks,"circle",{r:2+i%3});
@@ -95,12 +108,12 @@ export function buildSitcomDirector(art,set,sprites,atmosphere){
    rendered=key;motion.innerHTML=special[key]??icons[key]??icons[shapes[key]]??icons.permit;
    tag.textContent=title[key]??"WILLOWFIN";layer.setAttribute("data-sitcom-action",key);
   }
-  const insert=shot==="insert";layer.setAttribute("display",key==="yard"?"none":"inline");strip.setAttribute("display",insert?"inline":"none");
+  const arrival=key==="train",insert=shot==="insert";layer.setAttribute("display",key==="yard"?"none":"inline");platform.setAttribute("display",arrival?"inline":"none");strip.setAttribute("display",insert&&!arrival?"inline":"none");shadow.setAttribute("display",arrival?"none":"inline");
   const [dx,dy,speed]=modes[key]??[3,3,1.2],travel=1-Math.exp(-phase*1.8),amplitude=effect?1:Math.max(.28,1-phase/24);
   const orbit=Math.sin(phase*speed),nx=key==="train"?-290+phase*68:key==="cart"?dx*Math.sin(Math.min(3.5,phase)*.82):orbit*dx*.47*amplitude;
-  const scale=insert?.92+travel*.14:.55;
+  const scale=arrival?1.95:insert?.92+travel*.14:.55;
   const focusX=key==="train"?((nx+302)%604)-302:nx;
-  const y=(insert?209:247)-Math.abs(orbit)*dy*.45*amplitude;
+  const y=(arrival?189:insert?209:247)-Math.abs(orbit)*dy*.45*amplitude;
   motion.setAttribute("transform",`translate(${350+focusX} ${y}) rotate(${orbit*(key==="phone"||key==="bell"?10:3)}) scale(${scale})`);
   shadow.setAttribute("cx",350+focusX);shadow.setAttribute("rx",insert?126:73);shadow.setAttribute("cy",insert?287:280);
   let burst=effect?Math.max(0,1-phase/1.7):0;marks.setAttribute("opacity",burst);
@@ -111,9 +124,8 @@ export function buildSitcomDirector(art,set,sprites,atmosphere){
    const step=walk?Math.sin(clock*6+i*2):Math.sin(clock*1.7+i*1.4);
    const shift=(walk?23:8)*Math.sin(clock*(walk?1.02:.25)+i*1.7)+(talking?([1,0,-1][i]*13):0);
    const bob=Math.abs(step)*(walk?10:3)+(talking?4:0);
-   const inshot=insert?0.25:1;
    sprite.wrap.setAttribute("transform",`translate(${base[i]+shift} ${(insert?141:163)-bob}) scale(${talking?1.035:1})`);
-   sprite.wrap.setAttribute("opacity",inshot);
+   sprite.wrap.setAttribute("display",insert||arrival?"none":"inline");
    sprite.g.setAttribute("transform",`rotate(${step*(walk?5:2)+(talking?(i===2?-3:2):0)} 0 61)`);
    for(const [j,foot] of sprite.feet.entries())foot.setAttribute("transform",`translate(${walk?step*(j===0?8:-8):0} ${walk?Math.min(0,step*(j===0?6:-6)):0})`);
   }

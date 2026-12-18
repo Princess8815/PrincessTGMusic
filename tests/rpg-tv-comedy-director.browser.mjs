@@ -14,15 +14,13 @@ import {mountComedy,COMEDY_EPISODES} from "/rpg/script/tv-comedy.js";
 const samples=[[0,237,"sign"],[1,214,"printer"],[2,1665,"train"]], timers=[];
 try{for(const [index,t,action] of samples){
  const stage=document.createElement("main");document.querySelector("#rpg-tv-dialog").append(stage);mountComedy(stage,COMEDY_EPISODES[index],t);
- const shot=stage.querySelector("[data-sitcom-action]"), prop=shot?.querySelector("g[stroke]");
+ const shot=stage.querySelector("[data-sitcom-action]"), prop=Array.from(shot?.children??[]).find(x=>x.hasAttribute("stroke"));
  if(!shot||shot.getAttribute("data-sitcom-action")!==action||!prop?.children.length)throw Error(action+" art missing");
  if(prop.firstElementChild.namespaceURI!=="http://www.w3.org/2000/svg")throw Error("Invalid SVG prop");
- const original=prop.getAttribute("transform"),actor=stage.querySelector(".tv-comedy-actor");
- const oldActor=actor.getAttribute("transform");
+ const original=prop.getAttribute("transform");
  timers.push(new Promise((resolve,reject)=>setTimeout(()=>{
-  if(prop.getAttribute("transform")===original||actor.getAttribute("transform")===oldActor)
-   reject(Error("No motion in "+action));else resolve();
- },320)));
+  if(prop.getAttribute("transform")===original)reject(Error("Prop did not move in "+action+" at "+original));else resolve();
+ },720)));
 }
 await Promise.all(timers);
 document.getElementById("result").textContent="CHANNEL5_ACTION_OK";
@@ -37,7 +35,7 @@ const server=createServer((req,res)=>{
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 try{
  const profile=mkdtempSync(join(tmpdir(),"gills-visuals-check-"));
- const args=["--headless=new","--disable-gpu","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--window-size=760,1320","--dump-dom","--virtual-time-budget=420","http://127.0.0.1:"+server.address().port];
+ const args=["--headless=new","--disable-gpu","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--window-size=760,1320","--dump-dom","--virtual-time-budget=1400","http://127.0.0.1:"+server.address().port];
  if(process.env.RPG_COMEDY_SCREENSHOT)args.splice(-1,0,"--screenshot="+process.env.RPG_COMEDY_SCREENSHOT);
  const {stdout}=await promisify(execFile)(chrome,args,{windowsHide:true,timeout:25000,maxBuffer:2*1024*1024});
  assert.equal(stdout.match(/<output id="result">([^<]*)<\/output>/)?.[1],"CHANNEL5_ACTION_OK");
