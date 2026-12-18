@@ -1,0 +1,16 @@
+body.rpg-watching-tv .ptg-global-chat,body.rpg-watching-tv #rpg-chat-hud-alert,body.rpg-watching-tv #game-message{display:none!important}
+#rpg-tv-dialog{width:min(94vw,1000px);max-height:92dvh;max-width:1000px;overflow:auto;background:#18212c;color:#fff7df;border:2px solid #a28c6c;border-radius:1.1rem;padding:clamp(8px,2vw,22px);text-align:left}
+#rpg-tv-dialog::backdrop{background:#0008}
+#rpg-tv-dialog header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+#rpg-tv-dialog h2{margin:.3rem auto .3rem 0}
+#rpg-tv-dialog button{min-height:36px}
+#rpg-tv-dialog a{color:#9fdef6}
+#rpg-tv-dialog .rpg-tv-stage{padding:.55rem;background:#0e1721;border:2px solid #35485b;border-radius:.5rem;min-height:210px}
+#rpg-tv-dialog .rpg-tv-stage h3{margin:.25rem 0 .4rem}
+#rpg-tv-dialog .rpg-tv-stage iframe{display:block;width:100%;min-height:200px;aspect-ratio:16/9;max-height:58dvh;border:0;margin-top:.45rem}
+#rpg-tv-dialog .rpg-tv-stage button{display:block;margin:1rem 0}
+#rpg-tv-dialog .rpg-tv-bumper{background:radial-gradient(at 20% 0%,#513f74,#194253);border:1px solid #729fa6;border-radius:.55rem;padding:1rem;min-height:175px;display:flow-root}
+#rpg-tv-dialog .rpg-tv-bumper canvas{float:right;width:min(40%,240px)!important;height:auto!important;margin-left:1rem}
+#rpg-tv-dialog .rpg-tv-remote{position:relative;padding:.6rem;border:1px solid #bba27a;border-radius:.5rem}
+#rpg-tv-dialog .rpg-tv-remote[hidden]{display:none}
+#rpg-tv-dialog .rpg-tv-remote ol{font-variant-numeric:tabular-nums;padding-left:1.5rem}

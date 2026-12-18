@@ -1,3 +1,4 @@
+import {TV_SETS} from "./tv-guide.js";
 import {itemRequirement} from "./item-requirements.js";
 import {characterSkillUnlocked,skillUnlockMessage,modeXpMultiplier,characterMode} from "./character-modes.js";
 import {constructionReadout} from "./construction-materials-3d.js";
@@ -54,10 +55,13 @@ const radioSet=new Set(RADIO_FURNITURE);
 for(const [kind,name,price,w] of [["tabletop_radio","Tabletop Radio",28,1],["boombox_radio","Reef Boombox Radio",45,1],["console_radio","Starlight Console Radio",75,2]])FURNITURE[kind]={name,icon:"📻",price,w,h:1,walkable:false,radio:true};
 FURNITURE.pocket_radio = { ...FURNITURE.tabletop_radio, name: "Willowfin Pocket Radio", price: 0 };
 FURNITURE.willowfin_axolotl_statue={name:"Willowfin Axolotl Statue",icon:"🗿",price:65,w:1,h:1,walkable:false};
+for(const [kind,spec] of Object.entries(TV_SETS))FURNITURE[kind]={...spec,icon:"TV",walkable:false,television:true};
 FURNITURE[COMPUTER_FURNITURE]={name:"Willowfin Desktop",icon:"🖥️",price:0,w:1,h:1,walkable:false};
 for(const prize of MOONLIGHT_PRIZES)FURNITURE[moonlightFurnitureKind(prize.id)]={name:prize.name+" Plush",icon:"🧸",price:0,w:1,h:1,walkable:false,moonlightPlush:prize};
+export const AXKEA_TVS=Object.freeze(["reef_tv","starlight_tv"]);
+export function axkeaFurniture(now=Date.now()){return [...dailyFurniture(now),...AXKEA_TVS];}
 export function dailyFurniture(now=Date.now()){
- const day=Math.floor(now/86400000),ids=Object.keys(FURNITURE).filter(id=>FURNITURE[id].price>0);let seed=(day^0x9e3779b9)>>>0;
+ const day=Math.floor(now/86400000),ids=Object.keys(FURNITURE).filter(id=>FURNITURE[id].price>0&&!FURNITURE[id].television);let seed=(day^0x9e3779b9)>>>0;
  for(let i=ids.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[ids[i],ids[j]]=[ids[j],ids[i]];}return ids.slice(0,10);
 }
 const isInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -177,7 +181,7 @@ export function renderBuildBench(g,content){
  for(const b of c.buildings.filter(b=>!isExpansion(b)))content.append(text("p",PLANS[b.kind].name+" · "+stageName(b)+" "+percent(b)+"% · "+detail(g,PLANS[b.kind],b)));
  }draw();
 }
-export function renderFurnitureShop(g,content){const c=g.featureState.construction;function draw(){content.replaceChildren();content.append(text("p","10 rotating items · changes daily at 00:00 UTC · Purchases go straight into inventory."));const remaining=Object.values(c.stock).reduce((a,b)=>a+b,0);if(remaining)content.append(button("Claim legacy furniture ("+remaining+")",()=>{const n=migrateFurnitureStock(g);g.notify(n?"Moved "+n+" furniture items into inventory.":"Free inventory space first.");draw();}));for(const id of dailyFurniture()){const d=FURNITURE[id],item=furnitureItemId(id),row=document.createElement("div");row.className="production-row";const label=text("span",d.name+" · "+d.price+" coins · "+d.w+"×"+d.h),img=document.createElement("img");img.src=new URL("../assets/furniture-3d/"+id+".svg",import.meta.url).href;img.alt="";img.width=48;img.height=48;row.append(img,label,button("Buy",()=>{if(!dailyFurniture().includes(id)||g.inventory.isBusy?.()||!g.inventory.exchange([{id:"coin",quantity:d.price}],[{id:item,quantity:1}]))return;draw();},g.inventory.count("coin")<d.price||g.inventory.capacityFor(item)<1));content.append(row);}}draw();}
+export function renderFurnitureShop(g,content){const c=g.featureState.construction;function draw(){content.replaceChildren();content.append(text("p","10 rotating items plus TVs · Rotation changes daily at 00:00 UTC."));const remaining=Object.values(c.stock).reduce((a,b)=>a+b,0);if(remaining)content.append(button("Claim legacy furniture ("+remaining+")",()=>{const n=migrateFurnitureStock(g);g.notify(n?"Moved "+n+" furniture items into inventory.":"Free inventory space first.");draw();}));for(const id of axkeaFurniture()){const d=FURNITURE[id],item=furnitureItemId(id),row=document.createElement("div");row.className="production-row";const label=text("span",d.name+" · "+d.price+" coins · "+d.w+"×"+d.h),img=document.createElement("img");img.src=new URL("../assets/furniture-3d/"+id+".svg",import.meta.url).href;img.alt="";img.width=48;img.height=48;row.append(img,label,button("Buy",()=>{if(!axkeaFurniture().includes(id)||g.inventory.isBusy?.()||!g.inventory.exchange([{id:"coin",quantity:d.price}],[{id:item,quantity:1}]))return;draw();},g.inventory.count("coin")<d.price||g.inventory.capacityFor(item)<1));content.append(row);}}draw();}
 
 export function openEstateEdit(g){
  retireLegacyExpansions(g);
@@ -304,7 +308,7 @@ function renderRoomOptions(g,root,sceneId,redraw,selected,choose){
 export const HAMMER_ITEM="construction_hammer";
 export function furnitureItemId(kind){return kind==="f48"?"sprinkler":"furniture_"+kind;}
 export function furnitureKind(id){if(id==="sprinkler")return "f48";const k=String(id??"").replace(/^furniture_/,"");return String(id??"").startsWith("furniture_")&&Object.hasOwn(FURNITURE,k)&&k!=="f48"?k:null;}
-export function registerFurnitureItems(items,stock){for(const [kind,d] of Object.entries(FURNITURE)){const id=furnitureItemId(kind);if(kind==="f48"&&items[id]){items[id]={...items[id],furnitureKind:kind,iconAsset:"assets/furniture-3d/"+kind+".svg"};continue;}items[id]={name:d.name,icon:d.icon,category:"Furniture",stackLimit:1,furnitureKind:kind,sellPrice:Math.max(0,Math.floor(d.price/2)),...(d.moonlightPlush?{moonlightPlush:d.moonlightPlush,tradeable:false,description:"Won from the Moonlight Claw Machine · "+d.moonlightPlush.collection+". Place it in your house or on owned farm ground."}:["spinning_wheel","tannery"].includes(kind)?{}:{iconAsset:"assets/furniture-3d/"+kind+".svg"})};}items[HAMMER_ITEM]={name:"Construction Hammer",icon:"🔨",category:"Tool",stackLimit:1,sellPrice:10,iconAsset:"assets/furniture-3d/hammer.svg"};stock[HAMMER_ITEM]={price:25,stock:10};}
+export function registerFurnitureItems(items,stock){for(const [kind,d] of Object.entries(FURNITURE)){const id=furnitureItemId(kind);if(kind==="f48"&&items[id]){items[id]={...items[id],furnitureKind:kind,iconAsset:"assets/furniture-3d/"+kind+".svg"};continue;}items[id]={name:d.name,icon:d.icon,category:"Furniture",stackLimit:1,furnitureKind:kind,sellPrice:Math.max(0,Math.floor(d.price/2)),...(d.moonlightPlush?{moonlightPlush:d.moonlightPlush,tradeable:false,description:"Won from the Moonlight Claw Machine · "+d.moonlightPlush.collection+". Place it in your house or on owned farm ground."}:["spinning_wheel","tannery"].includes(kind)?{}:{iconAsset:"assets/furniture-3d/"+kind+".svg"})};}items[HAMMER_ITEM]={name:"Construction Hammer",icon:"🔨",category:"Tool",stackLimit:1,sellPrice:10,iconAsset:"assets/furniture-3d/hammer.svg"};stock[HAMMER_ITEM]={price:25,stock:10};stock[furnitureItemId("bargain_tv")]={price:TV_SETS.bargain_tv.price,stock:2};}
 export function migrateFurnitureStock(g){const c=g.featureState?.construction;if(!c||!g.inventory||g.inventory.isBusy?.())return 0;let moved=0;for(const [kind,n] of Object.entries(c.stock)){const id=furnitureItemId(kind),qty=Math.min(n,g.inventory.capacityFor(id));if(qty>0&&g.inventory.add(id,qty)){c.stock[kind]-=qty;moved+=qty;}if(!c.stock[kind])delete c.stock[kind];}return moved;}
 const faceSteps={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 function estateScene(g){const id=g.player?.mapId;return id==="house"||id?.startsWith("estate-")||id==="outside";}

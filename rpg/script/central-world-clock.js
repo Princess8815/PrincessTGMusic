@@ -16,9 +16,9 @@ export function worldMinute(game){
  if(utcMinute!==minute){utcMinute=minute;civilMinute=centralCivilMinute(now);}
  return civilMinute;
 }
-export function syncCentralClock(){
+export function syncCentralClock({force=false}={}){
  if(pending)return pending;
- if(sample&&performance.now()-sample.mono<9*60000)return Promise.resolve();
+ if(!force&&sample&&performance.now()-sample.mono<9*60000)return Promise.resolve();
  const before=performance.now(),url=new URL(import.meta.url),abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),3500);
  url.searchParams.set("world-clock",String(Date.now()));
  return pending=fetch(url,{method:"HEAD",cache:"no-store",signal:abort.signal}).then(r=>{

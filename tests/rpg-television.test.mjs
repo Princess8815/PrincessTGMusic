@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {tvGuide,tvGuideTime,tvBroadcastAt,TV_SETS,TV_CHANNELS,tvChannelStep,TV_BREAKS} from "../rpg/script/tv-guide.js";
+import {nearbyTV,tvTuningPose} from "../rpg/script/television.js";
+import {loadWorld,canOccupy} from "../rpg/script/world.js";
+import {axkeaFurniture,dailyFurniture,FURNITURE,normalizeConstruction} from "../rpg/script/construction.js";
+import {furnitureModel} from "../rpg/script/furniture-3d.js";
+
+test("Channel 1 lists exact five-minute show starts and fills every gap to midnight",()=>{
+ const guide=tvGuide(100);
+ assert.equal(guide[0].start,0);assert.equal(guide.at(-1).end,86400);
+ assert(guide.every((slot,i)=>slot.end>slot.start&&(!i||slot.start===guide[i-1].end)));
+ assert(guide.filter(s=>s.kind==="video").every(s=>s.start%300===0&&s.end-s.start===s.seconds));
+ assert.equal(tvGuideTime(86400),"12:00 AM");
+ assert.equal(tvGuideTime(29400),"8:10 AM");
+ assert.equal(TV_CHANNELS.length,1);assert.equal(tvChannelStep(1,1),1);
+ assert.equal(tvChannelStep(1,1,[{number:1},{number:2}]),2);
+ assert.equal(tvChannelStep(2,-1,[{number:1},{number:2}]),1);
+});
+test("station breaks end at the scheduled boundary regardless of player time, and Central midnight resets",()=>{
+ const midnight=Date.parse("2026-12-18T06:00:00Z");
+ const before=tvBroadcastAt(midnight-250),after=tvBroadcastAt(midnight);
+ assert.notEqual(before.day,after.day);assert.equal(after.elapsed,0);
+ assert.equal(after.slot.kind,"video");assert.equal(after.slot.start,0);
+ const breakStart=midnight+after.slot.seconds*1000;
+ assert.equal(tvBroadcastAt(breakStart).slot.kind,"break");
+ const next=tvBroadcastAt(breakStart).slot.end;
+ assert.equal(tvBroadcastAt(midnight+next*1000-10).slot.kind,"break");
+ assert.equal(tvBroadcastAt(midnight+next*1000).slot.kind,"video");
+ assert.equal(tvBroadcastAt(midnight+next*1000).elapsed,0);
+ const summer=tvBroadcastAt(Date.parse("2027-07-01T05:00:00Z"));
+ assert.equal(summer.elapsed,0);assert.equal(summer.slot.start,0);
+});
+test("free store TV works without ownership; all store models render and save",async()=>{
+ const oldFetch=globalThis.fetch,oldWarn=console.warn;
+ globalThis.fetch=async url=>new Response(await readFile(new URL(url)));console.warn=()=>{};
+ try{
+  const w=await loadWorld({placements:false}),room=w.interiors.shop;
+  const demo=room.furniture.find(f=>f.tvKind),t=w.tileSize;
+  assert.equal(demo.tvKind,"bargain_tv");assert.equal(canOccupy(room,8.5*t,3.5*t,11),false);
+  const g={world:w,scene:room,player:{x:8.5*t,y:4.5*t,mapId:"shop",facing:"up"}};
+  assert.equal(nearbyTV(g).set.id,demo.id);assert.equal(nearbyTV(g).pose.yaw,0);
+  assert.equal(nearbyTV({...g,player:{...g.player,facing:"down"}}),null);
+  assert.equal(tvTuningPose({...g.player,y:2.5*t,facing:"down"},{...demo,kind:"bargain_tv"},t),null);
+  assert.equal(w.shopStock.furniture_bargain_tv.price,35);
+  assert.ok(!w.shopStock.furniture_reef_tv);
+  assert.deepEqual(axkeaFurniture(0).slice(-2),["reef_tv","starlight_tv"]);assert.equal(dailyFurniture(0).length,10);
+  for(const [kind,s] of Object.entries(TV_SETS)){
+   const pieces=[];
+   assert.ok(w.items["furniture_"+kind]);assert.equal(FURNITURE[kind].walkable,false);
+   furnitureModel((...row)=>pieces.push(row),s.name,0,0,0,s.w,s.h);
+   assert.ok(pieces.length>=7);assert.ok(pieces.every(x=>x.slice(2).every(Number.isFinite)));
+   const record={id:kind,kind,scene:"house",x:3,y:3,rotation:0};
+   assert.equal(normalizeConstruction({furniture:[record]}).furniture[0].kind,kind);
+  }
+  for(const promo of TV_BREAKS){if(promo.audio)await readFile(new URL("../rpg/assets/radio/"+promo.audio,import.meta.url));if(promo.model)await readFile(new URL("../rpg/assets/models/"+promo.model,import.meta.url));}
+ }finally{globalThis.fetch=oldFetch;console.warn=oldWarn;}
+});
+
+test("the TV guide stays continuous on both Central daylight-saving transition days",()=>{
+ const spring=tvBroadcastAt(Date.parse("2027-03-14T06:00:00Z")),fall=tvBroadcastAt(Date.parse("2027-11-07T05:00:00Z"));
+ assert.equal(spring.nextMidnight-spring.dayStart,23*3600000);
+ assert.equal(fall.nextMidnight-fall.dayStart,25*3600000);
+ const first=tvBroadcastAt(Date.parse("2027-11-07T06:30:00Z")),second=tvBroadcastAt(Date.parse("2027-11-07T07:30:00Z"));
+ assert.equal(second.seconds-first.seconds,3600);
+});

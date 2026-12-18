@@ -175,7 +175,8 @@ export class GamepadControls{
     this.previous=down;this.keys.clear();this.clearFocus();this.help.hidden=true;internet.close();return;
    }
   }
-  if(document.hidden||!document.hasFocus()){if(!this.resumeInput)this.suspend();this.previous=down;return;}
+  const tvFrameFocus=document.activeElement?.tagName==="IFRAME"&&document.querySelector("#rpg-tv-dialog[open]")?.contains(document.activeElement);
+  if(document.hidden||(!document.hasFocus()&&!tvFrameFocus)){if(!this.resumeInput)this.suspend();this.previous=down;return;}
   // An OS capture overlay can steal focus while a stick is held. On return
   // suppress held button edges, but let the sticks move immediately.
   const used=down.some(Boolean)||x||y||cx||cy;
@@ -191,6 +192,9 @@ export class GamepadControls{
   this.previous=down;
  }
  update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();
+  if(d?.televisionInput){this.keys.clear();this.clearFocus();this.help.hidden=true;
+   if(edge(BUTTON.b))d.televisionInput.close();else{if(edge(BUTTON.a))d.televisionInput.toggleRemote();if(edge(BUTTON.x))d.televisionInput.playLive();if(edge(BUTTON.up))d.televisionInput.tune(1);if(edge(BUTTON.down))d.televisionInput.tune(-1);}return;
+  }
   if(d?.dataset?.retroOwnsPad==="1"){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}
  if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
    this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;

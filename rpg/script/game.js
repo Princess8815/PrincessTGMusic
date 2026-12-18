@@ -99,6 +99,7 @@ import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
+import {nearbyTV,openTelevision} from "./television.js";
 import {openComputerBench,openComputerDesktop,openComputerStore} from "./computer-desktop.js";
 import {advanceFarm,interactFarm,chooseFarmSeed,clearFarmSeedUnlessBag,farmPrompt,farmDay,readyFarmPlot,priorityFarmPlot,priorityWateringCan,inFarmableArea,farmOnlyItem} from "./farming.js?v=central-crops-1";
 import {openJobs} from "./village-jobs.js";
@@ -715,6 +716,7 @@ export class VillageGame {
     if(interactEssenceTrial(this)||interactEssenceMine(this)||interactPark(this))return;
     const npc=this.talkTarget(scene);
     if(npc&&!this.combat.hostile()){this.interactObject(npc,scene);return;}
+    if(openTelevision(this,nearbyTV(this)))return;
     if(this.radio.open())return;
     if(nearbyComputer(this)&&openComputerDesktop(this))return;
     if(wardrobeNear(this)){this.wardrobe.open();return;}
@@ -941,6 +943,7 @@ export class VillageGame {
     const textile=nearbyTextileWorkshop(this);if(textile&&!npc&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · Use "+(textile.kind==="spinning_wheel"?"Spinning Wheel":"Tannery");}
     if(farmService&&!npc&&!portal&&!enemy&&!buildPrompt){this.prompt.hidden=false;this.prompt.textContent="E · "+(farmService.kind==="seedmaker"?"Use Seed Maker":"Manage livestock");}
     if(buildPrompt&&!npc&&!shieldRock&&!lodestone&&!portal&&!bed&&!wardrobeNear(this)){this.prompt.hidden=false;this.prompt.textContent=buildPrompt;}
+    if(!npc&&!portal&&!opening&&!lodestone&&!this.combat.hostile()&&nearbyTV(this)){const key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.hidden=false;this.prompt.textContent=key+" · Watch TV";return;}
     const placedRadio=!npc&&!portal&&!opening&&!lodestone&&!this.player.mount&&!this.combat.hostile()?nearbyRadio(this):null;
     if(placedRadio){this.prompt.hidden=false;this.prompt.textContent="E · Tune "+FURNITURE[placedRadio.kind].name;}
     if(!npc&&!portal&&!opening&&!lodestone&&!this.combat.hostile()&&nearbyComputer(this)){this.prompt.hidden=false;this.prompt.textContent="E · Use Willowfin Desktop";}

@@ -8,7 +8,7 @@
     "##########",
     "#........#",
     "#........#",
-    "#...JJJ..#",
+    "#...JJJ.J#",
     "#........#",
     "#........#",
     "#........#",
@@ -28,6 +28,16 @@
       "y": 3,
       "width": 3,
       "height": 1
+    },
+    {
+      "id": "free-general-store-tv",
+      "type": "Willowfin Bargain TV",
+      "tvKind": "bargain_tv",
+      "x": 8,
+      "y": 3,
+      "width": 1,
+      "height": 1,
+      "rotation": 0
     }
   ],
   "objects": [
