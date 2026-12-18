@@ -34,8 +34,8 @@ export function openTelevision(g,tv){
  const stage=el("main"),bar=el("footer"),remote=el("section"),schedule=el("ol");
  const leave=button("Stop watching",leaveTV),remoteButton=button("Remote",toggleRemote);
  leave.autofocus=true;remoteButton.setAttribute("aria-expanded","false");
- let captions=true;try{captions=localStorage.getItem(ccKey)!=="off";}catch{}
- const cc=button("Captions",toggleCaptions);cc.title="Toggle sitcom captions (C / Y / Triangle)";cc.hidden=true;
+ let captions=false;try{captions=localStorage.getItem(ccKey)==="on";}catch{}
+ const cc=button("Captions",toggleCaptions);cc.title="Toggle sitcom captions (C / R3)";cc.hidden=true;
  function toggleCaptions(){captions=!captions;cc.textContent="CC: "+(captions?"On":"Off");cc.setAttribute("aria-pressed",String(captions));try{localStorage.setItem(ccKey,captions?"on":"off");}catch{}dispose.setCaptions?.(captions);}
  bar.append(cc,remoteButton,leave);
  stage.className="rpg-tv-stage";stage.setAttribute("aria-label","Channel 1: BE AMAZED");

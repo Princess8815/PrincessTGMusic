@@ -93,7 +93,7 @@ export function comedyCueAt(cues,time){
  while(lo<hi){const mid=(lo+hi)>>1;if(cues[mid].start<=time)lo=mid+1;else hi=mid;}
  const cue=cues[lo-1];return cue&&time<cue.end?cue:null;
 }
-export function mountComedy(stage,episode,elapsed,{captions=true}={}){
+export function mountComedy(stage,episode,elapsed,{captions=false}={}){
  const card=node("section");card.className="tv-comedy";
  const art=svg("svg",{viewBox:"0 0 700 420",preserveAspectRatio:"xMidYMid slice","aria-hidden":"true"},card);
  drawSet(art,episode.set);
