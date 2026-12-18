@@ -277,7 +277,9 @@ export class Combat{
   if(this.time<Math.max(this.magicGlobalUntil,this.spellReady.get(spell.id)??0))return spell.name+" is cooling down.";
   const profile=combatProfile(p,p.combatStyle,scene.tileSize,1,spell);
   const enemy=targetSpell(spell)?(explicitTarget??this.preferredTarget(profile.range)):null;
-  if(targetSpell(spell)){
+  const learning=channel==="manual"&&g.tutorial?.canPracticeMagic?.(spell,weapon);
+  const practice=learning&&!explicitTarget;
+  if(targetSpell(spell)&&!practice){
    if(!enemy||!scene.enemies?.includes(enemy)||!this.targetable(enemy))return "No reachable target.";
    if(enemy.jump)return "Enemy is in the air. Dodge the slam.";
    if(distance(p,enemy)>profile.range)return "Target is out of range.";
@@ -299,6 +301,12 @@ export class Combat{
   this.magicGlobalUntil=this.time+MAGIC_GLOBAL_COOLDOWN_MS;
   this.lastMagicCast={id:spell.id,name:spell.name,at:this.time,channel};
   g.workQueue.cancel("");
+  if(learning)g.tutorial.finishMagicPractice();
+  if(practice){
+   const {angle}=meleeAim(g,p),r=scene.tileSize*2;
+   p.attackAnim={tool:weapon,start:performance.now()/1000,angle,magic:true,color:spell.color,fromX:p.x,fromY:p.y,scene,x:p.x+Math.cos(angle)*r,y:p.y+Math.sin(angle)*r};
+   g.audio.playEffect("interact");return "";
+  }
   if(chosen!==spell&&channel==="manual")g.notify("Out of runes; used a free staff pulse.");
   if(spell.kind==="teleport")return g.combatTeleportFarm({checkOnly:false})??"";
   if(spell.kind==="ward"){

@@ -1,3 +1,5 @@
+import {NOVICE_WIZARD_GEAR,TUTORIAL_AIR_WAND} from "./willowfin-onboarding.js";
+
 export const ARCANE_SKILL="arcane_crafting";
 export const ESSENCE="rune_essence";
 export const ROD_OF_RUNECRAFTING="rod_of_runecrafting";
@@ -57,6 +59,8 @@ export function registerArcaneItems(items){
   items[plainStaffId(log)]={...base,name:name+" Staff",source:"Fletching",magicAttack:1,magicDamage:0,description:"A weak, unenchanted staff. Cast spells with runes, or use its free staff pulse. Upgrade it at the "+r.name+" Altar."};
   items[attunedStaffId(log)]={...base,name:name+" Staff · "+r.name+" attuned",source:r.name+" Altar",magicAttack:4+Math.floor(level*.23),magicDamage:1+Math.floor(level*.075),crushAttack:2+Math.floor(level*.08),arcaneBaseDamage:2+Math.floor(level*.065),attackSpeed:4,arcaneType:r.id,arcaneColor:r.color,arcaneLevel:level,requirements:{equip:{[ARCANE_SKILL]:level},use:{[ARCANE_SKILL]:level}},...(r.memberOnly?{arcaneMembersOnly:true,memberOnly:true,tradeable:false}:{}),description:"An attuned staff. Requires Arcane Crafting level "+level+" to equip and use."};
  }
+ items[TUTORIAL_AIR_WAND]={name:"Air Wand",category:"Weapon",equipmentSlot:"sword",weaponClass:"staff",arcaneStaff:true,freeRune:"rune_air",arcaneColor:ARCANE_RUNES.air.color,arcaneBaseDamage:1,magicAttack:2,attackSpeed:5,maxStack:1,icon:"🪄",source:"First Roots in Willowfin",tradeable:false,description:"Provides unlimited Air Runes while equipped. Other runes are still needed for their spells."};
+ for(const [id,piece,slot] of NOVICE_WIZARD_GEAR)items[id]={name:"Novice Wizard "+piece,category:"Armor",equipmentSlot:slot,icon:slot==="head"?"🧙":slot==="boots"?"🥾":"🟣",material:"cloth",color:"#8163ad",magicAttack:1,magicDefense:1,maxStack:1,source:"First Roots in Willowfin",tradeable:false,description:"Beginner spellcasting gear from Sorcerer Vey."};
  return items;
 }
 export function arcanePortableRecipes(recipes,items){

@@ -21,7 +21,7 @@ function fixture(){
  installTrialLayout(world,{x:31,y:24});
  world.interiors.trial={id:"trial",essenceTrial:true,tileSize:48,spawn:{x:2,y:2}};
  const player={x:0,y:0,mapId:"outside",skills:{fletching:{level:1}},equipment:{item:()=>({toolType:"pickaxe"}),get:()=>({id:"bronze_pickaxe"})}};
- const g={world,player,active:true,bank:{capacity:100,stacks:{}},inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gains:[],gainXp(...args){this.gains.push(args);},featureState:{},saves:{save(){}}};
+ const g={world,player,active:true,bank:{capacity:100,stacks:{}},inventory:Object.assign(Object.create(Inventory.prototype),{items:world.items,slots:Array(30).fill(null),coins:0,unlockedSlots:30,render(){}}),get scene(){return world.interiors[player.mapId]??world;},notify(){},combat:{hostile:()=>false,clearEncounter(){}},workQueue:{cancel(){}},clearKeys(){},location:{},audio:{playEffect(){}},gains:[],gainXp(...args){this.gains.push(args);},featureState:{willowfin_first_roots:{stage:"magicComplete"}},saves:{save(){}}};
  return g;
 }
 const S=RUNE_STAGE;

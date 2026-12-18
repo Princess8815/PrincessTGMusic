@@ -652,6 +652,7 @@ export class VillageGame {
     if(!this.paused()){
       const scene=this.scene,p=this.player;
       const gate=scene&&p?portalNear(scene,p):null;
+      if(this.tutorial.stage==="magicReturn"&&scene&&p&&["tutorial-vey","sorcerer-vey"].includes(nearestObject(scene,p)?.id)){this.interact();return;}
       if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||isEssenceMining(this)||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene&&p&&(isEssenceQuestObject(nearestObject(scene,p)?.id)||this.libraryShelf())){this.interact();return;}
     }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
@@ -797,6 +798,7 @@ export class VillageGame {
       if(!buildingOpen(this.buildingHours,scene.id,this.clock.minutes)){this.notify(closedMessage(this.buildingHours,scene.id,this.clock.minutes));return;}
       this.clearKeys();if((this.productionHUD.feedback="",this.servicesHUD.open(this.world.services[object.service],object.service)))this.audio.playEffect("open");return;
     }
+    if(object.id==="sorcerer-vey"&&this.tutorial.talk(object))return;
     if(openEssenceQuest(this,object.id,{startTrials:()=>enterEssenceTrials(this,createGroundEnemies)}))return;
     if(object.type==="npc"){
       this.clearKeys();if(this.tutorial.talk(object))return;if(object.id==="farmer-finn"){openLivestock(this);return;}if(object.id==="carpenter"){openCarpenter(this);return;}if(object.id==="mayor-maribel"){ratTalk(this,object);return;}if(object.id==="old-fin"){fisherTalk(this);return;}if(object.id==="bramble-jobs"){openJobs(this);return;}if(this.dialogueHUD.open(object,this.dialogues?.[object.id]))this.audio.playEffect("interact");return;

@@ -8,6 +8,10 @@ import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
 import {openRuneFocusMaze} from "./rune-focus-maze.js?v=quest-rewrite";
 import {RUNE_BOOK,ENCHANTED_LOG,FOCUS_SPINDLE,SPELL_SCROLL,BROKEN_LOCATOR,BROKEN_SPINDLE} from "./rune-quest-items.js";
 
+import {TUTORIAL_DONE} from "./willowfin-onboarding.js";
+const tutorialRequired="Complete First Roots in Willowfin before starting The Missing Rune.";
+const canStartMissingRune=g=>g.featureState?.willowfin_first_roots?.stage===TUTORIAL_DONE;
+
 export const ESSENCE_QUEST="the_missing_rune";
 export const SORCERER="sorcerer-vey",SORCERER_NAME="Sorcerer Vey";
 export const TABLET="vey-wind-tablet",FOCUS="vey-portal-focus";
@@ -80,7 +84,7 @@ function readyToShowSpindle(g){
 }
 export function essenceJournal(g){
  const stage=essenceQuestStage(g),loc=count(g,air.locator)>0,essence=count(g,ESSENCE_ITEM)>0,rune=count(g,air.rune)>0;
- let objective=objectives[stage],target=({[S.NEW]:TABLET,[S.LIBRARY]:LIBRARY,[S.FOCUS]:FOCUS})[stage]??SORCERER;
+ let objective=stage===S.NEW&&!canStartMissingRune(g)?tutorialRequired:objectives[stage],target=({[S.NEW]:TABLET,[S.LIBRARY]:LIBRARY,[S.FOCUS]:FOCUS})[stage]??SORCERER;
  if(stage===S.TABLET&&!readyToShowSpindle(g)){objective="The tablet’s riddle mentions a maze.";target=FOCUS;}
  if(stage===S.SCROLL&&g.featureState?.essenceQuest?.focusLootPending){objective="Take the scroll and strange device from the open focus.";target=FOCUS;}
  if((stage===S.FLETCH||stage===S.FOCUS)&&!count(g,ENCHANTED_LOG)&&!count(g,FOCUS_SPINDLE)){objective="Ask Vey for another enchanted log.";target=SORCERER;}
@@ -173,8 +177,10 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
  const mineOptions=()=>({...everyday(),choices:[choice("Enter Rune Essence Dungeon",more),choice("Leave",()=>{})]});
  const mineVisit=()=>say(["rune-vey-dungeon","“Back for essence? Say when.”"],more,repeatEntryLabel(g));
  if(id===TABLET){
+  if(stage===S.NEW&&!canStartMissingRune(g))return read("Wind-carved tablet",tutorialRequired);
   return scripted("Wind-carved tablet","tablet",stage===S.NEW?{choices:[
    choice("Start The Missing Rune",()=>{
+    if(!canStartMissingRune(g))return;
     setStage(g,S.TABLET);
     if(typeof document!=="undefined")openQuestConversation(g,scripted(title,"begin"),{id:"essence-quest-dialog"});
    }),
@@ -294,7 +300,7 @@ export function essenceQuestAction(g,id,{startTrials,openFocus=openQuestFocus}={
 export function isEssenceQuestObject(id){return [SORCERER,TABLET,FOCUS,LIBRARIAN].includes(id);}
 export function essenceActionChoice(g,id){
  const stage=essenceQuestStage(g);
- if(id===TABLET&&stage===S.NEW)return {heading:"Wind-carved tablet",button:"Start The Missing Rune"};
+ if(id===TABLET&&stage===S.NEW)return {heading:"Wind-carved tablet",button:canStartMissingRune(g)?"Start The Missing Rune":"Read tablet"};
  if(id===FOCUS&&stage===S.FOCUS&&count(g,FOCUS_SPINDLE))return {heading:"Old teleport focus",button:"Fit the spindle"};
  return null;
 }

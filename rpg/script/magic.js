@@ -40,11 +40,13 @@ export function spellRestriction(spell,level,inventory,player){
  if(!spell)return "";
  if(spell.memberOnly&&player?.paidMembership!==true)return "Paid membership required for "+spell.name+".";
  if((level??1)<spell.level)return "Magic level "+spell.level+" required for "+spell.name+".";
- for(const rune of spell.runes){const n=rune.quantity;if(inventory.count(rune.id)<n)return "Not enough "+magicRuneName(rune.id).toLowerCase()+" runes for "+spell.name+" (need "+n+").";}
+ const free=player?.equipment?.item?.("sword")?.freeRune;
+ for(const rune of spell.runes){if(rune.id===free)continue;const n=rune.quantity;if(inventory.count(rune.id)<n)return "Not enough "+magicRuneName(rune.id).toLowerCase()+" runes for "+spell.name+" (need "+n+").";}
  return "";
 }
 export function spendSpellRunes(spell,level,inventory,player){
  const reason=spellRestriction(spell,level,inventory,player);
  if(reason||!spell)return reason;
- return inventory.exchange(spell.runes,[])? "":"Not enough runes.";
+ const free=player?.equipment?.item?.("sword")?.freeRune,costs=spell.runes.filter(rune=>rune.id!==free);
+ return !costs.length||inventory.exchange(costs,[])? "":"Not enough runes.";
 }
