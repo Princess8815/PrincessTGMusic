@@ -4,7 +4,7 @@ import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
 import {
   collection,doc,getDocFromServer,getDocsFromServer,
-  query,where,orderBy,limit,runTransaction,setDoc,serverTimestamp,
+  query,where,orderBy,limit,startAfter,runTransaction,setDoc,serverTimestamp,
   writeBatch,deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {
@@ -12,6 +12,7 @@ import {
   hasTrackedCalories,hasCompleteFoodLog,untrackedFoodCount,
   weeklyStats,monthlyStats,recentWeeks,recentMonths,lastDays,pounds,calories
 } from "./health-math.js";
+import {recordedWeights,weightPeriods,weightSummary,readWeightPages,timeOnWeightChart} from "./health-lifetime-weight.js";
 
 const $=id=>document.getElementById(id);
 const TODAY=()=>localDay();
@@ -113,6 +114,8 @@ function chooseTab(name,hash=true){
 async function refreshFromServer(){
   if(!state.user||state.busy)return;
   const uid=state.user.uid;
+  clearLifetimeWeights();
+  drawWeightTrend();
   setStatus("Refreshing your saved data...");
   try{
     state.days.clear();
@@ -120,8 +123,12 @@ async function refreshFromServer(){
     if(state.user?.uid!==uid)return;
     await Promise.all([fetchDay(state.day),fetchDay(state.planDate)]);
     if(state.user?.uid!==uid)return;
-    render();void renderPlanWeek();setStatus("Saved");
-  }catch(error){setStatus("Refresh failed: "+publicError(error,"PTG-602"),true);}
+    render();void renderPlanWeek();void ensureLifetimeWeights();setStatus("Saved");
+  }catch(error){
+    if(state.user?.uid!==uid)return;
+    setStatus("Refresh failed: "+publicError(error,"PTG-602"),true);
+    void ensureLifetimeWeights();
+  }
 }
 async function fetchDay(date,force=false){
   if(!state.user)return emptyDay(date);
@@ -188,6 +195,7 @@ async function mutateDay(date,modify){
   });
   if(state.user?.uid!==uid)return;
   state.days.set(date,changed);
+  lifetimeWeightEdits.set(date,{date,weightLb:changed.weightLb});
   render();
 }
 async function saveAction(action,success){
@@ -419,6 +427,126 @@ function drawBarChart(id,days,weight=false){
       days[i].date.slice(5)));
   }
 }
+const weightRange={days30:30,days90:90,lifetime:0};
+let weightView="days30",weightGroup="month",weightEpoch=0,lifetimeWeights=null,lifetimePending=false,lifetimeError=false;
+const lifetimeWeightEdits=new Map();
+function clearLifetimeWeights(resetView=false){
+  weightEpoch++;lifetimeWeights=null;lifetimePending=false;lifetimeError=false;lifetimeWeightEdits.clear();
+  if(resetView){
+    weightView="days30";weightGroup="month";
+    $("health-weight-range").value=weightView;$("health-weight-group").value=weightGroup;
+    $("health-weight-chart").replaceChildren();
+    $("health-lifetime-table").replaceChildren();
+    $("health-weight-summary").textContent="";
+    $("health-lifetime-grid").hidden=true;
+    $("health-weight-load-status").textContent="";
+    $("health-weight-retry").hidden=true;
+  }
+}
+async function ensureLifetimeWeights(){
+  if(weightView!=="lifetime"||!state.ready||!state.user||lifetimePending||lifetimeWeights||lifetimeError)return;
+  const uid=state.user.uid,epoch=weightEpoch;
+  const isCurrent=()=>state.user?.uid===uid&&auth.currentUser?.uid===uid&&weightEpoch===epoch;
+  lifetimePending=true;drawWeightTrend();
+  try{
+    const result=await readWeightPages(async(cursor,pageSize)=>{
+      const clauses=[where("weightLb",">",0),orderBy("weightLb")];
+      if(cursor)clauses.push(startAfter(cursor));
+      clauses.push(limit(pageSize));
+      return (await getDocsFromServer(query(ownDays(uid),...clauses))).docs;
+    },{isCurrent});
+    if(result&&isCurrent())lifetimeWeights=result;
+  }catch{
+    if(isCurrent())lifetimeError=true;
+  }finally{
+    if(isCurrent()){lifetimePending=false;drawWeightTrend();}
+  }
+}
+function drawSavedWeightPlot(points,{minDate,maxDate,monthly=false}){
+  const chart=$("health-weight-chart");chart.replaceChildren();
+  if(!points.length){
+    chart.append(svgEl("text",{x:360,y:116,"text-anchor":"middle"},"No morning weigh-ins logged for this view."));
+    return;
+  }
+  const r={left:55,right:682,top:20,bottom:184};
+  let first=Infinity,last=-Infinity;
+  for(const point of points){first=Math.min(first,point.weightLb);last=Math.max(last,point.weightLb);}
+  const min=Math.floor(first-3),max=Math.ceil(last+3);
+  const y=lb=>r.bottom-(lb-min)/(max-min)*(r.bottom-r.top);
+  const start=timeOnWeightChart(minDate),end=timeOnWeightChart(maxDate);
+  const x=day=>start===end?(r.left+r.right)/2:r.left+(day-start)/(end-start)*(r.right-r.left);
+  for(let i=0;i<=4;i++){
+    const weight=min+(max-min)*i/4,yy=y(weight);
+    chart.append(svgEl("line",{x1:r.left,y1:yy,x2:r.right,y2:yy,class:"health-plot-grid"}));
+    chart.append(svgEl("text",{x:r.left-8,y:yy+5,"text-anchor":"end"},weight.toFixed(0)));
+  }
+  if(points.length>1)chart.append(svgEl("polyline",{
+    points:points.map(p=>x(timeOnWeightChart(p.date))+","+y(p.weightLb)).join(" "),class:"health-plot-line"
+  }));
+  for(const point of points){
+    const dot=svgEl("circle",{cx:x(timeOnWeightChart(point.date)),cy:y(point.weightLb),
+      r:points.length>32?3:5,class:"health-plot-dot"});
+    const date=monthly?point.key+" average":point.date;
+    dot.append(svgEl("title",{},date+": "+pounds(point.weightLb)));chart.append(dot);
+  }
+  for(const day of new Set([start,Math.floor((start+end)/2),end])){
+    const date=new Date(day*86400000).toISOString().slice(0,10);
+    chart.append(svgEl("text",{x:x(day),y:213,"text-anchor":"middle"},monthly?date.slice(0,7):date.slice(5)));
+  }
+}
+function drawLifetimeGrid(points){
+  const dateFormat=new Intl.DateTimeFormat(undefined,{month:"short",year:"numeric",timeZone:"UTC"});
+  const table=document.createElement("table");
+  const head=document.createElement("thead"),label=document.createElement("tr");
+  for(const title of ["Period","Morning weigh-ins","Average weight"]){
+    const heading=text("th",title);heading.scope="col";label.append(heading);
+  }
+  head.append(label);table.append(head);
+  const body=document.createElement("tbody");
+  for(const row of weightPeriods(points,weightGroup).reverse()){
+    const period=weightGroup==="year"?row.key:dateFormat.format(new Date(row.date+"T00:00:00Z"));
+    const tr=document.createElement("tr");
+    tr.append(text("td",period),text("td",row.count),text("td",pounds(row.weightLb)));body.append(tr);
+  }
+  table.append(body);
+  const host=$("health-lifetime-table");
+  if(points.length)host.replaceChildren(table);
+  else emptyList(host,"No morning weigh-ins have been saved yet.");
+}
+function drawWeightTrend(){
+  const lifetime=weightView==="lifetime",today=TODAY();
+  const chart=$("health-weight-chart"),status=$("health-weight-load-status");
+  $("health-weight-description").textContent=lifetime?
+    "All saved morning weigh-ins. The chart shows monthly averages; the grid can also group by year.":
+    "Morning weigh-ins over the last "+weightRange[weightView]+" days.";
+  $("health-lifetime-grid").hidden=!lifetime||!lifetimeWeights;
+  $("health-weight-retry").hidden=!lifetime||!lifetimeError;
+  $("health-weight-summary").textContent="";
+  status.textContent="";
+  if(lifetime&&!lifetimeWeights){
+    chart.replaceChildren();
+    status.textContent=lifetimeError?"Couldn’t load the full history. Retry to try again.":"Loading your saved weight history…";
+    return;
+  }
+  if(!lifetime){
+    const minDate=shiftDay(today,1-weightRange[weightView]);
+    drawSavedWeightPlot(recordedWeights(allDays().filter(d=>d.date>=minDate),today),{minDate,maxDate:today});
+    return;
+  }
+  // A successful local write can supersede an in-flight archive response. Old recent-view reads cannot.
+  const known=[...lifetimeWeights.values(),...lifetimeWeightEdits.values()];
+  const points=recordedWeights(known,today),summary=weightSummary(points);
+  const chartPoints=weightPeriods(points);
+  drawSavedWeightPlot(chartPoints,{minDate:chartPoints[0]?.date,maxDate:chartPoints.at(-1)?.date,monthly:true});
+  if(summary){
+    const change=summary.change;
+    $("health-weight-summary").textContent=summary.count+" saved "+(summary.count===1?"weigh-in":"weigh-ins")+
+      " · "+summary.first.date+" to "+summary.last.date+
+      (summary.count>1?" · "+(change>0?"+":"")+change.toFixed(1)+" lb since first weigh-in":"");
+  }
+  drawLifetimeGrid(points);
+}
+
 function drawTrends(){
   const today=TODAY();
   const make=count=>Array.from({length:count},(_,i)=>{
@@ -431,7 +559,7 @@ function drawTrends(){
   $("health-untracked-food-dates").textContent=missing.length
     ?"Untracked food dates: "+missing.join(", ")+"."
     :"Food recorded on all 14 days.";
-  drawBarChart("health-weight-chart",make(30),true);
+  drawWeightTrend();
 }
 function renderTable(id,rows,periodTitle){
   const wrapper=$(id);
@@ -676,6 +804,16 @@ function wireEvents(){
     },calorieTarget&&calorieTarget<1200?
       "Goals saved. If your calorie target is unusually low for your needs, review it with a clinician.":"Goals saved.");
   });
+  $("health-weight-range").addEventListener("change",event=>{
+    if(!Object.hasOwn(weightRange,event.target.value))return;
+    weightView=event.target.value;drawWeightTrend();void ensureLifetimeWeights();
+  });
+  $("health-weight-group").addEventListener("change",event=>{
+    weightGroup=event.target.value==="year"?"year":"month";drawWeightTrend();
+  });
+  $("health-weight-retry").addEventListener("click",()=>{
+    clearLifetimeWeights();void ensureLifetimeWeights();
+  });
   $("health-export").addEventListener("click",()=>void exportData());
   $("health-delete-all").addEventListener("click",()=>void deleteAllData());
   window.addEventListener("hashchange",()=>{
@@ -726,9 +864,10 @@ async function deleteAllData(){
       await batch.commit();
     }
     if(state.user?.uid!==uid)return;
-    state.days.clear();state.settings={...DEFAULT_SETTINGS};
+    clearLifetimeWeights();state.days.clear();state.settings={...DEFAULT_SETTINGS};
     $("health-goals-form").reset();
     render();void renderPlanWeek();
+    void ensureLifetimeWeights();
     setStatus("Your saved health tracker data was deleted.");
   }catch(error){setStatus("Deletion incomplete: "+publicError(error,"PTG-602")+
     ". Retry, or contact support if the problem continues.",true);}
@@ -737,7 +876,7 @@ async function deleteAllData(){
 async function initializeForUser(user){
   const version=++state.version;
   const changedAccount=state.user?.uid!==user?.uid;
-  state.user=user;state.ready=false;state.days.clear();
+  state.user=user;state.ready=false;state.days.clear();clearLifetimeWeights(true);
   state.settings={...DEFAULT_SETTINGS};
   if(changedAccount){
     state.day=TODAY();

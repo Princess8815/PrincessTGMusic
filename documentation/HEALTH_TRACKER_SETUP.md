@@ -119,6 +119,11 @@ is therefore important for account closure on this branch.
 
 ### Testing
 
+The lifetime weight view has local helper tests and a private mock-Firebase
+Chrome scenario that uses synthetic records at desktop and mobile sizes. Run
+`node --test tests/health-lifetime-weight.test.mjs` and
+`node tests/health-lifetime-weight.browser.mjs`.
+
 Static syntax, integration checks, analytics helper tests and Firestore
 path/privacy review are included in the development PR notes. The
 separate security-rules file must be compiled and tested in the user's

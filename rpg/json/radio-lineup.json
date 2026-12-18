@@ -1676,6 +1676,162 @@
         "Pop"
       ],
       "durationSeconds": 239.987
+    },
+    {
+      "path": "audio/April.mp3",
+      "title": "April",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 267.52,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/August.mp3",
+      "title": "August",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 237.6,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/Beyond the Horizon.mp3",
+      "title": "Beyond the Horizon",
+      "genres": [
+        "Classic Rock"
+      ],
+      "durationSeconds": 272.431,
+      "djIntro": false
+    },
+    {
+      "path": "audio/December.mp3",
+      "title": "December",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 236.965,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/Febuary.mp3",
+      "title": "Febuary",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 257.6,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/Fire in My Soul.mp3",
+      "title": "Fire in My Soul",
+      "genres": [
+        "Classic Rock"
+      ],
+      "durationSeconds": 218.828,
+      "djIntro": false
+    },
+    {
+      "path": "audio/January.mp3",
+      "title": "January",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 236.76,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/July.mp3",
+      "title": "July",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 203.44,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/June.mp3",
+      "title": "June",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 214.8,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/March.mp3",
+      "title": "March",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 224.8,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/May.mp3",
+      "title": "May",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 231.76,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/November.mp3",
+      "title": "November",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 197.08,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/October.mp3",
+      "title": "October",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 225.2,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/September.mp3",
+      "title": "September",
+      "genres": [
+        "Pop"
+      ],
+      "durationSeconds": 237.6,
+      "releaseDate": "2027-01-01",
+      "djIntro": false
+    },
+    {
+      "path": "audio/Show Me a Sign.mp3",
+      "title": "Show Me a Sign",
+      "genres": [
+        "Classic Rock"
+      ],
+      "durationSeconds": 271.647,
+      "djIntro": false
+    },
+    {
+      "path": "audio/The Road Is Mine.mp3",
+      "title": "The Road Is Mine",
+      "genres": [
+        "Classic Rock"
+      ],
+      "durationSeconds": 275.226,
+      "djIntro": false
     }
   ]
 }
