@@ -9,7 +9,7 @@ export class CampfireView{
   this.geo={flame,rock:new T.IcosahedronGeometry(.5,1),log:new T.CylinderGeometry(.5,.5,1,10),ball:new T.SphereGeometry(.5,8,6)};
   const lit=c=>new T.MeshStandardMaterial({color:c,roughness:.95}),glow=c=>new T.MeshBasicMaterial({color:c,toneMapped:false});
   this.mat={stone:lit(0x77766d),stone2:lit(0x959085),bark:lit(0x69432c),char:lit(0x30241d),end:lit(0xb18a56),coal:glow(0xb8330b),red:glow(0xf0440b),orange:glow(0xff9018),gold:glow(0xffcc43),core:glow(0xfff0a0),smoke:new T.MeshBasicMaterial({color:0x68655f,transparent:true,opacity:.13,depthWrite:false})};
-  this.lights=Array.from({length:2},()=>{const l=new T.PointLight(0xff8b32,0,4.5,2);scene.add(l);return l;});
+  this.lights=Array.from({length:2},()=>{const l=new T.PointLight(0xff8b32,0,4.5,2);l.visible=false;scene.add(l);return l;});
  }
  mesh(g,type,mat,x,y,z,sx,sy,sz){const m=new this.T.Mesh(this.geo[type],this.mat[mat]);m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;}
  create(){
@@ -37,9 +37,9 @@ export class CampfireView{
    for(let i=0;i<f.smoke.length;i++){const m=f.smoke[i],q=cycle(time*.34+i/f.smoke.length+x*.1),s=(.12+q*.45)*Math.sqrt(strength)*Math.sin(Math.PI*q);m.visible=quality!=="low";m.position.set(Math.sin(q*4+phase*.25)*.18+q*.27,.5+q*1.75,Math.cos(q*4+phase*.2)*.13);m.scale.set(s,s*.85,s);}
    for(let i=0;i<f.sparks.length;i++){const m=f.sparks[i],q=cycle(time*.8+i*.173+x*.19),a=i*2.4+q*2;const s=.035*(1-q)*strength;m.position.set(Math.cos(a)*(.1+q*.21),.2+q*1.05,Math.sin(a)*(.1+q*.21));m.scale.set(s,s,s);m.visible=quality!=="low"&&strength>.25;}
    for(const m of f.coals)m.scale.y=.06+.025*Math.sin(phase*1.2)*strength;
-   if(n<this.lights.length){const l=this.lights[n];l.position.set(x,y+.5,z);l.intensity=(2.1+.55*Math.sin(phase*2)+.28*Math.sin(phase*4.2))*strength;}
+   if(n<this.lights.length){const l=this.lights[n];l.visible=true;l.position.set(x,y+.5,z);l.intensity=(2.1+.55*Math.sin(phase*2)+.28*Math.sin(phase*4.2))*strength;}
   }
-  for(let i=visible.length;i<this.lights.length;i++)this.lights[i].intensity=0;
+  for(let i=visible.length;i<this.lights.length;i++)this.lights[i].visible=false;
  }
  dispose(){this.root.removeFromParent();this.fires.clear();for(const l of this.lights)l.removeFromParent();for(const g of Object.values(this.geo))g.dispose();for(const m of Object.values(this.mat))m.dispose();}
 }
