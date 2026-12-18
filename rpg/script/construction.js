@@ -50,6 +50,7 @@ Object.assign(FURNITURE,{dragon_statue:{name:"Dragon Statue",icon:"🐉",price:0
 export const RADIO_FURNITURE=Object.freeze(["tabletop_radio","boombox_radio","console_radio"]);
 const radioSet=new Set(RADIO_FURNITURE);
 for(const [kind,name,price,w] of [["tabletop_radio","Tabletop Radio",28,1],["boombox_radio","Reef Boombox Radio",45,1],["console_radio","Starlight Console Radio",75,2]])FURNITURE[kind]={name,icon:"📻",price,w,h:1,walkable:false,radio:true};
+FURNITURE.pocket_radio = { ...FURNITURE.tabletop_radio, name: "Willowfin Pocket Radio", price: 0 };
 for(const prize of MOONLIGHT_PRIZES)FURNITURE[moonlightFurnitureKind(prize.id)]={name:prize.name+" Plush",icon:"🧸",price:0,w:1,h:1,walkable:false,moonlightPlush:prize};
 export function dailyFurniture(now=Date.now()){
  const day=Math.floor(now/86400000),ids=Object.keys(FURNITURE).filter(id=>FURNITURE[id].price>0);let seed=(day^0x9e3779b9)>>>0;
