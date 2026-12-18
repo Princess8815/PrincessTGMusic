@@ -1,0 +1,28 @@
+// Verified public, embeddable uploads from https://www.youtube.com/@UriahMovies (2026-12-18).
+export const URIAH_MOVIES=Object.freeze([
+ {"id":"MMCB7nt4iqs","title":"Minecraft, but you can CHOOSE your height","seconds":168},
+ {"id":"ZE2YY97_xHE","title":"Minecraft, but everybody goes out partying except me","seconds":129},
+ {"id":"y2r71yuuOIA","title":"Minecraft, but everyone can upgrade their Iron Man suit, except me","seconds":150},
+ {"id":"ubTODsgna0w","title":"Santa only stops at houses where somebody still believes","seconds":132},
+ {"id":"fF6eR5Ro-Xk","title":"Minecraft Infinity Portal: THE MOVIE","seconds":3605},
+ {"id":"fFl9yfxa4pU","title":"Minecraft Lost Server: The Movie","seconds":4190},
+ {"id":"xUkxSLOhTWU","title":"Minecraft Beast Civilization: THE MOVIE","seconds":3484},
+ {"id":"SPJx6TEVbUI","title":"Minecraft, But I Join MOB CIVILIZATION [FULL MOVIE]","seconds":4108},
+ {"id":"O5bCNC56C7w","title":"Minecraft, But I Survive in WANTED Civilization [FULL MOVIE]","seconds":3710},
+ {"id":"iGaowr3GKyE","title":"Minecraft, But I Survive in WANTED Civilization","seconds":913},
+ {"id":"8mgNiCjoGUo","title":"Minecraft, But I Rank Up in WANTED Civilization...","seconds":1009},
+ {"id":"zX4uGxjn3Nk","title":"Minecraft, But I Join WANTED Civilization","seconds":967},
+ {"id":"UGQT9frBhGE","title":"Minecraft, But I Survive in LEVEL Civilization [FULL MOVIE]","seconds":3872},
+ {"id":"Dglg38eYuI4","title":"Minecraft, But I Survive in LEVEL Civilization","seconds":963},
+ {"id":"ulscIKHmwZ4","title":"Minecraft, But I Rank Up in LEVEL Civilization","seconds":907},
+ {"id":"GXUcAd2qJEs","title":"Minecraft, But I Join LEVEL Civilization","seconds":982},
+ {"id":"i92XvLapRss","title":"Minecraft, But I Survive in COMMAND Civilization [FULL MOVIE]","seconds":4046},
+ {"id":"QwHxhRzUjd8","title":"Minecraft, But I Survive in COMMAND Civilization","seconds":979},
+ {"id":"q_8tniz0I-0","title":"Minecraft, But I Rank Up in COMMAND Civilization","seconds":905},
+ {"id":"6FhRuaV9m7M","title":"Minecraft, But I Join COMMAND Civilization","seconds":1013},
+ {"id":"bPAJZS4Xrgo","title":"Minecraft but I Survive In DUNGEONS AND DRAGONS CIVILIZATION [FULL MOVIE]","seconds":8506},
+ {"id":"ivzkOzyOjv4","title":"Minecraft but I join DUNGEONS AND DRAGONS CIVILIZATION","seconds":1556},
+ {"id":"xIjnGSbm8w4","title":"Minecraft but I Survive In a FANTASY CIVILIZATION [FULL MOVIE]","seconds":3030},
+ {"id":"HMHVHYOI4dU","title":"Minecraft but I Survive In BIOME CIVILIZATION [FULL MOVIE]","seconds":6937},
+ {"id":"06WYRXS-dPQ","title":"Minecraft but I join BIOME CIVILIZATION","seconds":1291}
+]);
