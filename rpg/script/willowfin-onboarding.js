@@ -1,4 +1,19 @@
 export const VERSION=2, CHECKPOINT="arcadeCheckpoint";
+export const COIN_TASKS=Object.freeze({
+ till:["plant","water","villageIntro"],plant:["water","villageIntro"],water:["villageIntro"],
+ introductions:["villageDone"],mine:["oreReturn"],smelt:["barReturn"],smith:["daggerReturn"],
+ equip:["slimeIntro"],slime:["bronzeReward"],oldFin:["oldFinDone"],fish:["fishDone"],
+ logs:["tinderbox"],fire:["cookIntro"],cook:["cookDone"],rangeLog:["shaftsIntro"],shafts:["arrowsIntro"],
+ arrows:["rangedEquipment"],rangedEquip:["arcadeIntro"],arcade:["arcadeDone"]
+});
+export function awardTutorialCoins(game,state,stage){
+ const claims=state.coinClaims??=[];
+ if(claims.includes(stage)||!game.world?.items?.coin)return false;
+ const before=game.inventory.count?.("coin")??0,delivered=safeTutorialReward(game,"coin",50);
+ claims.push(stage);
+ game.notify?.("Tutorial task complete: +50 Village Coins"+(delivered==="chest"?" (home reward chest)":(game.inventory.count?.("coin")??0)-before>=50?"":" (check your bank)")+".");
+ return true;
+}
 export const BRONZE_GEAR=["bronze_helmet","bronze_chestplate","bronze_leggings","bronze_gloves","bronze_boots","bronze_long_sword","bronze_shield"];
 export const RANGED_GEAR=["wooden_short_bow","leather_helmet","leather_chestplate","leather_leggings","leather_gloves","leather_boots"];
 export const OBJECTIVES={
@@ -41,6 +56,7 @@ export function restoreOnboarding(raw){
   mined:arr(raw?.mined,2,x=>["copper_ore","tin_ore"].includes(x)),felled:raw?.felled===true,
   early:{...Object.fromEntries(EARLY_STEPS.map(id=>[id,raw?.early?.[id]===true])),logs:Math.min(2,Math.max(AFTER_FIRST_LOG.includes(stage)?1:0,Number.isInteger(raw?.early?.logs)?raw.early.logs:0))},
   craftedArrows:Number.isSafeInteger(raw?.craftedArrows)?Math.min(100,Math.max(0,raw.craftedArrows)):0,fish:stringId(raw?.fish)?raw.fish:null,
+  coinClaims:arr(raw?.coinClaims,32,stringId),
   claims:arr(raw?.claims,8,x=>["seeds","bronze","tinder","knife","arrows","ranged","arcade","rod"].includes(x)),recovery:arr(raw?.recovery,8,x=>["tinderbox","knife","fishing_rod","arrow_materials","wild_seed","ranged_gear"].includes(x))};
 }
 export function isIntroduction(npc){return Boolean(npc?.id&&npc.type==="npc"&&!npc.collected&&!npc.id.startsWith("tutorial-"));}
