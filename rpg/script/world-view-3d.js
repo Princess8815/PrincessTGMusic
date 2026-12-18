@@ -1,3 +1,4 @@
+import {WorldTVScreen,ambientTVProjection,worldTVSets} from "./tv-world-screen.js";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js";
@@ -201,9 +202,9 @@ export class ThreeWorld{
   this.initPortalView();
   this.hand=new T.Group();this.perspective.add(this.hand);this.scene.add(this.perspective);this.hand.visible=false;this.weatherPositions=new Float32Array(300*3);const bg=new T.BufferGeometry();bg.setAttribute("position",new T.BufferAttribute(this.weatherPositions,3));this.rain=new T.Points(bg,new T.PointsMaterial({color:0xcdeeff,size:.035,transparent:true,opacity:.8}));this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
  }
- hide(){this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
+ hide(){this.worldTV?.clear();this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.loomStoneMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.worldTV?.dispose();this.worldTV=null;disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.loomStoneMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
@@ -1876,5 +1877,16 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
   }else if(this.trialSky)this.trialSky.visible=false;
   this.updateTerminalScreens(w.terminalOneClock);
   this.hintCamera=camera;this.hintWorld=w;this.renderer.render(this.scene,camera);
+  if(tv||mode==="top"||arcade||cinematic||p.devEditing||p.devFlying||!p.tvSettings||document.hidden){
+   if(this.worldTV?.el)this.worldTV.clear();
+  }else{
+   const cache=this.worldTVCandidates;
+   if(!cache||cache.w!==w||cache.owned!==w.estateObjects||cache.fixed!==w.furniture||cache.rev!==p.tvDisplayRevision||cache.settings!==p.tvSettings)
+    this.worldTVCandidates={w,owned:w.estateObjects,fixed:w.furniture,rev:p.tvDisplayRevision,settings:p.tvSettings,sets:worldTVSets(w,p.tvSettings)};
+   const sets=this.worldTVCandidates.sets;
+   const projected=sets.length&&!document.querySelector("dialog[open]")?ambientTVProjection(w,sets,camera,this.worldTVPoint??=new T.Vector3(),width,height,(x,z)=>this.height(w,x,z),blocked):null;
+   if(projected)(this.worldTV??=new WorldTVScreen(this.canvas.parentElement)).draw(w,p.tvSettings,projected);
+   else if(this.worldTV?.el)this.worldTV.clear();
+  }
  }
 }

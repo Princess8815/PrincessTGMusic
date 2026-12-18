@@ -72,7 +72,7 @@ export function comedyCueAt(cues,time){
  while(lo<hi){const mid=(lo+hi)>>1;if(cues[mid].start<=time)lo=mid+1;else hi=mid;}
  const cue=cues[lo-1];return cue&&time<cue.end?cue:null;
 }
-export function mountComedy(stage,episode,elapsed,{captions=false}={}){
+export function mountComedy(stage,episode,elapsed,{captions=false,ambient=false}={}){
  const card=node("section");card.className="tv-comedy";
  const art=svg("svg",{viewBox:"0 0 700 420",preserveAspectRatio:"xMidYMid slice","aria-hidden":"true"},card);
  const atmosphere=buildSitcomBackdrop(art,episode.set);
@@ -84,10 +84,10 @@ export function mountComedy(stage,episode,elapsed,{captions=false}={}){
  const line=node("p");line.className="tv-comedy-caption";line.hidden=true;
  const audio=node("audio"),sound=node("button","Enable sound");sound.type="button";sound.className="tv-comedy-sound";sound.hidden=true;
  const started=performance.now(),current=()=>elapsed+(performance.now()-started)/1000;
- audio.preload="metadata";audio.src=new URL("../assets/comedy/"+episode.audio,import.meta.url).href;
+ audio.preload=ambient?"none":"metadata";if(!ambient)audio.src=new URL("../assets/comedy/"+episode.audio,import.meta.url).href;
  card.append(top,intro,line,audio,sound);stage.append(card);
  let running=true,frame,last,lastMouth="",lastSpeaking;
- function listen(){if(!running)return;if(audio.readyState>=1&&Math.abs(audio.currentTime-current())>.7)audio.currentTime=Math.min(audio.duration-.01,current());void audio.play().then(()=>sound.hidden=true,()=>{if(running)sound.hidden=false;});}
+ function listen(){if(!running||ambient)return;if(audio.readyState>=1&&Math.abs(audio.currentTime-current())>.7)audio.currentTime=Math.min(audio.duration-.01,current());void audio.play().then(()=>sound.hidden=true,()=>{if(running)sound.hidden=false;});}
  sound.onclick=listen;audio.addEventListener("loadedmetadata",listen,{once:true});audio.addEventListener("error",()=>{sound.hidden=false;sound.textContent="Sound unavailable";sound.disabled=true;},{once:true});
  function animate(){
   const now=performance.now();
@@ -109,7 +109,7 @@ export function mountComedy(stage,episode,elapsed,{captions=false}={}){
   frame=setTimeout(animate,83);
  }
  animate();
- function dispose(){running=false;clearTimeout(frame);audio.pause();audio.removeAttribute("src");audio.load();}
+ function dispose(){running=false;clearTimeout(frame);if(!ambient){audio.pause();audio.removeAttribute("src");audio.load();}}
  dispose.resumeSound=listen;dispose.setCaptions=on=>{captions=on;if(!on)line.hidden=true;};return dispose;
 }
 export {COMEDY_EPISODES};

@@ -16,20 +16,28 @@ body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,.rpg-map-rail,#
 
 #rpg-tv-dialog .rpg-tv-remote button{margin-right:.4rem}
 
-#rpg-tv-dialog .tv-comedy{position:absolute;inset:0;overflow:hidden;isolation:isolate;container-type:inline-size;background:#183c51;color:#fff9e2}
-#rpg-tv-dialog .tv-comedy>svg{position:absolute;inset:0;width:100%;height:100%}
-#rpg-tv-dialog .tv-comedy-brand{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:1em;padding:1.4% 3%;background:linear-gradient(#14243fd4,#14243f00);font-size:clamp(8px,2cqw,17px);letter-spacing:.13em;text-shadow:0 1px 1px #162b3d}
-#rpg-tv-dialog .tv-comedy-brand span{font-size:.76em;text-align:right}
-#rpg-tv-dialog .tv-comedy-title{position:absolute;inset:auto 4% 8%;padding:3% 4%;background:#25314ce8;border-left:5px solid #ffcc7c;border-radius:.5rem;box-shadow:0 .2em .9em #132f4d77}
-#rpg-tv-dialog .tv-comedy-title small,#rpg-tv-dialog .tv-comedy-title strong{display:block}
-#rpg-tv-dialog .tv-comedy-title small{font-size:clamp(9px,2cqw,15px);letter-spacing:.12em;color:#ffda93}
-#rpg-tv-dialog .tv-comedy-title strong{font-size:clamp(16px,5.6cqw,46px);line-height:1.06;margin:.2em 0}
-#rpg-tv-dialog .tv-comedy-caption{position:absolute;inset:auto 3% 3%;width:max-content;max-width:94%;box-sizing:border-box;margin:0 auto;padding:.38em .75em;background:#141926ee;border-radius:.38em;text-align:center;font-weight:650;font-size:clamp(11px,3cqw,23px);line-height:1.24}
-#rpg-tv-dialog .tv-comedy-actor{transform-box:fill-box;transform-origin:50% 90%;transition:transform .22s ease;animation:tv-comedy-breathe 4.3s ease-in-out infinite}
-#rpg-tv-dialog .tv-comedy-actor.is-speaking{animation:tv-comedy-speaking .75s ease-in-out infinite}
-#rpg-tv-dialog .tv-comedy-sound{position:absolute;right:3%;top:10%}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy{position:absolute;inset:0;overflow:hidden;isolation:isolate;container-type:inline-size;background:#183c51;color:#fff9e2}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy>svg{position:absolute;inset:0;width:100%;height:100%}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-brand{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:1em;padding:1.4% 3%;background:linear-gradient(#14243fd4,#14243f00);font-size:clamp(8px,2cqw,17px);letter-spacing:.13em;text-shadow:0 1px 1px #162b3d}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-brand span{font-size:.76em;text-align:right}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title{position:absolute;inset:auto 4% 8%;padding:3% 4%;background:#25314ce8;border-left:5px solid #ffcc7c;border-radius:.5rem;box-shadow:0 .2em .9em #132f4d77}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title small,:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title strong{display:block}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title small{font-size:clamp(9px,2cqw,15px);letter-spacing:.12em;color:#ffda93}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title strong{font-size:clamp(16px,5.6cqw,46px);line-height:1.06;margin:.2em 0}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-caption{position:absolute;inset:auto 3% 3%;width:max-content;max-width:94%;box-sizing:border-box;margin:0 auto;padding:.38em .75em;background:#141926ee;border-radius:.38em;text-align:center;font-weight:650;font-size:clamp(11px,3cqw,23px);line-height:1.24}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-actor{transform-box:fill-box;transform-origin:50% 90%;transition:transform .22s ease;animation:tv-comedy-breathe 4.3s ease-in-out infinite}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-actor.is-speaking{animation:tv-comedy-speaking .75s ease-in-out infinite}
+:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-sound{position:absolute;right:3%;top:10%}
 @keyframes tv-comedy-breathe{50%{transform:translateY(-2px) scaleY(1.015)}}
 @keyframes tv-comedy-speaking{50%{transform:translateY(-4px) rotate(1deg) scaleY(1.025)}}
-@media(prefers-reduced-motion:reduce){#rpg-tv-dialog .tv-comedy-actor{animation:none!important}}
+@media(prefers-reduced-motion:reduce){:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-actor{animation:none!important}}
 #rpg-tv-dialog .rpg-tv-stage.rpg-tv-off{background:linear-gradient(143deg,#171f2a 0%,#0a1019 38%,#030508 72%);box-shadow:inset 0 0 2.2rem #0009}
 #rpg-tv-dialog footer button[hidden]{display:none}
+
+.rpg-world-tv-picture{position:absolute;left:0;top:0;width:480px;height:270px;transform-origin:0 0;z-index:2;overflow:hidden;background:#132237;color:#fff3d6;pointer-events:none;isolation:isolate;contain:layout paint style;font:700 22px/1.2 system-ui}
+.rpg-world-tv-picture iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;pointer-events:auto}
+.rpg-mouselook .rpg-world-tv-picture iframe{pointer-events:none}
+.rpg-world-tv-picture .rpg-tv-bumper{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:20px 25px;box-sizing:border-box;background:linear-gradient(135deg,#382d60,#123040);font-size:22px}
+.rpg-world-tv-picture .rpg-tv-bumper :is(h3,p){margin:6px 0}.rpg-world-tv-picture .rpg-tv-bumper strong{font-size:17px;color:#ffd997}
+.rpg-world-tv-picture .rpg-tv-bumper img{width:130px;height:80px;object-fit:contain;align-self:center}
+body.rpg-watching-tv .rpg-world-tv-picture {display:none!important}

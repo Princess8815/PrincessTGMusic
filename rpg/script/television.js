@@ -28,6 +28,7 @@ export function openTelevision(g,tv){
  const renderer=g.renderer,old={mode:renderer.mode,yaw:renderer.yaw,pitch:renderer.pitch};
  const ground=(x,z)=>renderer.view?.height?.(g.scene,x,z)??0;
  const pose=tvTuningPose(g.player,tv.set,g.world.tileSize,ground)??tv.pose;
+ renderer.view?.worldTV?.clear();
  g.clearKeys?.();g.desktopMouse?.release?.();
  renderer.setMode("first");renderer.yaw=pose.yaw;renderer.pitch=pose.pitch;
  const dialog=el("dialog");dialog.id="rpg-tv-dialog";dialog.className="game-dialog rpg-tv-dialog";

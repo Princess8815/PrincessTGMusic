@@ -12,15 +12,16 @@ function youtubeApi(){
  });
  return apiPromise;
 }
-export function tvEmbedUrl(id,elapsed,origin){
+export function tvEmbedUrl(id,elapsed,origin,{muted=false}={}){
  const query=new URLSearchParams({autoplay:"1",start:String(Math.max(0,Math.floor(elapsed))),playsinline:"1",enablejsapi:"1"});
+ if(muted)query.set("mute","1");
  if(origin.startsWith("https://")||origin.startsWith("http://"))query.set("origin",origin);
  return "https://www.youtube-nocookie.com/embed/"+id+"?"+query;
 }
-export function watchYouTubeFrame(frame,onError){
+export function watchYouTubeFrame(frame,onError,{muted=false}={}){
  let alive=true,player;
  // Listen for the official IFrame API, retaining the native player's controls.
- void youtubeApi().then(YT=>{if(alive&&frame.isConnected&&embedOrigins.has(new URL(frame.src).origin))player=new YT.Player(frame,{events:{onError:e=>{if(alive)onError(Number(e.data));}}});}).catch(()=>{});
+ void youtubeApi().then(YT=>{if(alive&&frame.isConnected&&embedOrigins.has(new URL(frame.src).origin))player=new YT.Player(frame,{events:{...(muted?{onReady:e=>e.target.mute()}:{}),onError:e=>{if(alive)onError(Number(e.data));}}});}).catch(()=>{});
  return ()=>{alive=false;if(player)player.destroy();else frame.removeAttribute("src");};
 }
 export function tvReplacementIds(state,failed){
