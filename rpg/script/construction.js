@@ -47,7 +47,7 @@ export const percent=b=>Math.floor(Object.values(b.used).reduce((a,n)=>a+n,0)*10
 export const stage=b=>percent(b)===100?3:percent(b)>=67?2:percent(b)>=34?1:0;
 export const stageName=b=>["Plot","Partly built","Almost built","Built"][stage(b)];
 Object.assign(FURNITURE,{dragon_statue:{name:"Dragon Statue",icon:"🐉",price:0,w:1,h:1,walkable:false},spinning_wheel:{name:"Spinning Wheel",icon:"🧶",price:0,w:1,h:1,walkable:false},tannery:{name:"Tannery",icon:"🪵",price:0,w:2,h:1,walkable:false}});
-export const RADIO_FURNITURE=Object.freeze(["tabletop_radio","boombox_radio","console_radio"]);
+export const RADIO_FURNITURE=Object.freeze(["tabletop_radio","boombox_radio","console_radio", "pocket_radio"]);
 const radioSet=new Set(RADIO_FURNITURE);
 for(const [kind,name,price,w] of [["tabletop_radio","Tabletop Radio",28,1],["boombox_radio","Reef Boombox Radio",45,1],["console_radio","Starlight Console Radio",75,2]])FURNITURE[kind]={name,icon:"📻",price,w,h:1,walkable:false,radio:true};
 FURNITURE.pocket_radio = { ...FURNITURE.tabletop_radio, name: "Willowfin Pocket Radio", price: 0 };
