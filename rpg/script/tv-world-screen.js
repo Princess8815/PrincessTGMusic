@@ -71,7 +71,7 @@ export function ambientTVProjection(w,sets,camera,point,width,height,ground,bloc
 }
 const roomSlot=(world,set,channel)=>world.id+":"+tvStateKey(set)+":"+channel;
 export class WorldTVScreen{
- constructor(host,{load=()=>import("./tv-room-broadcast.js?v=room-live-2")}={}){
+ constructor(host,{load=()=>import("./tv-room-broadcast.js?v=room-live-2-acted-scenes")}={}){
   this.host=host;this.load=load;this.slot=null;this.generation=0;
   this.visibility=()=>{if(document.hidden)this.clear();};document.addEventListener("visibilitychange",this.visibility);
   this.hostObserver=new MutationObserver(()=>{if(host.hidden)this.clear();});this.hostObserver.observe(host,{attributes:true,attributeFilter:["hidden"]});

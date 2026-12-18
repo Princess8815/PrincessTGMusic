@@ -1,4 +1,4 @@
-import {buildSitcomBackdrop,buildSitcomDirector} from "./tv-comedy-director.js";
+import {buildSitcomBackdrop,buildSitcomDirector} from "./tv-comedy-director.js?v=acted-scenes-1";
 import {COMEDY_EPISODES} from "./tv-comedy-lineup.js";
 
 const svgNS="http://www.w3.org/2000/svg";
@@ -26,10 +26,17 @@ function drawActor(art,name,data){
  const skin="url(#"+paint+")",wrap=svg("g",{transform:"translate("+x+" 165)"},art),g=svg("g",{class:"tv-comedy-actor"},wrap);
  svg("ellipse",{cx:0,cy:109,rx:72,ry:11,fill:"#18384f",opacity:.26},wrap);
  wrap.insertBefore(wrap.lastChild,g);
- svg("path",{d:"M24 95 C90 104 101 72 67 62 C92 63 101 85 72 100 C50 116 35 109 24 95",fill:mark},g);
+ const tail=svg("path",{d:"M24 95 C90 104 101 72 67 62 C92 63 101 85 72 100 C50 116 35 109 24 95",fill:mark},g);
  svg("ellipse",{cx:0,cy:63,rx:57,ry:49,fill:skin,stroke:mark,"stroke-width":2},g);
  svg("ellipse",{cx:0,cy:72,rx:29,ry:28,fill:"#fff1d8",opacity:.54},g);
- for(const x of [-43,43])svg("path",{d:"M"+x+" 54 q"+(-Math.sign(x)*13)+" 24 "+(-Math.sign(x)*26)+" 19",fill:"none",stroke:mark,"stroke-width":3,"stroke-linecap":"round"},g);
+ const limbs=svg("g",{"stroke-linecap":"round","stroke-linejoin":"round"},g);
+ const arms=[-1,1].map(side=>{
+  const group=svg("g",{"data-arm":side<0?"left":"right"},limbs);
+  const outline=svg("path",{fill:"none",stroke:mark,"stroke-width":19},group);
+  const arm=svg("path",{fill:"none",stroke:body,"stroke-width":14},group);
+  const hand=svg("ellipse",{rx:10,ry:7,fill:skin,stroke:mark,"stroke-width":1.5},group);
+  return {side,outline,arm,hand};
+ });
  const feet=[svg("ellipse",{cx:-30,cy:102,rx:21,ry:9,fill:skin,stroke:mark,"stroke-width":2},g),svg("ellipse",{cx:31,cy:102,rx:21,ry:9,fill:skin,stroke:mark,"stroke-width":2},g)];
  for(const side of [-1,1]){
   const branch=svg("g",{transform:"scale("+side+" 1)"},g);
@@ -39,19 +46,22 @@ function drawActor(art,name,data){
   }
  }
  svg("ellipse",{cx:0,cy:11,rx:63,ry:47,fill:skin,stroke:mark,"stroke-width":2.5},g);
+ const pupils=[];
  for(const side of [-1,1]){
-  svg("ellipse",{cx:side*25,cy:6,rx:9,ry:12,fill:eyes},g);svg("circle",{cx:side*25-2,cy:2,r:3.2,fill:"#fff"},g);
+  const pair=svg("g",{class:"tv-comedy-eyes"},g);pupils.push(pair);
+  svg("ellipse",{cx:side*25,cy:6,rx:9,ry:12,fill:eyes},pair);svg("circle",{cx:side*25-2,cy:2,r:3.2,fill:"#fff"},pair);
   svg("ellipse",{cx:side*41,cy:22,rx:10,ry:5,fill:mark,opacity:.66},g);
  }
  for(const i of [-1,1])for(let p=0;p<4;p++)svg("circle",{cx:i*(33+p*5),cy:20+(p%2)*5,r:1.25,fill:mark,opacity:.74},g);
  if(name==="Aqualily")svg("path",{d:"M-22 54L0 63L22 53L16 76L0 67L-17 76Z",fill:"#ffe1a0",stroke:"#da9d64","stroke-width":2},g);
  const mouth=svg("path",{d:"M-9 26 q9 8 18 0",stroke:eyes,"stroke-width":3.4,fill:"none","stroke-linecap":"round"},g);
+ let plush=null;
  if(name==="Old Fin"){
   svg("path",{d:"M-39 -27 Q-31 -70 0 -54 Q33 -64 40 -27 Z",fill:"#b78c4b"},g);
   svg("ellipse",{cx:0,cy:-28,rx:66,ry:9,fill:"#d4ad69",stroke:"#8b6339","stroke-width":3},g);
  }else if(name==="Marina"){
   // PrincessTG reference: mismatched blue/pink bunches and shoes, glasses, red floral dress.
-  const plush=svg("g",{transform:"translate(47 71) rotate(11)","aria-label":"PrincessTG plushie"},g);
+  plush=svg("g",{transform:"translate(47 71) rotate(11)","aria-label":"PrincessTG plushie"},g);
   svg("rect",{x:-10,y:24,width:8,height:15,rx:3,fill:"#98cbf0"},plush);
   svg("rect",{x:2,y:24,width:8,height:15,rx:3,fill:"#f7a9c9"},plush);
   svg("ellipse",{cx:-7,cy:39,rx:7,ry:4,fill:"#2e83d4"},plush);
@@ -65,7 +75,8 @@ function drawActor(art,name,data){
   for(const x of [-6,6]){svg("circle",{cx:x,cy:-5,r:1.5,fill:"#542246"},plush);svg("rect",{x:x-4.5,y:-8,width:9,height:6,rx:2,fill:"none",stroke:"#542246","stroke-width":1},plush);}
   svg("path",{d:"M-2 -5h4 m-5 6q3 3 6 0",fill:"none",stroke:"#542246","stroke-width":1.1},plush);
  }
- return {wrap,g,mouth,eyes,feet};
+ limbs.parentNode.append(limbs);
+ return {wrap,g,mouth,eyes,feet,arms,tail,pupils,plush};
 }
 export function comedyCueAt(cues,time){
  let lo=0,hi=cues.length;
@@ -92,6 +103,8 @@ export function mountComedy(stage,episode,elapsed,{captions=false,ambient=false}
  function animate(){
   const now=performance.now();
   if(!running)return;
+  // Off-camera sets can be heard nearby without painting a hidden scene.
+  if(stage.hidden||document.hidden){frame=setTimeout(animate,150);return;}
   const time=audio.paused?current():audio.currentTime;
   const cue=comedyCueAt(episode.cues,time);
   direct(time,cue);
@@ -106,7 +119,7 @@ export function mountComedy(stage,episode,elapsed,{captions=false,ambient=false}
    }
    lastMouth=mouth;lastSpeaking=speaking;
   }
-  frame=setTimeout(animate,83);
+  frame=setTimeout(animate,50);
  }
  animate();
  function dispose(){running=false;clearTimeout(frame);if(!ambient){audio.pause();audio.removeAttribute("src");audio.load();}}

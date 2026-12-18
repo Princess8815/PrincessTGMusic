@@ -1,7 +1,7 @@
 import {worldTimestamp} from "./central-world-clock.js?v=central-1";
 import {TV_CHANNELS,tvBroadcastAt} from "./tv-guide.js";
 import {tvEmbedUrl,watchYouTubeFrame,tvReplacementIds} from "./tv-youtube.js?v=room-1";
-import {mountComedy} from "./tv-comedy.js?v=room-1";
+import {mountComedy} from "./tv-comedy.js?v=acted-scenes-1";
 const el=(name,text)=>{const e=document.createElement(name);if(text)e.textContent=text;return e;};
 const promo={"Willowfin Axolotl Statue.glb":"willowfin_axolotl_statue.svg","Willowfin Pocket Radio.glb":"pocket_radio.svg"};
 export function mountRoomBroadcast(root,channel,initialMode){

@@ -1,3 +1,5 @@
+import {sitcomBlocking} from "./tv-comedy-blocking.js";
+import {ACTING_SETS} from "./tv-comedy-stage.js";
 // Director's shot list keyed to the original mix, in seconds. No changes to audio timing.
 const cuts={"permit":[[0,"yard","wide"],[31,"map","insert"],[63,"water","right"],[113,"permit","left"],[165,"cart","insert"],[198,"sign","insert"],[234,"sign","wide"],[290,"bridge","insert"],[459,"cart","wide"],[565,"cart","insert"],[596,"bridge","wide"],[689,"bakery","left"],[749,"water","insert"],[978,"bridge","insert"],[998,"pots","wide"],[1096,"sign","insert"],[1180,"bun","left"],[1298,"door","right"],[1459,"cart","insert"],[1576,"pots","wide"],[1680,"sign","insert"],[1755,"bridge","wide"]],"keyboard":[[0,"door","right"],[31,"keyboard","wide"],[86,"bun","insert"],[95,"keyboard","insert"],[198,"printer","insert"],[294,"lost","wide"],[397,"terminal","insert"],[495,"lost","right"],[525,"terminal","insert"],[598,"bell","insert"],[697,"phone","right"],[796,"terminal","insert"],[877,"run","wide"],[909,"water","insert"],[997,"lost","insert"],[1097,"keyboard","wide"],[1247,"tickets","insert"],[1282,"door","right"],[1296,"footprint","insert"],[1398,"keyboard","left"],[1441,"run","wide"],[1533,"terminal","insert"],[1598,"footprint","insert"],[1764,"printer","insert"]],"hotel":[[0,"bucket","wide"],[37,"bucket","insert"],[95,"frog","right"],[120,"water","insert"],[195,"bucket","wide"],[297,"blanket","left"],[304,"train","wide"],[484,"crowd","wide"],[520,"desk","right"],[680,"desk","insert"],[797,"blanket","left"],[851,"rain","wide"],[896,"gutter","wide"],[1003,"bucket","insert"],[1099,"blanket","right"],[1173,"clock","insert"],[1198,"bun","left"],[1235,"crowd","wide"],[1263,"door","right"],[1316,"kettle","insert"],[1349,"cart","wide"],[1398,"buffet","insert"],[1497,"buffet","wide"],[1564,"toast","insert"],[1597,"crowd","wide"],[1664,"train","wide"],[1696,"guestbook","insert"],[1725,"train","wide"],[1760,"guestbook","left"]]};
 
@@ -82,52 +84,87 @@ const special={
  gutter:'<path d="M-113-70h202l-16 33h-186Z" fill="#ab737c"/><path d="M60-50V14H23v47" stroke="#8ca9b1" stroke-width="15" fill="none"/><path d="M23 57l8 27H14Z" fill="#8cddd4"/>',
  toast:'<path d="M-109 28Q-85-3 40-9L88 10 58 54H-103Z" fill="#65536c"/><path d="M69 23l60-27" stroke="#d99c83" stroke-width="12"/><path d="M-50 27l-19-35q-5-22 28-26q32-7 37 16l4 44Zm62-4-9-35q0-23 36-20q32 0 29 20l-5 34Z" fill="#dba36a"/>',
 };
-const modes={
- sign:[22,10,.7],cart:[105,0,.8],train:[290,0,.42],door:[0,0,2.7],print:[0,0,2.4],bell:[0,0,2.4],phone:[0,0,7],footprint:[5,3,.5],water:[0,34,2.2],rain:[0,33,2],gutter:[0,27,1.5],pots:[33,0,.6],frog:[20,25,1.7],blanket:[40,5,.75],keyboard:[2,2,3],toast:[7,19,1.9],kettle:[1,2,3],bun:[13,6,.65],crowd:[12,4,2.3],tickets:[4,26,1.4],map:[6,3,.55],guestbook:[5,3,.55],lost:[14,0,1.1],terminal:[1,1,3],bucket:[19,10,1.2],bridge:[7,2,.55],buffet:[4,6,1],permit:[9,4,.75],run:[44,0,1.4]
-};
-const fxNames={splash:"water","water splash":"water","water pour":"gutter","water plop":"water","mud squelch":"water","knocking":"door","door knock":"door","window knock":"door",knock:"door","cart rattle":"cart","bucket clank":"bucket",sizzle:"toast","printer chatter":"printer","telephone ring":"phone","ticket chime":"tickets","train whistle":"train","bridge bell":"bell","clock chime":"clock",footsteps:"run","running footsteps":"run","paper flip":"permit","tray rattle":"buffet","bun bag rustle":"bun","sign tap":"sign","hedge snip":"pots",rain:"rain","crowd murmur":"crowd",applause:"crowd",beep:"terminal","wind gust":"blanket"};
+
 export function buildSitcomDirector(art,set,sprites,atmosphere){
- const still=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
- const layer=add(art,"g",{"data-sitcom-action":"",display:"none"});
- const platform=add(layer,"g",{display:"none"});
- platform.innerHTML='<rect width="700" height="420" fill="#394d64"/><circle cx="580" cy="86" r="51" fill="#ffd19f" opacity=".82"/><path d="M0 170Q94 94 202 154T402 158Q524 129 700 160V420H0Z" fill="#4b6270"/><path d="M18 196H683L668 236H4Z" fill="#e9af8a"/><path d="M0 234H700V420H0Z" fill="#5a5970"/><path d="M0 277H700M0 306H700" stroke="#ad9d9f" stroke-width="5"/><path d="M0 401H700" stroke="#f9cb90" stroke-width="7"/><g fill="#42425b" stroke="#dcac9a" stroke-width="4"><rect x="74" y="118" width="230" height="52" rx="5"/><path d="M98 169v64m181-64v64"/></g><text x="189" y="150" text-anchor="middle" fill="#ffe2ae" font-family="system-ui" font-weight="900" font-size="17" letter-spacing="2">WILLOWFIN STATION</text>';
- const shadow=add(layer,"ellipse",{cx:350,cy:287,rx:151,ry:17,fill:"#111f35",opacity:.26});
- const motion=add(layer,"g",{stroke:"#463445","stroke-width":4,"stroke-linejoin":"round","stroke-linecap":"round"});
- const marks=add(layer,"g",{fill:"#ffedca",opacity:0});for(let i=0;i<7;i++)add(marks,"circle",{r:2+i%3});
- const strip=add(layer,"g");
- strip.innerHTML='<path d="M234 320h232l-11 23H245Z" fill="#203246" opacity=".92"/><path d="M247 323h206" stroke="#ffc987" opacity=".65"/><text x="350" y="336" text-anchor="middle" fill="#ffeac5" font-size="10" font-family="system-ui" font-weight="800" letter-spacing="1.6"></text>';
- const tag=strip.querySelector("text");
- const base=[172,352,523], names=Object.keys(sprites);let rendered,frameShot;
+ const reducedMotion=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+ const layer=add(art,"g",{"data-sitcom-action":""});
+ // Place environment behind the actors and handled props between the camera and cast.
+ art.insertBefore(layer,atmosphere);
+ const scenery=add(layer,"g",{"data-location":""});
+ const station='<rect width="700" height="420" fill="#394d64"/><circle cx="580" cy="86" r="51" fill="#ffd19f" opacity=".82"/><path d="M0 170Q94 94 202 154T402 158Q524 129 700 160V420H0Z" fill="#4b6270"/><path d="M18 196H683L668 236H4Z" fill="#e9af8a"/><path d="M0 234H700V420H0Z" fill="#5a5970"/><path d="M0 277H700M0 306H700" stroke="#ad9d9f" stroke-width="5"/><path d="M0 338H700" stroke="#f9cb90" stroke-width="7"/><g fill="#42425b" stroke="#dcac9a" stroke-width="4"><rect x="74" y="118" width="230" height="52" rx="5"/><path d="M98 169v64m181-64v64"/></g><text x="189" y="150" text-anchor="middle" fill="#ffe2ae" font-family="system-ui" font-weight="900" font-size="17" letter-spacing="2">WILLOWFIN STATION</text>';
+ const foreground=add(art,"g",{"aria-hidden":"true"});
+ const shadow=add(layer,"ellipse",{cx:350,cy:300,rx:72,ry:12,fill:"#111f35",opacity:.23});
+ const props=add(foreground,"g",{stroke:"#463445","stroke-width":4,"stroke-linejoin":"round","stroke-linecap":"round"});
+ const physical=add(foreground,"g");
+ const passenger=sprites.Marina.plush?.cloneNode(true);if(passenger)physical.append(passenger);
+ const paper=add(physical,"g",{display:"none"});paper.innerHTML='<path d="M0 0h49v53L38 59H0Z" fill="#ffe4b1" stroke="#714f65" stroke-width="2"/><path d="M8 13h32M8 21h29M8 30h24M8 38h32" stroke="#ab796d" stroke-width="2"/>';
+ const splash=add(physical,"g",{fill:"#a0edee",opacity:0});for(let i=0;i<7;i++)add(splash,"circle",{r:2+i%3});
+ const steam=add(physical,"g",{fill:"none",stroke:"#fff1c9","stroke-linecap":"round","stroke-width":3});
+ const traces=Array.from({length:3},()=>add(steam,"path"));
+ const rain=add(physical,"g",{stroke:"#bde5ea","stroke-width":2,"stroke-linecap":"round"});
+ const drops=Array.from({length:13},()=>add(rain,"path"));
+ let rendered,location,lastCamera,frame=0;
+ function attr(node,key,value){const v=String(value);if(node.getAttribute(key)!==v)node.setAttribute(key,v);}
+ const show=(node,value)=>attr(node,"display",value?"inline":"none");
  return (time,cue)=>{
-  const beat=sitcomShotAt(set,time), t=Math.max(0,time-beat.start), effect=cue&&!cue.name?fxNames[cue.text.slice(1,-1)]:null;
-  const shot=effect?"insert":beat.shot,key=effect??beat.action, phase=still?.matches?1.2:effect?time-cue.start:t, clock=still?.matches?1.2:time;
-  if(frameShot!==shot){frameShot=shot;
-   art.setAttribute("viewBox",({wide:"0 0 700 420",right:"66 4 634 380",left:"0 4 634 380",insert:"80 53 540 324"})[shot]);
-  }
+  const beat=sitcomShotAt(set,time), reduced=!!reducedMotion?.matches;
+  const b=sitcomBlocking(set,beat,time,cue,reduced),{verb,action,place,prop,seconds,clock,strike,controlIn}=b;
+  const effect=cue&&!cue.name?cue.text?.toLowerCase():"";
+  const journey=verb==="board", zoom=!journey&&beat.shot==="insert"&&verb!=="push"&&verb!=="lift";
+  // Keep the moving cast in shot, including when props are being handled.
+  const camera=zoom?"25 23 650 379":"0 0 700 420";
+  if(lastCamera!==camera){lastCamera=camera;attr(art,"viewBox",camera);}
+  if(location!==place){location=place;scenery.innerHTML=place==="station"?station:ACTING_SETS[place]??"";attr(scenery,"data-location",place);}
+  const key=beat.action;
   if(key!==rendered){
-   rendered=key;motion.innerHTML=special[key]??icons[key]??icons[shapes[key]]??icons.permit;
-   tag.textContent=title[key]??"WILLOWFIN";layer.setAttribute("data-sitcom-action",key);
+   rendered=key;
+   props.innerHTML=key==="yard"||key==="run"?"":special[key]??icons[key]??icons[shapes[key]]??icons.permit;
   }
-  const arrival=key==="train",insert=shot==="insert";layer.setAttribute("display",key==="yard"?"none":"inline");platform.setAttribute("display",arrival?"inline":"none");strip.setAttribute("display",insert&&!arrival?"inline":"none");shadow.setAttribute("display",arrival?"none":"inline");
-  const [dx,dy,speed]=modes[key]??[3,3,1.2],travel=1-Math.exp(-phase*1.8),amplitude=effect?1:Math.max(.28,1-phase/24);
-  const orbit=Math.sin(phase*speed),nx=key==="train"?-290+phase*68:key==="cart"?dx*Math.sin(Math.min(3.5,phase)*.82):orbit*dx*.47*amplitude;
-  const scale=arrival?1.95:insert?.92+travel*.14:.55;
-  const focusX=key==="train"?((nx+302)%604)-302:nx;
-  const y=(arrival?189:insert?209:247)-Math.abs(orbit)*dy*.45*amplitude;
-  motion.setAttribute("transform",`translate(${350+focusX} ${y}) rotate(${orbit*(key==="phone"||key==="bell"?10:3)}) scale(${scale})`);
-  shadow.setAttribute("cx",350+focusX);shadow.setAttribute("rx",insert?126:73);shadow.setAttribute("cy",insert?287:280);
-  let burst=effect?Math.max(0,1-phase/1.7):0;marks.setAttribute("opacity",burst);
-  if(burst)for(const [i,dot] of [...marks.children].entries()){dot.setAttribute("cx",350+(i-3)*(10+phase*45));dot.setAttribute("cy",203-Math.sin(i*Math.PI/6)*(25+phase*43));}
-  atmosphere.setAttribute("transform",`translate(${Math.sin(clock*.19)*11} ${Math.sin(clock*.34)*3})`);
-  for(const [i,name] of names.entries()){
-   const sprite=sprites[name], talking=cue?.name===name, walk=key==="run"||key==="cart"||key==="crowd"||key==="train";
-   const step=walk?Math.sin(clock*6+i*2):Math.sin(clock*1.7+i*1.4);
-   const shift=(walk?23:8)*Math.sin(clock*(walk?1.02:.25)+i*1.7)+(talking?([1,0,-1][i]*13):0);
-   const bob=Math.abs(step)*(walk?10:3)+(talking?4:0);
-   sprite.wrap.setAttribute("transform",`translate(${base[i]+shift} ${(insert?141:163)-bob}) scale(${talking?1.035:1})`);
-   sprite.wrap.setAttribute("display",insert||arrival?"none":"inline");
-   sprite.g.setAttribute("transform",`rotate(${step*(walk?5:2)+(talking?(i===2?-3:2):0)} 0 61)`);
-   for(const [j,foot] of sprite.feet.entries())foot.setAttribute("transform",`translate(${walk?step*(j===0?8:-8):0} ${walk?Math.min(0,step*(j===0?6:-6)):0})`);
+  attr(layer,"data-sitcom-action",action);attr(layer,"data-blocking",verb);
+  const lead=b.poses[b.lead],spinning=verb==="push"&&seconds<9&&!reduced;
+  const scale=journey?1.42:key==="door"?.86:key==="crowd"?.67:verb==="lift"?.56:.57;
+  const doorSwing=verb==="knock"?1-controlIn*.45:1;
+  attr(props,"transform","translate("+prop.x.toFixed(2)+" "+prop.y.toFixed(2)+") rotate("+prop.angle.toFixed(2)+") scale("+(scale*doorSwing).toFixed(3)+" "+scale+")");
+  if(spinning&&frame++%2===0)for(const wheel of props.querySelectorAll("circle")){const cx=wheel.getAttribute("cx"),cy=wheel.getAttribute("cy");attr(wheel,"stroke-dasharray","11 5");attr(wheel,"transform","rotate("+Math.round(seconds*220)+" "+cx+" "+cy+")");}
+  show(shadow,key!=="yard"&&key!=="door"&&!journey);attr(shadow,"cx",prop.x);attr(shadow,"cy",Math.min(342,prop.y+49));
+  const loading=!!passenger&&verb==="load";
+  if(passenger){show(passenger,loading);if(loading)attr(passenger,"transform","translate("+mixPos(lead.x+60,prop.x-5,controlIn)+" "+mixPos(lead.y-45,prop.y-42,controlIn)+") rotate(10) scale(.67)");}
+  const printing=verb==="print";show(paper,printing);
+  if(printing){
+   const feed=reduced?1:effect.includes("printer")?Math.min(1,Math.max(0,(time-cue.start)*1.5)):controlIn;
+   attr(paper,"transform","translate("+mixPos(prop.x-24,lead.right[0]-9,feed*.8)+" "+mixPos(prop.y+8,lead.right[1]-39,feed)+") rotate("+(-9*feed)+") scale("+(.18+.52*feed)+")");
+  }
+  const wet=verb==="wade"||effect.includes("splash")||effect.includes("squelch")||(verb==="catch"&&strike>.05);
+  const wave=reduced?.35:Math.max(strike,verb==="wade"?.23+Math.abs(lead.step)*.65:0);
+  attr(splash,"opacity",wet?wave:0);
+  if(wet)for(const [i,dot] of [...splash.children].entries()){attr(dot,"cx",lead.x+(i-3)*(10+wave*13));attr(dot,"cy",lead.y-3-Math.sin(i*Math.PI/6)*(12+wave*31));}
+  show(rain,key==="rain"||key==="gutter");
+  if(key==="rain"||key==="gutter")for(const [i,drop] of drops.entries()){const x=(i*157+37)%710,y=(i*43+clock*240)%420;attr(drop,"d","M"+x+" "+y+"l-13 31");}
+  show(steam,verb==="pour"||key==="toast");
+  if(verb==="pour"||key==="toast")for(const [i,trace] of traces.entries()){
+   const h=8+((clock*17+i*15)%37),x=prop.x-40+i*14,y=prop.y-9-h;
+   attr(trace,"d","M"+x+" "+y+"q-9 -9 1 -19t2 -16");attr(trace,"opacity",1-h/51);
+  }
+  attr(atmosphere,"transform","translate("+Math.sin(clock*.19)*11+" "+Math.sin(clock*.34)*3+")");
+  for(const pose of b.poses){
+   const sprite=sprites[pose.name],originY=pose.y-103;
+   attr(sprite.wrap,"transform","translate("+pose.x.toFixed(2)+" "+originY.toFixed(2)+")");
+   if(sprite.plush)show(sprite.plush,!loading);
+   attr(sprite.tail,"transform","rotate("+(pose.step*11+Math.sin(clock*2)*6).toFixed(1)+" 24 95)");
+   for(const [i,foot] of sprite.feet.entries()){
+    const stride=pose.step*(i?1:-1);attr(foot,"transform","translate("+(stride*15).toFixed(2)+" "+Math.min(0,stride*13).toFixed(2)+")");
+   }
+   for(const pupil of sprite.pupils)attr(pupil,"transform",pose.blink?"translate(0 5.35) scale(1 .13)":"");
+   for(const limb of sprite.arms){
+    const [gx,gy]=limb.side<0?pose.left:pose.right;
+    const x=gx-pose.x,y=gy-originY,shoulder=limb.side*40;
+    const dx=x-shoulder,dy=y-47,d=Math.max(1,Math.hypot(dx,dy)),fraction=Math.min(1,96/d);
+    const hx=shoulder+dx*fraction,hy=47+dy*fraction;
+    const ex=(shoulder+hx)*.5+limb.side*9,ey=(47+hy)*.5+pose.lean+12;
+    const path="M"+shoulder+" 47 Q"+ex.toFixed(1)+" "+ey.toFixed(1)+" "+hx.toFixed(1)+" "+hy.toFixed(1);
+    attr(limb.arm,"d",path);attr(limb.outline,"d",path);attr(limb.hand,"cx",hx.toFixed(1));attr(limb.hand,"cy",hy.toFixed(1));
+   }
   }
  };
 }
+const mixPos=(a,b,t)=>a+(b-a)*Math.max(0,Math.min(1,t));

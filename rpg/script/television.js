@@ -2,9 +2,9 @@ import {worldTimestamp,syncCentralClock} from "./central-world-clock.js?v=centra
 import {TV_SETS,TV_CHANNELS,tvBroadcastAt,tvDayGuide,tvWallTime,tvChannelStep} from "./tv-guide.js";
 import {tvTuningPose} from "./tv-interaction.js?v=power-1";
 import {storeTVState,sessionTVState} from "./tv-sets.js?v=session-power-1";
-import {mountComedy} from "./tv-comedy.js";
+import {mountComedy} from "./tv-comedy.js?v=acted-scenes-1";
 import {tvEmbedUrl,watchYouTubeFrame,tvReplacementIds} from "./tv-youtube.js";
-import {WorldTVScreen} from "./tv-world-screen.js?v=tv-handoff-1";
+import {WorldTVScreen} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
 
 const tvRejected=new Set(),ccKey="rpg-tv-sitcom-captions";
 const promoImages={"Willowfin Axolotl Statue.glb":"willowfin_axolotl_statue.svg","Willowfin Pocket Radio.glb":"pocket_radio.svg"};

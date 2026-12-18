@@ -25,8 +25,6 @@ body.rpg-watching-tv :is(.ptg-global-chat,.game-hud,.game-bottom,.rpg-map-rail,#
 :is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title small{font-size:clamp(9px,2cqw,15px);letter-spacing:.12em;color:#ffda93}
 :is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-title strong{font-size:clamp(16px,5.6cqw,46px);line-height:1.06;margin:.2em 0}
 :is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-caption{position:absolute;inset:auto 3% 3%;width:max-content;max-width:94%;box-sizing:border-box;margin:0 auto;padding:.38em .75em;background:#141926ee;border-radius:.38em;text-align:center;font-weight:650;font-size:clamp(11px,3cqw,23px);line-height:1.24}
-:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-actor{transform-box:fill-box;transform-origin:50% 90%;transition:transform .22s ease;animation:tv-comedy-breathe 4.3s ease-in-out infinite}
-:is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-actor.is-speaking{animation:tv-comedy-speaking .75s ease-in-out infinite}
 :is(#rpg-tv-dialog,.rpg-world-tv-picture) .tv-comedy-sound{position:absolute;right:3%;top:10%}
 @keyframes tv-comedy-breathe{50%{transform:translateY(-2px) scaleY(1.015)}}
 @keyframes tv-comedy-speaking{50%{transform:translateY(-4px) rotate(1deg) scaleY(1.025)}}

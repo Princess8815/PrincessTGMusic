@@ -24,7 +24,7 @@ export function openTelevisionOnDemand(g,tv){
  if(g.loadingTelevision)return true;
  const scene=g.scene,player=g.player;
  g.loadingTelevision=true;
- void import("./television.js?v=tv-handoff-1").then(({openTelevision})=>{
+ void import("./television.js?v=tv-handoff-1-acted-scenes").then(({openTelevision})=>{
   if(g.active&&g.scene===scene&&g.player===player&&!g.paused()&&tvTuningPose(player,tv.set,g.world.tileSize))openTelevision(g,tv);
  },()=>g.notify?.("The TV couldn't load. Try it again.",true)).finally(()=>{g.loadingTelevision=false;});
  return true;
