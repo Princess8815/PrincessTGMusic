@@ -1,10 +1,12 @@
-const DAY=1440,CYCLE=240,OFFSET=125;
+const DAY=1440,CYCLE=50,OFFSET=125;
+export const TERMINAL_HEADWAY=10;
+export const TERMINAL_FLEET_SIZE=CYCLE/TERMINAL_HEADWAY;
 export const STATION_DWELL_MINUTES=5;
 const TURN_MINUTES=4;
 const stationIds=Object.freeze(["willowfin-central","terminal-one-intermediate","starlight-boardwalk","terminal-one-coast"]);
 export const TERMINAL_ONE=Object.freeze({id:"terminal-1",activeTrack:1,reservedTracks:Object.freeze([2,3,4]),stationIds,cycle:CYCLE,
- origins:Object.freeze(Array.from({length:DAY/CYCLE},(_,i)=>OFFSET+i*CYCLE)),
- slots:Object.freeze([[0,31,0,1,1],[31,36,1,1,1],[36,76,1,2,1],[76,81,2,2,1],[81,113,2,3,1],[113,118,3,3,-1],[118,150,3,2,-1],[150,155,2,2,-1],[155,195,2,1,-1],[195,200,1,1,-1],[200,231,1,0,-1],[231,240,0,0,1]].map(Object.freeze))});
+ origins:Object.freeze([OFFSET]),
+ slots:Object.freeze([[0,2,0,1,1],[2,7,1,1,1],[7,11,1,2,1],[11,16,2,2,1],[16,18,2,3,1],[18,23,3,3,-1],[23,25,3,2,-1],[25,30,2,2,-1],[30,34,2,1,-1],[34,39,1,1,-1],[39,41,1,0,-1],[41,50,0,0,1]].map(Object.freeze))});
 const mod=(n,d)=>((n%d)+d)%d;
 export function validateTerminalOneSchedule(route=TERMINAL_ONE){
  if(!route||!Array.isArray(route.origins)||!Array.isArray(route.slots)||!Array.isArray(route.stationIds))return ["Missing schedule data"];
@@ -21,9 +23,10 @@ export function validateTerminalOneSchedule(route=TERMINAL_ONE){
 }
 const validDefault=validateTerminalOneSchedule().length===0;
 const valid=route=>route===TERMINAL_ONE?validDefault:validateTerminalOneSchedule(route).length===0;
-export function terminalOneServiceAt(gameMinutes,route=TERMINAL_ONE){
+export function terminalOneServiceAt(gameMinutes,route=TERMINAL_ONE,fleetIndex=0){
  if(!Number.isFinite(gameMinutes)||!valid(route))return null;
- const phase=mod(gameMinutes,DAY),origin=route.origins.findLast(m=>m<=phase)??route.origins.at(-1),t=mod(phase-origin,DAY);
+ const shifted=gameMinutes-fleetIndex*TERMINAL_HEADWAY;
+ const phase=mod(shifted,DAY),origin=route.origins.findLast(m=>m<=phase)??route.origins.at(-1),t=route===TERMINAL_ONE?mod(shifted-OFFSET,CYCLE):mod(phase-origin,DAY);
  const slot=route.slots.find(([a,b])=>t>=a&&t<b);if(!slot)return null;
  const [a,b,f,d,direction]=slot;
  const central=f===0&&d===0,elapsed=t-a;
@@ -33,16 +36,30 @@ export function terminalOneServiceAt(gameMinutes,route=TERMINAL_ONE){
  // Ease into and away from the platform while keeping a steady cruise in between.
  const progress=q<edge?q*q/(2*edge*(1-edge)):q>1-edge?1-(1-q)**2/(2*edge*(1-edge)):(q-edge/2)/(1-edge);
  const slotStart=gameMinutes-elapsed,slotEnd=slotStart+(b-a);
- return {turnback,...(turnback==="turning"?{turnbackProgress:turnProgress**2*(3-2*turnProgress)}:{}),track:1,phase:f===d?(f>0&&f<route.stationIds.length-1?"dwell":"turnaround"):"moving",from:route.stationIds[f],to:route.stationIds[d],direction,progress,slotStart,slotEnd,stopElapsed:elapsed,minutesRemaining:central&&turnback==="boarding"?STATION_DWELL_MINUTES-elapsed:b-t,cycleStart:gameMinutes-t};
+ return {fleetIndex,turnback,...(turnback==="turning"?{turnbackProgress:turnProgress**2*(3-2*turnProgress)}:{}),track:direction<0&&f===d&&f>0&&f<route.stationIds.length-1?2:1,phase:f===d?(f>0&&f<route.stationIds.length-1?"dwell":"turnaround"):"moving",from:route.stationIds[f],to:route.stationIds[d],direction,progress,slotStart,slotEnd,stopElapsed:elapsed,minutesRemaining:central&&turnback==="boarding"?STATION_DWELL_MINUTES-elapsed:b-t,cycleStart:gameMinutes-t};
 }
-export function terminalOneDepartures(stopId,gameMinutes,count=4,route=TERMINAL_ONE){
+export const terminalFleetAt=minute=>Array.from({length:TERMINAL_FLEET_SIZE},(_,i)=>terminalOneServiceAt(minute,TERMINAL_ONE,i)).filter(Boolean);
+const ahead=(offset,now,period)=>offset+Math.ceil((now-offset)/period-1e-9)*period;
+export function terminalOneDepartures(stopId,gameMinutes,count=4,route=TERMINAL_ONE,platform=null){
  if(!Number.isFinite(gameMinutes)||!Number.isFinite(count)||!valid(route)||!route.stationIds.includes(stopId))return [];
- const limit=Math.max(0,Math.min(20,Math.floor(count))),day=Math.floor(gameMinutes/DAY),out=[];
- const minutes=route.origins.flatMap(o=>route.slots.filter(([, ,f,d])=>f!==d&&route.stationIds[f]===stopId).map(([a,,f,d,direction])=>({offset:o+a-(f===0?TURN_MINUTES:0),track:1,from:stopId,to:route.stationIds[d],destination:route.stationIds[direction>0?route.stationIds.length-1:0],direction}))).sort((a,b)=>a.offset-b.offset);
- for(let d=day-1;d<=day+limit+1&&out.length<limit;d++)for(const {offset,...event} of minutes){
-  const minute=d*DAY+offset;if(minute>=gameMinutes&&out.length<limit)out.push({...event,minute,minuteOfDay:mod(minute,DAY)});
- }
- return out;
+ const period=route===TERMINAL_ONE?TERMINAL_HEADWAY:route.cycle,limit=Math.max(0,Math.min(20,Math.floor(count)));
+ const authored=route.slots.filter(([, ,f,d])=>f!==d&&route.stationIds[f]===stopId);
+ return authored.flatMap(([a,,f,d,direction])=>{
+  const track=direction<0&&f>0&&f<route.stationIds.length-1?2:1;
+  if(platform!=null&&platform!==track)return [];
+  const start=ahead(route.origins[0]+a-(f===0?TURN_MINUTES:0),gameMinutes,period);
+  return Array.from({length:limit},(_,i)=>{const minute=start+i*period;return {minute,minuteOfDay:mod(minute,DAY),track,from:stopId,to:route.stationIds[d],direction,destination:route.stationIds[direction>0?route.stationIds.length-1:0]};});
+ }).sort((a,b)=>a.minute-b.minute||a.track-b.track).slice(0,limit);
+}
+
+export function fleetNextArrival(station,minute){
+ const stop=TERMINAL_ONE.stationIds.indexOf(station);
+ if(stop<0||!Number.isFinite(minute))return null;
+ return TERMINAL_ONE.slots.filter(([, ,f,to])=>f!==to&&to===stop).map(([,b])=>{
+  let at=ahead(TERMINAL_ONE.origins[0]+b,minute,TERMINAL_HEADWAY);
+  if(at<=minute+1e-7)at+=TERMINAL_HEADWAY;
+  return at;
+ }).sort((a,b)=>a-b)[0]??null;
 }
 
 

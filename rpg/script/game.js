@@ -1,7 +1,7 @@
 import {installIdleLogout} from "./idle-logout.js?v=3";
 import {nearestTalkTarget} from "./interaction-reach.js";
-import {tickRailImpact} from "./rail-impact.js";
-import {terminalServiceNear} from "./terminal-one-services.js?v=dispatch-2";
+import {tickRailImpact} from "./rail-impact.js?v=fleet-1";
+import {terminalServiceNear} from "./terminal-one-services.js?v=fleet-1";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
@@ -89,13 +89,13 @@ import { createClock,advanceActivityClock,recoverStamina,bedNear,CalendarHUD } f
 import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import {installTerminalOne} from "./terminal-one-route.js?v=dispatch-1";
-import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=dispatch-2";
+import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1";
+import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=fleet-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";

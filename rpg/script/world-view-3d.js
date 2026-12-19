@@ -3,10 +3,10 @@ import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
-import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=dispatch-1";
+import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=dispatch-2";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=fleet-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -47,9 +47,9 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=dispatch-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1";
 import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.js";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -519,7 +519,7 @@ export class ThreeWorld{
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.publicShopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   if(w.terminalOne)for(const stop of w.terminalOne.stops.values()){const drew=drawTerminalOne((...args)=>this.add(...args),{
    x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:stop.stationSize===4?16:14,
-   name:stop.stationName.toUpperCase()+" · TERMINAL 1",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
+   name:stop.stationName.toUpperCase()+" · TERMINAL 1",activeReturn:stop.stationId==="starlight-boardwalk",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
   },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args),
    (id,x,y,z,bw,bh,f,back)=>this.terminalScreen(stop.stationId+"-platform-"+id,
     minutes=>terminalBoardRows(w,stop,minutes,4,id),x,y,z,bw,bh,f,back));

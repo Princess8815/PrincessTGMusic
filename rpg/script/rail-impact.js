@@ -1,6 +1,6 @@
 import {walkHeight} from "./landscape-3d.js";
-import {liveTrains,serviceState} from "./railway-service.js?v=dispatch-1";
-import {terminalOnePose} from "./terminal-one-route.js?v=dispatch-1";
+import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1";
+import {terminalOnePose} from "./terminal-one-route.js?v=fleet-1";
 
 // Same offsets, body pieces and railhead height as the rendered consist.
 const SPACING=1.7,CARS=3,BASE=.06,PLAYER_HEIGHT=.85;
@@ -59,7 +59,7 @@ export function tickRailImpact(g,now){
   if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?2.7:4.5)+seconds*36)continue;
   const start=train.terminal?saved.clock:saved.wall,end=train.terminal?clock:wall;
   if(!speedValid(start,end,seconds))continue;
-  const poseAt=t=>train.terminal?terminalOnePose(w,t):serviceState(train.service,t);
+  const poseAt=t=>train.terminal?terminalOnePose(w,t,train.fleetIndex):serviceState(train.service,t);
   if(!railSweepImpact(saved.body,body,u=>poseAt(mix(start,end,u)),seconds))continue;
   g.railImpactFrame=null;p.stats.health=0;g.notify("You were struck by a moving train.",true);g.defeated();return true;
  }

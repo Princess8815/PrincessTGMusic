@@ -1,6 +1,6 @@
 import {formatTime} from "./calendar.js";
 import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
-import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,railWallMinute,railServiceMinute,terminalDispatchOptions,planTerminalArrival,planTerminalArrivalAt,nextTerminalArrival} from "./terminal-one-schedule.js?v=dispatch-1";
+import {TERMINAL_ONE,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
 const CENTRAL="willowfin-central";
 export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000;
 export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute*60000)%1440)+1440)%1440)+" CT";
@@ -55,10 +55,15 @@ export function buyTerminalSnack(g,id){
  const success=g.inventory?.exchange?.([{id:"coin",quantity:snack.price}],[{id,quantity:1}])===true;
  if(success)void g.saves?.save?.();return success;
 }
-export function terminalBoardRows(w,stop,now,count=4,platform=TERMINAL_ONE.activeTrack){
- if(platform!==TERMINAL_ONE.activeTrack)return [];
- const scheduled=terminalOneServiceAt(now),boarding=scheduled?.from===stop.stationId&&scheduled?.to===stop.stationId&&["dwell","turnaround"].includes(scheduled?.phase)&&(!scheduled.turnback||scheduled.turnback==="boarding");
- return terminalOneDepartures(stop.stationId,now,count).map((row,i)=>({time:Number.isFinite(w.terminalOneNow)?terminalLocalTime(railWallMinute(row.minute,w.terminalOneDispatch)):formatTime(row.minuteOfDay),destination:stationName(w,row.destination),platform:row.track,status:i===0&&boarding&&row.direction===scheduled.direction?"BOARDING":"ON TIME"}));
+export function terminalBoardRows(w,stop,now,count=4,platform=null){
+ const rail2=TERMINAL_ONE.stationIds.slice(1,3).includes(stop.stationId);
+ if(platform!=null&&platform!==1&&!(platform===2&&rail2))return [];
+ const boarding=terminalFleetAt(now).filter(p=>p.from===stop.stationId&&p.to===stop.stationId&&p.turnback!=="turning");
+ return terminalOneDepartures(stop.stationId,now,count,TERMINAL_ONE,platform).map(row=>({
+  time:Number.isFinite(w.terminalOneNow)?terminalLocalTime(row.minute):formatTime(row.minuteOfDay),
+  destination:stationName(w,row.destination),platform:row.track,
+  status:boarding.some(p=>p.track===row.track&&p.direction===row.direction&&Math.abs(row.minute-(now+p.minutesRemaining))<.001)?"BOARDING":"ON TIME",
+ }));
 }
 export function drawStationServices(add,world,station,sign,screen){
  if(!station?.terminal)return;
@@ -81,6 +86,14 @@ export function drawStationServices(add,world,station,sign,screen){
  label("RAIL DISPATCH",k.u-.385,2.045,k.v,1.22,.28);
  const entryFrame={r,toWorld:(x,z)=>at(x+k.u,k.v-.66+z)};
  sign?.("RAIL DISPATCH",0,base+2.06,0,1.18,.28,false,entryFrame,true);
+ if(station.stationId==="terminal-one-intermediate"){
+  const lift=(station.returnHeight??base)-base;
+  box(0xa9aaa0,-4.82,lift-.07,0,1.7,.16,13);
+  box(0xd7ac56,-4.02,lift+.022,0,.08,.04,13);
+  for(const v of [-5,0,5])box(0x28666d,-5.3,lift+1.1,v,.16,2.2,.16);
+  box(0x325e66,-4.82,lift+2.23,0,1.72,.12,13);
+  label("PLATFORM 2", -5.32,lift+2.0,-5,1.25,.24);
+ }
  if(station.stationId!==CENTRAL)return;
  const wood=0x644634,cream=0xe7cda5,teal=0x356566,glass=0xa5d1d3,dark=0x23383d;
  for(const {id,u,v} of TERMINAL_DESKS){
@@ -135,52 +148,12 @@ export function interactStationService(g,stop){
  dialog.style.cssText="max-width:min(29rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  h.textContent=desk.name;dialog.append(h,p,status);
  if(desk.id==="dispatch"){
-  const current=()=>g.world.terminalOneDispatch;
-  const staff=()=>g.adminTest?.allowed===true;
-  let update,saving=false;
-  if(staff()){
-   const lead=document.createElement("input"),label=document.createElement("label"),exact=document.createElement("input"),exactLabel=document.createElement("label");
-   const adjust=n=>{lead.value=String(Math.min(240,Math.max(Number(lead.min),Number(lead.value||lead.min)+n)));exact.value="";};
-   const preset=makeButton("Use earliest arrival",()=>{lead.value=lead.min;exact.value="";});
-   const minus=makeButton("5 minutes earlier",()=>adjust(-5)),plus=makeButton("5 minutes later",()=>adjust(5));
-   exact.type="time";exactLabel.textContent="Or set a clock time (Central) ";exactLabel.append(exact);
-   lead.oninput=()=>{exact.value="";};
-   lead.type="number";lead.min="5";lead.max="240";lead.step="1";lead.inputMode="numeric";
-   label.textContent="Arrive in (real minutes) ";label.append(lead);
-   const save=makeButton("Set arrival",async()=>{
-    if(save.disabled||!dialog.open||!staff()||blocked(g))return;
-    const minutes=Number(lead.value),requested=exact.value,world=g.world,saves=g.saves;
-    saving=save.disabled=true;
-    try{
-     const {verifyStaff}=await import("../../script/staff-auth.js");
-     if(!await verifyStaff()||!dialog.open||!staff()||world!==g.world||saves!==g.saves||blocked(g)){status.textContent="Staff access is required.";return;}
-     const now=terminalNow(g);
-     const result=requested?planTerminalArrivalAt(stop.stationId,now,nextLocalArrivalTime(requested,now),current()):planTerminalArrival(stop.stationId,now,minutes,current());
-     if(result.error){status.textContent=result.error;return;}
-     (g.featureState??={}).terminalOneDispatch=world.terminalOneDispatch=result.plan;
-     status.textContent="Arrival set for "+terminalLocalTime(result.eta)+". The train will stop for five minutes.";
-     const saved=await saves?.save?.();
-     if(saved===false&&dialog.open)status.textContent+=" This change is active now but could not be saved.";
-    }catch{status.textContent="Could not confirm or save the dispatch change.";}
-    finally{saving=false;update();}
-   });
-   update=()=>{
-    const q=terminalDispatchOptions(stop.stationId,terminalNow(g),current());
-    if(!q)return;
-    const localNext=terminalLocalTime(q.next),existing=current(),now=terminalNow(g);
-    if(q.busy){
-     const at=terminalOneServiceAt(existing.arrival);
-     const here=at?.from===stop.stationId;
-     p.textContent=here?"Scheduled arrival: "+localNext+". Platform stop: 5 minutes.":"A dispatch is in progress for another station. Next here: "+terminalLocalTime(railWallMinute(nextTerminalArrival(stop.stationId,railServiceMinute(now,existing)).arrive,existing))+".";
-    }else p.textContent="Next scheduled arrival: "+localNext+". Platform stop: 5 minutes. Earliest new arrival: "+q.min+" minutes.";
-    if(!q.busy)lead.min=String(q.min);
-    lead.disabled=preset.disabled=exact.disabled=minus.disabled=plus.disabled=q.busy;save.disabled=q.busy||saving;
-    if(!q.busy&&lead.value==="")lead.value=lead.min;
-   };
-   dialog.append(label,minus,plus,preset,exactLabel,save);
-  }else update=()=>{
-   const now=terminalNow(g),plan=current(),q=nextTerminalArrival(stop.stationId,railServiceMinute(now,plan));
-   p.textContent=q?"Next arrival: "+terminalLocalTime(railWallMinute(q.arrive,plan))+". Train stops for five minutes.":"No train scheduled.";
+  const update=()=>{
+   const now=terminalNow(g),arrival=fleetNextArrival(stop.stationId,now);
+   p.textContent=arrival==null?"No train scheduled.":"Next arrival: "+terminalLocalTime(arrival)+". Trains run every 10 minutes in each direction and stop for 5 minutes.";
+   const rows=terminalBoardRows(g.world,stop,now);
+   status.textContent=rows.map(row=>row.time+" · "+row.destination+" · Platform "+row.platform+(row.status==="BOARDING"?" · Boarding":"")).join("\\n");
+   status.style.whiteSpace="pre-line";
   };
   update();
   const timer=setInterval(update,1000);dialog.addEventListener("close",()=>clearInterval(timer),{once:true});

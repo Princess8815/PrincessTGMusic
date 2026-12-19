@@ -33,7 +33,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   const track=tracks[k],platform=track+1.52;
   // Track 1 is usually drawn by the live rail graph. The reserved lines
   // remain visible even with no simulated service on them yet.
-  if(k||terminal.drawActiveTrack){
+  if((k||terminal.drawActiveTrack)&&!(k===1&&terminal.activeReturn)){
    box(C.basalt,track,-.07,0,1.1,.12,len);
    for(const offset of [-.19,.19])box(C.steel,track+offset,.09,0,.048,.055,len);
    for(let z=-half+.22;z<half;z+=.46)box(C.sleeper,track,.021,z,.63,.075,.12);
@@ -53,7 +53,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
    box(C.dark,platform+.56,1.33,z-1.2,.10,2.65,.10);
    box(C.lamp,platform+.47,2.63,z-1.2,.30,.16,.23,0,0,0,"glow-box");
   }
-  label(k?"PLATFORM "+(k+1)+" · RESERVED":"PLATFORM 1 · BOARDING",platform,2.16,half-1.8,1.35,.22);
+  label(k?(k===1&&terminal.activeReturn?"PLATFORM 2 · WILLOWFIN":"PLATFORM "+(k+1)+" · RESERVED"):"PLATFORM 1 · BOARDING",platform,2.16,half-1.8,1.35,.22);
  }
  // End passage lets players move along the platform shoulders without
  // requiring an invisible path across the railheads.

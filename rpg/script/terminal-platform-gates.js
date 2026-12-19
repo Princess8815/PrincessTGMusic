@@ -1,4 +1,4 @@
-import {STATION_DWELL_MINUTES,terminalOneServiceAt} from "./terminal-one-schedule.js?v=dispatch-1";
+import {STATION_DWELL_MINUTES,terminalFleetAt} from "./terminal-one-schedule.js?v=fleet-1";
 
 export const PLATFORM_GATE=Object.freeze({edge:.69,halfOpening:1.38,slide:1.46,thickness:.10});
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -7,7 +7,7 @@ const smooth=n=>{const q=clamp(n);return q*q*(3-2*q);};
 // Gates serve both unloading on arrival and loading after the train turns.
 // Leave time to finish closing while the train is still at the platform.
 export function terminalGateOpen(minute){
- const at=terminalOneServiceAt(minute);
+ const at=terminalFleetAt(minute).find(p=>p.from==="willowfin-central"&&p.turnback==="boarding");
  if(at?.from!=="willowfin-central"||at.phase!=="turnaround"||at.turnback==="turning")return 0;
  const elapsed=at.stopElapsed;
  return smooth(Math.min(elapsed/.50,(STATION_DWELL_MINUTES-elapsed)/.70));
