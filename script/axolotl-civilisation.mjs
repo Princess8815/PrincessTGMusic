@@ -16,25 +16,131 @@ export function gather(resources, id) {
   return true;
 }
 
-export function mountCivilisation(root, getStorage = () => globalThis.localStorage) {
+export const LAND_CAP = 100;
+export const BUILDINGS = Object.freeze({
+  hut: Object.freeze({wood: 10, seconds: 2, population: 1, multiplier: 1.01}),
+});
+const MAX_BUILDINGS = 1000;
+const clampInt = (value, max, fallback = 0) =>
+  Number.isFinite(value) ? Math.max(0, Math.min(max, Math.trunc(value))) : fallback;
+
+export function hutQuote(huts) {
+  const {wood, seconds, multiplier} = BUILDINGS.hut;
+  const factor = multiplier ** clampInt(huts, MAX_BUILDINGS);
+  // Persist the exponent, never the displayed rounded price.
+  return {wood: Math.round(wood * factor), seconds: Math.round(seconds * factor)};
+}
+
+export function populationLimit(state) {
+  return state.huts * BUILDINGS.hut.population;
+}
+
+export function restoreCivilisation(saved, now) {
+  const huts = clampInt(saved?.huts, MAX_BUILDINGS);
+  const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
+    ? Math.min(saved.lastTickAt, now) : now;
+  const finishesAt = saved?.pendingHut?.finishesAt;
+  return {
+    resources: normaliseResources(saved?.resources ?? saved),
+    huts,
+    population: clampInt(saved?.population, huts * BUILDINGS.hut.population),
+    land: clampInt(saved?.land, LAND_CAP, LAND_CAP),
+    pendingHut: Number.isSafeInteger(finishesAt) && finishesAt > 0 && huts < MAX_BUILDINGS
+      ? {finishesAt: Math.min(finishesAt, now + hutQuote(huts).seconds * 1000)} : null,
+    starvationCarry: clampInt(saved?.starvationCarry, 99),
+    lastTickAt,
+  };
+}
+
+export function advanceCivilisation(state, now) {
+  let changed = false;
+  const elapsed = Math.max(0, Math.floor((now - state.lastTickAt) / 1000));
+  if (elapsed) {
+    state.lastTickAt += elapsed * 1000;
+    if (state.population) {
+      const food = state.resources.food;
+      const untilEmpty = Math.ceil(food / state.population);
+      state.resources.food = Math.max(0, food - elapsed * state.population);
+      // Include the tick that reaches zero; progress toward the 1% loss is
+      // retained across ticks so small villages don't lose a whole resident at once.
+      let hungry = Math.max(0, elapsed - Math.max(0, untilEmpty - 1));
+      while (hungry && state.population) {
+        // Jump to the next death instead of replaying every offline second.
+        const step = Math.min(hungry, Math.ceil((100 - state.starvationCarry) / state.population));
+        const loss = state.starvationCarry + step * state.population;
+        state.population = Math.max(0, state.population - Math.floor(loss / 100));
+        state.starvationCarry = state.population ? loss % 100 : 0;
+        hungry -= step;
+      }
+      changed = true;
+    }
+  }
+  if (state.pendingHut && now >= state.pendingHut.finishesAt) {
+    state.huts += 1;
+    state.pendingHut = null;
+    changed = true;
+  }
+  return changed;
+}
+
+export function startHut(state, now) {
+  if (state.pendingHut) return false;
+  const {wood, seconds} = hutQuote(state.huts);
+  if (state.resources.wood < wood) return false;
+  state.resources.wood -= wood;
+  state.pendingHut = {finishesAt: now + seconds * 1000};
+  return true;
+}
+
+export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
-  const resources = normaliseResources(saved);
+  const state = restoreCivilisation(saved, now());
   const buttons = new Map([...root.querySelectorAll("[data-gather]")].map(button => [button.dataset.gather, button]));
-  for (const output of root.querySelectorAll("[data-resource]")) {
-    const id = output.dataset.resource;
-    const button = buttons.get(id);
-    function render() {
-      output.textContent = resources[id] + " / " + RESOURCE_CAP;
-      if (button) button.disabled = resources[id] >= RESOURCE_CAP;
-    }
-    render();
-    button?.addEventListener("click", () => {
-      if (!gather(resources, id)) return;
-      render();
-      try { getStorage().setItem(SAVE_KEY, JSON.stringify(resources)); } catch { /* Play still works in memory. */ }
-    });
+  const counters = [...root.querySelectorAll("[data-resource]")];
+  const fields = new Map([...root.querySelectorAll("[data-village]")].map(output => [output.dataset.village, output]));
+  const build = root.querySelector?.('[data-build="hut"]');
+  const text = (el, value) => { if (el && el.textContent !== value) el.textContent = value; };
+  function save() {
+    try { getStorage().setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Play still works in memory. */ }
   }
+  function render(time) {
+    for (const output of counters) {
+      const id = output.dataset.resource, count = state.resources[id], button = buttons.get(id);
+      text(output, count + " / " + RESOURCE_CAP);
+      if (button) button.disabled = count >= RESOURCE_CAP;
+    }
+    const quote = hutQuote(state.huts);
+    text(fields.get("population"), state.population + " / " + populationLimit(state));
+    text(fields.get("land"), state.land + " / " + LAND_CAP);
+    text(fields.get("huts"), state.huts + " built");
+    text(fields.get("quote"), quote.wood + " wood · " + quote.seconds + " seconds");
+    const pending = state.pendingHut;
+    text(fields.get("building"), pending ? "Building Hut: " + Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) + "s left"
+      : state.population && !state.resources.food ? "Out of food. Your village is starving."
+      : state.huts ? "Housing available: " + populationLimit(state) : "");
+    if (build) build.disabled = !!pending || state.resources.wood < quote.wood;
+  }
+  function tick() {
+    const time = now();
+    if (advanceCivilisation(state, time)) save();
+    render(time);
+  }
+  function action(fn) {
+    const time = now();
+    const advanced = advanceCivilisation(state, time);
+    const applied = fn(time);
+    if (advanced || applied) save();
+    render(time);
+  }
+  for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id)));
+  build?.addEventListener("click", () => action(time => startHut(state, time)));
+  tick();
+  return tick;
 }
 const root = globalThis.document?.getElementById("civilisation");
-if (root) mountCivilisation(root);
+if (root) {
+  const tick = mountCivilisation(root);
+  setInterval(tick, 200);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+}

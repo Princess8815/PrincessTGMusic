@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css">
-<script type="module" src="../script/axolotl-civilisation.mjs"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=village-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -31,12 +31,24 @@
       <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd></div>
       <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd></div>
       <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd></div>
+      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd></div>
+      <div><dt>Land</dt><dd><output data-village="land">100 / 100</output></dd></div>
     </dl>
   </section>
   <div class="civ-tabs" role="tablist" aria-label="Civilisation">
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
   </div>
-  <section id="village-panel" class="civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0"></section>
+  <section id="village-panel" class="civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
+    <article class="civ-building" aria-labelledby="hut-heading">
+      <div>
+        <h2 id="hut-heading"><span aria-hidden="true">🛖</span> Hut <span class="civ-owned" data-village="huts">0 built</span></h2>
+        <p>Each hut adds 1 to your population limit.</p>
+        <p class="civ-build-cost" data-village="quote">10 wood · 2 seconds</p>
+      </div>
+      <button type="button" data-build="hut" disabled>Build Hut</button>
+    </article>
+    <p class="civ-build-status" data-village="building" role="status"></p>
+  </section>
 </main>
 </body>
 </html>

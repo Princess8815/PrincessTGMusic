@@ -19,3 +19,12 @@
 .civ-tabs{margin-top:1rem}
 .civ-tabs button[aria-selected=true]{border-radius:.55rem .55rem 0 0;color:var(--civ-accent);padding-inline:1rem;border-bottom-color:var(--civ-bg)}
 .civ-village{min-height:8rem;border-top-left-radius:0}
+.civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
+.civ-building{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1.2rem;flex-wrap:wrap}
+.civ-building h2{font-size:1.1rem;margin:0 0 .25rem}
+.civ-building p,.civ-build-status{font-size:.9rem;margin:.25rem 0;color:#dedff0}
+.civ-building .civ-build-cost,.civ-owned{color:var(--civ-accent)}
+.civ-owned{font-size:.75rem;font-weight:550;margin-left:.35rem}
+.civ-building button{background:#36415a;border:1px solid #718099;border-radius:.55rem;min-height:44px;padding:.4rem .8rem}
+.civ-building button:disabled{opacity:.65;cursor:default}
+@media(max-width:520px){.civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}}

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation} from "../script/axolotl-civilisation.mjs";
+import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation, restoreCivilisation, populationLimit, hutQuote, startHut, advanceCivilisation} from "../script/axolotl-civilisation.mjs";
 
 test("only food, wood, stone and iron gather one at a time and cap at 100", () => {
   const state = normaliseResources();
@@ -49,7 +49,7 @@ test("blocked local storage does not block play",()=>{
   a.buttons[2].click();
   assert.equal(a.outputs[2].textContent,"1 / 100");
 });
-test("both listings link to Alpha 0.0.1; the first Village panel is empty",()=>{
+test("both listings link to Alpha 0.0.1; the Village has a hut and both new resource counters",()=>{
   const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
   for(const listing of ["pages/idle-games.html","pages/mobile-games.html"])
     assert.match(read(listing),/axolotl-civilisation\.html/);
@@ -59,5 +59,73 @@ test("both listings link to Alpha 0.0.1; the first Village panel is empty",()=>{
   assert.equal((html.match(/data-gather=/g)||[]).length,4);
   assert.equal((html.match(/data-resource=/g)||[]).length,5);
   assert.match(html,/role="tab" aria-selected="true" aria-controls="village-panel">Village/);
-  assert.match(html,/id="village-panel"[^>]*><\/section>/);
+  assert.match(html,/id="village-panel"[^>]*>[\s\S]*data-build="hut"/);
+  assert.match(html,/data-village="population">0 \/ 0/);
+  assert.match(html,/data-village="land">100 \/ 100/);
+});
+
+test("a new village has no residents or capacity, and migrates the original gather-only save",()=>{
+  const fresh=restoreCivilisation(undefined,1000);
+  assert.equal(fresh.population,0);
+  assert.equal(populationLimit(fresh),0);
+  assert.equal(fresh.land,100);
+  const old=restoreCivilisation({wood:19,gold:15},1000);
+  assert.equal(old.resources.wood,19);
+  assert.equal(old.resources.gold,15);
+});
+
+test("a hut charges once, remains pending across reload, and only increases capacity at completion",()=>{
+  const state=restoreCivilisation({wood:19},1000);
+  assert.deepEqual(hutQuote(0),{wood:10,seconds:2});
+  assert.equal(startHut(state,1000),true);
+  assert.equal(startHut(state,1000),false);
+  assert.equal(state.resources.wood,9);
+  assert.equal(state.land,100);
+  assert.equal(populationLimit(state),0);
+  assert.equal(advanceCivilisation(state,2999),false);
+  const returned=restoreCivilisation(JSON.parse(JSON.stringify(state)),2999);
+  assert.equal(advanceCivilisation(returned,3000),true);
+  assert.equal(populationLimit(returned),1);
+  assert.equal(returned.population,0);
+  assert.equal(advanceCivilisation(returned,6000),false);
+  assert.equal(startHut(returned,6000),false);
+});
+
+test("hut multipliers use the saved build count instead of rounding prices before compounding",()=>{
+  const loaded=restoreCivilisation({resources:{},huts:23},0);
+  assert.deepEqual(hutQuote(4),{wood:10,seconds:2});
+  assert.deepEqual(hutQuote(5),{wood:11,seconds:2});
+  assert.equal(hutQuote(22).seconds,2);
+  assert.deepEqual(hutQuote(loaded.huts),{wood:13,seconds:3});
+  assert.equal(populationLimit(loaded),23);
+});
+
+test("food is spent once per second per resident; zero food applies one percent and preserves housing",()=>{
+  const state=restoreCivilisation({resources:{food:100},huts:100,population:100,lastTickAt:0},0);
+  assert.equal(advanceCivilisation(state,999),false);
+  assert.equal(state.resources.food,100);
+  advanceCivilisation(state,1000);
+  assert.equal(state.resources.food,0);
+  assert.equal(state.population,99);
+  assert.equal(populationLimit(state),100);
+  assert.equal(state.land,100);
+  const tiny=restoreCivilisation({resources:{food:3},huts:1,population:1,lastTickAt:0},0);
+  advanceCivilisation(tiny,2000);
+  assert.equal(tiny.resources.food,1);
+  assert.equal(tiny.starvationCarry,0);
+  advanceCivilisation(tiny,102000);
+  assert.equal(tiny.population,0);
+});
+
+test("fractional starvation survives reload and offline catchup matches one-second ticks",()=>{
+  const raw={resources:{food:17},huts:40,population:40,lastTickAt:0};
+  const fast=restoreCivilisation(raw,0),manual=restoreCivilisation(raw,0);
+  for(let i=1;i<=250;i++)advanceCivilisation(manual,i*1000);
+  advanceCivilisation(fast,250000);
+  assert.deepEqual(fast,manual);
+  const loaded=restoreCivilisation(JSON.parse(JSON.stringify(fast)),250001);
+  assert.deepEqual(loaded,fast);
+  advanceCivilisation(loaded,1e9);
+  assert.equal(loaded.population,0);
+  assert.equal(populationLimit(loaded),40);
 });
