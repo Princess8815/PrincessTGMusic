@@ -85,7 +85,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
   game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;dpadNavigating=false;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
-  refreshAccess();element.showModal();select("wiki");return true;
+  refreshAccess();element.showModal();select(game.tutorial?.stage==="magicPractice"&&game.combatLoadoutUI?"spellbook":"wiki");return true;
  }
  launcher.onclick=()=>open();
  element.addEventListener("keydown",event=>{
