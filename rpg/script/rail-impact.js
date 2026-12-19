@@ -1,7 +1,8 @@
+import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js";
 import {EXPRESS_BASE,EXPRESS_CARS,EXPRESS_HULL,EXPRESS_WHEEL,EXPRESS_HALF_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
-import {walkHeight} from "./landscape-3d.js?v=station-approach-1";
-import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1";
-import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
+import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1";
+import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1";
+import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
 
 // Same offsets, body pieces and railhead height as the rendered consist.
 const SPACING=1.7,CARS=3,BASE=.06,PLAYER_HEIGHT=.85;
@@ -40,13 +41,13 @@ export function railBodyOverlap(p,pose){
  }
  return false;
 }
-function speedValid(a,b,seconds){return b-a>0&&b-a<=seconds*1.75+.035;}
-export function railSweepImpact(previous,current,poseFor,seconds){
+function speedValid(a,b,seconds,rate=1){return b-a>0&&b-a<=(seconds*1.75+.035)*rate;}
+export function railSweepImpact(previous,current,poseFor,seconds,rate=1){
  if(!(seconds>0&&seconds<=.25))return false;
  const travel=Math.hypot(current.x-previous.x,current.z-previous.z);
  if(travel>.75+seconds*11||Math.abs(current.y-previous.y)>1+seconds*12)return false;
  // Sample the actual path and clock, not a long segment between stale frames.
- const segments=Math.max(2,Math.ceil((travel+seconds*36)/.075));
+ const segments=Math.max(2,Math.ceil((travel+seconds*36*rate)/.075));
  for(let i=0;i<=segments;i++){
   const u=i/segments,p={x:mix(previous.x,current.x,u),y:mix(previous.y,current.y,u),z:mix(previous.z,current.z,u),radius:current.radius};
   if(railBodyOverlap(p,poseFor(u)))return true;
@@ -68,11 +69,12 @@ export function tickRailImpact(g,now){
  const seconds=(now-saved.now)/1000;
  if(!(seconds>0&&seconds<=.25))return false;
  for(const train of liveTrains(w,wall)){
-  if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?EXPRESS_HALF_LENGTH+.5:4.5)+seconds*36)continue;
+  if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?EXPRESS_HALF_LENGTH+.5:4.5)+seconds*36*(train.terminal?RAIL_PREVIEW_SPEED:1))continue;
   const start=train.terminal?saved.clock:saved.wall,end=train.terminal?clock:wall;
-  if(!speedValid(start,end,seconds))continue;
+  const rate=train.terminal?RAIL_PREVIEW_SPEED:1;
+  if(!speedValid(start,end,seconds,rate))continue;
   const poseAt=t=>train.terminal?terminalOnePose(w,t,train.fleetIndex):serviceState(train.service,t);
-  if(!railSweepImpact(saved.body,body,u=>poseAt(mix(start,end,u)),seconds))continue;
+  if(!railSweepImpact(saved.body,body,u=>poseAt(mix(start,end,u)),seconds,rate))continue;
   g.railImpactFrame=null;p.stats.health=0;g.notify("You were struck by a moving train.",true);g.defeated();return true;
  }
  return false;

@@ -1,9 +1,9 @@
 import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
-import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
+import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
-import {groundHeight} from "./landscape-3d.js?v=station-approach-1";
+import {groundHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1";
 import {railKey} from "./railway.js";
-import {TERMINAL_ONE,TERMINAL_HEADWAY,TERMINAL_FLEET_SIZE,terminalOneServiceAt} from "./terminal-one-schedule.js?v=fleet-1";
+import {TERMINAL_ONE,TERMINAL_HEADWAY,TERMINAL_FLEET_SIZE,terminalOneServiceAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
 import {PARK_STATION_APPROACH} from "./theme-park-world.js";
 import {SALTGLASS_STATION} from "./saltglass-bay.js";
 const {x:parkX,y:parkY}=PARK_STATION_APPROACH;
@@ -125,7 +125,7 @@ export function installTerminalOne(w){
    const {x,y}=stationTile(station,u,v);cleared.add(railKey(x,y));
   }
  }
- const start=returnLine.findIndex(p=>!p.shared)-1,end=returnLine.findLastIndex(p=>!p.shared)+1;
+ const start=Math.max(0,returnLine.findIndex(p=>!p.shared)-1),end=returnLine.findLastIndex(p=>!p.shared)+1;
  for(let i=start;i<end;i+=2)registerReturnSegment(rail,keys,cleared,returnLine,i,Math.min(i+2,end));
  for(const [i,id] of TERMINAL_ONE.stationIds.entries())stops.get(id).returnHeight=returnLine[indexes[i]].y;
  const central=stops.get("willowfin-central");
@@ -133,11 +133,11 @@ export function installTerminalOne(w){
   const {x,y}=stationTile(central,u,v);cleared.add(railKey(x,y));
  }
  if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}
- const loop=willowfinTurnbackLine(line[0],(x,z)=>groundHeight(w,x,z)+.13,GRADE);
- registerTrackWells(trackWells,loop.line,loop.line.map(p=>p.y<groundHeight(w,p.x,p.z)+.12));
+ const loop=willowfinTurnbackLine(returnLine[0],line[0],(x,z)=>groundHeight(w,x,z)+.13,GRADE);
+ registerTrackWells(trackWells,loop.line,loop.line.map(()=>true));
  registerTurnback(rail,keys,cleared,loop);
- const approach=line.slice(1,indexes[0]+1),approachLoop=[...approach.toReversed(),...loop.line,...approach];
- const turnback={line:approachLoop,metric:distances(approachLoop),loop};
+ const bypass=returnLine.slice(0,indexes[1]+1).reverse(),approachLoop=[...bypass,...loop.line.slice(1),...line.slice(1,indexes[0]+12)],inboundMetric=distances(approachLoop);
+ const turnback={line:approachLoop,metric:inboundMetric,stopDistance:inboundMetric[bypass.length+loop.line.length+indexes[0]-2],loop};
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;
  return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),trackWells,indexes,keys,cleared,line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
 }
@@ -173,7 +173,7 @@ const distances=line=>line.reduce((m,p,i)=>(m.push(i?m[i-1]+Math.hypot(p.x-line[
 function registerTurnback(rail,keys,cleared,loop){
  for(let i=0;i<loop.line.length-1;i+=2){
   const segment=Array.from({length:5},(_,j)=>trackSlice(loop.line,i+j*.5));
-  const p=i===0||i===loop.line.length-3?loop.line[0]:segment[2],x=Math.floor(p.x),y=Math.floor(p.z),k=railKey(x,y);
+  const p=segment[2],x=Math.floor(p.x),y=Math.floor(p.z),k=railKey(x,y);
   let row=rail.get(k);
   if(!row?.terminalTrack){row={id:"rail-straight",x,y,height:p.y,grade:0,rotation:0,terminalTrack:true,ports:[]};rail.set(k,row);}
   (row.turnoutPieces??=[]).push(segment);keys.add(k);
@@ -192,8 +192,8 @@ function returnAlignment(line,indexes,metric){
  const crossing=(metric[west]+metric[park])/2;
  return line.map((p,i)=>{
   const at=metric[i],shift=westSign+(parkSign-westSign)*smooth((at-crossing+12)/24);
-  const taper=smooth((at-metric[home+PLATFORM_LEVEL_SPANS[0][1]])/13)*smooth((metric[coast+PLATFORM_LEVEL_SPANS[3][0]]-at)/13);
-  const [nx,nz]=normal(i),x=p.x+nx*shift*taper*TERMINAL_RETURN_OFFSET,z=p.z+nz*shift*taper*TERMINAL_RETURN_OFFSET;
+  const taper=smooth((metric[coast+PLATFORM_LEVEL_SPANS[3][0]]-at)/13);
+  const [nx,nz]=normal(i),x=p.x+nx*shift*taper*TERMINAL_RETURN_OFFSET,z=p.z+nz*shift*taper*TERMINAL_RETURN_OFFSET-1.4*(1-smooth((at-metric[home+34])/28));
   const lift=westSign!==parkSign?3.6*smooth(1-Math.abs(at-crossing)/45):0;
   return {x,z,lift,shared:taper===0};
  });
@@ -216,11 +216,11 @@ const facing=(at,side)=>side*(Math.round((at.cycleStart-at.fleetIndex*TERMINAL_H
 export function terminalOnePose(w,minutes=w.terminalOneClock,fleetIndex=0){
  const route=w.terminalOne,at=terminalOneServiceAt(minutes,TERMINAL_ONE,fleetIndex);if(!route||!at)return null;
  const id=TERMINAL_ONE.id+":"+(fleetIndex+1);
- if(at.turnback==="turning"){
-  const {line,metric}=route.turnback,d=metric.at(-1)*at.turnbackProgress,n=indexAtDistance(metric,d),p=sampleLine(line,n);
-  const lo=sampleLine(line,n-.55),hi=sampleLine(line,n+.55);
-  return {...p,id,fleetIndex,name:"Route 1",terminal:true,schedule:at,waiting:false,
-   station:null,remaining:at.minutesRemaining,expressTrack:{line,metric,d,heading:facing(at,-1)},dx:hi.x-lo.x,dz:hi.z-lo.z,physicalFacing:facing(at,-1)};
+ if(at.to===TERMINAL_ONE.stationIds[0]){
+  const {line,metric,stopDistance}=route.turnback,d=at.turnback?stopDistance:stopDistance*at.progress,n=indexAtDistance(metric,d),p=sampleLine(line,n);
+  const lo=sampleLine(line,n-.55),hi=sampleLine(line,n+.55),physicalFacing=facing(at,-1);
+  return {...p,id,fleetIndex,name:"Route 1",terminal:true,schedule:at,waiting:!!at.turnback,
+   station:at.turnback?route.stops.get(at.to):null,remaining:at.minutesRemaining,expressTrack:{line,metric,d,heading:physicalFacing},dx:hi.x-lo.x,dz:hi.z-lo.z,physicalFacing};
  }
  const returning=at.direction<0&&!(at.phase==="turnaround"&&at.from===TERMINAL_ONE.stationIds.at(-1)),line=returning?route.returnLine:route.line,metric=returning?route.returnMetric:route.metric;
  const from=byStop(route,at.from),to=byStop(route,at.to),d=metric[from]+(metric[to]-metric[from])*at.progress;

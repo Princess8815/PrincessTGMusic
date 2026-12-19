@@ -1,4 +1,4 @@
-import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=fleet-1-full-size-1";
+import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1";
 // One floor plan for movement, collision, scenery, lighting and wayfinding.
 // u runs toward the village; v runs west along the platforms.
 export const CENTRAL_TRACKS=Object.freeze([0,-11,-22,-33]);
@@ -154,6 +154,12 @@ export function centralGroundGrade(w,x,z,base){
   const t=clamp((apron.v0-v)/(apron.v0-ENTRANCE_APPROACH.v0)),fade=clamp(side/1.15);
   const level=s.height+ROUTE_PLATFORM_TOP,w=(1-t*t*(3-2*t))*(1-fade*fade*(3-2*fade));
   return base+(level-base)*w;
+ }
+ // Support the open end of the platform with a smooth shoulder instead of a cutout.
+ if(v< -8.5&&v> -14.5&&u>-.85&&u<4.6){
+  const along=clamp((-v-8.5)/6),side=clamp(Math.max(0,u-3.3,-u-.30)/1.30);
+  const fade=(1-along*along*(3-2*along))*(1-side*side*(3-2*side));
+  return base+(s.height-.16-base)*fade;
  }
  if(u<-40||u>25||v<-14||v>36||!owned(u,v,4.2))return base;
  // Don't change the active alignment or the terrain height under its rails.

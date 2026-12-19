@@ -1,4 +1,4 @@
-import {STATION_DWELL_MINUTES,terminalFleetAt} from "./terminal-one-schedule.js?v=fleet-1";
+import {STATION_DWELL_MINUTES,terminalFleetAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
 
 export const PLATFORM_GATE=Object.freeze({edge:.69,halfOpening:1.70,slide:1.84,thickness:.10});
 const clamp=n=>Math.max(0,Math.min(1,n));

@@ -1,9 +1,11 @@
+import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js";
 import {formatTime} from "./calendar.js";
 import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
-import {TERMINAL_ONE,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
+import {TERMINAL_ONE,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
 const CENTRAL="willowfin-central";
-export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000;
-export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute*60000)%1440)+1440)%1440)+" CT";
+export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000*RAIL_PREVIEW_SPEED;
+export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute/RAIL_PREVIEW_SPEED*60000)%1440)+1440)%1440)+" CT";
+export const terminalRailTiming=RAIL_PREVIEW_SPEED===10?"Test mode: trains every 1 minute per direction; 12-second stops.":"Trains run every 10 minutes in each direction and stop for 2 minutes.";
 export function nextLocalArrivalTime(value,now){
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)||!Number.isFinite(now))return NaN;
  const [h,m]=value.split(":").map(Number),want=h*60+m;
@@ -160,7 +162,7 @@ export function interactStationService(g,stop){
  if(desk.id==="dispatch"){
   const update=()=>{
    const now=terminalNow(g),arrival=fleetNextArrival(stop.stationId,now);
-   p.textContent=arrival==null?"No train scheduled.":"Next arrival: "+terminalLocalTime(arrival)+". Trains run every 10 minutes in each direction and stop for 2 minutes.";
+   p.textContent=arrival==null?"No train scheduled.":"Next arrival: "+terminalLocalTime(arrival)+". "+terminalRailTiming;
    const rows=terminalBoardRows(g.world,stop,now);
    status.textContent=rows.map(row=>row.time+" · "+row.destination+" · Platform "+row.platform+(row.status==="BOARDING"?" · Boarding":"")).join("\\n");
    status.style.whiteSpace="pre-line";

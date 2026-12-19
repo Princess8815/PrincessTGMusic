@@ -33,8 +33,8 @@ test("the timetable repeats, boards both directions, and rejects overlaps at mid
  assert.equal(terminalOneServiceAt(125).phase,"moving");
  assert.equal(terminalOneServiceAt(128).phase,"dwell");
  assert.equal(terminalOneServiceAt(149).direction,-1);
- assert.equal(terminalOneServiceAt(152).phase,"turnaround");
- assert.deepEqual(terminalOneDepartures("willowfin-central",1439,2).map(x=>x.minute),[1443,1453]);
+ assert.equal(terminalOneServiceAt(153).phase,"turnaround");
+ assert.deepEqual(terminalOneDepartures("willowfin-central",1439,2).map(x=>x.minute),[1445,1455]);
  assert.deepEqual(terminalOneDepartures("terminal-one-intermediate",125,2).map(x=>x.destination),["terminal-one-coast","willowfin-central"]);
  for(let minute=-20;minute<1460;minute+=.25)assert.ok(terminalOneServiceAt(minute),"schedule remains consistent over midnight");
 });
@@ -71,7 +71,7 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
 test("rail clock drives first-person boarding and arrival, with a real overworld disembark",async()=>{
  const {world,expedition,route}=await makeWorld(),from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
  const t=world.tileSize,player={x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside",radius:11};
- const g={world,expedition,player,terminalOneTicket:{from:from.stationId,route:"route-1"},clock:{minutes:152,fraction:0},active:true,renderer:{mode:"third",setMode(m){this.mode=m;}},
+ const g={world,expedition,player,terminalOneTicket:{from:from.stationId,route:"route-1"},clock:{minutes:153,fraction:0},active:true,renderer:{mode:"third",setMode(m){this.mode=m;}},
   terminalClockSource(){return this.clock.minutes+this.clock.fraction;},get scene(){return world.interiors[player.mapId]??world;},notify(){},location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
  assert.ok(boardTerminal(g,from,to,()=>{}));assert.equal(g.renderer.mode,"first");assert.equal(g.renderer.railCameraLock,true);
  assert.equal(g.railRide.origin.mapId,"outside");assert.equal(g.scene.terminalCar,true);
@@ -120,20 +120,32 @@ test("rails and coaches follow one gradual alignment clear of outdoor buildings"
  assert.equal(nearbyStation({world,scene:world,player:{x:7.5*t,y:-40.5*t}}),s,"departures can open from the hall");
 });
 
-test("Willowfin boards and unloads during one two-minute stop before turning",async()=>{
- const {world,route}=await makeWorld(),pose=t=>terminalOnePose(world,t);
- for(const t of [151,152,152.999]){assert.equal(pose(t).schedule.direction,1);assert.equal(pose(t).waiting,true);}
- assert.equal(pose(153).station,null);
- assert.equal(pose(154).waiting,false);
- assert.ok(pose(154).x>20);
- assert.ok(route.turnback.line.some(p=>p.x>33&&p.z<-54));
+test("Willowfin trains take the bypass and loop before arriving westbound",async()=>{
+ const {world,route}=await makeWorld(),pose=t=>terminalOnePose(world,t),stop=route.stops.get("willowfin-central");
+ assert.equal(pose(152.999).waiting,false);
+ for(const t of [153,154,154.999]){assert.equal(pose(t).waiting,true);assert.equal(pose(t).schedule.direction,1);assert.ok(pose(t).dx<0,"westbound at platform");}
+ assert.ok(pose(155.1).x<stop.x+.5,"departs west without reversing");
+ const visited=Array.from({length:401},(_,i)=>pose(149+i/100));
+ const eastLoop=visited.findIndex(p=>p.x>stop.x+20);
+ assert.ok(eastLoop>0,"train goes east around the station before boarding");
+ const bypass=visited.find(p=>Math.abs(p.x-stop.x-.5)<1&&p.z<stop.y-3);
+ assert.ok(bypass&&bypass.dx>0&&!bypass.waiting);
  assert.ok(route.turnback.loop.line.every(p=>world.streamGroundTile(Math.floor(p.x),Math.floor(p.z))!=="W"&&!world.buildings.some(b=>p.x>b.x-.85&&p.x<b.x+(b.width??1)+.85&&p.z>b.y-.85&&p.z<b.y+(b.height??1)+.85)));
- for(const t of [150.999,152.999,154.999,180.999,182.999,184.999]){
+ for(const t of [148.999,152.999,154.999,178.999,182.999,184.999]){
   const a=pose(t),b=pose(t+.002);
-  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.06);
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.08,"position continuous at "+t);
   assert.ok((a.dx*b.dx+a.dz*b.dz)*a.physicalFacing*b.physicalFacing>0,"cab continuity at "+t);
  }
- assert.ok([...world.railway.values()].some(a=>a.alignment&&a.turnoutPieces?.length===2));
+ const {railTunnelCuts}=await import("../rpg/script/railway.js");
+ assert.deepEqual(railTunnelCuts(world,stop.x+6,stop.y-7,stop.x+24,stop.y+5,()=>stop.height+1),[],"surface rails cannot punch terrain holes by the portal");
+});
+test("one-minute rail test mode never changes the public clock",async()=>{
+ const {railPreviewSpeed}=await import("../rpg/script/terminal-rail-preview.js");
+ assert.equal(railPreviewSpeed({hostname:"localhost",search:"?railtest=1"}),10);
+ assert.equal(railPreviewSpeed({hostname:"feat-test.pages.dev",search:"?railtest=1"}),10);
+ assert.equal(railPreviewSpeed({hostname:"princesstg-creations.com",search:"?railtest=1"}),1);
+ assert.equal(railPreviewSpeed({hostname:"localhost",search:""}),1);
+ assert.equal(TERMINAL_HEADWAY/10,1);assert.equal(STATION_DWELL_MINUTES*60/10,12);
 });
 
 test("three moving trains stay apart over a full circuit, with exact stop intervals",async()=>{
@@ -202,7 +214,7 @@ test("physical contact from a moving train uses normal defeat; stopped trains, r
  for(const safe of [make(1.52),make(0,{id:"terminal-concourse"}),make(0,world,true),{...make(),paused:()=>true}]){
   assert.equal(frame(safe,1000,depart+.04),false);assert.equal(frame(safe,1050,depart+.09),false);assert.equal(safe.player.stats.health,100);
  }
- const stopped=make();frame(stopped,1000,depart-3.10);assert.equal(frame(stopped,1050,depart-3.05),false);
+ const stopped=make();frame(stopped,1000,depart-1.10);assert.equal(frame(stopped,1050,depart-1.05),false);
  const stale=make();frame(stale,1000,depart-.50);assert.equal(frame(stale,1050,depart+.09),false);
  const body={x:0,z:0,y:0,radius:11/48},cab={terminal:true,dx:1,dz:0,physicalFacing:1,x:0,y:0,z:0,waiting:false};
  assert.equal(railBodyOverlap(body,{...cab,waiting:true}),false);
@@ -221,7 +233,7 @@ test("return boarding follows the selected consist and reports the matching plat
  assert.equal(train.schedule.track,2);
  assert.ok(boardTerminal(g,from,to,()=>{},train.fleetIndex));
  g.now=149.5;tickRail(g);assert.equal(g.scene.railPosition.id,train.id);assert.equal(g.scene.railPosition.waiting,false);
- g.now=152;tickRail(g);assert.equal(g.scene.railPosition.id,train.id);assert.equal(g.railRide.arrived,true);
+ g.now=153.25;tickRail(g);assert.equal(g.scene.railPosition.id,train.id);assert.equal(g.railRide.arrived,true);
  assert.equal(interactRail(g),true);
 });
 
@@ -291,13 +303,13 @@ test("every Route 1 platform has level rails and both end stations keep their fo
    assert.ok(Math.abs(a.y-station.railHeight)<1e-8,station.stationName+" outbound platform is level");
    assert.ok(Math.abs(b.y-station.returnHeight)<1e-8,station.stationName+" return platform is level");
    for(const p of [a,b])assert.ok(groundHeight(world,p.x,p.z)<p.y+.02,station.stationName+" railhead sits clear of terrain");
-   assert.ok(k===0||k===3?Math.hypot(a.x-b.x,a.z-b.z)<1e-9:Math.hypot(a.x-b.x,a.z-b.z)>3.4,station.stationName+" platform uses the correct physical rails");
+   assert.ok(k===3?Math.hypot(a.x-b.x,a.z-b.z)<1e-9:Math.hypot(a.x-b.x,a.z-b.z)>(k===0?4.8:3.4),station.stationName+" platform uses the correct physical rails");
    assert.ok(station.rotation===1?Math.abs(a.z-station.y-.5)<1e-9:Math.abs(a.x-station.x-.5)<1e-9,station.stationName+" platform track is straight");
   }
  }
  const first=route.returnLine.findIndex(p=>!p.shared),last=route.returnLine.findLastIndex(p=>!p.shared);
- const switchPieces=[...world.railway.values()].flatMap(a=>a.turnoutPieces??[]).filter(a=>a[0].chain>=first-1&&a.at(-1).chain<=last+1&&a[0].x===route.returnLine[a[0].chain]?.x&&a[0].z===route.returnLine[a[0].chain]?.z).sort((a,b)=>a[0].chain-b[0].chain);
- assert.equal(switchPieces[0][0].chain,first-1);
+ const switchPieces=[...world.railway.values()].flatMap(a=>a.turnoutPieces??[]).filter(a=>a[0].chain>=first-1&&a.at(-1).chain<=last+1&&a[0].x===route.returnLine[a[0].chain]?.x&&a[0].z===route.returnLine[a[0].chain]?.z&&a.at(-1).x===route.returnLine[a.at(-1).chain]?.x&&a.at(-1).z===route.returnLine[a.at(-1).chain]?.z).sort((a,b)=>a[0].chain-b[0].chain);
+ assert.equal(switchPieces[0][0].chain,Math.max(0,first-1));
  assert.equal(switchPieces.at(-1).at(-1).chain,last+1);
  for(let i=1;i<switchPieces.length;i++)assert.deepEqual(switchPieces[i-1].at(-1),switchPieces[i][0],"return ribbon has no interrupted pieces");
 });
@@ -312,10 +324,10 @@ test("That Was Pointless only unlocks for a continuous full circuit on the same 
  };
  const step=(g,minute)=>{g.now=minute;tickRail(g);};
  const unlocked=g=>g.featureState?.achievements?.unlocked.includes("that_was_pointless")??false;
- const quit=make(152);step(quit,153);quit.player.mapId="outside";step(quit,154);step(quit,183);assert.equal(unlocked(quit),false);
- const jumped=make(152);step(jumped,182);assert.equal(unlocked(jumped),false);
- const g=make(1432),train=g.railRide.fleetIndex,end=g.railRide.circuitAt;
- for(let n=1432;n<end;n+=.25){step(g,n);assert.equal(unlocked(g),false);}
+ const quit=make(153);step(quit,153);quit.player.mapId="outside";step(quit,154);step(quit,183);assert.equal(unlocked(quit),false);
+ const jumped=make(153);step(jumped,182);assert.equal(unlocked(jumped),false);
+ const g=make(1433),train=g.railRide.fleetIndex,end=g.railRide.circuitAt;
+ for(let n=g.now;n<end;n+=.25){step(g,n);assert.equal(unlocked(g),false);}
  step(g,end);assert.equal(g.railRide.fleetIndex,train);assert.ok(unlocked(g),"an actual returning trip may cross midnight");
  assert.equal(g.saved,3,"saved when boarding, departing, and when awarded");
  for(let n=end+.5;n<=end+30;n+=.5)step(g,n);
@@ -399,7 +411,7 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
  test("the boarding spawn looks down the aisle and real movement stops at chair edges",async()=>{
   const {world,route}=await makeWorld(),t=world.tileSize,from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
   const p=createPlayer(world);Object.assign(p,{x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside"});
-  const g={world,player:p,terminalOneTicket:{from:from.stationId,route:"route-1"},terminalClockSource:()=>152,
+  const g={world,player:p,terminalOneTicket:{from:from.stationId,route:"route-1"},terminalClockSource:()=>153,
    get scene(){return world.interiors[p.mapId]??world;},renderer:{firstPersonActive:true,setMode(){}},workQueue:{cancel(){}},combat:{hostile:()=>false,stop(){}},clearKeys(){},location:{},notify(){}};
   assert.ok(boardTerminal(g,from,to,()=>{}));
   const hall=g.scene,{seats,left,right}=coachLayout(hall.width,hall.height);
@@ -438,20 +450,20 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
   const {world,expedition,route}=await makeWorld(),t=world.tileSize,from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
   const make=now=>{
    const p=createPlayer(world);Object.assign(p,{x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside",equipment:{extraSnapshot:()=>({}),slots:{}}});
-   return {world,player:p,expedition,now,clock:{minutes:152},tools:{currentType:null},inventory:{slots:[],coins:0,unlockedSlots:30,selected:0},
+   return {world,player:p,expedition,now,clock:{minutes:153},tools:{currentType:null},inventory:{slots:[],coins:0,unlockedSlots:30,selected:0},
     messages:{snapshot:()=>[]},terminalClockSource(){return this.now;},get scene(){return world.interiors[p.mapId]??world;},
     location:{},notify(){},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
   };
-  const g=make(152.30);g.terminalOneTicket={route:"route-1",from:from.stationId};assert.ok(boardTerminal(g,from,to,()=>{}));
+  const g=make(153.30);g.terminalOneTicket={route:"route-1",from:from.stationId};assert.ok(boardTerminal(g,from,to,()=>{}));
   g.player.y=11.3*t;g.player.facing="down";const p0=g.scene.railPosition;
   const data=JSON.parse(JSON.stringify(captureRailRide(g)));assert.equal(data.route,"route-1");assert.equal(data.fleetIndex,g.railRide.fleetIndex);
-  const before=make(152.30),unused={};
+  const before=make(153.30),unused={};
   before.terminalOneTicket={route:"route-1",from:from.stationId};captureRailTravel(before,unused);
   const atStation=make(226.5);assert.equal(restoreRailTravel(atStation,JSON.parse(JSON.stringify(unused))),false);
   assert.deepEqual(atStation.terminalOneTicket,before.terminalOneTicket,"unused ticket has no logout or departure expiry when not aboard");
   assert.equal(restoreRailTravel(atStation,{routeOneTicket:{route:"bogus",from:from.stationId}}),false);assert.equal(atStation.terminalOneTicket,null);
   const features={};captureRailTravel(g,features);
-  const pending=make(152.40);assert.ok(restoreRailTravel(pending,JSON.parse(JSON.stringify(features))));
+  const pending=make(153.40);assert.ok(restoreRailTravel(pending,JSON.parse(JSON.stringify(features))));
   assert.deepEqual(pending.terminalOneTicket,g.terminalOneTicket,"logging back in before departure does not punch the ticket");
   pending.player.y=COACH.doorZ*t;assert.ok(interactRail(pending));assert.equal(pending.player.mapId,"outside");
   assert.deepEqual(pending.terminalOneTicket,g.terminalOneTicket,"leaving before departure still does not punch the ticket");

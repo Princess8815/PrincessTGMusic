@@ -1,15 +1,16 @@
+import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js";
 import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1";
-import {crossesTrainDoor,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1";
+import {crossesTrainDoor,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1";
 import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1";
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
-import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
-import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1";
+import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
+import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1";
 import {formatTime} from "./calendar.js";
-import {TERMINAL_ONE,TERMINAL_FLEET_SIZE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
-import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
+import {TERMINAL_ONE,TERMINAL_FLEET_SIZE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
+import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
 import {stations} from "./railway.js";
-import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1";
+import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1";
 import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1";
 const ID="rail-passenger";
 const clock=terminalNow;
@@ -33,6 +34,7 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
   const r=g.railRide,p=g.player;
   if(!r?.terminal||p?.mapId!==ID||!Number.isInteger(r.fleetIndex)||!TERMINAL_ONE.stationIds.includes(r.from)||!TERMINAL_ONE.stationIds.includes(r.to?.stationId))return null;
   const pending=Number.isFinite(r.ticketCheckAt);
+  if(RAIL_PREVIEW_SPEED!==1)return null; // Never restore accelerated ride positions into an ordinary save.
   if(pending&&!terminalTicketValid(g,{stationId:r.from},r.to))return null;
   // A sitting player saves the clear approach next to their seat, not the
   // middle of its hitbox. Exterior position remains the legacy-safe fallback.
@@ -43,7 +45,7 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
  export function captureRailTravel(g,features){
   const ticket=terminalTicketSnapshot(g.terminalOneTicket),ride=captureRailRide(g);
   if(ticket)features.routeOneTicket=ticket;else delete features.routeOneTicket;
-  if(ride)features.routeOneRide=ride;else delete features.routeOneRide;
+  if(RAIL_PREVIEW_SPEED===1){if(ride)features.routeOneRide=ride;else delete features.routeOneRide;}
  }
  export function restoreRailTravel(g,features){
   g.terminalOneTicket=terminalTicketSnapshot(features?.routeOneTicket);
@@ -55,7 +57,7 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
   g.railRide=null;g.railStationReturn=null;p.railSeated=false;p.chairSeat=null;
   delete w.interiors[ID];
   if(g.renderer)g.renderer.railCameraLock=false;
-  if(!raw||raw.route!=="route-1"||!Number.isInteger(raw.fleetIndex)||raw.fleetIndex<0||raw.fleetIndex>=TERMINAL_FLEET_SIZE||!stops||p.stats.health<=0)return false;
+  if(RAIL_PREVIEW_SPEED!==1||!raw||raw.route!=="route-1"||!Number.isInteger(raw.fleetIndex)||raw.fleetIndex<0||raw.fleetIndex>=TERMINAL_FLEET_SIZE||!stops||p.stats.health<=0)return false;
   const from=stops.get(raw.from),to=stops.get(raw.to),at=clock(g);
   if(!from||!to||!Number.isFinite(at))return false;
   const pose=terminalOnePose(w,at,raw.fleetIndex),exit=landing(g,to);
@@ -63,8 +65,10 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
   if(!pose||!exit)return false;
   if(raw.pendingDeparture===true){
    if(!Number.isFinite(raw.boardingSlot)||raw.boardingSlot>at||!terminalTicketValid(g,from,to))return false;
-   const sample=raw.boardingSlot+.25,boarding=terminalOnePose(w,sample,raw.fleetIndex);
-   if(!boarding?.waiting||boarding.station!==from||Math.abs(boarding.schedule.slotStart-raw.boardingSlot)>1e-6)return false;
+   let sample=raw.boardingSlot+.25,boarding=terminalOnePose(w,sample,raw.fleetIndex);
+   // Central’s former service boarded two minutes earlier, before making the loop.
+   if(from.stationId==="willowfin-central"&&!boarding?.waiting){sample+=2;boarding=terminalOnePose(w,sample,raw.fleetIndex);}
+   if(!boarding?.waiting||boarding.station!==from||Math.abs(boarding.schedule.slotStart-(sample-.25))>1e-6)return false;
    const departure=sample+boarding.remaining;
    if(at+1e-7>=departure){consumeTerminalTicket(g,from,to);}
    else{
@@ -135,7 +139,7 @@ function doorLanding(g,d){
  dialog.className="terminal-departures";
  dialog.style.cssText="max-width:min(30rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  const heading=document.createElement("h2");heading.textContent=from.stationName+" · Departures";
- const note=document.createElement("p");note.textContent=from.stationId==="willowfin-central"?(terminalPlatformNear(g,from)?(g.terminalOneTicket?"Wait here for your train.":"Get a free Route 1 ticket from the counter before boarding."):"Get a free Route 1 ticket at the counter, then board from Platform 1."):"Route 1 · Trains every 10 minutes";
+ const note=document.createElement("p");note.textContent=RAIL_PREVIEW_SPEED!==1?terminalRailTiming:from.stationId==="willowfin-central"?(terminalPlatformNear(g,from)?(g.terminalOneTicket?"Wait here for your train.":"Get a free Route 1 ticket from the counter before boarding."):"Get a free Route 1 ticket at the counter, then board from Platform 1."):terminalRailTiming;
  const arrival=document.createElement("p"),schedule=document.createElement("ol"),actions=document.createElement("div"),cancel=document.createElement("button");cancel.type="button";cancel.textContent="Close departures";
  dialog.append(heading,note,arrival,schedule,actions,cancel);
  let timer,key="",boardKey="";
@@ -185,7 +189,7 @@ export function openRailStation(g,from){
   ride.circuitLast=minute;
   if(minute+1e-7<ride.circuitAt)return;
   ride.circuitAt=null;
-  if(g.saves?.testMode||g.developer?.active||g.featureState?.achievements?.unlocked?.includes("that_was_pointless"))return;
+  if(RAIL_PREVIEW_SPEED!==1||g.saves?.testMode||g.developer?.active||g.featureState?.achievements?.unlocked?.includes("that_was_pointless"))return;
   achievementEvent(g,"routeOneCircuits");
   void g.saves?.save?.();
  }

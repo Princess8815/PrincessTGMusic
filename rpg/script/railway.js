@@ -34,5 +34,5 @@ export function routeOptions(w,from,allowed=()=>true){
 }
 
 export function railTunnelCuts(w,x0,z0,x1,z1,height){
- const cuts=[];for(let row=z0;row<=z1;row++)for(let col=x0;col<=x1;col++){const a=w.railway?.get(railKey(col,row));if(!a||a.reserved)continue;const x=a.x+.5,z=a.y+.5;if(a.id!=="rail-tunnel"&&height(x,z)<(a.railHeight??a.height)+.45)continue;cuts.push({id:"rail-cut",x:a.x,y:a.y,w:1,h:1,bottom:(a.railHeight??a.height)-.10,rail:a});}return cuts;
+ const cuts=[];for(let row=z0;row<=z1;row++)for(let col=x0;col<=x1;col++){const a=w.railway?.get(railKey(col,row));if(!a||a.reserved||a.terminalTrack)continue;const x=a.x+.5,z=a.y+.5;if(a.id!=="rail-tunnel"&&height(x,z)<(a.railHeight??a.height)+.45)continue;cuts.push({id:"rail-cut",x:a.x,y:a.y,w:1,h:1,bottom:(a.railHeight??a.height)-.10,rail:a});}return cuts;
 }
