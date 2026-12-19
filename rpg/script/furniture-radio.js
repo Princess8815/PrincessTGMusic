@@ -1,5 +1,5 @@
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations} from "./radio-catalog.js?v=store-radio-1";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentStarlightStation} from "./radio-catalog.js?v=station-editorial-1";
 import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
@@ -27,7 +27,9 @@ export class FurnitureRadio{
   if(!refresh&&this.stations.length&&this.catalogReleaseDay===releaseDay)return Promise.resolve(this.stations);
   if(this.catalogPending)return this.catalogPending;
   this.catalogPending=Promise.all([this.getCatalog({today:releaseDay,refresh}),this.getPresentation()]).then(([music,presentation])=>{
-   const stations=addStarlightRadio(music);if(stations.length||!this.stations.length)this.stations=stations;
+   const show=this.getCatalog===loadRadioStations?currentStarlightStation():null;
+   const stations=this.getCatalog===loadRadioStations?(show?[...music,show]:music):addStarlightRadio(music);
+   this.stations=stations;
    this.nextMusicRefresh=performance.now()+300000;this.catalogReleaseDay=releaseDay;this.presentation=presentation;
    this.promoPresentation=presentation.episodePromo?{...presentation,featuredPromo:presentation.episodePromo}:null;
    const spots=presentation.yearAlbumPromos??[];
@@ -109,7 +111,7 @@ export class FurnitureRadio{
   caption.hidden=!visible;
   if(visible)caption.textContent="The Starlight Show: Episode 2 on Starlight Radio. Your local airings: "+episode2LocalSchedule();
  }
- airing(station=this.station,now=this.wallTime()){return station?.program?currentStarlightAiring(now,station.program):null;}
+ airing(station=this.station,now=this.wallTime()){return station?.program||station?.episode2?currentStarlightAiring(now,station.program,station.episode2):null;}
  desiredSlot(station,now=this.wallTime()){
   const a=this.airing(station,now);
   if(a?.live)return {key:station.id+":show:"+a.start,track:a.program,start:a.start,end:a.end,offsetSeconds:a.offsetSeconds};
@@ -263,9 +265,9 @@ export class FurnitureRadio{
   u.power.textContent=powered?"Turn off radio":"Turn on radio";u.power.setAttribute("aria-pressed",String(powered));
   u.resume.hidden=!current||!this.blocked;u.retry.hidden=!u.error;
   const advertise=episode2PromoActive(this.wallTime());
-  u.schedule.hidden=!advertise&&!station?.program;
+  u.schedule.hidden=!advertise&&!station?.program&&!station?.episode2;
   if(advertise){const text="Episode 2 on Starlight Radio · Your local airings: "+episode2LocalSchedule();if(u.schedule.textContent!==text)u.schedule.textContent=text;}
-  else if(station?.program){const current=this.airing(station);const text=(current?.live?"On air now · ":"Episode 1 · ")+(current?.program===STARLIGHT_EPISODE_2?"Episode 2":STARLIGHT_SCHEDULE);if(u.schedule.textContent!==text)u.schedule.textContent=text;}
+  else if(station?.program||station?.episode2){const current=this.airing(station);const text=current?.live?"On air now: "+current.program.title:station.program?station.program.title+" · "+STARLIGHT_SCHEDULE:station.episode2.title+" · "+episode2LocalSchedule();if(u.schedule.textContent!==text)u.schedule.textContent=text;}
   const status=u.error?"No stations are available right now.":!this.stations.length?"Loading stations…":this.notice||(!powered?"Radio is off. Choose a station, then turn it on.":this.game.audio.radioVolume<=0?"Radio is on. Radio volume is muted in Options.":!current?"Radio is on. Move closer to hear it.":this.adMessage|| (this.track?(this.track.program?"Live broadcast: ":this.track.ad?"Station break: ":this.track.announcement?"":this.track.stationId?"Station ID: ":"Now playing: ")+this.track.title:"Tuning station…"));
   if(u.status.textContent!==status)u.status.textContent=status;
  }

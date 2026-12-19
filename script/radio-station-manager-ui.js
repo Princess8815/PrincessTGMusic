@@ -5,7 +5,7 @@ const element=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
 const button=(text,attrs={})=>element("button",{type:"button",textContent:text,...attrs});
 const option=(label,value)=>new Option(label,value);
 
-export function mountRadioManager(root,{load,save,editStation}){
+export function mountRadioManager(root,{load,save,editStation,legacyStationEditing=true}){
  const stationList=element("div",{className:"radio-manager-stations",role:"group",ariaLabel:"Filter by station"});
  const reload=button("Refresh lineup",{className:"secondary"});
  const search=element("input",{id:"radio-manager-search",type:"search",placeholder:"Search by song title"});
@@ -42,7 +42,8 @@ export function mountRadioManager(root,{load,save,editStation}){
  createLine.append(label(createName.id,"Create a station"),createName,createButton);
  customLine.append(label(custom.id,"Manage a custom station"),custom,label(newName.id,"Rename to"),newName,renameButton,removeButton);
  confirmation.append(element("span",{textContent:"This removes the station and its assignments, not the songs."}),confirmDelete,cancelDelete);
- manage.append(element("summary",{textContent:"Manage custom stations"}),createLine,customLine,confirmation);
+ manage.append(element("summary",{textContent:legacyStationEditing?"Manage custom stations":"Create a station"}),createLine);
+ if(legacyStationEditing)manage.append(customLine,confirmation);
  root.replaceChildren(reload,status,manage,stationList,heading,label(search.id,"Find songs"),search,selectionInfo,nav,songs,editor);
  let catalog=null,view="",mode="add",limit=50,busy=false,everLoaded=false,failed=false;
  const selected=new Set(),targets=new Set();
@@ -197,5 +198,5 @@ export function mountRadioManager(root,{load,save,editStation}){
   }finally{busy=false;render();}
  };
  sync();
- return {open:()=>!everLoaded&&!busy?refresh():undefined};
+ return {open:()=>!everLoaded&&!busy?refresh():undefined,refresh};
 }

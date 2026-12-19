@@ -1,3 +1,5 @@
+import {applyStationEditorial,radioAssetKey} from "./radio-station-editorial.js";
+import {addStarlightRadio,STARLIGHT_STATION,STARLIGHT_EPISODE,STARLIGHT_EPISODE_2} from "./radio-program.js";
 import {readStoreStations} from "./radio-store-stations.js";
 import {isCustomRadioKey,readRadioSetting,christianGenre,isRadioDuration,radioStationRefs,radioStationKey} from "../../script/radio-song-settings.js?v=radio-manager-1";
 // Furniture receives only the public website's track keys, never member/private music.
@@ -124,7 +126,18 @@ const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry
 const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
 const LINKS_TTL=5*60*1000;
 let links=new Map(),linksChecked=0,linksPending,lineupPending;
-let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map();
+let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map(),editorialRegistry={},starlightSource=[];
+export const currentStarlightStation=()=>{
+ const original=addStarlightRadio(starlightSource).find(s=>s.id===STARLIGHT_STATION)??
+  {id:STARLIGHT_STATION,label:"Starlight Radio (Music & Shows)",tracks:[]};
+ const [station]=applyStationEditorial([{...original,tracks:[...original.tracks,STARLIGHT_EPISODE,STARLIGHT_EPISODE_2]}],editorialRegistry,{includeEmpty:true});
+ if(!station)return;
+ const episode=source=>{
+  const edited=station.tracks.find(t=>t.path===source.path);
+  return edited?{...edited,url:edited.assetPath?radioTrackUrl(edited):edited.url}:null;
+ };
+ return {...station,tracks:station.tracks.filter(t=>!t.program),program:episode(STARLIGHT_EPISODE),episode2:episode(STARLIGHT_EPISODE_2)};
+};
 export const currentStoreStations=()=>storeStations;
 const songIndex=publicIndex.replace(/audioIndex$/,"songs");
 const decode=v=>v?.stringValue??v?.booleanValue??v?.doubleValue??(v?.integerValue!=null?Number(v.integerValue):undefined)
@@ -163,7 +176,7 @@ export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
    }
   }
   rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-  stationRows=[...names,...rows];stationRowsChecked=Date.now();return stationRows;
+  stationRows=[...names,...rows];editorialRegistry=data;stationRowsChecked=Date.now();return stationRows;
  })().finally(()=>{clearTimeout(timer);stationRowsPending=null;});
  return stationRowsPending;
 }
@@ -206,6 +219,11 @@ export async function loadRadioStations({refresh=false,today=radioReleaseDay()}=
  const [stations,all,streams,rows]=await Promise.all([loadFixedRadioStations({today}),loadFixedRadioStations({today:"9999-12-31"}),refreshRadioLinks({refresh}),refreshRadioSongRows({refresh}).catch(()=>stationRows)]);
  const active=new Set(stations.find(s=>s.id==="mix")?.tracks.map(t=>t.path));
  const scheduled=new Set((all.find(s=>s.id==="mix")?.tracks??[]).map(t=>t.path).filter(path=>!active.has(path)));
- return structuredClone(applyRadioSongSettings(stations,rows,streams,today,scheduled,all));
+ const originals=applyRadioSongSettings(stations,rows,streams,today,scheduled,all);
+ starlightSource=originals;
+ const existing=new Set(originals.map(s=>s.id));
+ const empty=radioStationChoices(all,rows).filter(([id])=>!existing.has(id)).map(([id,label])=>({id,label,tracks:[]}));
+ if(!existing.has('mix'))empty.unshift({id:'mix',label:'PrincessTG Mix',tracks:[]});
+ return structuredClone(applyStationEditorial([...originals,...empty],editorialRegistry));
 }
-export function radioTrackUrl(track){return links.get(track?.path)??null;}
+export function radioTrackUrl(track){return radioAssetKey(track?.assetPath)?bucket+encodeURIComponent(track.assetPath)+'?alt=media':links.get(track?.path)??null;}

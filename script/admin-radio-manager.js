@@ -6,7 +6,10 @@ import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/s
 import {stationWrite} from "./admin-song-radio.js?v=radio-manager-1";
 import {readRadioSetting} from "./radio-song-settings.js?v=radio-manager-1";
 import {buildManagerCatalog,buildManagerSetting,changeCustomStation} from "./radio-station-manager-model.js?v=show-counted-tracks-1";
-import {mountRadioManager} from "./radio-station-manager-ui.js?v=show-counted-tracks-1";
+import {mountRadioManager} from "./radio-station-manager-ui.js?v=station-editorial-1";
+import {mountRadioEditorial} from "./admin-radio-editorial.js";
+import {STARLIGHT_EPISODE,STARLIGHT_EPISODE_2} from "../rpg/script/radio-program.js";
+import {AIR_RADIO_STATION,applyStationEditorial} from "../rpg/script/radio-station-editorial.js";
 import {mountStoreStations} from "./admin-store-radio-stations.js";
 import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";
 
@@ -45,6 +48,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  if(!panel)return;
  const registryRef=doc(db,"enums","rpgRadioStations");
  let loadedRegistry={},loadedCatalog=null;
+ const editorial=mountRadioEditorial(document.querySelector("#radio-editorial-app"),{registryRef,staff,assertUser,reload:()=>manager.refresh()});
  const storePanel=mountStoreStations(document.querySelector("#radio-store-stations"),{async save(edits){
   const uid=await staff(),choices=new Map(loadedCatalog?.choices);
   return runTransaction(db,async tx=>{
@@ -59,6 +63,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
  }});
  const manager=mountRadioManager(root,{
+  legacyStationEditing:false,
   async load(){
    const uid=await staff(),today=radioReleaseDay();
    const [songs,config,baseline,all,streams]=await Promise.all([
@@ -68,6 +73,21 @@ document.addEventListener("DOMContentLoaded",()=>{
    assertUser(uid);
    const registry=config.data()??{};
    const catalog=buildManagerCatalog({baseline,all,streams,registry,today,songs:songs.docs.map(d=>({...d.data(),id:d.id}))});
+   const editable=catalog.stations.map(s=>({id:s.id,label:s.label,tracks:s.regular,yearAlbum:s.special}));
+   editable.push({id:AIR_RADIO_STATION,label:"Starlight Radio (Music & Shows)",tracks:[...(editable.find(s=>s.id==="mix")?.tracks??[]),STARLIGHT_EPISODE,STARLIGHT_EPISODE_2]});
+   editorial.setData(editable,registry,streams);
+   const onAir=applyStationEditorial(editable.filter(s=>s.id!==AIR_RADIO_STATION),registry,{includeEmpty:true});
+   const edited=new Map(onAir.map(s=>[s.id,s]));
+   catalog.choices=new Map(onAir.map(s=>[s.id,s.label]));
+   catalog.stations=catalog.stations.flatMap(s=>{
+    const active=edited.get(s.id);
+    if(!active)return [];
+    const base=new Map(s.lineup.map(row=>[row.path,row]));
+    const tracks=[...new Map([...active.tracks,...(active.yearAlbum??[])].map(t=>[t.path,t])).values()];
+    const lineup=tracks.map(t=>({...base.get(t.path),path:t.path,title:t.title,
+     ...(t.stationOnly?{id:null,editable:false,reason:"Radio-only upload. Edit in Station and MP3 editor."}:{})}));
+    return [{...s,label:active.label,regular:active.tracks,special:active.yearAlbum??[],lineup,count:lineup.length}];
+   });
    loadedRegistry=registry;loadedCatalog=catalog;
    storePanel.setData(catalog.stations,registry.storeStations);
    return catalog;

@@ -30,8 +30,8 @@ export function starlightEpisode2Airing(now,program=STARLIGHT_EPISODE_2){
  const start=EPISODE_2_AIRINGS.find(at=>now>=at&&now<at+duration);
  return start===undefined?null:{start,end:start+duration,live:true,offsetSeconds:(now-start)/1000,program};
 }
-export function currentStarlightAiring(now,program=STARLIGHT_EPISODE){
- const special=program?.path===STARLIGHT_EPISODE.path&&starlightEpisode2Airing(now);
+export function currentStarlightAiring(now,program=STARLIGHT_EPISODE,episode2=program?.path===STARLIGHT_EPISODE.path?STARLIGHT_EPISODE_2:null){
+ const special=episode2&&starlightEpisode2Airing(now,episode2);
  if(special)return special;
  const daily=starlightAiring(now,program);return daily&&{...daily,program};
 }
@@ -53,7 +53,7 @@ export function episode2LocalSchedule(timeZone){
 export function businessRadioStation(stations,id,now,preferred){
  if(!Array.isArray(stations)||!id||!Number.isFinite(now))return null;
  const show=stations.find(s=>s.id===STARLIGHT_STATION);
- if(show?.program&&currentStarlightAiring(now,show.program)?.live)return show;
+ if((show?.program||show?.episode2)&&currentStarlightAiring(now,show.program,show.episode2)?.live)return show;
  const available=s=>s.id!==STARLIGHT_STATION&&(s.tracks?.length||s.yearAlbum?.length);
  const selected=preferred&&stations.find(s=>s.id===preferred&&available(s));
  if(selected)return selected;
