@@ -294,8 +294,8 @@ export class WillowfinTutorial{
   if(stage===MAGIC_INTRO)return this.show([
    [VEY_NAME,"Hey, newcomer. Those two combat styles may be cool, but magic is where it’s at."],
    [VEY_NAME,"Take this Air Wand and a full set of novice wizard’s robes. The wand supplies Air Runes for free while it’s equipped."],
-   [VEY_NAME,game=>{const k=game.mobile?.inputKind;const menu=k==="xbox"||k==="playstation"?"D-pad Left → Quick Menu → Spellbook":"Menu → Combat → Spellbook";return "Equip the wand and robes from Inventory. Open "+menu+", select Air Dust, and choose Assign to manual spell. That puts it on your combat bar.";}],
-   [VEY_NAME,"You can also assign an auto spell in the Spellbook, set a food slot in Combat, and save your gear under Loadouts. For this lesson, just set the manual spell."],
+   [VEY_NAME,game=>{const k=game.mobile?.inputKind;const menu=k==="xbox"||k==="playstation"?"D-pad Left → Quick Menu → Spellbook":"Menu → Combat → Spellbook";return "Equip the wand and robes from Inventory. Open "+menu+", select Air Dust, then assign it to Bar 1 with LT or the Assign button.";}],
+   [VEY_NAME,"You can switch between three bars with D-pad Up and Down. RT sets the auto spell your attacks cast, but for this lesson just put Air Dust on your bar."],
    [VEY_NAME,game=>this.magicPracticeHint(game)]
   ],()=>{
    if(!stillHere())return;
@@ -330,7 +330,8 @@ export class WillowfinTutorial{
   });
  }
  magicPracticeHint(game){
-  const {act}=lessonControls(game),kind=game.mobile?.inputKind??"keyboard";
+  const kind=game.mobile?.inputKind??"keyboard";
+  const act=kind==="xbox"?"press LT":kind==="playstation"?"press L2":kind==="touch"?"tap Use":"press "+keyLabel(game.controls?.keys?.use??DEFAULT_KEYS.use);
   const draw=kind==="xbox"||kind==="playstation"?"press L3":kind==="touch"?"tap the weapon button":"press "+keyLabel(game.controls?.keys?.sheath??DEFAULT_KEYS.sheath);
   return "Draw your wand ("+draw+"), then "+act+" to cast Air Dust. Right here is fine. You don’t need a target. Tell me how it went.";
  }

@@ -207,6 +207,7 @@ export class GamepadControls{
   if(d?.id==="willow-tutorial"&&(edge(1)||edge(9))){g.tutorial?.advance?.();return;}
   if(d?.dataset?.runeFocusMaze){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}if(d&&g.themeParkGame?.dialog===d){this.keys.clear();g.themeParkGame.controller({x:dpadX||x,y:dpadY||y,edge,down});return;}if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.active||!!d;const l=this.labels();
   if(d?.id!==CHAT_DIALOG&&d!==this.chatKeyboard?.dialog)this.chatComposerPanel=null;
+  if(d?.spellbookController?.({edge})){this.help.hidden=true;return;}
   if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
   if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
    this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;
@@ -277,7 +278,7 @@ export class GamepadControls{
   if(edge(BUTTON.x)){g.openProduction();return;}
   if(edge(BUTTON.y)&&!rotateFurnitureHotbar(g))g.tools.cycle();
   if(edge(BUTTON.left)&&g.quickWheel?.open({leftHeld:true})){this.l3Since=null;return;}
-  if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();if(edge(BUTTON.right)){if(!toggleRpgChatMode())g.quickEat();}
+  if(edge(BUTTON.up)&&!g.combatLoadouts?.cycleBar?.(-1))g.cycleHotbar();if(edge(BUTTON.down)&&!g.combatLoadouts?.cycleBar?.(1))g.cycleCombatXP();if(edge(BUTTON.right)){if(!toggleRpgChatMode())g.quickEat();}
   const combo=down[BUTTON.ls]&&down[BUTTON.rs];
   if(edge(BUTTON.ls)&&combo)g.combat.cycleTarget();
   const leftStick=l3Press(this.l3Since,now,down[BUTTON.ls],edge(BUTTON.ls),combo);

@@ -27,7 +27,7 @@ test("combat loadout dialogs expose distinct named controls and load through the
  }
  assert.match(home,/game\.combatLoadoutUI=mountCombatLoadoutUI\(game\)/);
  assert.match(home,/openCombat:view=>game\.combatLoadoutUI\.open\(view\)/);
- assert.match(page,/href="styles\/combat-loadout-ui\.css"/);
+ assert.match(page,/href="styles\/combat-loadout-ui\.css(?:\?[^"]+)?"/);
  assert.match(page,/disabled>Weapon Spec/);
 });
 

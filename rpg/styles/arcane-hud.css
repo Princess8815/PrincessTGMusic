@@ -23,3 +23,9 @@
 .boardwalk-ride-hud[hidden]{display:none}
 .boardwalk-story{width:min(90vw,34rem);line-height:1.5}
 .boardwalk-story .boardwalk-story-hint{color:#f2d68c;border-left:3px solid #ce9e59;padding-left:.7rem}
+
+#rpg-combat-loadout-bar{gap:.25rem .42rem}
+#rpg-combat-loadout-bar .combat-bar-tabs{display:flex;justify-content:center;gap:.22rem;background:none;border:0;padding:0;max-width:98vw;pointer-events:auto}
+.combat-bar-tabs>button{min-width:0;padding:.28rem .48rem;color:#eedcfb;background:#262b48f2;border:1px solid #806eab;border-radius:.35rem;font:inherit;white-space:normal}
+.combat-bar-tabs>button[aria-pressed=true]{color:#fff1b3;border-color:#ffdc8e;background:#48405b;box-shadow:0 0 .4rem #b692e956}
+#rpg-combat-loadout-bar>.combat-bar-keys{border:0;background:#14222bde;font-size:.9em}

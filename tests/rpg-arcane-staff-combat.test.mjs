@@ -57,7 +57,7 @@ function castFixture({manual="air",auto="",level=1,quantity=1,enemyX=128,canOccu
  return {c,e,p,casts,costs,notices,quantity:n=>quantity=n};
 }
 test("configured Air Dust spends runes; an empty rune stack only permits a close crush hit",()=>{
- const f=castFixture();
+ const f=castFixture({auto:"air"});
  assert.equal(f.c.tryAttack(f.e),"");
  assert.deepEqual(f.costs,[magicSpell("air").runes]);
  f.quantity(0);f.c.time+=6000;
@@ -73,49 +73,56 @@ test("configured Air Dust spends runes; an empty rune stack only permits a close
  assert.equal(f.costs.length,1);
  assert.equal(magicSpell("constructor"),null);
 });
-test("no spell means no auto-cast, no ranged pulse, and an aimed manual strike",()=>{
+test("no spell means no ranged pulse; the attack button only swings in melee reach",()=>{
  const f=castFixture({manual:"",auto:"",quantity:0});
  assert.equal(f.c.manualCast(),false);
- assert.ok(f.c.autoCastToggle());assert.notEqual(f.c.autoMagic,true);
- assert.match(f.notices.at(-1),/Select an auto spell/);
- f.e.x=-32;assert.equal(f.c.manualCast(),false);
- f.e.x=32;assert.equal(f.c.manualCast(),true);
+ assert.equal(f.c.attackWithStaff(),false);
+ f.e.x=-32;assert.equal(f.c.attackWithStaff(),false);
+ f.e.x=32;assert.equal(f.c.attackWithStaff(),true);
  assert.equal(f.c.lastMagicCast,undefined);
- assert.equal(f.c.magicCastState("manual").strike,true);
+ assert.equal(f.c.magicCastState("auto").strike,true);
  f.c.time+=216;f.c.resolveMelee();assert.equal(f.casts[0].damageType,"crush");
  assert.deepEqual(f.costs,[]);
 });
-test("empty auto runes only swing at a close alerted enemy, and clearing the spell disarms auto",()=>{
+test("out-of-rune attack falls back up close even before the enemy is aggroed",()=>{
  const f=castFixture({auto:"air",quantity:0,enemyX:32});
- f.c.autoCastToggle();assert.match(f.c.tickMagicAuto(),/Not enough/);
- assert.equal(f.c.meleeSwing,undefined);
- f.e.alert=true;f.c.time+=2000;
- assert.equal(f.c.tickMagicAuto(),"");assert.equal(f.c.meleeSwing.profile.damageType,"crush");
- f.c.game.combatLoadouts.settings=()=>({autoSpell:null});
- assert.equal(f.c.tickMagicAuto(),"");assert.equal(f.c.autoMagic,false);
+ assert.equal(f.c.attackWithStaff(),true);
+ assert.equal(f.c.meleeSwing.profile.damageType,"crush");
+ assert.equal(f.c.lastMagicCast,undefined);
 });
 test("invalid spell casts never consume runes",()=>{
- for(const [opts,error] of [[{manual:"water"},/Magic level 5/],[{enemyX:200},/out of range/],[{canOccupy:()=>false},/blocked/],[{manual:"vampirism",level:100},/Paid membership/]]){
+ for(const [opts,error] of [[{auto:"water"},/Magic level 5/],[{auto:"air",enemyX:200},/out of range/],[{auto:"air",canOccupy:()=>false},/blocked/],[{auto:"vampirism",level:100},/Paid membership/]]){
   const r=castFixture(opts);assert.match(r.c.tryAttack(r.e),error);assert.equal(r.costs.length,0);
  }
  const f=castFixture({manual:"",quantity:0,enemyX:90});assert.match(f.c.tryAttack(f.e),/melee reach/);
  assert.equal(f.costs.length,0);
 });
-test("auto-cast must be armed, and manual cast can use a different ready spell between auto attacks",()=>{
+test("an RT attack casts the selected auto spell once, and LT uses a different spell on the shared cooldown",()=>{
  const r=castFixture({manual:"fire",auto:"air",level:20});
- assert.equal(r.c.tickMagicAuto(),"");
  assert.equal(r.casts.length,0);
- assert.equal(r.c.autoCastToggle(),true);
- assert.equal(r.c.tickMagicAuto(),"");
+ assert.equal(r.c.attackWithStaff(),true);
  assert.equal(r.casts.at(-1).cast.id,"air_dust");
+ assert.equal(r.c.lastMagicCast.channel,"auto");
  assert.match(r.c.castSelected("manual"),/cooling down/);
  r.c.time+=650;
  assert.equal(r.c.manualCast(),true);
  assert.equal(r.casts.at(-1).cast.id,"fire_dust");
+ assert.equal(r.c.lastMagicCast.channel,"manual");
  assert.ok(r.c.magicCastState("auto").cooldownMs>0);
- assert.equal(r.c.magicCastState("auto").enabled,true);
- r.c.autoCastToggle();r.c.time+=10000;
- assert.equal(r.c.tickMagicAuto(),"");assert.equal(r.casts.length,2);
+ r.c.time+=10000;
+ assert.equal(r.casts.length,2);
+ assert.equal(r.c.attackWithStaff(),true);
+ assert.equal(r.casts.at(-1).cast.id,"air_dust");
+});
+test("the tutorial can cast into open air and includes element and tier in the animation",()=>{
+ const f=castFixture({auto:"air",manual:"air"});let finished=0;
+ f.c.game.scene.enemies=[];
+ f.c.game.tutorial={canPracticeMagic:spell=>spell?.id==="air_dust",finishMagicPractice(){finished++;}};
+ assert.equal(f.c.manualCast(),true);
+ assert.equal(f.p.attackAnim.element,"air");
+ assert.equal(f.p.attackAnim.rank,1);
+ assert.equal(f.p.attackAnim.spellId,"air_dust");
+ assert.equal(finished,1);
 });
 test("Bind cannot affect bosses or large enemies and holds ordinary enemies without a damage roll",()=>{
  const r=castFixture({manual:"bind",level:30,quantity:4});
@@ -143,8 +150,7 @@ test("Farm Teleport is manual and validates destination before rune spending",()
  const r=castFixture({manual:"farm_teleport",auto:"farm_teleport",level:30,quantity:10});
  const checks=[];
  r.c.game.combatTeleportFarm=({checkOnly})=>{checks.push([checkOnly,r.costs.length]);return "Not here.";};
- assert.equal(r.c.autoCastToggle(),true);
- assert.equal(r.c.autoMagic!==true,true);
+ assert.match(r.c.castSelected("auto"),/manual only/);
  assert.equal(r.c.castSelected("manual"),"Not here.");
  assert.deepEqual(r.costs,[]);
  r.c.game.combatTeleportFarm=({checkOnly})=>{checks.push([checkOnly,r.costs.length]);return "";};

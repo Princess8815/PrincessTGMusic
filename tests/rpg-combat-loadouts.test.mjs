@@ -58,3 +58,20 @@ test("sheathing restores the last farming tool; autoeat only runs in active comb
  g.player.weaponSheathed=true;l.tickFood();g.player.weaponSheathed=false;g.combat.hostile=()=>false;l.tickFood();
  assert.deepEqual(actions,["watering_can",0]);
 });
+
+test("all three bars save independently and switching never changes the auto spell",()=>{
+ const g=fixture(["staff","snack","meal",null]),l=new CombatLoadouts(g,{styles:{magic:{autoSpell:"air",manualSpell:"water"}}});
+ g.player.equipment.slots.sword={id:"staff",quantity:1};
+ assert.equal(l.settings().bars.length,3);
+ assert.equal(l.settings().manualSpell,"water_dust");
+ assert.ok(l.cycleBar(1));l.update("magic",{manualSpell:"earth",manualFood:"snack"});
+ assert.ok(l.cycleBar(1));l.update("magic",{manualSpell:"fire",manualFood:"meal"});
+ assert.ok(l.cycleBar(1));assert.equal(l.settings().manualSpell,"water_dust");
+ assert.ok(l.cycleBar(-1));assert.equal(l.settings().manualSpell,"fire_dust");
+ const saved=restoreCombatLoadouts(JSON.parse(JSON.stringify(l.data)));
+ assert.equal(saved.styles.magic.activeBar,2);
+ assert.equal(saved.styles.magic.autoSpell,"air_dust");
+ assert.deepEqual(saved.styles.magic.bars.map(b=>b.manualSpell),["water_dust","earth_dust","fire_dust"]);
+ assert.deepEqual(saved.styles.magic.bars.map(b=>b.manualFood),[null,"snack","meal"]);
+ assert.equal(saved.styles.melee.activeBar,0);
+});

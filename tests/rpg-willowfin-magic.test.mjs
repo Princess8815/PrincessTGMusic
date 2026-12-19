@@ -24,8 +24,8 @@ test("range debrief goes right into Vey; a real manual cast without an enemy com
  tutorial.done();assert.equal(tutorial.stage,"magicIntro");assert.equal(seen.at(-1)[0][0],vey.name);
  tutorial.done();assert.equal(tutorial.stage,"magicPractice");
  for(const id of ["air_wand",...NOVICE_WIZARD_GEAR.map(r=>r[0])])assert.equal(counts[id],1);
- assert.equal(combat.castSelected("auto"),"No reachable target.");
- assert.equal(combat.castSelected("manual"),"");
+ assert.equal(combat.castSelected("auto"),"No target in melee reach.");
+ assert.equal(combat.manualCast(),true);
  assert(Number.isFinite(p.attackAnim.x));assert.equal(tutorial.stage,"magicReturn");assert.equal(counts.coin,50);
  assert(tutorial.talk(vey));const claim=tutorial.done;claim();claim();
  for(const id of TUTORIAL_RUNES)assert.equal(counts[id],100);

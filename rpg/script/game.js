@@ -8,7 +8,7 @@ import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
 import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
-import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2";
+import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
 import {openArcaneCrafting} from "./arcane-crafting.js";
 import {itemMembershipRestriction} from "./arcane-catalog.js";
@@ -35,7 +35,7 @@ import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js?v=smithing-item-art-staff-strike-1";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
-import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1";
+import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1-spell-grid-1";
 import {upgradeCost,initLivestock,advanceLivestock,advanceSeedMakers,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
 import {FurnitureRadio} from "./furniture-radio.js?v=asset-preview-1-year-voice-1";
 import {FURNITURE,nearbyComputer,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt,nearbyRotatableFurniture,stepOutOfPlacedFurniture} from "./construction.js";
@@ -74,7 +74,7 @@ import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
 import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
-import {Combat,STYLES} from "./combat.js?v=combat-input-2";
+import {Combat,STYLES} from "./combat.js?v=combat-input-2-spell-grid-1";
 import {WorkQueue} from "./work-queue.js?v=central-crops-1";
 import {ProductionHUD} from "./production-hud.js?v=central-crops-1";
 import {regenerateResources} from "./regeneration.js";
@@ -94,8 +94,8 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1";
-import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1";
+import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -113,14 +113,14 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2";
-import { restoreSave } from "./save-state.js?v=farm-assets-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1-full-wheel-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1-full-wheel-1-spell-grid-1";
 
 export class VillageGame {
   constructor(audio) {
@@ -246,7 +246,7 @@ export class VillageGame {
     if(!this.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_seawater",quantity:1}])){this.notify("Make room for the bucket of seawater.");return true;}
     this.audio.playEffect("pickup");this.notify("Collected seawater. Evaporate it at a campfire to make salt.");return true;
   }
-  useHotbar(){if(parkRideLocked(this))return;if(this.combatLoadouts?.active&&!this.paused()){if(this.combatLoadouts.currentStyle()==="magic"&&this.combat.autoCastToggle?.())return;if(this.combatLoadouts.currentStyle()!=="magic"&&this.combatLoadouts.eatManual())return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(!this.player.mount&&chooseFarmSeed(this))return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(parkRideLocked(this))return;if(this.combatLoadouts?.active&&!this.paused()){if(this.combatLoadouts.currentStyle()==="magic"&&this.combat.manualCast?.())return;if(this.combatLoadouts.eatManual())return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(!this.player.mount&&chooseFarmSeed(this))return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.reloadAfterIdle){this.confirmedReload=true;location.reload();return;}
     if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
@@ -659,9 +659,7 @@ export class VillageGame {
       if(scene&&p&&(gate?.arcaneAltar||gate?.secretSkilling||arcaneFocusNear(scene,p))||isEssenceMining(this)||scene?.essenceTrial&&(essenceTrialTarget(this)||portalNear(scene,p))||scene&&p&&(isEssenceQuestObject(nearestObject(scene,p)?.id)||this.libraryShelf())){this.interact();return;}
     }
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
-      const row=this.combatLoadouts.settings("magic");
-      if(!row.manualSpell&&row.manualFood&&this.combatLoadouts.eatManual())return;
-      if(this.combat.manualCast?.())return;
+      if(this.combat.attackWithStaff?.())return;
     }
     this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {

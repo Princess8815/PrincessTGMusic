@@ -3,7 +3,7 @@ const watchStaffRole=listener=>{void import("../../script/staff-auth.js").then(m
 import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
 
 const sections=[
- ["spellbook","📜","Spellbook","Browse spells and assign auto and manual casts."],
+ ["spellbook","📜","Spellbook","Set the attack spell and assign spells to your three combat bars."],
  ["loadouts","⚔","Combat Loadouts","Save and equip one preset per combat style."],
  ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],

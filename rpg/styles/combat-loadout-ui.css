@@ -25,3 +25,20 @@
 .loadout-error{color:#ffd0bc}
 @media(max-width:560px){.loadout-split{grid-template-columns:1fr}.loadout-spell-list{max-height:min(27dvh,12rem)}}
 .rpg-settings-screen .loadout-control-grid[hidden]{display:none}
+
+#rpg-spellbook-dialog{width:min(96vw,64rem)}
+#rpg-spellbook-dialog .loadout-split{grid-template-columns:minmax(0,1.9fr) minmax(12rem,1fr)}
+.loadout-spell-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;padding:.35rem;max-height:min(51dvh,31rem)}
+.rpg-combat-loadout-dialog button.loadout-spell-choice{--spell-ink:#c0a5f4;display:grid;justify-items:center;justify-content:center;align-content:start;row-gap:.23rem;min-width:0;min-height:5.5rem;padding:.4rem .26rem;text-align:center;border-color:color-mix(in srgb,var(--spell-ink) 58%,#182129);background:linear-gradient(155deg,color-mix(in srgb,var(--spell-ink) 20%,#102535),#101b30 78%)}
+.rpg-combat-loadout-dialog .loadout-spell-choice[data-element=air]{--spell-ink:#caf9ec}
+.rpg-combat-loadout-dialog .loadout-spell-choice[data-element=water]{--spell-ink:#78dcff}
+.rpg-combat-loadout-dialog .loadout-spell-choice[data-element=earth]{--spell-ink:#d8bc76}
+.rpg-combat-loadout-dialog .loadout-spell-choice[data-element=fire]{--spell-ink:#ff9168}
+.rpg-combat-loadout-dialog .loadout-spell-choice[data-element=blood]{--spell-ink:#ffa6bf}
+.rpg-combat-loadout-dialog .loadout-spell-choice[data-element=body]{--spell-ink:#96e5aa}
+.rpg-combat-loadout-dialog button.loadout-spell-choice[aria-pressed=true]{outline:2px solid var(--spell-ink);outline-offset:1px;background:linear-gradient(135deg,color-mix(in srgb,var(--spell-ink) 36%,#173446),#16293b)}
+.spell-name{font-size:.85em;overflow-wrap:anywhere}
+.spell-glyph{display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--spell-ink) 55%,transparent);border-radius:50%;height:1.8em;width:1.8em;font-size:1.03em;line-height:1;color:var(--spell-ink);text-shadow:0 0 .65em currentColor}
+.loadout-spell-slots{font-size:.72em}
+@media(max-width:700px){#rpg-spellbook-dialog .loadout-split{grid-template-columns:1fr}.loadout-spell-list{max-height:min(39dvh,22rem)}}
+@media(max-width:390px){.loadout-spell-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}}

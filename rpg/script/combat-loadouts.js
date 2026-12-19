@@ -11,16 +11,21 @@ const tools=new Set(["pickaxe","hatchet","hoe","watering_can","fishing_rod"]);
 const id=value=>typeof value==="string"&&/^[a-z0-9_]{1,80}$/.test(value)?value:null;
 const pct=value=>Number.isFinite(Number(value))&&value!==null?Math.min(100,Math.max(1,Math.round(Number(value)))):45;
 const styleOf=weapon=>isArcaneStaff(weapon)?"magic":isBow(weapon)?"ranged":"melee";
-const empty=()=>({autoSpell:null,manualSpell:null,manualFood:null,autoFood:null,autoEat:false,autoEatBelow:45,gear:null});
+export const COMBAT_BAR_COUNT=3;
+const barIndex=value=>Number.isInteger(value)&&value>=0&&value<COMBAT_BAR_COUNT?value:0;
+const cleanBar=(style,row={})=>({manualSpell:style==="magic"?magicSpell(id(row?.manualSpell))?.id??null:null,manualFood:id(row?.manualFood)});
+const empty=()=>({autoSpell:null,manualSpell:null,manualFood:null,autoFood:null,autoEat:false,autoEatBelow:45,gear:null,activeBar:0,bars:Array.from({length:COMBAT_BAR_COUNT},()=>cleanBar())});
 export function restoreCombatLoadouts(value,legacySpell){
  const rows=Object.fromEntries(LOADOUT_STYLES.map(style=>{
   const x=value?.styles?.[style]??{},data=empty();
-  if(style==="magic"){const auto=magicSpell(id(x.autoSpell));data.autoSpell=auto&&auto.kind!=="teleport"?auto.id:null;data.manualSpell=magicSpell(id(x.manualSpell))?.id??null;}
-  data.manualFood=id(x.manualFood);data.autoFood=id(x.autoFood);data.autoEat=x.autoEat===true;data.autoEatBelow=pct(x.autoEatBelow);
+  if(style==="magic"){const auto=magicSpell(id(x.autoSpell));data.autoSpell=auto&&auto.kind!=="teleport"?auto.id:null;}
+  data.activeBar=barIndex(x.activeBar);
+  data.bars=Array.from({length:COMBAT_BAR_COUNT},(_,i)=>cleanBar(style,x.bars?.[i]??(i===0?x:null)));
+  Object.assign(data,data.bars[data.activeBar]);data.autoFood=id(x.autoFood);data.autoEat=x.autoEat===true;data.autoEatBelow=pct(x.autoEatBelow);
   if(x.gear&&id(x.gear.sword))data.gear=Object.fromEntries(LOADOUT_SLOTS.map(k=>[k,id(x.gear[k])]));
   return [style,data];
  }));
- if(!value?.styles&&legacySpell)rows.magic.manualSpell=magicSpell(legacySpell)?.id??null;
+ if(!value?.styles&&legacySpell)rows.magic.manualSpell=rows.magic.bars[0].manualSpell=magicSpell(legacySpell)?.id??null;
  return {styles:rows,lastTool:tools.has(value?.lastTool)?value.lastTool:null};
 }
 export function swapCombatGear(game,style,gear){
@@ -45,15 +50,29 @@ export function swapCombatGear(game,style,gear){
 }
 
 export class CombatLoadouts {
- constructor(game,state,legacySpell){this.game=game;this.data=restoreCombatLoadouts(state,legacySpell);this.hudStyle="";}
+ constructor(game,state,legacySpell){this.game=game;this.data=restoreCombatLoadouts(state,legacySpell);this.hud=null;}
  get active(){const g=this.game,p=g.player;return !!(g.active&&p&&p.equipment.item("sword")&&!isWeaponSheathed(p)&&!p.railSeated&&!p.climb&&p.swimY==null&&!g.rangeRun&&!g.arcadeRun&&!g.hallBowling?.holding&&!g.scene?.arcade&&!g.scene?.arcadeBar&&!g.doorTravel&&!g.developer?.active&&!g.developer?.busy&&!g.dying&&!g.saves?.blocked);}
  currentStyle(){return styleOf(this.game.player?.equipment.item("sword"));}
  settings(style=this.currentStyle()){return this.data.styles[style]??empty();}
  update(style,patch){
   if(!LOADOUT_STYLES.includes(style))return;
   const row=this.settings(style);
-  this.data.styles[style]=restoreCombatLoadouts({styles:{[style]:{...row,...patch,gear:row.gear}}}).styles[style];
+  const bars=row.bars.map((bar,i)=>i===row.activeBar?cleanBar(style,{...bar,...patch}):bar);
+  this.data.styles[style]=restoreCombatLoadouts({styles:{[style]:{...row,...patch,bars,gear:row.gear}}}).styles[style];
   void this.game.saves?.save();
+ }
+ selectBar(index,style=this.currentStyle()){
+  if(!LOADOUT_STYLES.includes(style))return false;
+  const row=this.settings(style),next=barIndex(index);if(next===row.activeBar)return true;
+  row.activeBar=next;Object.assign(row,row.bars[next]);
+  void this.game.saves?.save();this.render();return true;
+ }
+ stepBar(delta,style=this.currentStyle()){
+  return this.selectBar((this.settings(style).activeBar+(delta<0?-1:1)+COMBAT_BAR_COUNT)%COMBAT_BAR_COUNT,style);
+ }
+ cycleBar(delta){
+  if(!this.active||this.game.paused())return false;
+  this.stepBar(delta);this.game.audio?.playEffect("select");return true;
  }
  capture(style){
   const p=this.game.player,weapon=p?.equipment.item("sword");
@@ -103,15 +122,31 @@ export class CombatLoadouts {
   g.eat(index);
  }
  render(){
+  if(typeof document==="undefined")return;
   const el=document.getElementById("rpg-combat-loadout-bar");if(!el)return;
   el.hidden=!this.active;if(!this.active)return;
-  const g=this.game,style=this.currentStyle(),row=this.settings(style),auto=g.combat.magicCastState?.("auto"),manual=g.combat.magicCastState?.("manual");
-  const keys=g.gamepad?.active?g.gamepad.labels():{lt:"Use",rt:"Interact"};
-  const display=(state,fallback)=> (state?.spell?.name??fallback)+(state?.cooldownMs>0?" · "+(state.cooldownMs/1000).toFixed(1)+"s":"");
-  const food=g.world.items[row.manualFood]?.name;
-  const rows=[style[0].toUpperCase()+style.slice(1),style==="magic"?keys.lt+" "+(g.combat.autoMagic?"Auto ON: ":"Auto: ")+(auto?.spell&&auto.strike?"Staff strike (no runes)":display(auto,"Select auto spell")):keys.lt+" "+(food??"Use"),
-   style==="magic"?keys.rt+" "+(food&&!row.manualSpell?food:manual?.strike?"Staff strike":display(manual,"Staff strike")):keys.rt+(style==="ranged"?" Draw / release":" Attack"),
-   row.autoEat?"Auto-eat ≤"+row.autoEatBelow+"%":"Auto-eat off","Spec · unavailable"];
-  for(let i=0;i<rows.length;i++)if(el.children[i]?.textContent!==rows[i])el.children[i].textContent=rows[i];
+  const g=this.game,style=this.currentStyle(),row=this.settings(style),isMagic=style==="magic";
+  const keys=g.gamepad?.active?g.gamepad.labels():{lt:"Use",rt:"Attack"};
+  if(this.hud?.el!==el){
+   const attack=document.createElement("strong"),strip=document.createElement("div");
+   strip.className="combat-bar-tabs";
+   const tabs=Array.from({length:COMBAT_BAR_COUNT},(_,i)=>{
+    const button=document.createElement("button");button.type="button";
+    button.addEventListener("click",()=>{if(this.active&&!g.paused())this.selectBar(i);});strip.append(button);return button;
+   });
+   const hint=document.createElement("small");hint.className="combat-bar-keys";el.replaceChildren(attack,strip,hint);
+   this.hud={el,attack,tabs,hint};
+  }
+  const set=(el,label)=>{if(el.textContent!==label)el.textContent=label;};
+  const cool=state=>state?.cooldownMs>0?" · "+(state.cooldownMs/1000).toFixed(1)+"s":"";
+  const auto=isMagic?g.combat.magicCastState?.("auto"):null,manual=isMagic?g.combat.magicCastState?.("manual"):null;
+  const atk=isMagic?(auto?.strike?"Staff strike":auto?.spell?.name??"Staff strike")+cool(auto):style==="ranged"?"Draw / release":"Attack";
+  set(this.hud.attack,keys.rt+" · "+atk);
+  for(const [i,b] of row.bars.entries()){
+   const tab=this.hud.tabs[i],on=i===row.activeBar,name=magicSpell(b.manualSpell)?.name??g.world.items[b.manualFood]?.name??"Empty";
+   const label=(i+1)+" · "+name+(on&&b.manualSpell?cool(manual):"");
+   set(tab,label);if(tab.getAttribute("aria-pressed")!==String(on)){tab.setAttribute("aria-pressed",String(on));tab.title="Combat bar "+(i+1);}
+  }
+  set(this.hud.hint,(g.gamepad?.active?"D-pad ↑ / ↓: Switch  ·  ":"")+keys.lt+": Use selected bar"+(row.autoEat?"  ·  Auto-eat "+row.autoEatBelow+"%":""));
  }
 }

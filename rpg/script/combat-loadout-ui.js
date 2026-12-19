@@ -1,4 +1,6 @@
 const STYLES=Object.freeze([["melee","Melee"],["ranged","Ranged"],["magic","Magic"]]);
+const elementalOrder=["air","water","earth","fire"];
+const glyph={air:"◌",water:"◈",earth:"⬟",fire:"✦",cosmic:"✧",body:"✚",blood:"◆"};
 const styleName=style=>STYLES.find(([id])=>id===style)?.[1]??"Melee";
 const validStyle=style=>STYLES.some(([id])=>id===style);
 const norm=text=>String(text??"").toLocaleLowerCase().trim();
@@ -40,7 +42,7 @@ export function mountCombatLoadoutUI(game){
  const by=id=>document.getElementById(id);
  const dialogs={spellbook:by("rpg-spellbook-dialog"),loadouts:by("rpg-combat-loadouts-dialog"),settings:by("combat-settings-dialog")};
  const search=by("spellbook-search"),spellList=by("spellbook-list"),detail=by("spellbook-details"),spellState=by("spellbook-status");
- const autoSpell=by("spellbook-assign-auto"),manualSpell=by("spellbook-assign-manual");
+ const autoSpell=by("spellbook-assign-auto"),manualSpell=by("spellbook-assign-manual"),barSelect=by("spellbook-bar");
  const loadoutStyle=by("loadout-style"),equipped=by("loadout-saved-gear"),capture=by("loadout-capture"),apply=by("loadout-apply"),loadoutState=by("loadout-status");
  const settingsStyle=by("combat-settings-loadout-style"),food=by("combat-manual-food"),autoFood=by("combat-auto-food"),autoEat=by("combat-auto-eat"),threshold=by("combat-auto-eat-below"),below=by("combat-auto-eat-lower"),above=by("combat-auto-eat-higher"),summary=by("combat-assignment-summary"),foodInput=by("combat-settings-use-food"),settingsState=by("combat-loadout-settings-status");
  const spellSlots=by("combat-settings-spell-slots"),settingsAutoSpell=by("combat-loadout-auto-spell"),settingsManualSpell=by("combat-loadout-manual-spell");
@@ -66,7 +68,10 @@ export function mountCombatLoadoutUI(game){
  }
  function clearState(){for(const el of [spellState,loadoutState,settingsState])status(el,"");}
  function renderSpellDetails(spell){
-  const settings=getSettings();
+  const settings=getSettings(),number=(settings.activeBar??0)+1;
+  barSelect.value=String(number-1);
+  by("spellbook-clear-auto").disabled=!settings.autoSpell;
+  by("spellbook-clear-bar").disabled=!settings.manualSpell;
   if(!spell){detail.replaceChildren(text("p","No spells match your search."));autoSpell.disabled=manualSpell.disabled=true;return;}
   const title=text("h3",spell.name);
   const description=text("p",spell.description??"");
@@ -80,8 +85,8 @@ export function mountCombatLoadoutUI(game){
   property("Runes",runeLabel(spell,getItems()));
   property("Requirements",spell.castable===false?(spell.reason??"Not met"):spell.castable===true?"Level and membership met · needs staff and runes":"Check your staff, level, and runes");
   detail.replaceChildren(title,description,properties);
-  autoSpell.textContent=settings.autoSpell===spell.id?"Clear auto spell":"Assign to auto spell";
-  manualSpell.textContent=settings.manualSpell===spell.id?"Clear manual spell":"Assign to manual spell";
+  autoSpell.textContent=settings.autoSpell===spell.id?"RT · Auto spell set":"RT · Set auto spell";
+  manualSpell.textContent="LT · Assign to Bar "+number;
   manualSpell.disabled=!api()||spell.assignable===false;autoSpell.disabled=manualSpell.disabled||spell.autoAssignable===false;
  }
  function pickSpell(id){
@@ -90,15 +95,18 @@ export function mountCombatLoadoutUI(game){
   renderSpellDetails(getSpells().find(spell=>spell.id===id));
  }
  function renderSpellbook(){
-  const filtered=filterLoadoutSpells(getSpells(),search.value),settings=getSettings(),focused=document.activeElement?.dataset?.spellId;
+  const filtered=filterLoadoutSpells(getSpells(),search.value).sort((a,b)=>(a.rank??8)-(b.rank??8)||((a.rank&&b.rank)?elementalOrder.indexOf(a.element)-elementalOrder.indexOf(b.element):a.level-b.level)),settings=getSettings(),focused=document.activeElement?.dataset?.spellId;
   if(!filtered.some(spell=>spell.id===spellId))spellId=filtered[0]?.id??null;
   const list=document.createDocumentFragment();
   for(const spell of filtered){
-   const button=text("button",spell.name,"loadout-spell-choice");button.type="button";button.dataset.spellId=spell.id;
+   const button=text("button","","loadout-spell-choice");button.type="button";button.dataset.spellId=spell.id;button.dataset.element=spell.element??"arcane";
+   const rune=text("span",glyph[spell.element]??"✧","spell-glyph");rune.setAttribute("aria-hidden","true");
+   button.append(rune,text("strong",spell.name,"spell-name"));
    button.setAttribute("aria-pressed",String(spell.id===spellId));
-   if(spell.level!=null)button.append(text("small",`Magic ${spell.level}`));
-   const slots=[settings.autoSpell===spell.id?"Auto":null,settings.manualSpell===spell.id?"Manual":null].filter(Boolean);
+   if(spell.level!=null)button.append(text("small","Lv "+spell.level+(spell.rank?" · "+spell.rank+"/7":"")));
+   const slots=[settings.autoSpell===spell.id?"Auto":null,...(settings.bars??[]).map((bar,i)=>bar.manualSpell===spell.id?"Bar "+(i+1):null)].filter(Boolean);
    if(slots.length)button.append(text("small",slots.join(" / "),"loadout-spell-slots"));
+   button.addEventListener("focus",()=>pickSpell(spell.id));
    button.addEventListener("click",()=>pickSpell(spell.id));
    list.append(button);
   }
@@ -109,9 +117,27 @@ export function mountCombatLoadoutUI(game){
  function assign(key){
   if(!spellId)return;
   const spell=getSpells().find(row=>row.id===spellId);if(!spell||spell.assignable===false||key==="autoSpell"&&spell.autoAssignable===false)return;
-  const slot=key==="autoSpell"?"auto spell":"manual spell",clear=getSettings()[key]===spellId;
-  update({[key]:clear?null:spellId},spellState,clear?`Cleared ${slot} for ${styleName(style)}.`:`${spell.name} assigned to ${styleName(style)} ${slot}.`);
+  const slot=key==="autoSpell"?"the auto attack":"Bar "+((getSettings().activeBar??0)+1);
+  update({[key]:spellId},spellState,spell.name+" assigned to "+slot+".");
  }
+ function chooseBar(direction,index=null){
+  if(index==null)api().stepBar(direction,"magic");else api().selectBar(index,"magic");
+  refresh();
+ }
+ function gridStep(dx,dy){
+  const cells=[...spellList.querySelectorAll("button[data-spell-id]")],at=cells.indexOf(document.activeElement);
+  if(at<0)return false;
+  const columns=getComputedStyle(spellList).gridTemplateColumns.split(/ +/).length;
+  const next=at+dx+dy*columns;
+  if(next>=0&&next<cells.length&&(!dx||Math.floor(at/columns)===Math.floor(next/columns)))cells[next].focus();
+  return true;
+ }
+ dialogs.spellbook.spellbookController=({edge})=>{
+  if(edge(4)||edge(5)){chooseBar(edge(4)?-1:1);return true;}
+  if(edge(6)||edge(7)){assign(edge(7)?"autoSpell":"manualSpell");return true;}
+  const dx=Number(edge(15))-Number(edge(14)),dy=Number(edge(13))-Number(edge(12));
+  return Boolean((dx||dy)&&gridStep(dx,dy));
+ };
  function currentProfile(){return validStyle(api()?.currentStyle())?api().currentStyle():style;}
  function renderLoadouts(){
   const settings=getSettings(),gear=settings.gear??settings.equipment??{},active=currentProfile();
@@ -123,7 +149,7 @@ export function mountCombatLoadoutUI(game){
    list.append(text("dt",label),text("dd",id?itemsLabel(id):"—"));
   }
   equipped.replaceChildren(list);
-  by("loadout-saved-inputs").textContent=`Auto spell: ${spellName(settings.autoSpell)} · Manual spell: ${spellName(settings.manualSpell)} · Manual food: ${itemsLabel(settings.manualFood)} · Auto food: ${itemsLabel(settings.autoFood)}`;
+  by("loadout-saved-inputs").textContent=`Auto spell: ${spellName(settings.autoSpell)} · Selected bar spell: ${spellName(settings.manualSpell)} · Selected bar food: ${itemsLabel(settings.manualFood)} · Auto food: ${itemsLabel(settings.autoFood)}`;
   capture.disabled=!api();apply.disabled=!api()||!Object.values(gear).some(Boolean);
  }
  function foodOptions(select,id){
@@ -144,7 +170,7 @@ export function mountCombatLoadoutUI(game){
    setOptions(settingsManualSpell,[["","No manual spell"],...available],settings.manualSpell);
   }
   for(const control of [food,autoFood,autoEat,threshold,below,above])control.disabled=!api();
-  summary.textContent=`Auto spell: ${spellName(settings.autoSpell)} · Manual spell: ${spellName(settings.manualSpell)}`;
+  summary.textContent=`Auto spell: ${spellName(settings.autoSpell)} · Selected bar spell: ${spellName(settings.manualSpell)}`;
   foodInput.hidden=style!=="magic"||!settings.manualSpell||!settings.manualFood;
  }
  function refresh(){
@@ -163,13 +189,19 @@ export function mountCombatLoadoutUI(game){
   if(document.querySelector("dialog[open]"))return false;
   clearState();if(key==="spellbook"){search.value="";spellId=getSettings().manualSpell??getSettings().autoSpell??null;}
   game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();
-  d.showModal();refresh();return true;
+  d.showModal();refresh();
+  if(key==="spellbook")([...spellList.children].find(el=>el.dataset.spellId===spellId)??search).focus();
+  return true;
  }
  function thresholdBy(delta){
   const next=Math.max(1,Math.min(100,Number(threshold.value||45)+delta));
   update({autoEatBelow:next},settingsState,`Auto-eat threshold: ${next}%.`);
  }
  search.addEventListener("input",renderSpellbook);
+ barSelect.addEventListener("change",()=>chooseBar(0,Number(barSelect.value)));
+ by("spellbook-clear-auto").addEventListener("click",()=>update({autoSpell:null},spellState,"Auto spell cleared."));
+ by("spellbook-clear-bar").addEventListener("click",()=>update({manualSpell:null},spellState,"Spell removed from the selected combat bar."));
+ spellList.addEventListener("keydown",e=>{const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(dir&&gridStep(...dir)){e.preventDefault();e.stopPropagation();}});
  for(const selector of [loadoutStyle,settingsStyle]){
   setOptions(selector,STYLES,style);selector.addEventListener("change",()=>{clearState();changeStyle(selector.value);});
  }
