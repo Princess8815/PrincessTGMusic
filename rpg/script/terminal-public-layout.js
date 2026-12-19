@@ -121,12 +121,15 @@ export function centralLowerView(w,x,z){
 export function centralGroundGrade(w,x,z,base){
  const s=centralStop(w);if(!s)return base;
  const {u,v}=centralLocal(s,x,z);
- if(!owned(u,v,1.2))return base;
+ if(u<-40||u>25||v<-14||v>36||!owned(u,v,4.2))return base;
  // Don't change the active alignment or the terrain height under its rails.
- if(Math.abs(u)<.86)return inRoom(TRAIN_HALLS[0],u,v)?Math.min(base,s.height-.20):base;
+ if(Math.abs(u)<.86){
+  const h=TRAIN_HALLS[0],d=Math.max(h.v0-v,0,v-h.v1),t=clamp(d/2);
+  return s.height-.18+(base-s.height+.18)*t*t*(3-2*t);
+ }
  if(owned(u,v,.10))return s.height-.16;
  const d=Math.min(...[...STATION_ROOMS,STATION_APRON,...TRAIN_HALLS,TERMINAL_LOWER].map(a=>Math.hypot(Math.max(a.u0-u,0,u-a.u1),Math.max(a.v0-v,0,v-a.v1))));
- const t=clamp((d-.1)/1.1);return s.height-.16+(base-s.height+.16)*t*t*(3-2*t);
+ const t=clamp((d-.1)/4.1);return s.height-.16+(base-s.height+.16)*t*t*(3-2*t);
 }
 export function centralTerrainOpenings(w,x0,z0,x1,z1){
  const s=centralStop(w);if(!s)return [];
@@ -168,3 +171,21 @@ export function centralBlocked(w,x,z,r=0){
  if(Math.abs(v-28)<n&&!opening&&u>4.48-r&&u<8.5+r)return true;
  return false;
 }
+
+ // Non-central station structures sit on a graded pad, continuous with their
+ // platform decks and public approach. Track wells remain below the railhead.
+ export function regionalPlatformGround(w,x,z,base){
+  const stops=w.terminalOne?.platforms;if(!stops)return base;
+  for(const s of stops){
+   const dx=x-s.x-.5,dz=z-s.y-.5;
+   if(Math.abs(dx)>19||Math.abs(dz)>19)continue;
+   const u=s.rotation===1?dz:dx,v=s.rotation===1?-dx:dz;
+   const left=s.stationSize===4?-11.1:s.stationId==="terminal-one-intermediate"?-5.75:-.60;
+   const d=Math.hypot(Math.max(left-u,0,u-9.55),Math.max(0,Math.abs(v)-8.7));
+   if(d>=3.8)continue;
+   const track=Math.abs(u)<.57||(s.stationId==="terminal-one-intermediate"||s.stationId==="starlight-boardwalk")&&Math.abs(u+3.5)<.57;
+   const level=s.height-(track?.15:.02),t=clamp(d/3.8);
+   return level+(base-level)*t*t*(3-2*t);
+  }
+  return base;
+ }

@@ -3,7 +3,7 @@ import {stationRoomAt} from "./terminal-public-layout.js";
 import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=route-tickets-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
-import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1";
+import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
 import {stations} from "./railway.js";
 import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
 import {canOccupy} from "./world.js";

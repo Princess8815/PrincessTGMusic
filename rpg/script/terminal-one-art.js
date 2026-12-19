@@ -1,4 +1,4 @@
-import {drawCentralTrainHalls} from "./terminal-train-halls.js";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1";
 import {drawCentralConcourse} from "./terminal-public-art.js";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
@@ -8,7 +8,7 @@ export function terminalArtFrame(terminal){
  const {x,z,rotation=0}=terminal,a=rotation*Math.PI/2,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a));
  return {r:rotation,toWorld:(u,v)=>[x+u*c-v*s,z+u*s+v*c]};
 }
-export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=>{},screen=()=>{}){
+export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=>{},screen=()=>{},ribbon=null){
  if(!terminal)return false;
  const frame=terminalArtFrame(terminal), pos=(u,v)=>frame.toWorld(u,v);
  if(!near(terminal.x,terminal.z,terminal.publicConcourse?46:25))return false;
@@ -19,7 +19,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  };
  if(terminal.publicConcourse){
   drawCentralConcourse(add,terminal,ground,sign,frame);
-  drawCentralTrainHalls(add,terminal,ground,sign,frame,screen);
+  drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribbon);
   return true;
  }
  // A sign perpendicular to the platform and visible from the entry plaza.

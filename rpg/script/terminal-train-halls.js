@@ -1,12 +1,14 @@
 import {PLATFORM_GATE,platformBarrierRuns} from "./terminal-platform-gates.js";
 import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js";
 
+import {trackRibbonSections} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
+
 const steel=0x344d53,roof=0x39515e,brick=0xab8067,stone=0xdac4a1,paving=0xb5aea2,glass=0x93bac8;
 const lamp=0xffe9bd,dark=0x23383e,gold=0xd5a652;
 const mid=(a,b)=>(a+b)/2;
 const name=["Starlight Express","North Hall","Cedar Hall","West Hall"];
 
-export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen){
+export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribbon){
  const y=terminal.height??ground(terminal.x,terminal.z),pos=frame.toWorld;
  const box=(c,u,h,v,w,t,d,rx=0,rz=0,shape="box")=>{
   if(w<=0||t<=0||d<=0)return;
@@ -86,7 +88,7 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen){
    box(steel,fence,1.02,mid(a,b),.10,.095,b-a);
    box(steel,fence,.22,mid(a,b),.070,.106,b-a);
    const posts=Math.ceil((b-a)/.47);
-   for(let j=0;j<=posts;j++)box(steel,fence,.61,a+j*(b-a)/posts,.095,1.20,.052);
+   for(let j=0;j<=posts;j++)box(steel,fence,.61,a+j*(b-a)/posts,.095,1.20,.052,0,0,"rail-detail-box");
   }
   if(id===1)for(const vGate of [-PLATFORM_GATE.halfOpening,PLATFORM_GATE.halfOpening]){
    box(0x516763,fence,.68,vGate,.19,1.32,.17);
@@ -98,9 +100,13 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen){
    box(gold,q,.54,at,.82,.14,.27);
   }
   if(id!==1){
-   slab(q-.50,q+.50,v0-1,v1+1,-.09,.18,0x64605b);
-   for(const side of [-1,1])box(0xa7afaf,q+side*.19,.078,v,.047,.052,d+2);
-   for(let p=v0-.8;p<v1+1;p+=.68)box(0x67594b,q,-.012,p,.70,.08,.14);
+   slab(q-.55,q+.55,v0-1,v1+1,-.09,.18,0x64605b);
+   if(ribbon){
+    const ends=[v0-1,v1+1].map(v=>{const [x,z]=pos(q,v);return {x,y,z};});
+    const [a,b]=trackRibbonSections(ends,()=>y-.13);
+    for(let j=0;j<3;j++)for(let k=0;k<2;k++)ribbon([0x667478,0xa6b0b2,0x68767a][j],a.rails[k][j],a.rails[k][j+1],b.rails[k][j+1],b.rails[k][j]);
+   }else for(const side of [-1,1])box(0xa7afaf,q+side*.19,.09,v,.047,.055,d+2);
+   for(let p=v0-.8;p<v1+1;p+=.48)box(0x67594b,q,.020,p,.655,.072,.111,0,0,"rail-detail-box");
   }
   for(const at of id===1?[10.3]:[v0+3.85,12.5,16.95]){
    const face=id===1?2.82:u1;
@@ -133,8 +139,9 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen){
    const at=B.start+(j+.5)*step,h=.02-centralRampDrop(at);
    box(j%5===0?0xbeaf97:0xa99c88,u,h-.092,at,B.width,.184,step+.020);
    box(0x6c736c,u,h+.003,at+step*.43,B.width-.10,.012,.038);
-   box(0x7d8c88,u,h+2.90,at,B.width+.20,.20,step+.034);
+
   }
+  box(0x7d8c88,u,2.92-B.depth/2,mid(B.start,B.v0),B.width+.20,.20,length,angle);
   for(const edge of [a,b]){
    box(brick,edge,-B.depth/2+.76,mid(B.start,B.v0),.39,1.56+B.depth,run);
    box(steel,edge,.92,mid(B.start,B.v0),.21,.095,run);

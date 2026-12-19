@@ -1,5 +1,5 @@
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS} from "./starlight-train-exterior.js?v=coach-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
@@ -50,8 +50,8 @@ import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
-import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1";
+import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -220,13 +220,13 @@ export class ThreeWorld{
  flush(keep=null){
   this.clearStatic(keep);
   for(const [type,rows] of this.batches){
-   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",stationGlass=type==="station-glass",baseType=plant?type.slice(6):glow?type.slice(5):ceiling||stationGlass?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
-   const geometry=plant?this.geo[baseType].clone():this.geo[baseType];
+   const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",stationGlass=type==="station-glass",railDetail=type==="rail-detail-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling||stationGlass||railDetail?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
+   const geometry=stationGlass?this.signGeometry:plant?this.geo[baseType].clone():this.geo[baseType];
    if(plant)geometry.setAttribute("plantRoot",new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>row[11])),3));
-   if(stationGlass&&!this.stationGlass)this.stationGlass=new T.MeshStandardMaterial({transparent:true,opacity:.36,roughness:.20,metalness:.06,depthWrite:false});
+   if(stationGlass&&!this.stationGlass)this.stationGlass=new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide,singlePass:true,color:0x91a5ae});
    const m=new T.InstancedMesh(geometry,stationGlass?this.stationGlass:plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:type==="grass"?this.surface.grass:foliage?this.surface.foliage:type.startsWith("loom-rock-")?this.loomStoneMaterial:this.batchMaterial,rows.length);
-   m.userData.plantGeometry=plant;m.castShadow=!stationGlass&&!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!glow&&!mark;
-   for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
+   m.userData.plantGeometry=plant;m.castShadow=!stationGlass&&!railDetail&&!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!stationGlass&&!railDetail&&!glow&&!mark;
+   for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(stationGlass){if(w<=h&&w<=d){this.tmp.rotateY(Math.PI/2);this.tmp.scale.set(d,h,1);}else if(h<=d){this.tmp.rotateX(Math.PI/2);this.tmp.scale.set(w,d,1);}else this.tmp.scale.set(w,h,1);}if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();if(plant&&m.boundingSphere)m.boundingSphere.radius+=.5;this.staticRoot.add(m);
   }this.batches.clear();
   if(this.railPositions?.length){
@@ -486,7 +486,7 @@ export class ThreeWorld{
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
    const rail=w.railway?.get(x+","+z);if(rail&&!rail.reserved)drawRail((...args)=>this.add(...args),rail.terminal?{...rail,id:"rail-straight"}:rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args),(...quad)=>this.addTrackQuad(...quad));
    if(w.essenceTrialHub||wingPerimeterTile(w,x,z)||archiveWallTile(w,x,z)||w.essenceTrialIndex===2&&Object.values(TRIAL_LEVER_GATES).some(([a,b])=>a===x&&b===z))continue;
-   const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
+   const t=this.tile(w,x,z);if(t===undefined||t===null||w.railCar&&t==="#"||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(cellar){drawCellarTile((...args)=>this.add(...args),w,x,z,y,hash,mode==="first",cellarDoors.get(x+","+z));continue;}
    if(w.terminalOne?.cleared.has(x+","+z))continue;
@@ -529,11 +529,11 @@ export class ThreeWorld{
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.publicShopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   if(w.terminalOne)for(const stop of w.terminalOne.stops.values()){const drew=drawTerminalOne((...args)=>this.add(...args),{
-   x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:stop.stationSize===4?16:14,
+   x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:14,
    name:stop.stationName.toUpperCase()+" · TERMINAL 1",activeReturn:stop.stationId==="starlight-boardwalk",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
   },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args),
    (id,x,y,z,bw,bh,f,back)=>this.terminalScreen(stop.stationId+"-platform-"+id,
-    minutes=>terminalBoardRows(w,stop,minutes,4,id),x,y,z,bw,bh,f,back));
+    minutes=>terminalBoardRows(w,stop,minutes,4,id),x,y,z,bw,bh,f,back),(...quad)=>this.addTrackQuad(...quad));
    if(drew){
     drawStationServices((...args)=>this.add(...args),w,stop,(...args)=>this.terminalSign(...args),(...args)=>this.terminalScreen(...args));
     if(stop.stationId==="willowfin-central"){

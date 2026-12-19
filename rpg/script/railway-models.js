@@ -99,7 +99,7 @@ function drawGradedTrack(alignment,ground,add,ribbon){
   if(i%2===1){
    const p=b.point;
    // Pitch the ties with the grade, and then turn the whole tie to the track yaw.
-   add("box",0x614b39,p.x,p.y+.020,p.z,.655,.072,.111,0,0,b.pitch,b.yaw);
+   add("rail-detail-box",0x614b39,p.x,p.y+.020,p.z,.655,.072,.111,0,0,b.pitch,b.yaw);
   }
  }
  const mid=slice[Math.floor(slice.length/2)],p=mid.point,base=ground(p.x,p.z),gap=p.y-base;

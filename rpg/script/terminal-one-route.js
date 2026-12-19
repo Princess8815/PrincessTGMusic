@@ -11,11 +11,13 @@ const {x:parkX,y:parkY}=PARK_STATION_APPROACH;
 // beside it, facing south, with the open platforms on the north side.
 export const WILLOWFIN_CENTRAL=Object.freeze({x:7,y:-46});
 const {x:homeX,y:homeY}=WILLOWFIN_CENTRAL;
-const points=Object.freeze([[homeX+10,homeY],[homeX,homeY],[-401,homeY],[-401,4],[-550,4],[parkX,4],[parkX,parkY],[parkX,parkY-10],[SALTGLASS_STATION.x,parkY-10],[SALTGLASS_STATION.x,SALTGLASS_STATION.y],[SALTGLASS_STATION.x,SALTGLASS_STATION.y-8]].map(Object.freeze));
+const points=Object.freeze([[homeX+10,homeY],[homeX,homeY],[-401,homeY],[-401,4],[-550,4],[parkX,4],[parkX,parkY],[parkX,parkY-11],[SALTGLASS_STATION.x,parkY-11],[SALTGLASS_STATION.x,SALTGLASS_STATION.y],[SALTGLASS_STATION.x,SALTGLASS_STATION.y-8]].map(Object.freeze));
 const stopTiles=[points[1],points[4],points[6],points[9]];
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
 const dir=(a,b)=>dirs.findIndex(([dx,dy])=>a.x+dx===b.x&&a.y+dy===b.y);
 const GRADE=.11;
+// Extra level rail at each end keeps the whole train and platform lip aligned.
+const PLATFORM_LEVEL_SPANS=[[-10,29],[-8,8],[-7,7],[-8,7]];
 export function terminalOneTiles(){
  const tiles=[{x:points[0][0],y:points[0][1]}];
  for(const [endX,endY] of points.slice(1)){
@@ -31,7 +33,7 @@ function alignment(tiles){
  for(let i=1;i<tiles.length-1;i++){
   const a=tiles[i-1],b=tiles[i],c=tiles[i+1],u=[b.x-a.x,b.y-a.y],v=[c.x-b.x,c.y-b.y];
   if(u[0]===v[0]&&u[1]===v[1])continue;
-  const radius=6,p=[b.x+.5-u[0]*radius+v[0]*radius,b.y+.5-u[1]*radius+v[1]*radius];
+  const radius=b.x===parkX&&b.y===parkY-11?4:6,p=[b.x+.5-u[0]*radius+v[0]*radius,b.y+.5-u[1]*radius+v[1]*radius];
   const angle=Math.atan2(-v[1],-v[0]),sign=u[0]*v[1]-u[1]*v[0];
   for(let j=-radius;j<=radius;j++){const th=angle+sign*Math.PI/2*(j+radius)/(2*radius);result[i+j]={x:p[0]+radius*Math.cos(th),z:p[1]+radius*Math.sin(th)};}
  }
@@ -63,14 +65,33 @@ function stationSolid(stops,x,y){
 }
 export function installTerminalOne(w){
  if(w.terminalOne)return w.terminalOne;
- const tiles=terminalOneTiles(),line=alignment(tiles), heights=line.map(({x,z})=>{
+ const tiles=terminalOneTiles(),line=alignment(tiles),indexes=stopTiles.map(([x,y])=>tiles.findIndex(p=>p.x===x&&p.y===y));
+ const metric=distances(line),returnLine=returnAlignment(line,indexes,metric),required=({x,z})=>{
   const water=w.waterModel?.sample(x,z),floor=groundHeight(w,x,z);
   return Math.max(floor,water?.edge>=0?water.height+.55:floor)+.13;
- });
+ };
+ const heights=line.map(required),returnFloor=returnLine.map(required);
+ // A level platform is a constraint on the height profile, not a cosmetic slab
+ // laid over the grade. Both directions use the same exact boarding elevation.
+ for(const [k,n] of indexes.entries()){
+  const [left,right]=PLATFORM_LEVEL_SPANS[k],a=n+left,b=n+right;
+  let deck=-Infinity;
+  for(let j=0;j<line.length;j++){
+   const d=j<a?a-j:j>b?j-b:0;
+   deck=Math.max(deck,Math.max(heights[j],returnFloor[j]+returnLine[j].lift)-GRADE*d);
+  }
+  for(let j=a;j<=b;j++){heights[j]=deck;returnFloor[j]=deck;}
+ }
  for(let i=1;i<heights.length;i++)heights[i]=Math.max(heights[i],heights[i-1]-GRADE);
  for(let i=heights.length-2;i>=0;i--)heights[i]=Math.max(heights[i],heights[i+1]-GRADE);
- const metric=[0];for(let i=0;i<line.length;i++){line[i].y=heights[i];if(i)metric.push(metric[i-1]+Math.hypot(line[i].x-line[i-1].x,line[i].z-line[i-1].z));}
- const rail=w.railway??=new Map(),stops=new Map(),indexes=[];
+ for(let i=0;i<line.length;i++){line[i].y=heights[i];returnLine[i].y=Math.max(heights[i],returnFloor[i])+returnLine[i].lift;}
+ const [home,,,coast]=indexes;
+ // Fair the crossover at the same grade limit; the single-track ends share
+ // the same points, not two ribbon meshes laid on top of one another.
+ for(let i=home+1;i<coast;i++)returnLine[i].y=Math.max(returnLine[i].y,returnLine[i-1].y-GRADE);
+ for(let i=coast-1;i>home;i--)returnLine[i].y=Math.max(returnLine[i].y,returnLine[i+1].y-GRADE);
+ for(let i=0;i<line.length;i++)if(returnLine[i].shared)returnLine[i].y=line[i].y;
+ const rail=w.railway??=new Map(),stops=new Map();
  const keys=new Set(tiles.map(({x,y})=>railKey(x,y))),cleared=new Set(keys);
  for(let i=0;i<tiles.length;i++){
   const {x,y}=tiles[i],s=stopTiles.findIndex(([a,b])=>a===x&&b===y),adjacent=[i-1,i+1].filter(j=>tiles[j]),ports=adjacent.map(j=>dir(tiles[i],tiles[j]));
@@ -78,7 +99,7 @@ export function installTerminalOne(w){
   const row={...tiles[i],id:s>=0?"rail-station":"rail-straight",height:heights[i],grade:0,rotation:s===0||s===1?1:0,terminalTrack:true,ports,edges,alignment:Array.from({length:5},(_,j)=>trackSlice(line,i-.5+j*.25))};
   if(s>=0){
    Object.assign(row,{terminal:"terminal-1",stationId:TERMINAL_ONE.stationIds[s],stationName:s===0?"Willowfin Central":s===2?"Starlight Boardwalk":w.areaAt(x,y).name,route:"",fare:0,trainCount:TERMINAL_FLEET_SIZE,stationSize:s===0||s===2?4:2});
-   indexes[s]=i;stops.set(row.stationId,row);
+   stops.set(row.stationId,row);
   }
   tiles[i]=row;
   const {x:cx,z:cz}=line[i];for(let z=Math.floor(cz)-1;z<=Math.floor(cz)+1;z++)for(let x=Math.floor(cx)-1;x<=Math.floor(cx)+1;x++)cleared.add(railKey(x,z));
@@ -96,11 +117,8 @@ export function installTerminalOne(w){
    const {x,y}=stationTile(station,u,v);cleared.add(railKey(x,y));
   }
  }
- const returnLine=returnAlignment(w,line,indexes,metric);
- for(let i=indexes[0];i<indexes[3]-1;i+=2){
-  if(Math.hypot(returnLine[i+1].x-line[i+1].x,returnLine[i+1].z-line[i+1].z)<.24)continue;
-  registerReturnSegment(rail,keys,cleared,returnLine,i);
- }
+ const start=returnLine.findIndex(p=>!p.shared)-1,end=returnLine.findLastIndex(p=>!p.shared)+1;
+ for(let i=start;i<end;i+=2)registerReturnSegment(rail,keys,cleared,returnLine,i,Math.min(i+2,end));
  for(const [i,id] of TERMINAL_ONE.stationIds.entries())stops.get(id).returnHeight=returnLine[indexes[i]].y;
  const central=stops.get("willowfin-central");
  for(let u=-37;u<=21;u++)for(let v=-10;v<=33;v++)if(terminalStationClearing(u,v)){
@@ -112,7 +130,7 @@ export function installTerminalOne(w){
  const approach=line.slice(1,indexes[0]+1),approachLoop=[...approach.toReversed(),...loop.line,...approach];
  const turnback={line:approachLoop,metric:distances(approachLoop),loop};
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;
- return w.terminalOne={tiles,stops,indexes,keys,cleared,line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
+ return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),indexes,keys,cleared,line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
 }
 const distances=line=>line.reduce((m,p,i)=>(m.push(i?m[i-1]+Math.hypot(p.x-line[i-1].x,p.z-line[i-1].z):0),m),[]);
 function registerTurnback(rail,keys,cleared,loop){
@@ -127,7 +145,7 @@ function registerTurnback(rail,keys,cleared,loop){
 }
 export const TERMINAL_RETURN_OFFSET=3.5;
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-function returnAlignment(w,line,indexes,metric){
+function returnAlignment(line,indexes,metric){
  const [home,west,park,coast]=indexes;
  const normal=i=>{
   const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,n=Math.hypot(dx,dz)||1;
@@ -135,26 +153,16 @@ function returnAlignment(w,line,indexes,metric){
  };
  const westSign=normal(west)[1]>0?-1:1,parkSign=normal(park)[0]>0?-1:1;
  const crossing=(metric[west]+metric[park])/2;
- const returnLine=line.map((p,i)=>{
-  if(i<=home||i>=coast)return {...p};
+ return line.map((p,i)=>{
   const at=metric[i],shift=westSign+(parkSign-westSign)*smooth((at-crossing+12)/24);
-  const taper=smooth((at-metric[home]-3)/9)*smooth((metric[coast]-at-3)/9);
+  const taper=smooth((at-metric[home+PLATFORM_LEVEL_SPANS[0][1]])/13)*smooth((metric[coast+PLATFORM_LEVEL_SPANS[3][0]]-at)/13);
   const [nx,nz]=normal(i),x=p.x+nx*shift*taper*TERMINAL_RETURN_OFFSET,z=p.z+nz*shift*taper*TERMINAL_RETURN_OFFSET;
-  const water=w.waterModel?.sample(x,z),ground=groundHeight(w,x,z);
-  const bridge=westSign!==parkSign?3.6*smooth(1-Math.abs(at-crossing)/45):0;
-  return {x,z,y:Math.max(p.y+bridge,ground+.13,water?.edge>=0?water.height+.68:-Infinity)};
+  const lift=westSign!==parkSign?3.6*smooth(1-Math.abs(at-crossing)/45):0;
+  return {x,z,lift,shared:taper===0};
  });
- // Build a smooth grade without lifting the existing common endpoint rails.
- for(let i=home+1;i<coast;i++)returnLine[i].y=Math.max(returnLine[i].y,returnLine[i-1].y-GRADE);
- for(let i=coast-1;i>home;i--)returnLine[i].y=Math.max(returnLine[i].y,returnLine[i+1].y-GRADE);
- for(let i=home+1;i<coast;i++){
-  const maxY=Math.min(line[home].y+(metric[i]-metric[home])*GRADE,line[coast].y+(metric[coast]-metric[i])*GRADE);
-  returnLine[i].y=Math.min(returnLine[i].y,maxY);
- }
- return returnLine;
 }
-function registerReturnSegment(rail,keys,cleared,line,i){
- const sample=Array.from({length:5},(_,j)=>trackSlice(line,i+j*.5));
+function registerReturnSegment(rail,keys,cleared,line,i,end){
+ const sample=Array.from({length:5},(_,j)=>trackSlice(line,i+(end-i)*j/4));
  const p=sample[2],x=Math.floor(p.x),y=Math.floor(p.z),key=railKey(x,y);
  let row=rail.get(key);
  if(!row?.terminalTrack||row.reserved){

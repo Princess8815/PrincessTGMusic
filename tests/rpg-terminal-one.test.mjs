@@ -268,10 +268,30 @@ test("rendered railheads and roadbed meet exactly across sloping streamed tiles"
    drawRail((...p)=>boxes.push(p),{...route.tiles[i],id:"rail-straight"},ground,()=>{},(...p)=>faces.push(p));
    assert.ok(faces.length>=36);
    assert.ok(faces.some(([,a,,b])=>Math.abs(a[1]-b[1])>.001),"continuous sloped faces");
-   assert.ok(boxes.some(row=>row[0]==="box"&&row[1]===0x614b39&&Math.abs(row[10])>.03),"ties follow grade");
+   assert.ok(boxes.some(row=>row[0]==="rail-detail-box"&&row[1]===0x614b39&&Math.abs(row[10])>.03),"ties follow grade");
   }
  }
  assert.ok(connected>1000&&graded);
  const segments=[...world.railway.values()].flatMap(a=>a.turnoutPieces??[]);
  assert.ok(segments.some(slice=>slice.length===5&&slice.every(p=>Number.isFinite(p.tangentY))));
+});
+
+test("every Route 1 platform has level rails and both end stations keep their forks outside",async()=>{
+ const {world,route}=await makeWorld(),{groundHeight}=await import("../rpg/script/landscape-3d.js");
+ for(const [k,n] of route.indexes.entries()){
+  const station=[...route.stops.values()][k],left=k===0?-9:-7,right=k===0?28:7;
+  for(let j=n+left;j<=n+right;j++){
+   const a=route.line[j],b=route.returnLine[j];
+   assert.ok(Math.abs(a.y-station.height)<1e-8,station.stationName+" outbound platform is level");
+   assert.ok(Math.abs(b.y-station.height)<1e-8,station.stationName+" return platform is level");
+   for(const p of [a,b])assert.ok(groundHeight(world,p.x,p.z)<p.y+.02,station.stationName+" railhead sits clear of terrain");
+   assert.ok(k===0||k===3?Math.hypot(a.x-b.x,a.z-b.z)<1e-9:Math.hypot(a.x-b.x,a.z-b.z)>3.4,station.stationName+" platform uses the correct physical rails");
+   assert.ok(station.rotation===1?Math.abs(a.z-station.y-.5)<1e-9:Math.abs(a.x-station.x-.5)<1e-9,station.stationName+" platform track is straight");
+  }
+ }
+ const first=route.returnLine.findIndex(p=>!p.shared),last=route.returnLine.findLastIndex(p=>!p.shared);
+ const switchPieces=[...world.railway.values()].flatMap(a=>a.turnoutPieces??[]).filter(a=>a[0].chain>=first-1&&a.at(-1).chain<=last+1&&a[0].x===route.returnLine[a[0].chain]?.x&&a[0].z===route.returnLine[a[0].chain]?.z).sort((a,b)=>a[0].chain-b[0].chain);
+ assert.equal(switchPieces[0][0].chain,first-1);
+ assert.equal(switchPieces.at(-1).at(-1).chain,last+1);
+ for(let i=1;i<switchPieces.length;i++)assert.deepEqual(switchPieces[i-1].at(-1),switchPieces[i][0],"return ribbon has no interrupted pieces");
 });
