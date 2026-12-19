@@ -292,3 +292,29 @@ test("the introduction action hint requires an on-screen, reachable, un-met vill
  assert.equal(check(),false,"tutorial Coralie cannot count as another introduction");
  assert.deepEqual(t.state.met,["already-one","already-two","fresh-npc"],"hint refreshes do not alter progress");
 });
+
+test("tutorial talk prompts follow the actual reachable NPC and clear on exit",async()=>{
+ const {nearestTalkTarget}=await import("../rpg/script/interaction-reach.js");
+ const vey={id:"tutorial-vey",type:"npc",x:5,y:2},other={id:"neighbor",type:"npc",x:4,y:2},coralie={id:"tutorial-marina",type:"npc",x:5,y:2};
+ const scene={tileSize:48,objects:[vey]},p={x:100,y:120,facing:"right"};
+ const renderer={view:{shown:true,lessonHintPosition:()=>({x:63,y:38})},firstPersonActive:true};
+ let allowed=true;
+ const game={scene,player:p,renderer,mobile:{inputKind:"xbox"},paused:()=>false,talkTarget:w=>nearestTalkTarget(w,p,()=>allowed)};
+ const t=Object.assign(Object.create(WillowfinTutorial.prototype),{game,hint:{hidden:false,dataset:{},style:{setProperty(){}}}}); Object.defineProperty(t,"state",{value:restoreTutorial({stage:"introductions"})});
+ for(const stage of ["magicIntro","magicReturn"]){
+  for(const firstPersonActive of [true,false]){
+   renderer.firstPersonActive=firstPersonActive;p.x=100;
+   assert.equal(t.lessonAnchor(stage),null,"a visible Vey several tiles away is not reachable");
+   p.x=205;assert.deepEqual(t.lessonAnchor(stage),{x:63,y:38});
+   p.facing="left";assert.equal(t.lessonAnchor(stage),null);p.facing="right";
+   allowed=false;assert.equal(t.lessonAnchor(stage),null);allowed=true;
+   scene.objects=[vey,other];p.x=190;assert.equal(t.lessonAnchor(stage),null,"a closer NPC has the action");
+   scene.objects=[vey];
+  }
+ }
+ scene.objects=[coralie];p.x=205;
+ t.updateHint("villageIntro");assert.equal(t.hint.hidden,false);assert.match(t.hint.textContent,/Coralie/);
+ p.x=100;t.updateHint("villageIntro");assert.equal(t.hint.hidden,true);
+ scene.objects=[other];p.x=155;t.updateHint("introductions");assert.equal(t.hint.hidden,false);
+ t.state.met.push(other.id);t.updateHint("introductions");assert.equal(t.hint.hidden,true);
+});

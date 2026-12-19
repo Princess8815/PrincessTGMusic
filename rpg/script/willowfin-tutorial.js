@@ -804,12 +804,14 @@ export class WillowfinTutorial{
   const teacherId=teacher==="Coralie"||["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
     teacher==="Blacksmith"||["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
   const near=(o)=>Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t);
-  if(stage==="introductions"){
-   // This is an action prompt, not a quest marker. Anchor only to the
-   // un-met NPC the interact button can actually select, never the player.
+  // A talk hint is a button prompt, not a marker for a far-off quest giver.
+  const vey=stage==="magicIntro"||stage==="magicReturn";
+  const talk=stage==="introductions"||vey||!!teacher||!!nextFarmLesson(this.state)||(stage==="marina"&&this.state?.coralieGreeted);
+  if(talk){
    if(p.mount||p.climb||p.railSeated||g.doorTravel||g.combat?.hostile?.()||g.combat?.drawnMelee?.())return null;
-   const actor=g.talkTarget(scene);
-   return isIntroduction(actor)&&!this.state.met.includes(actor.id)?project((actor.x+.5)*t,(actor.y+.5)*t,1.32)??null:null;
+   const npc=g.talkTarget?.(scene);
+   if(!npc||(stage==="introductions"?(!isIntroduction(npc)||this.state.met.includes(npc.id)):vey?!["tutorial-vey","sorcerer-vey"].includes(npc.id):npc.id!==teacherId))return null;
+   return project((npc.x+.5)*t,(npc.y+.5)*t,1.32)??null;
   }
   const actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
   const teacherAnchor=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
