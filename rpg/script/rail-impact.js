@@ -1,6 +1,7 @@
+import {EXPRESS_BASE,EXPRESS_CARS,EXPRESS_HULL,EXPRESS_WHEEL,EXPRESS_HALF_LENGTH} from "./starlight-train-exterior.js?v=coach-1";
 import {walkHeight} from "./landscape-3d.js";
-import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1";
-import {terminalOnePose} from "./terminal-one-route.js?v=fleet-1";
+import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1";
+import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1";
 
 // Same offsets, body pieces and railhead height as the rendered consist.
 const SPACING=1.7,CARS=3,BASE=.06,PLAYER_HEIGHT=.85;
@@ -14,6 +15,17 @@ function boxHit(p,x,z,halfX,halfZ){
 }
 export function railBodyOverlap(p,pose){
  if(!pose||pose.waiting)return false;
+ if(pose.terminal&&pose.expressTrack){
+  for(let i=0;i<EXPRESS_CARS;i++){
+   const car=terminalExpressCarAt(pose,i),n=Math.hypot(car.dx,car.dz)||1,fx=car.dx/n,fz=car.dz/n;
+   const dx=p.x-car.x,dz=p.z-car.z,x=dx*fz-dz*fx,z=dx*fx+dz*fz,base=car.y+EXPRESS_BASE;
+   for(const [w,d,low,high] of EXPRESS_HULL)if(between(p,low,high,base)&&boxHit(p,x,z,w,d))return true;
+   const wheelY=base+EXPRESS_WHEEL.y,vert=wheelY-clamp(wheelY,p.y,p.y+PLAYER_HEIGHT);
+   if(Math.abs(vert)<EXPRESS_WHEEL.radius)for(const s of [-1,1])for(const end of EXPRESS_WHEEL.axles)
+    if(boxHit(p,x-s*EXPRESS_WHEEL.x,z-end,.045,Math.sqrt(EXPRESS_WHEEL.radius**2-vert**2)))return true;
+  }
+  return false;
+ }
  const facing=pose.physicalFacing??(pose.terminal&&pose.schedule?.direction<0?-1:1);
  const size=Math.hypot(pose.dx,pose.dz);if(!(size>0))return false;
  const nx=-pose.dx*facing/size,nz=-pose.dz*facing/size;
@@ -56,7 +68,7 @@ export function tickRailImpact(g,now){
  const seconds=(now-saved.now)/1000;
  if(!(seconds>0&&seconds<=.25))return false;
  for(const train of liveTrains(w,wall)){
-  if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?2.7:4.5)+seconds*36)continue;
+  if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?EXPRESS_HALF_LENGTH+.5:4.5)+seconds*36)continue;
   const start=train.terminal?saved.clock:saved.wall,end=train.terminal?clock:wall;
   if(!speedValid(start,end,seconds))continue;
   const poseAt=t=>train.terminal?terminalOnePose(w,t,train.fleetIndex):serviceState(train.service,t);

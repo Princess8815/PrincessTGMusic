@@ -19,7 +19,9 @@ export const TERMINAL_DESKS=Object.freeze([
 ].map(Object.freeze));
 export const TERMINAL_SNACKS=Object.freeze([{id:"berry",price:2},{id:"cooked_shrimp",price:4},{id:"carrot",price:3,desk:"farm"}].map(Object.freeze));
 const stationName=(w,id)=>w.terminalOne?.stops.get(id)?.stationName??LABELS[id]??id;
-const outgoing=TERMINAL_ONE.stationIds.slice(1);
+export const TERMINAL_ROUTES=Object.freeze([
+ Object.freeze({id:"route-1",number:1,name:"Route 1",fare:0,stops:TERMINAL_ONE.stationIds}),
+]);
 const blocked=g=>g.saves?.blocked||g.saves?.deathPending||g.saves?.bankPending||g.combat?.hostile?.()||g.player?.mount;
 export function terminalLocal(g,stop){
  const t=g.world.tileSize,dx=g.player.x/t-stop.x-.5,dz=g.player.y/t-stop.y-.5;
@@ -39,15 +41,19 @@ export function terminalPlatformNear(g,stop){
  const [u,v]=terminalLocal(g,stop);
  return u>=.90&&u<=1.55&&Math.abs(v)<2.5;
 }
-export function issueTerminalTicket(g,from,to){
- if(blocked(g)||from?.stationId!==CENTRAL||!outgoing.includes(to))return false;
- g.terminalOneTicket={from:CENTRAL,to};return true;
+export function issueTerminalTicket(g,from,routeId){
+ const route=TERMINAL_ROUTES.find(r=>r.id===routeId&&r.stops.includes(from?.stationId));
+ if(blocked(g)||!route)return false;
+ if(route.fare>0&&!g.inventory?.exchange?.([{id:"coin",quantity:route.fare}],[]))return false;
+ g.terminalOneTicket={from:from.stationId,route:route.id};return true;
 }
-export function terminalTicketValid(g,from,to){
- return from?.stationId!==CENTRAL||(g.terminalOneTicket?.from===CENTRAL&&g.terminalOneTicket.to===(typeof to==="string"?to:to?.stationId));
+export function terminalTicketValid(g,from,to,routeId="route-1"){
+ const route=TERMINAL_ROUTES.find(r=>r.id===routeId),destination=typeof to==="string"?to:to?.stationId;
+ if(!route?.stops.includes(from?.stationId)||!route.stops.includes(destination)||destination===from.stationId)return false;
+ return from.stationId!==CENTRAL||(g.terminalOneTicket?.from===from.stationId&&g.terminalOneTicket.route===routeId);
 }
-export function consumeTerminalTicket(g,from,to){
- if(from?.stationId===CENTRAL&&terminalTicketValid(g,from,to))g.terminalOneTicket=null;
+export function consumeTerminalTicket(g,from,to,routeId="route-1"){
+ if(g.terminalOneTicket?.from===from?.stationId&&terminalTicketValid(g,from,to,routeId))g.terminalOneTicket=null;
 }
 export function buyTerminalSnack(g,id){
  const snack=TERMINAL_SNACKS.find(s=>s.id===id);
@@ -150,7 +156,7 @@ export function interactStationService(g,stop){
  if(desk.id==="dispatch"){
   const update=()=>{
    const now=terminalNow(g),arrival=fleetNextArrival(stop.stationId,now);
-   p.textContent=arrival==null?"No train scheduled.":"Next arrival: "+terminalLocalTime(arrival)+". Trains run every 10 minutes in each direction and stop for 5 minutes.";
+   p.textContent=arrival==null?"No train scheduled.":"Next arrival: "+terminalLocalTime(arrival)+". Trains run every 10 minutes in each direction and stop for 2 minutes.";
    const rows=terminalBoardRows(g.world,stop,now);
    status.textContent=rows.map(row=>row.time+" · "+row.destination+" · Platform "+row.platform+(row.status==="BOARDING"?" · Boarding":"")).join("\\n");
    status.style.whiteSpace="pre-line";
@@ -158,11 +164,15 @@ export function interactStationService(g,stop){
   update();
   const timer=setInterval(update,1000);dialog.addEventListener("close",()=>clearInterval(timer),{once:true});
  }else if(desk.id==="guide"){
-  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. The teal and gold Rail Dispatch kiosk is just inside the main entrance. Pick up a free ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
+  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. The teal and gold Rail Dispatch kiosk is just inside the main entrance. Pick up a free Route 1 ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
  }else if(desk.id==="tickets"){
-  p.textContent="Starlight Express · Terminal 1. Choose your destination, then take your free ticket to the platform.";
-  const update=()=>{status.textContent=g.terminalOneTicket?"Ticket held for "+stationName(g.world,g.terminalOneTicket.to)+".":"";};
-  for(const id of outgoing)dialog.append(makeButton(stationName(g.world,id)+" · Free ticket",()=>{if(issueTerminalTicket(g,stop,id))update();}));update();
+  p.textContent="Tickets are sold by route. Choose your stop when you board.";
+  const update=()=>{const route=TERMINAL_ROUTES.find(r=>r.id===g.terminalOneTicket?.route);status.textContent=route?"Ticket held for "+route.name+".":"";};
+  for(const route of TERMINAL_ROUTES.filter(r=>r.stops.includes(stop.stationId))){
+   const label=route.name+" · "+(route.fare?route.fare+" Village Coins":"Free ticket");
+   dialog.append(makeButton(label,()=>{if(issueTerminalTicket(g,stop,route.id))update();}));
+   const stops=document.createElement("p");stops.textContent="Stops: "+route.stops.map(id=>stationName(g.world,id)).join(" → ");dialog.append(stops);
+  }update();
  }else{
   p.textContent="Take something for the journey. Prices are in Village Coins.";
   for(const {id,price,desk:vendor="snacks"} of TERMINAL_SNACKS){

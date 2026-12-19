@@ -8,10 +8,13 @@ test("information, tickets and both shops have distinct interaction points",()=>
  assert.equal(terminalPlatformNear({world,scene:world,player:{x:7.5*48,y:-44.35*48}},stop),true);
  assert.equal(terminalPlatformNear({world,scene:world,player:{x:7.5*48,y:-43.15*48}},stop),false,"not on boarding side when on ramp");
 });
-test("a complimentary pass is valid only for the selected destination and is consumed",()=>{
- const g={};assert.equal(issueTerminalTicket(g,stop,"invalid"),false);assert.equal(issueTerminalTicket(g,stop,"starlight-boardwalk"),true);
- assert.equal(terminalTicketValid(g,stop,"terminal-one-coast"),false);assert.equal(terminalTicketValid(g,stop,"starlight-boardwalk"),true);
- consumeTerminalTicket(g,stop,"starlight-boardwalk");assert.equal(terminalTicketValid(g,stop,"starlight-boardwalk"),false);
+test("Route 1 tickets work for any stop on the route and are consumed when boarding",()=>{
+ const g={};assert.equal(issueTerminalTicket(g,stop,"invalid"),false);assert.equal(issueTerminalTicket(g,stop,"route-1"),true);
+ for(const to of ["terminal-one-intermediate","starlight-boardwalk","terminal-one-coast"])assert.equal(terminalTicketValid(g,stop,to),true);
+ assert.equal(terminalTicketValid(g,stop,"not-a-stop"),false);
+ assert.equal(terminalTicketValid(g,stop,stop.stationId),false);
+ assert.equal(terminalTicketValid(g,stop,"starlight-boardwalk","route-2"),false);
+ consumeTerminalTicket(g,stop,"terminal-one-coast");assert.equal(terminalTicketValid(g,stop,"starlight-boardwalk"),false);
 });
 test("buying a snack uses an atomic coin exchange and saves only success",()=>{
  let saves=0,full=true,coins=3,fruit=0;
@@ -19,9 +22,9 @@ test("buying a snack uses an atomic coin exchange and saves only success",()=>{
  assert.equal(buyTerminalSnack(g,"berry"),false);assert.deepEqual([coins,fruit,saves],[3,0,0]);full=false;
  assert.equal(buyTerminalSnack(g,"berry"),true);assert.equal(buyTerminalSnack(g,"berry"),false);assert.deepEqual([coins,fruit,saves],[1,1,1]);
 });
-test("departure board shows boarding during the five-minute platform stop",()=>{
- const rows=terminalBoardRows(world,stop,169);assert.equal(rows.length,4);assert.equal(rows[0].platform,1);assert.equal(rows[0].destination,"Saltglass Bay");assert.equal(rows[0].status,"BOARDING");
- for(const minute of [125,164,165,172,175])assert.equal(terminalBoardRows(world,stop,minute)[0].status,"ON TIME");
+test("departure board shows boarding during the two-minute platform stop",()=>{
+ const rows=terminalBoardRows(world,stop,152);assert.equal(rows.length,4);assert.equal(rows[0].platform,1);assert.equal(rows[0].destination,"Saltglass Bay");assert.equal(rows[0].status,"BOARDING");
+ for(const minute of [125,149,150,154,155])assert.equal(terminalBoardRows(world,stop,minute)[0].status,"ON TIME");
 });
 
 test("each platform requests its next four, without fake future service",()=>{
@@ -36,11 +39,11 @@ test("visible gates only give track access at Willowfin during a stopped dwell",
  const {terminalGateOpen,platformBarrierBlocked,PLATFORM_GATE}=await import("../rpg/script/terminal-platform-gates.js");
  const {TRAIN_HALLS}=await import("../rpg/script/terminal-public-layout.js");
  const h=TRAIN_HALLS[0],edge=PLATFORM_GATE.edge;
- for(const t of [125,135,165.999,166.03,170.93,171,174.9,175]){
+ for(const t of [125,135,150.999,151.005,152.99,153,154.9,155]){
   assert.ok(terminalGateOpen(t)<.1);
   assert.equal(platformBarrierBlocked(h,edge,0,.23,t),true);
  }
- for(const t of [166.75,167,169,170]){
+ for(const t of [151.12,151.5,152,152.8]){
   assert.ok(terminalGateOpen(t)>.9);
   assert.equal(platformBarrierBlocked(h,edge,0,.23,t),false);
   assert.equal(platformBarrierBlocked(h,edge,2.5,.23,t),true);

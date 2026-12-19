@@ -1,11 +1,11 @@
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
 import {stationRoomAt} from "./terminal-public-layout.js";
-import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=fleet-1";
+import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=route-tickets-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
-import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=fleet-1";
+import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1";
 import {stations} from "./railway.js";
-import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1";
+import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
 import {canOccupy} from "./world.js";
 const ID="rail-passenger";
 const clock=terminalNow;
@@ -31,7 +31,7 @@ export function boardTerminal(g,from,to,close,fleetIndex=null){
  if(!terminalPlatformNear(g,from)||!terminalTicketValid(g,from,to)||!pose?.waiting||pose.station!==from||!origin||!exit||(ids.indexOf(to.stationId)-ids.indexOf(from.stationId))*pose.schedule.direction<=0||g.combat.hostile()||g.player.mount||g.player.jumpActive)return false;
  close();consumeTerminalTicket(g,from,to);g.combat.stop();g.workQueue.cancel("");g.clearKeys();
  const room=carriage(g.world,true);
- room.name="Starlight Express · Terminal 1";room.railPosition=pose;g.world.interiors[ID]=room;
+ room.name="Route 1 · Starlight Express";room.railPosition=pose;g.world.interiors[ID]=room;
  const camera=g.renderer?.mode;
  g.renderer?.setMode?.("first");if(g.renderer)g.renderer.railCameraLock=true;
  g.railRide={terminal:true,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt:clock(g)};
@@ -47,7 +47,7 @@ export function openTerminalBoard(g,from){
  dialog.className="terminal-departures";
  dialog.style.cssText="max-width:min(30rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  const heading=document.createElement("h2");heading.textContent=from.stationName+" · Departures";
- const note=document.createElement("p");note.textContent=from.stationId==="willowfin-central"?(terminalPlatformNear(g,from)?(g.terminalOneTicket?"Wait here for your train.":"Get a free ticket from the counter before boarding."):"Get a free ticket at the counter, then board from Platform 1."):"Starlight Express · Trains every 10 minutes";
+ const note=document.createElement("p");note.textContent=from.stationId==="willowfin-central"?(terminalPlatformNear(g,from)?(g.terminalOneTicket?"Wait here for your train.":"Get a free Route 1 ticket from the counter before boarding."):"Get a free Route 1 ticket at the counter, then board from Platform 1."):"Route 1 · Trains every 10 minutes";
  const arrival=document.createElement("p"),schedule=document.createElement("ol"),actions=document.createElement("div"),cancel=document.createElement("button");cancel.type="button";cancel.textContent="Close departures";
  dialog.append(heading,note,arrival,schedule,actions,cancel);
  let timer,key="",boardKey="";

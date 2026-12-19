@@ -10,7 +10,7 @@ export function terminalGateOpen(minute){
  const at=terminalFleetAt(minute).find(p=>p.from==="willowfin-central"&&p.turnback==="boarding");
  if(at?.from!=="willowfin-central"||at.phase!=="turnaround"||at.turnback==="turning")return 0;
  const elapsed=at.stopElapsed;
- return smooth(Math.min(elapsed/.50,(STATION_DWELL_MINUTES-elapsed)/.70));
+ return smooth(Math.min(elapsed/.055,(STATION_DWELL_MINUTES-elapsed)/.080));
 }
 export function platformGateLeaves(open){
  const {halfOpening,slide}=PLATFORM_GATE,offset=halfOpening/2+clamp(open)*slide;

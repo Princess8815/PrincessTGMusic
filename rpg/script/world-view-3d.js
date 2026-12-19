@@ -1,3 +1,5 @@
+import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS} from "./starlight-train-exterior.js?v=coach-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
@@ -6,7 +8,7 @@ import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=fleet-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -47,7 +49,7 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=fleet-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
 import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.js";
 import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
@@ -834,11 +836,31 @@ export class ThreeWorld{
  }
  updateLiveTrains(w,p){
   const T=this.T;this.trainRoot??=new T.Group();if(!this.trainRoot.parent)this.scene.add(this.trainRoot);this.trainModels??=new Map();const active=new Set(),px=p.x/w.tileSize,pz=p.y/w.tileSize;
-  for(const a of liveTrains(w)){if(Math.hypot(a.x-px,a.z-pz)>45)continue;active.add(a.id);let g=this.trainModels.get(a.id);if(!g){g=new T.Group();this.trainRoot.add(g);this.trainModels.set(a.id,g);
+  for(const a of liveTrains(w)){if(Math.hypot(a.x-px,a.z-pz)>45)continue;active.add(a.id);let g=this.trainModels.get(a.id);
+   if(a.terminal){this.updateExpressTrain(a,g);continue;}
+   if(!g){g=new T.Group();this.trainRoot.add(g);this.trainModels.set(a.id,g);
    const part=(col,x,y,z,ww,hh,dd)=>this.piece(g,"box",col,x,y,z,ww,hh,dd);
    for(let car=0;car<3;car++){const z=car*1.7;part(0x25394e,0,.27,z,.69,.30,1.6);part(car===1||a.terminal&&car===0?0x397f92:0x9b3d46,0,.70,z,.72,.66,1.57);part(0xd8c49a,0,1.08,z,.76,.15,1.62);for(const side of [-1,1]){for(let j=-1;j<=1;j++)part(0x9ed8ec,side*.37,.82,z+j*.43,.025,.30,.30);for(const end of [-1,1])this.piece(g,"cylinder",0x20252c,side*.31,.19,z+end*.50,.26,.12,.26,0,Math.PI/2);}if(!car)part(0xffefad,0,.72,z-.80,.35,.15,.035);if(a.terminal&&car===2)part(0xffefad,0,.72,z+.80,.35,.15,.035);if(car<2)part(0x252a30,0,.27,z+.85,.25,.12,.20);}
   }g.visible=true;const facing=a.physicalFacing??(a.terminal&&a.schedule.direction<0?-1:1);g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx*facing,-a.dz*facing);g.position.x+=a.terminal?Math.sin(g.rotation.y)*-1.7:0;g.position.z+=a.terminal?Math.cos(g.rotation.y)*-1.7:0;}
   for(const [id,g] of this.trainModels)if(!active.has(id))g.visible=false;
+ }
+ updateExpressTrain(train,group){
+  if(!group){
+   group=new this.T.Group();this.trainRoot.add(group);this.trainModels.set(train.id,group);
+   this.expressKit??=makeExpressKit(this.T);
+   group.userData.express=Array.from({length:EXPRESS_CARS},(_,i)=>{const car=makeExpressCar(this.T,this.expressKit,i);group.add(car.root);return car;});
+  }
+  group.visible=true;
+  const stop=train.waiting?train.station:null,sign=train.schedule.track===2?-1:1;
+  const doorFraction=stop?Math.max(0,Math.min(1,train.schedule.stopElapsed/.055,train.remaining/.075)):0;
+  const doors=doorFraction*doorFraction*(3-2*doorFraction);
+  for(const car of group.userData.express){
+   const pose=terminalExpressCarAt(train,car.index);if(!pose)continue;
+   const yaw=Math.atan2(-pose.dx,-pose.dz),pitch=Math.atan2(pose.dy,Math.hypot(pose.dx,pose.dz));
+   car.root.position.set(pose.x,pose.y+EXPRESS_BASE,pose.z);car.root.rotation.set(pitch,yaw,0,"YXZ");
+   const side=stop&&sign*(stop.rotation===1?-Math.sin(yaw):Math.cos(yaw))<0?-1:1;
+   if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,doors);}
+  }
  }
  renderRailWindows(w,p,time,weather){
   const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(this.mobile?320:512,this.mobile?160:256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}

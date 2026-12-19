@@ -1,3 +1,4 @@
+import {EXPRESS_SPACING} from "./starlight-train-exterior.js?v=coach-1";
 import {TRAIN_HALLS,terminalStationClearing} from "./terminal-public-layout.js";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
@@ -133,7 +134,7 @@ function returnAlignment(w,line,indexes,metric){
  const returnLine=line.map((p,i)=>{
   if(i<=home||i>=coast)return {...p};
   const at=metric[i],shift=westSign+(parkSign-westSign)*smooth((at-crossing+12)/24);
-  const taper=smooth((at-metric[home])/9)*smooth((metric[coast]-at)/9);
+  const taper=smooth((at-metric[home]-3)/9)*smooth((metric[coast]-at-3)/9);
   const [nx,nz]=normal(i),x=p.x+nx*shift*taper*TERMINAL_RETURN_OFFSET,z=p.z+nz*shift*taper*TERMINAL_RETURN_OFFSET;
   const water=w.waterModel?.sample(x,z),ground=groundHeight(w,x,z);
   const bridge=westSign!==parkSign?3.6*smooth(1-Math.abs(at-crossing)/45):0;
@@ -167,18 +168,19 @@ export function terminalOnePose(w,minutes=w.terminalOneClock,fleetIndex=0){
  const route=w.terminalOne,at=terminalOneServiceAt(minutes,TERMINAL_ONE,fleetIndex);if(!route||!at)return null;
  const id=TERMINAL_ONE.id+":"+(fleetIndex+1);
  if(at.turnback==="turning"){
-  const {line,metric}=route.turnback,n=indexAtDistance(metric,metric.at(-1)*at.turnbackProgress),p=sampleLine(line,n);
+  const {line,metric}=route.turnback,d=metric.at(-1)*at.turnbackProgress,n=indexAtDistance(metric,d),p=sampleLine(line,n);
   const lo=sampleLine(line,n-.55),hi=sampleLine(line,n+.55);
-  return {...p,id,fleetIndex,name:"Starlight Express",terminal:true,schedule:at,waiting:false,
-   station:null,remaining:at.minutesRemaining,dx:hi.x-lo.x,dz:hi.z-lo.z,physicalFacing:facing(at,-1)};
+  return {...p,id,fleetIndex,name:"Route 1",terminal:true,schedule:at,waiting:false,
+   station:null,remaining:at.minutesRemaining,expressTrack:{line,metric,d,heading:facing(at,-1)},dx:hi.x-lo.x,dz:hi.z-lo.z,physicalFacing:facing(at,-1)};
  }
  const returning=at.direction<0&&!(at.phase==="turnaround"&&at.from===TERMINAL_ONE.stationIds.at(-1)),line=returning?route.returnLine:route.line,metric=returning?route.returnMetric:route.metric;
  const from=byStop(route,at.from),to=byStop(route,at.to),d=metric[from]+(metric[to]-metric[from])*at.progress;
  const n=indexAtDistance(metric,d),p=sampleLine(line,n);
- const lo=sampleLine(line,n-.55),hi=sampleLine(line,n+.55);
- return {...p,id,fleetIndex,name:"Starlight Express",terminal:true,schedule:at,waiting:at.phase!=="moving",
+ const lo=sampleLine(line,n-.55),hi=sampleLine(line,n+.55),physicalFacing=facing(at,at.turnback?-1:at.direction);
+ const movement=at.turnback?-1:at.direction;
+ return {...p,id,fleetIndex,name:"Route 1",terminal:true,schedule:at,waiting:at.phase!=="moving",expressTrack:{line,metric,d,heading:movement*physicalFacing},
   station:at.phase!=="moving"?route.stops.get(at.from):null,remaining:at.minutesRemaining,
-  dx:(hi.x-lo.x)*(at.turnback?-1:at.direction),dz:(hi.z-lo.z)*(at.turnback?-1:at.direction),physicalFacing:facing(at,at.turnback?-1:at.direction)};
+  dx:(hi.x-lo.x)*movement,dz:(hi.z-lo.z)*movement,physicalFacing};
 }
 
 const fleetCache=new WeakMap();
@@ -189,4 +191,21 @@ export function terminalOneFleet(w,minute=w.terminalOneClock){
  const poses=Array.from({length:TERMINAL_FLEET_SIZE},(_,i)=>terminalOnePose(w,minute,i));
  fleetCache.set(w,{minute,poses});
  return poses;
+}
+
+function extendedSample(line,metric,d){
+ const max=metric.at(-1);
+ if(d>=0&&d<=max)return sampleLine(line,indexAtDistance(metric,d));
+ const edge=d<0?0:line.length-1,near=d<0?1:edge-1,a=line[edge],b=line[near],delta=d<0?-d:d-max;
+ const k=delta/(Math.hypot(a.x-b.x,a.z-b.z)||1);
+ return {x:a.x+(a.x-b.x)*k,y:a.y+(a.y-b.y)*k,z:a.z+(a.z-b.z)*k};
+}
+// Match two bogie positions to the rail on curves and crests rather than
+// moving the cars as one long straight rigid box.
+export function terminalExpressCarAt(train,index){
+ const section=train.expressTrack;if(!section)return null;
+ const {line,metric,d,heading}=section,center=d-(index-1)*EXPRESS_SPACING*heading;
+ const front=extendedSample(line,metric,center+heading*.80),rear=extendedSample(line,metric,center-heading*.80);
+ return {x:(front.x+rear.x)/2,y:(front.y+rear.y)/2,z:(front.z+rear.z)/2,
+  dx:front.x-rear.x,dy:front.y-rear.y,dz:front.z-rear.z};
 }
