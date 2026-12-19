@@ -9,7 +9,7 @@ import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
 import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
 import {mountCombatShortcutEditor} from "./combat-shortcut-editor.js?v=bar-items-1-ten-bar-slots-1";
-import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1-bottom-combat-1-ten-bar-slots-1";
+import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1-bottom-combat-1-ten-bar-slots-1-manual-aim-1";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
 import {openArcaneCrafting} from "./arcane-crafting.js";
 import {itemMembershipRestriction} from "./arcane-catalog.js";
@@ -36,7 +36,7 @@ import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js?v=smithing-item-art-staff-strike-1";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
-import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1-spell-grid-1-ten-bar-slots-1";
+import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1-spell-grid-1-ten-bar-slots-1-manual-aim-1";
 import {upgradeCost,initLivestock,advanceLivestock,advanceSeedMakers,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
 import {FurnitureRadio} from "./furniture-radio.js?v=asset-preview-1-year-voice-1";
 import {FURNITURE,nearbyComputer,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt,nearbyRotatableFurniture,stepOutOfPlacedFurniture} from "./construction.js";
@@ -75,7 +75,7 @@ import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
 import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
-import {Combat,STYLES} from "./combat.js?v=combat-input-2-spell-grid-1-ten-bar-slots-1";
+import {Combat,STYLES} from "./combat.js?v=combat-input-2-spell-grid-1-ten-bar-slots-1-manual-aim-1";
 import {WorkQueue} from "./work-queue.js?v=central-crops-1";
 import {ProductionHUD} from "./production-hud.js?v=central-crops-1";
 import {regenerateResources} from "./regeneration.js";
@@ -463,7 +463,7 @@ export class VillageGame {
     if(move){event.preventDefault();this.workQueue.cancel("Production stopped: you moved.");this.heldKeys.set(key,move);this.keys=new Set(this.heldKeys.values());return;}
     if(action==="sprint"){event.preventDefault();this.heldKeys.set(key,"sprint");this.keys=new Set(this.heldKeys.values());return;}
     if(action){event.preventDefault();if(event.repeat)return;
-      if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.beginInteraction("keyboard");else if(action==="target")this.combat.cycleTarget();else if(action==="sheath")this.toggleWeaponSheath();else if(/^slot\d+$/.test(action)){const index=Number(action.slice(4))-1;if(!this.combatLoadouts?.selectHotbar?.(index))this.inventory.select(index);}return;
+      if(action==="recover")this.recoverTerrain(false);else if(action==="jump")this.jump();else if(action==="craft")this.openProduction();else if(action==="tool"){if(!this.useWeaponSpecial()&&!rotateFurnitureHotbar(this))this.tools.cycle();}else if(action==="eat")this.quickEat();else if(action==="use")this.useHotbar();else if(action==="interact")this.beginInteraction("keyboard");else if(action==="target")this.combat.cycleTarget();else if(action==="sheath")this.toggleWeaponSheath();else if(/^slot\d+$/.test(action)){const index=Number(action.slice(4))-1;if(!this.combatLoadouts?.selectHotbar?.(index))this.inventory.select(index);}return;
     }
     if(key==="escape"){event.preventDefault();if(this.desktopMouse?.escape())return;this.mobile.setMenu(true);}
   }
@@ -651,6 +651,14 @@ export class VillageGame {
   }
   libraryShelf(){
     return libraryShelfNear(this.scene,this.player,this.renderer?.firstPersonActive?cameraFacing(this.renderer.yaw):this.player?.facing);
+  }
+  useWeaponSpecial(){
+    if(!this.combatLoadouts?.active||this.paused())return false;
+    if(this.combatLoadouts.currentStyle()==="magic"){
+      if(this.combat.attackWithStaff?.())return true;
+      this.flashHotbar("No cast ready. Set an auto spell or move into staff strike range.");
+    }else this.flashHotbar("No weapon special assigned.");
+    return true;
   }
   beginInteraction(source){
     if(parkRideLocked(this))return;
@@ -918,7 +926,7 @@ export class VillageGame {
     const object=nearestObject(this.scene,this.player),opening=nearbyOpening(scene,this.player),deepObject=nearbyDeepObject(this),shelf=this.libraryShelf(),cellarLock=ratObjectNear(this),npc=!this.combat.hostile()?this.talkTarget(scene):null;
     const shieldRock=miningRockNear(this),tree=targetTree(scene,this.player),rock=targetRock(scene,this.player),portal=portalNear(scene,this.player),missingLocator=altarLocatorRequirement(portal,this.inventory);
     const bed=bedNear(scene,this.player);
-    const milk=!this.combatLoadouts?.active&&this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!npc&&!cellarLock&&!shelf&&!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
+    const milk=!this.combatLoadouts?.active&&this.inventory.slots[this.inventory.selected]?.id==="bucket"&&nearbyMilkCow(this),enemy=isWeaponSheathed(this.player)||this.combatLoadouts?.active&&this.combatLoadouts.currentStyle()==="magic"?null:this.combat.preferredTarget(),farm=farmPrompt(this);const fishing=!priorityWateringCan(this)&&this.player.completedQuests?.includes("fishermens_lost_rod")&&riverNear(scene,this.player),fire=nearbyFire(scene,this.player,performance.now());const lodestone=nearLodestone(this),buildPrompt=constructionPrompt(this),farmService=nearbyFarmService(this);this.prompt.hidden=!npc&&!cellarLock&&!shelf&&!deepObject&&!opening&&!farmService&&!buildPrompt&&!shieldRock&&!lodestone&&!object&&!tree&&!rock&&!portal&&!bed&&!enemy&&!fishing&&!fire&&!farm&&!milk;
     if(deepObject)this.prompt.textContent="E · "+deepObjectPrompt(deepObject);
     else if(cellarLock){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.textContent=key+" · "+(cellarLock.type==="rat-key"?"Pick up "+cellarLock.key+" key":cellarLock.type==="cellar-clue"?"Inspect cellar clue":cellarLock.puzzle?"Inspect pipe lock":"Try "+cellarLock.key+" door");}
     else if(this.combat.drawnMelee()){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":keyLabel(this.controls.keys.interact);this.prompt.hidden=false;this.prompt.textContent=key+" · Swing · Sheathe to interact";}

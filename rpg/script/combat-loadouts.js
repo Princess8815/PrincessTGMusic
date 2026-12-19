@@ -1,11 +1,24 @@
 import {ARMOR_SLOTS,equipRestriction,isStackedEquipment,isTwoHanded} from "./equipment.js";
 import {isBow,isWeaponSheathed} from "./archery.js";
 import {isArcaneStaff} from "./combat-style-stats.js";
-import {isEdibleFood} from "./food.js";
+import {EAT_SECONDS,isEdibleFood} from "./food.js";
+import {MAGIC_GLOBAL_COOLDOWN_MS} from "./spell-combat.js?v=manual-aim-1";
 import {itemRequirement} from "./item-requirements.js";
 import {MAGIC_SPELLS,magicSpell} from "./magic.js";
 import {itemArtUrl} from "./item-art.js";
 import {HOTBAR_SLOTS} from "./inventory-capacity.js";
+
+export function cooldownSweep({cooldownMs=0,cooldownTotal=0}={}){
+ return cooldownMs>0&&cooldownTotal>0?Math.round(Math.min(1,Math.max(0,1-cooldownMs/cooldownTotal))*360):null;
+}
+function setCooldown(slot,state){
+ const angle=cooldownSweep(state),value=angle===null?"":angle+"deg";
+ if(slot.style.getPropertyValue("--combat-recovered")!==value){
+  if(value)slot.style.setProperty("--combat-recovered",value);
+  else slot.style.removeProperty("--combat-recovered");
+ }
+ slot.classList.toggle("combat-recharging",angle!==null);
+}
 
 export const LOADOUT_STYLES=["melee","ranged","magic"];
 export const LOADOUT_SLOTS=["sword",...ARMOR_SLOTS.map(([id])=>id)];
@@ -238,11 +251,18 @@ export class CombatLoadouts {
   const entry=this.settings().slots[this.selectedHotbarIndex()];
   if(!entry){g.flashHotbar("Empty combat slot.");return true;}
   if(entry.key==="manualSpell"){g.combat.manualCast(entry.id);return true;}
+  if(g.combat.time<(g.combat.magicGlobalUntil??0))return true;
   if(entry.key==="manualFood"){
-   const index=this.foodIndex(entry.id);if(index<0)g.flashHotbar("Loadout food is unavailable.");else g.eat(index);
+   const index=this.foodIndex(entry.id);if(index<0)g.flashHotbar("Loadout food is unavailable.");else {
+    const before=g.eatCooldown??0;g.eat(index);
+    if((g.eatCooldown??0)>before)g.combat.magicGlobalUntil=g.combat.time+MAGIC_GLOBAL_COOLDOWN_MS;
+   }
    return true;
   }
-  return this.useGearShortcut(entry.id);
+  const available=this.equipmentShortcutState(entry.id).index>=0;
+  const used=this.useGearShortcut(entry.id);
+  if(available&&this.equipmentShortcutState(entry.id).equipped)g.combat.magicGlobalUntil=g.combat.time+MAGIC_GLOBAL_COOLDOWN_MS;
+  return used;
  }
  combatHotbarEntries(style=this.currentStyle(),bar=this.settings(style).activeBar){
   const g=this.game,row=this.settings(style),items=g.world.items;
@@ -253,22 +273,40 @@ export class CombatLoadouts {
     const spell=magicSpell(value);if(!spell)return null;
     const state=g.combat.magicCastState?.("manual",value),rune=items[spell.runes[0]?.id];
     const shortage=Boolean(state?.strike),cooldown=state?.cooldownMs??0;
-    return {key,id:value,name:spell.name,item:rune,icon:"✦",unavailable:shortage,caption:shortage?"No runes · staff strike":cooldown>0?(cooldown/1000).toFixed(1)+"s":""};
+    return {key,id:value,name:spell.name,item:rune,icon:"✦",unavailable:shortage,cooldown:{cooldownMs:cooldown,cooldownTotal:state?.cooldownTotal},caption:shortage?"No runes · staff strike":""};
    }
    const item=items[value],food=key==="manualFood";
    const state=food?{index:this.foodIndex(value)}:this.equipmentShortcutState(value);
-   return {key,id:value,name:item?.name??"Unavailable item",item,icon:food?"●":"◈",unavailable:state.index<0&&!state.equipped,caption:food?"":state.equipped?"✓":"",quantity:food&&state.index>=0?g.inventory.count(value):0};
+   const global=Math.max(0,(g.combat.magicGlobalUntil??0)-(g.combat.time??0)),foodMs=food?Math.max(0,(g.eatCooldown??0)*1000):0;
+   const cooldown={cooldownMs:Math.max(global,foodMs),cooldownTotal:foodMs>=global?EAT_SECONDS*1000:MAGIC_GLOBAL_COOLDOWN_MS};
+   return {key,id:value,cooldown,name:item?.name??"Unavailable item",item,icon:food?"●":"◈",unavailable:state.index<0&&!state.equipped,caption:food?"":state.equipped?"✓":"",quantity:food&&state.index>=0?g.inventory.count(value):0};
   });
  }
  render(){
   if(typeof document==="undefined")return;
   const el=document.getElementById("rpg-combat-loadout-bar"),label=document.getElementById("selected-combat-item"),inventory=document.getElementById("inventory-bar"),inventoryLabel=document.getElementById("selected-item");
   if(!el||!label||!inventory||!inventoryLabel)return;
-  const show=this.active;
+  const show=this.active,weaponSlot=document.getElementById("combat-weapon-slot"),tool=document.getElementById("tool-slot");
+  if(weaponSlot&&weaponSlot.hidden===show)weaponSlot.hidden=!show;
+  tool?.classList.toggle("combat-tool-hidden",show);
   if(el.hidden===show)el.hidden=!show;if(label.hidden===show)label.hidden=!show;
   if(inventory.hidden!==show)inventory.hidden=show;if(inventoryLabel.hidden!==show)inventoryLabel.hidden=show;
   if(!show)return;
   const g=this.game,row=this.settings(),selected=this.selectedHotbarIndex();
+  if(weaponSlot){
+   const weapon=g.player.equipment.item("sword"),name=weapon?.name??"Weapon",icon=weaponSlot.querySelector(".slot-icon");
+   const art=weapon&&(weapon.iconAsset||weapon.albumArt)?itemArtUrl(weapon,import.meta.url):"";
+   const glyph=weapon?.icon??"⚔";
+   if(weaponSlot.dataset.art!==(art||glyph)){
+    weaponSlot.dataset.art=art||glyph;
+    if(art){const img=document.createElement("img");img.alt="";img.src=art;img.addEventListener("error",()=>{if(weaponSlot.dataset.art===art)icon.textContent=glyph;},{once:true});icon.replaceChildren(img);}
+    else icon.textContent=glyph;
+   }
+   const title=name+" · Weapon special";
+   if(weaponSlot.title!==title){weaponSlot.title=title;weaponSlot.setAttribute("aria-label",title);}
+   if(!weaponSlot.onclick)weaponSlot.onclick=()=>g.useWeaponSpecial();
+   setCooldown(weaponSlot,g.combat.weaponCastState?.());
+  }
   if(this.hud?.el!==el){
    const slots=Array.from({length:HOTBAR_SLOTS},(_,i)=>{
     const button=document.createElement("button");button.type="button";button.className="inventory-slot";button.dataset.combatSlot=String(i);
@@ -286,6 +324,7 @@ export class CombatLoadouts {
    const key=g.inventory.hotbarLabel?.(i)??String((i+1)%10);
    set(s.number,key);s.button.classList.toggle("selected",selectedHere);
    s.button.classList.toggle("combat-slot-unavailable",Boolean(entry?.unavailable));
+   setCooldown(s.button,entry?.cooldown);
    const pressed=String(selectedHere);
    if(s.button.getAttribute("aria-pressed")!==pressed)s.button.setAttribute("aria-pressed",pressed);
    const title=key+": "+name+(entry?.unavailable?", unavailable":"");

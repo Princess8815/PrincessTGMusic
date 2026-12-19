@@ -1,7 +1,7 @@
 import {isArcaneStaff,magicAttackProfile} from "./combat-style-stats.js";
 
 export const BASIC_STAFF_SPELL=Object.freeze({id:"staff_pulse",name:"Staff pulse",kind:"damage",range:5,cooldownMs:1800,color:"#ac9bff"});
-export const MAGIC_GLOBAL_COOLDOWN_MS=625;
+export const MAGIC_GLOBAL_COOLDOWN_MS=250;
 export const MAGIC_AUTO_RETRY_MS=350;
 const finite=(v,fallback=0)=>Number.isFinite(v)?v:fallback;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -61,4 +61,33 @@ export function wardedHit(player,raw,now){
 export function monsterMagicDefense(monster,equipmentBonus){
  const typed=Number.isFinite(monster.magicDefense)?monster.magicDefense:null;
  return monster.defense+(typed===null?equipmentBonus(monster,"equipmentDefense"):typed);
+}
+
+/** One straight aim ray. The first body or obstruction on it wins, never the selected enemy. */
+export function traceSpellAim({x,y,z},aim,range,tile,bodies,blocked){
+ const point=t=>({x:x+aim.dx*t,y:y+aim.dy*t,z:z+aim.dz*t/tile,t});
+ let contact=null;
+ const speed=aim.dx**2+aim.dy**2;
+ for(const {enemy,x:cx,y:cy,bottom,height,radius} of bodies){
+  const r=radius*tile,ox=x-cx,oy=y-cy;
+  let low=0,high=range;
+  if(speed>1e-8){
+   const b=ox*aim.dx+oy*aim.dy,disc=b*b-speed*(ox*ox+oy*oy-r*r);
+   if(disc<0)continue;
+   const root=Math.sqrt(disc);low=Math.max(low,(-b-root)/speed);high=Math.min(high,(-b+root)/speed);
+  }else if(ox*ox+oy*oy>r*r)continue;
+  const dz=aim.dz/tile;
+  if(Math.abs(dz)>1e-8){
+   const a=(bottom-z)/dz,b=(bottom+height-z)/dz;
+   low=Math.max(low,Math.min(a,b));high=Math.min(high,Math.max(a,b));
+  }else if(z<bottom||z>bottom+height)continue;
+  if(low<=high&&(!contact||low<contact.t))contact={...point(low),enemy};
+ }
+ const limit=contact?.t??range,step=Math.max(1,tile/8);
+ for(let t=Math.min(step,limit);t>0;){
+  const p=point(t);if(blocked(p))return {...p,enemy:null};
+  if(t>=limit)break;
+  t=Math.min(t+step,limit);
+ }
+ return contact??{...point(range),enemy:null};
 }

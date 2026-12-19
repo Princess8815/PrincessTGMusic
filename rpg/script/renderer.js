@@ -1,5 +1,5 @@
 import {groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
-import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1";
+import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {drawFungus} from "./deep-mine-fungi.js";
 import {regionalCityPath} from "./regional-cities.js";
 import {batTrailPath} from "./mountain-bat-cave.js";

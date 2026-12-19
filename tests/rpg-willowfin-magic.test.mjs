@@ -10,7 +10,7 @@ const vey={id:"tutorial-vey",name:"Sorcerer Vey"};
 function fixture(){
  const items=registerArcaneItems({coin:{name:"Village Coins"}});
  const counts={},seen=[],scene={tileSize:32,enemies:[]},p={x:16,y:16,facing:"right",weaponSheathed:false,skills:{magic:{level:1}},equipment:{item:()=>items.air_wand,get:()=>({id:"air_wand"}),slots:{}}};
- const g={world:{items},scene,player:p,active:true,featureState:{[TUTORIAL_ID]:restoreOnboarding({version:2,stage:"arcadeDone"})},
+ const g={world:{items},scene,player:p,active:true,canOccupy:()=>true,featureState:{[TUTORIAL_ID]:restoreOnboarding({version:2,stage:"arcadeDone"})},
   inventory:{count:id=>counts[id]??0,capacityFor:()=>9999,add:(id,n)=>{counts[id]=(counts[id]??0)+n;return true;},exchange(){throw Error("Air Dust should not spend inventory runes");}},
   renderQuest(){},notify(){},audio:{playEffect(){}},workQueue:{cancel(){}},combatLoadouts:{active:true,settings:()=>({manualSpell:"air_dust"})}};
  const tutorial=g.tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,npcs:[],show(lines,done){seen.push(lines);this.done=done;return true;}});

@@ -151,3 +151,11 @@ test("ten-position bars hold multiple spells and arbitrary item shortcuts withou
  assert.equal(saved.styles.magic.bars[2].slots[8].id,"snack");
  assert.equal(JSON.stringify(g.inventory.slots),bag);
 });
+
+
+test("slot shadow clears clockwise from full darkness to ready",async()=>{
+ const {cooldownSweep}=await import("../rpg/script/combat-loadouts.js");
+ assert.equal(cooldownSweep({cooldownMs:250,cooldownTotal:250}),0);
+ assert.equal(cooldownSweep({cooldownMs:125,cooldownTotal:250}),180);
+ assert.equal(cooldownSweep({cooldownMs:0,cooldownTotal:250}),null);
+});

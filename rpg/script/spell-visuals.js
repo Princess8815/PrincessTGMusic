@@ -23,7 +23,7 @@ export function spellVisualFrame(a,time,tile,ground=()=>0){
  const {fromX,fromY,x,y}=a;if(![fromX,fromY,x,y].every(Number.isFinite))return [];
  const p=spellVisualProfile(a),u=(time-a.start)/p.duration;if(u<0||u>=1)return [];
  const x0=fromX/tile,z0=fromY/tile,x1=p.utility?x0:x/tile,z1=p.utility?z0:y/tile,dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz);
- const face=Math.atan2(dx,dz),y0=ground(x0,z0)+.78,y1=ground(x1,z1)+.66;
+ const face=Math.atan2(dx,dz),y0=a.fromZ??ground(x0,z0)+.78,y1=a.toZ??ground(x1,z1)+.66;
  const nodes=[],f=p.weight;
  if(!p.utility&&u<.59){
   const speed=clamp(u/.61,0,1),count=3+Math.floor(p.rank/2);

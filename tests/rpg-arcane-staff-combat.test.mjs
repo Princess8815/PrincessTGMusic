@@ -47,14 +47,14 @@ test("spell selection never changes a non-staff profile",()=>{
 function castFixture({manual="air",auto="",level=1,quantity=1,enemyX=128,canOccupy=()=>true,hasRunes=true,paid=false}={}){
  const p={x:0,y:0,facing:"right",paidMembership:paid,stats:{health:4,maxHealth:12},skills:{...createSkills(),magic:{level}},equipment:{item:slot=>slot==="sword"?staff:null,get:()=>({id:"staff"})}};
  const e={x:enemyX,y:0,hp:100,def:{defense:0,cooldown:1500,name:"Beetle"}};
- const casts=[],costs=[],notices=[];
+ const casts=[],costs=[],notices=[],targets=[];
  const bag={count:()=>hasRunes?quantity:0,exchange:cost=>{costs.push(cost);return true;}};
  const c=Object.assign(Object.create(Combat.prototype),{game:{
   active:true,player:p,renderer:{},canOccupy,scene:{tileSize:32,enemies:[e]},inventory:bag,paused:()=>false,
   combatLoadouts:{active:true,settings:()=>({autoSpell:auto,manualSpell:manual})},workQueue:{cancel(){}},audio:{playEffect(){}},notify:m=>notices.push(m)
  },time:100,nextAttack:0,magicGlobalUntil:0,spellReady:new Map(),nextMagicAttempt:0,attackMode:"manual",hud:{hidden:true},label:{},hint:{},bar:{},
- applyHit:(_enemy,profile)=>{casts.push(profile);return "";}});
- return {c,e,p,casts,costs,notices,quantity:n=>quantity=n};
+ applyHit:(enemy,profile)=>{targets.push(enemy);casts.push(profile);return "";}});
+ return {c,e,p,casts,costs,notices,targets,quantity:n=>quantity=n};
 }
 test("configured Air Dust spends runes; an empty rune stack only permits a close crush hit",()=>{
  const f=castFixture({auto:"air"});
@@ -91,7 +91,7 @@ test("out-of-rune attack falls back up close even before the enemy is aggroed",(
  assert.equal(f.c.lastMagicCast,undefined);
 });
 test("invalid spell casts never consume runes",()=>{
- for(const [opts,error] of [[{auto:"water"},/Magic level 5/],[{auto:"air",enemyX:200},/out of range/],[{auto:"air",canOccupy:()=>false},/blocked/],[{auto:"vampirism",level:100},/Paid membership/]]){
+ for(const [opts,error] of [[{auto:"water"},/Magic level 5/],[{auto:"vampirism",level:100},/Paid membership/]]){
   const r=castFixture(opts);assert.match(r.c.tryAttack(r.e),error);assert.equal(r.costs.length,0);
  }
  const f=castFixture({manual:"",quantity:0,enemyX:90});assert.match(f.c.tryAttack(f.e),/melee reach/);
@@ -104,7 +104,9 @@ test("an RT attack casts the selected auto spell once, and LT uses a different s
  assert.equal(r.casts.at(-1).cast.id,"air_dust");
  assert.equal(r.c.lastMagicCast.channel,"auto");
  assert.match(r.c.castSelected("manual"),/cooling down/);
- r.c.time+=650;
+ r.c.time+=249;
+ assert.match(r.c.castSelected("manual"),/cooling down/);
+ r.c.time+=1;
  assert.equal(r.c.manualCast(),true);
  assert.equal(r.casts.at(-1).cast.id,"fire_dust");
  assert.equal(r.c.lastMagicCast.channel,"manual");
@@ -189,4 +191,44 @@ test("a successful magic hit awards Magic and Health XP instead of melee XP",t=>
  assert.equal(c.applyHit(e,{magic:true,ranged:false,accuracy:10,maxHit:1},staff),"");
  assert.deepEqual(expected,[["magic",4],["health",1]]);
  assert.equal(p.skills.magic.xp,4n);assert.equal(p.skills.strength.xp,0n);
+});
+
+
+test("a selected or nearer off-axis enemy cannot steer a cast away from its aim",()=>{
+ const f=castFixture({auto:"air"});
+ const side={...f.e,x:32,y:32};f.c.target=side;
+ f.c.game.scene.enemies=[side,f.e];
+ assert.equal(f.c.tryAttack(side),"");
+ assert.deepEqual(f.targets,[f.e]);
+ assert.equal(f.p.facing,"right");
+ assert.equal(f.p.attackAnim.angle,0);
+});
+test("armed RT casts without enemies, and walls stop a spell before the enemy",()=>{
+ for(const opts of [{enemyX:2000},{canOccupy:(_scene,x)=>x<64},{}]){
+  const f=castFixture({auto:"air",...opts});
+  if(Object.keys(opts).length===0)f.c.game.scene.enemies=[];
+  assert.equal(f.c.attackWithStaff(),true);
+  assert.equal(f.costs.length,1);
+  assert.equal(f.targets.length,0);
+  assert.equal(f.p.attackAnim.impactHit,false);
+  if(opts.canOccupy)assert.equal(f.p.attackAnim.x,64);
+  assert.equal(f.c.attackWithStaff(),true);
+  assert.equal(f.costs.length,1);
+ }
+});
+test("first-person pitch changes spell trajectory rather than snapping to the enemy",()=>{
+ const f=castFixture({auto:"air"});
+ f.c.game.renderer={firstPersonActive:true,yaw:Math.PI/2,pitch:.45};
+ assert.equal(f.c.attackWithStaff(),true);
+ assert.equal(f.targets.length,0);
+ assert.ok(f.p.attackAnim.toZ>f.p.attackAnim.fromZ);
+});
+test("weapon shows the spell cooldown after the last rune was used",()=>{
+ const f=castFixture({auto:"air"});
+ f.c.attackWithStaff();f.quantity(0);
+ const state=f.c.weaponCastState();
+ assert.ok(state.cooldownMs>250);
+ assert.equal(state.cooldownMs,state.cooldownTotal);
+ f.c.time+=state.cooldownMs/2;
+ assert.equal(f.c.weaponCastState().cooldownMs,state.cooldownMs/2);
 });

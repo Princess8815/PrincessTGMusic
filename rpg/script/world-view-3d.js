@@ -1,5 +1,5 @@
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
-import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1";
+import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
