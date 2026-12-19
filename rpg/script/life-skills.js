@@ -1,5 +1,5 @@
 import {characterSkillUnlocked,skillUnlockMessage} from "./character-modes.js";
-import {fishingLessonNeedsRod} from "./willowfin-onboarding.js?v=rod-lesson-1";
+import {fishingLessonNeedsRod,deliverInventoryReward,rewardOverflowHint} from "./willowfin-onboarding.js?v=reward-safety-1";
 import {fishingInput} from "./guides.js";
 import {achievementEvent} from "./achievements.js";
 import {fishItemIcon} from "./fish-visuals.js";
@@ -75,16 +75,17 @@ export class LifeSkills{
   p.fishingTool={...rod,id:p.equipment.get("fishing_rod")?.id??rod.id};g.clearKeys();const fishIcon=fishItemIcon(selected.raw);if(fishIcon)this.marker.replaceChildren(fishIcon);else this.marker.textContent="🐟";this.zone.style.backgroundColor=method==="net"?"#287d9e88":method==="fly"?"#e5bf5688":method==="harpoon"?"#d96d5c88":"";this.progress.value=this.progressValue;this.netRound=method==="net"?createNetRound(this.catch,fish,level,rod):null;this.netPad={x:0,y:0};this.netTouch=null;this.dialog.showModal();this.dialog.focus();this.animate(this.last);return true;
  }
  rewardFish(catches){
-  const g=this.game,counts={},method=this.method??"net";
+  const g=this.game,counts={},deliveries=[],method=this.method??"net";
   try{
-   for(const d of catches)if(g.inventory.add(d.raw,1)){
+   for(const d of catches){
+    deliveries.push(deliverInventoryReward(g,d.raw,1));
     counts[d.raw]=(counts[d.raw]??0)+1;
     g.tutorial?.caughtFish?.(d.raw,method);
     g.gainXp("fishing",d.xp);achievementEvent(g,"fish");achievementEvent(g,"fishSpecies",d.raw);
    }
    const result=Object.entries(counts).map(([id,n])=>n+" x "+g.world.items[id].name).join(", ");
    if(result){g.skillsHUD.render();g.audio.playEffect("pickup");}
-   g.notify(result?"Caught "+result+"!":"No room for your catch.");
+   g.notify(result?"Caught "+result+"!"+rewardOverflowHint(deliveries):"No fish caught.");
   }catch(err){console.error("Fishing catch finalization failed",err);g.notify("Couldn’t finish updating the catch. Check your inventory before trying again.",true);}
   finally{this.dialog.close();}
  }

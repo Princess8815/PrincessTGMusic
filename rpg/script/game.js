@@ -48,7 +48,7 @@ import {slimeBurrowPrompt} from "./dungeon-approach.js";
 import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js?v=dungeon-checkpoint-1";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js";
 import {nearbyWater} from "./geography.js";
-import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=rod-lesson-1";
+import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=rod-lesson-1-reward-art-1";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
@@ -70,13 +70,13 @@ import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js?v=portable-work-queue";
 import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js?v=door-flow-1";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=rat-cellar-clues-1";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=rat-cellar-clues-1-reward-art-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=farm-targets-1-fps-1-render-relief-1";
 import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1-idle-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
-import {openRewardChest} from "./reward-chest.js";
+import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
 import {nearestTalkTarget} from "./interaction-reach.js";
@@ -96,7 +96,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=intro-target-1-close-talk-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=intro-target-1-close-talk-1-reward-art-1";
 
 export class VillageGame {
   constructor(audio) {

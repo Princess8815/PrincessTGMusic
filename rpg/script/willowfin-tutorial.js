@@ -8,7 +8,7 @@ import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieVillageHome,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
-import {awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
+import {awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene-reward-safety-1";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";

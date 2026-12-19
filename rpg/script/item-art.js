@@ -14,9 +14,56 @@ const blade={
  long_sword:"M22 37 48 7 59 5 56 16 29 44Z",
  two_handed_sword:"M22 37 44 9 58 5 55 20 30 45Z"
 };
+
+const runeArt={
+ air:["#a0d9f8","M16 30H40q10-1 6-8-4-4-8 0M15 36h27q9 0 7 6-2 6-9 3M21 42h13"],
+ fire:["#ed8a69","M32 46q-16-4-10-16 4 6 8 3-3-10 7-15-1 7 6 14 6 10-11 14Z"],
+ earth:["#b99977","M17 42l13-19 7 9 5-7 8 17ZM27 29l3 5 4-4"],
+ water:["#79bef4","M32 19q-11 14-11 19a11 11 0 0 0 22 0q0-5-11-19Zm-5 21q1 4 5 5"],
+ mind:["#eac56f","M32 18v10m0 8v10M18 32h10m8 0h10m-20 0 6-6 6 6-6 6Z"],
+ body:["#e0a575","M30 21h4v8h8v6h-8v8h-4v-8h-8v-6h8Z"],
+ flesh:["#efa9ba","M18 32q7-17 14-7 7-10 14 7-3 6-14 13-11-7-14-13Z"],
+ chaos:["#f69d6d","M36 16 21 34h10l-3 14 16-19H34Z"],
+ cosmic:["#bfa6ed","M32 16 36 26 47 27 39 35 41 46 32 40 23 46 25 35 17 27 28 26Z"],
+ astral:["#96d8ed","M40 20q-17 5-10 16 5 6 14 2-6 13-17 6-12-6-7-17 7-11 20-7Z"],
+ death:["#b9bfd6","M19 32q0-13 13-13t13 13l-4 6-2 7H25l-2-7Z M26 33h1m10 0h1m-8 7h4"],
+ blood:["#e488a3","M32 17q-4 11-10 18-6 12 10 13 16-1 10-13-6-7-10-18Z"],
+ arcana:["#d0a1f8","M32 17 46 27 42 44H22l-4-17Z M32 17v27m-14-17 24 17m4-17L22 44"],
+ axorune:["#f4a3cf","M20 33q0-11 12-11t12 11q0 9-12 9t-12-9ZM20 30l-7-5m7 11-7 2m31-8 7-5m-7 11 7 2M28 32h1m6 0h1"],
+ law:["#e9d89c","M32 19v25m-11 0h22M17 26h30m-26 0-6 11h12zm22 0-6 11h12z"]
+};
+const noviceArt={
+ head:"M15 42q2-19 17-31 15 12 17 31l-7 12-10-4-10 4Z",
+ chest:"M24 12l8 8 8-8 13 8 7 25-13 4-4-15 3 22H18l3-22-4 15-13-4 7-25Z",
+ legs:"M17 13h30l6 42H38l-6-25-6 25H11z",
+ gloves:"M8 46 5 27q0-3 4-3l4 8V17q2-5 6-1l2 13 2-12q4-4 6 1l-1 22-4 12ZM56 46l3-19q0-3-4-3l-4 8V17q-2-5-6-1l-2 13-2-12q-4-4-6 1l1 22 4 12Z",
+ boots:"M13 13h15l-2 25 3 7-3 9H5v-8l8-8ZM36 13h15v25l8 8v8H38l-3-9 3-7Z"
+};
+const noviceTrim={
+ head:"M21 43q11-21 22 0M25 51l7-5 7 5",
+ chest:"M24 15l8 11 8-11M32 29v25M9 39l11 4m24 0 11-4",
+ legs:"M17 20h30M14 48h12m12 0h12M32 24v7",
+ gloves:"M7 43l18 4m14 0 18-4M12 36l12 3m16 0 12-3",
+ boots:"M13 19h14m11 0h13M6 48h21m10 0h21"
+};
+
 function art(id,item){
  const m=metals[metalKeys.find(k=>id.startsWith(k+"_"))]??colorOf(id),gold="#f1c47d",dark="#644b4b",wood="#a36242",cream="#fff0b6";
  const kind=item.weaponClass;
+
+ if(id.startsWith("novice_wizard_")&&Object.hasOwn(noviceArt,item.equipmentSlot)){
+  const slot=item.equipmentSlot;
+  return path(noviceArt[slot],"#8d69b6")+(slot==="head"?path("M25 43q1-12 7-16 6 4 7 16l-7 3Z","#46345e"):"")+line(noviceTrim[slot],"#f4d68b");
+ }
+ if(id==="air_wand")return path("M9 53 15 59 44 28 40 23Z","#8b586e")+path("M34 31 49 11 54 17 42 37Z","#e5b972")+path("M43 12 51 5 59 10 55 23 45 24Z","#b4eeff")+line("M14 51l21-22M49 20l4-12","#ffefc4")+line("M13 20q9-7 14-2t-7 8M32 10q6-4 8-2","#beeaff");
+ if(item.arcaneStaff||kind==="staff"||id==="rod_of_runecrafting")return path("M13 55 18 59 42 24 36 20Z",wood)+path("M30 23 34 13 43 8 54 14 51 24 43 32Z",gold)+ellipse(42,20,6,7,/^#[\da-f]{6}$/i.test(item.arcaneColor)?item.arcaneColor:m)+line("M17 52l17-25");
+ if(item.arcaneRune&&Object.hasOwn(runeArt,item.arcaneRune)){
+  const [color,glyph]=runeArt[item.arcaneRune];
+  return path("M12 20 24 10 43 11 53 22 55 39 45 52 25 55 12 44 8 31Z",color)+path("M15 22 25 14 42 15 49 23 49 38 41 47 24 49 15 41 12 30Z","#1b294d40")+line(glyph,"#fff6d5").replace("<path ","<path stroke-width=\"3\" ");
+ }
+ if(item.arcaneLocator){const c=runeArt[item.arcaneLocator]?.[0]??m;return ellipse(32,33,22,22,gold)+ellipse(32,33,17,17,"#354963")+path("M43 18 36 37 21 47 29 28Z",c)+ellipse(32,33,3,3,"#fff2ac");}
+ if(id==="rune_essence")return path("M13 41 19 19 32 11 49 18 56 39 43 53 23 52Z","#cad9ed")+path("M19 19 36 26 32 11 49 18 56 39 36 26 43 53 23 52Z","#95afd0")+line("M24 22 22 35 29 44","#ffffff");
+
  if(Object.hasOwn(blade,kind))return path(blade[kind],m)+line(kind==="dagger"?"M30 34 49 16":"M28 38 51 16")+path("M17 33 36 48 40 43 21 28Z",gold)+path("M22 39 11 54 16 59 29 44Z",dark)+ellipse(13,56,4,4,m);
  if(kind==="maul")return path("M10 53 15 58 42 31 36 24Z",wood)+path("M26 24 41 8 57 22 43 39Z",m)+path("M27 21 39 8 44 12 32 25Z",gold)+line("M47 17 53 23 45 32");
  if(id.endsWith("_nails"))return path("M18 19 24 48 29 54 28 46 24 18ZM37 22 34 48 38 55 41 48 43 23Z",m)+ellipse(21,17,8,4,m)+ellipse(41,21,8,4,m);
