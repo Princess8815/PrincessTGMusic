@@ -9,7 +9,7 @@ import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-
 import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,TERMINAL_FLEET_SIZE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
-import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1";
+import {terminalOnePose,terminalOneFleet,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1";
 import {stations} from "./railway.js";
 import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1";
 import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1";
@@ -41,12 +41,15 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
   // middle of its hitbox. Exterior position remains the legacy-safe fallback.
   const q=p.chairSeat?.origin??p;
   return {route:"route-1",fleetIndex:r.fleetIndex,from:r.from,to:r.to.stationId,walkOn:!!r.walkOn,
-   boardingSlot:r.boardingSlot,...(pending?{pendingDeparture:true}:{}),coachWidth:g.scene.width,x:Math.round(q.x*100)/100,z:Math.round(q.y*100)/100,facing:facings.has(q.facing)?q.facing:"down"};
+   carIndex:r.carIndex??1,boardingSlot:r.boardingSlot,...(pending?{pendingDeparture:true}:{}),coachWidth:g.scene.width,x:Math.round(q.x*100)/100,z:Math.round(q.y*100)/100,facing:facings.has(q.facing)?q.facing:"down"};
  }
  export function captureRailTravel(g,features){
   const ticket=terminalTicketSnapshot(g.terminalOneTicket),ride=captureRailRide(g);
-  if(ticket)features.routeOneTicket=ticket;else delete features.routeOneTicket;
-  if(RAIL_PREVIEW_SPEED===1){if(ride)features.routeOneRide=ride;else delete features.routeOneRide;}
+  // Firestore preserves existing feature keys. Clearing a ticket or ride must
+  // write a null value, not delete the field from a signed-in save.
+  features.routeOneTicket=ticket;
+  if(RAIL_PREVIEW_SPEED===1)features.routeOneRide=ride;
+  else if(!Object.hasOwn(features,"routeOneRide"))features.routeOneRide=null;
  }
  export function restoreRailTravel(g,features){
   g.terminalOneTicket=terminalTicketSnapshot(features?.routeOneTicket);
@@ -79,12 +82,12 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
   }
   if(!origin)return false;
   const room=carriage(w,true),t=w.tileSize;
-  room.name="Route 1 · Starlight Express";room.railPosition=pose;w.interiors[ID]=room;
+  room.name="Route 1 · Starlight Express";room.railPosition=pose;room.railCarIndex=[0,1,2].includes(raw.carIndex)?raw.carIndex:1;w.interiors[ID]=room;
   const oldWidth=raw.coachWidth===COACH_SIZE.width?COACH_SIZE.width:6,x=raw.x+(room.width-oldWidth)*t/2;
   const valid=[x,raw.z].every(Number.isFinite)&&canOccupy(room,x,raw.z,p.radius??11);
   const facing=valid&&facings.has(raw.facing)?raw.facing:"down",camera=g.renderer?.mode;
   Object.assign(p,{mapId:ID,x:valid?x:room.width/2*t,y:valid?raw.z:COACH.doorZ*t,facing,weaponSheathed:true,stationTunnel:false,moving:false,jumpHeight:0});
-  g.railRide={terminal:true,from:from.stationId,fleetIndex:raw.fleetIndex,origin,exit,to,walkOn:raw.walkOn===true,
+  g.railRide={terminal:true,from:from.stationId,fleetIndex:raw.fleetIndex,carIndex:room.railCarIndex,origin,exit,to,walkOn:raw.walkOn===true,
    boardingSlot:Number.isFinite(raw.boardingSlot)&&raw.boardingSlot<=at?raw.boardingSlot:at,camera,seated:false,boardedAt:at,circuitAt:null,...(Number.isFinite(ticketCheckAt)?{ticketCheckAt}:{})};
   clearBoardingMotion(g);
   w.terminalOneClock=w.terminalOneNow=at;
@@ -102,16 +105,21 @@ export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  const origin=walkOrigin??landing(g,from),exit=landing(g,to);
  const hasTicket=terminalTicketValid(g,from,to);
  if(!walkOrigin&&(!terminalPlatformNear(g,from)||!hasTicket)||!pose?.waiting||pose.station!==from||!origin||!exit||(ids.indexOf(to.stationId)-ids.indexOf(from.stationId))*pose.schedule.direction<=0||g.combat.hostile()||g.player.mount||g.player.jumpActive)return false;
- close();g.combat.stop();g.workQueue.cancel("");g.clearKeys();
+ close();g.combat.stop();g.workQueue.cancel("");if(!walkOrigin)g.clearKeys();
  const room=carriage(g.world,true);
- room.name="Route 1 · Starlight Express";room.railPosition=pose;g.world.interiors[ID]=room;
- const camera=g.renderer?.mode;
+ room.name="Route 1 · Starlight Express";room.railPosition=pose;room.railCarIndex=walkOrigin?.carIndex??1;g.world.interiors[ID]=room;
+ const camera=g.renderer?.mode,worldYaw=g.renderer?.yaw??0,worldPitch=g.renderer?.pitch??0;
  g.renderer?.setMode?.("first");if(g.renderer)g.renderer.railCameraLock=true;
- g.railRide={terminal:true,from:from.stationId,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt,ticketCheckAt:boardedAt+pose.remaining};
+ g.railRide={terminal:true,from:from.stationId,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,carIndex:room.railCarIndex,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt,ticketCheckAt:boardedAt+pose.remaining};
  g.railStationReturn=null;
- const entrySide=walkOrigin?.entrySide??0;
- if(g.renderer)g.renderer.yaw=Math.PI+entrySide*.15;
- Object.assign(g.player,{mapId:ID,x:(room.width/2+entrySide*.38)*room.tileSize,y:COACH.doorZ*room.tileSize,facing:"down",weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
+ const entrySide=walkOrigin?.entrySide??0,car=terminalExpressCarAt(pose,room.railCarIndex),axes=car&&Math.hypot(car.dx,car.dz);
+ let yaw=Math.PI;
+ if(walkOrigin&&axes){const vx=Math.sin(worldYaw),vz=-Math.cos(worldYaw);yaw=Math.atan2((-car.dz*vx+car.dx*vz)/axes,(car.dx*vx+car.dz*vz)/axes);}
+ if(g.renderer){g.renderer.yaw=yaw;g.renderer.pitch=walkOrigin?worldPitch:0;}
+ const inset=COACH.wall+COACH.wallDepth/2+(g.player.radius??11)/room.tileSize+.12;
+ const spawn=entrySide===0?room.width/2:entrySide<0?inset:room.width-inset;
+ const facing=["up","right","down","left"][(Math.round(yaw/(Math.PI/2))+4)%4];
+ Object.assign(g.player,{mapId:ID,x:spawn*room.tileSize,y:COACH.doorZ*room.tileSize,facing,weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
  g.location.textContent=room.name;g.notify(!hasTicket?"Rail guard: You can look around, but you’ll need a Route 1 ticket to ride. Get one at the "+(from.stationId==="willowfin-central"?"ticket counter":"Rail Dispatch kiosk")+" before we leave.":walkOrigin?"Rail guard: Your ticket will be collected at departure. Get off at any stop.":"Boarded for "+to.stationName+". Look out either window.",!hasTicket);
  clearBoardingMotion(g);void g.saves?.save();return true;
 }
@@ -132,7 +140,8 @@ function doorLanding(g,d){
    if(door){
     const {station,train}=door,ids=TERMINAL_ONE.stationIds,next=w.terminalOne.stops.get(ids[ids.indexOf(station.stationId)+train.schedule.direction]);
     const safe=doorLanding(g,door);
-    if(next&&safe&&boardTerminal(g,station,next,()=>{},train.fleetIndex,{...safe,entrySide:train.schedule.track===2?1:-1}))return true;
+    const car=terminalExpressCarAt(train,door.car),entrySide=Math.sign(-car.dz*door.nx+car.dx*door.nz)||1;
+    if(next&&safe&&boardTerminal(g,station,next,()=>{},train.fleetIndex,{...safe,carIndex:door.car,entrySide}))return true;
    }
   }
   if(![...w.terminalOne.stops.values()].some(a=>Math.abs(a.x+.5-x)<12&&Math.abs(a.y+.5-z)<12))return false;
@@ -229,7 +238,7 @@ export function openRailStation(g,from){
  }
  const now=Date.now()/1000,state=r.terminal?terminalOnePose(g.world,g.world.terminalOneClock,r.fleetIndex):serviceState(r.train,now);if(!state)return;g.scene.railPosition=state;checkRailCircuit(g,r,w.terminalOneClock);
  if(r.walkOn&&state.waiting&&state.station&&state.schedule.slotStart!==r.boardingSlot){
-  const door=terminalWalkDoors(w,state.x,state.z,w.terminalOneClock).find(d=>d.train.id===state.id&&d.car===1);
+  const doors=terminalWalkDoors(w,state.x,state.z,w.terminalOneClock).filter(d=>d.train.id===state.id),door=doors.find(d=>d.car===r.carIndex)??doors.find(d=>d.car===1)??doors[0];
   const exit=door&&doorLanding(g,door);
   if(exit){r.exit=exit;r.to=state.station;}
   else if(!r.arrived)return;

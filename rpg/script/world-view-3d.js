@@ -876,27 +876,51 @@ export class ThreeWorld{
    if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,central&&car.index!==1?0:doors);}
   }
  }
- renderRailWindows(w,p,time,weather){
-  const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(this.mobile?640:960,this.mobile?48:64));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));}
-  const group=this.railWindows;group.visible=!!w.railCar;if(!group.visible)return;const pos=w.railPosition,world=this.worldSource?.();if(!pos||!world)return;
-  const key=w.width+","+w.height;
+ renderRailWindows(w,p,time,weather,viewCamera){
+  if(!w.railCar){if(this.railWindows)this.railWindows.visible=false;return;}
+  const pos=w.railPosition,world=this.worldSource?.();if(!pos||!world||!viewCamera.isPerspectiveCamera)return;
+  const T=this.T;
+  if(!this.railWindows){
+   this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railViewTarget=new T.WebGLRenderTarget(1,1);
+   this.railViewMaterial=this.portalMaterial.clone();this.railViewMaterial.uniforms.portalImage.value=this.railViewTarget.texture;
+   this.railViewDirection=new T.Vector3();
+  }
+  const group=this.railWindows,key=w.width+","+w.height;group.visible=false;
   if(this.railWindowLayout!==key){
    for(const node of [...group.children]){node.geometry.dispose();group.remove(node);}
    for(let side=0;side<2;side++){
-    const {positions,uv}=coachWindowBuffers(w.width,w.height,side),mesh=new T.BufferGeometry();
-    mesh.setAttribute("position",new T.Float32BufferAttribute(positions,3));
-    mesh.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-    mesh.computeBoundingSphere();group.add(new T.Mesh(mesh,this.railWindowMaterials[side]));
+    const {positions}=coachWindowBuffers(w.width,w.height,side),mesh=new T.BufferGeometry();
+    mesh.setAttribute("position",new T.Float32BufferAttribute(positions,3));mesh.computeBoundingSphere();
+    group.add(new T.Mesh(mesh,this.railViewMaterial));
    }
-   this.railWindowLayout=key;this.lastRailWindowTime=-Infinity;
+   this.railWindowLayout=key;
   }
-  if(time-(this.lastRailWindowTime??-Infinity)<(this.mobile?.14:.10))return;this.lastRailWindowTime=time;
-  const state=this.prepareNeighbor(world,null,p,time,"first",12,{x:pos.x,z:pos.z,ix:0,iz:0});if(!state)return;
+  // Match the player’s view projection instead of painting a narrow panorama
+  // across the whole coach. The scene is viewed from this physical carriage.
+  const car=terminalExpressCarAt(pos,w.railCarIndex??1)??pos,n=Math.hypot(car.dx,car.dz)||1,fx=car.dx/n,fz=car.dz/n,rx=-fz,rz=fx;
+  const look=viewCamera.getWorldDirection(this.railViewDirection),loc=viewCamera.position;
+  const along=(w.height/2-loc.z)*.16,across=(loc.x-w.width/2)*.16;
+  const eyeX=car.x+fx*along+rx*across,eyeZ=car.z+fz*along+rz*across,eyeY=car.y+EXPRESS_DOOR.sill+loc.y*.82;
+  const dx=rx*look.x-fx*look.z,dz=rz*look.x-fz*look.z;
+  const state=this.prepareNeighbor(world,null,p,time,"first",this.mobile?14:18,{x:eyeX,z:eyeZ,ix:0,iz:0});if(!state)return;
   const roots=this.cacheRoots(state),pc=this.portalCamera,prev=this.renderer.getRenderTarget(),shadow=this.renderer.shadowMap.enabled,clips=this.renderer.clippingPlanes;
+  const size=this.renderer.getDrawingBufferSize(this.portalBufferSize??=new T.Vector2()),scale=Math.min(this.mobile?.63:.72,(this.mobile?760:1140)/Math.max(1,size.x));
+  const tw=Math.max(1,Math.round(size.x*scale)),th=Math.max(1,Math.round(size.y*scale));
+  if(this.railViewTarget.width!==tw||this.railViewTarget.height!==th)this.railViewTarget.setSize(tw,th);
   const hour=((weather?.minutes??720)%1440)/60,day=clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1),sky=new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day);
-  this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=.65+day*1.15;this.portalSun.intensity=.18+day*2.1;this.portalScene.add(...roots);
-  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=(i===0?-1:1)*(pos.physicalFacing??(pos.terminal?pos.schedule.direction:1)),dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;const width=(w.height-2.18)*.82/.88,n=Math.hypot(dx,dz)||1;pc.aspect=width/(COACH.windowHigh-COACH.windowLow);pc.fov=2*Math.atan(Math.tan(Math.PI*98/360)/pc.aspect)*180/Math.PI;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.40,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))/n*10,pos.y+1.32,pos.z+dz/n*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
-  finally{this.renderer.setRenderTarget(prev);this.renderer.shadowMap.enabled=shadow;this.renderer.clippingPlanes=clips;for(const root of roots)root.removeFromParent();}
+  this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=.85+day*1.1;this.portalSun.intensity=.22+day*2;
+  const savedPlayer=this.surface.player.value.clone(),savedWind=this.surface.wind.value;
+  this.portalScene.add(...roots);
+  try{
+   this.surface.player.value.set(eyeX,eyeY,eyeZ);this.surface.wind.value=clamp((weather?.wind??8)/24,.12,1.7);
+   pc.aspect=viewCamera.aspect;pc.fov=viewCamera.fov;pc.updateProjectionMatrix();
+   pc.position.set(eyeX,eyeY,eyeZ);pc.lookAt(eyeX+dx,eyeY+look.y,eyeZ+dz);
+   this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];
+   this.renderer.setRenderTarget(this.railViewTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);group.visible=true;
+  }finally{
+   this.surface.player.value.copy(savedPlayer);this.surface.wind.value=savedWind;
+   this.renderer.setRenderTarget(prev);this.renderer.shadowMap.enabled=shadow;this.renderer.clippingPlanes=clips;for(const root of roots)root.removeFromParent();
+  }
  }
  renderDoorPortal(w,p,time,mode,r,camera,weather){
   this.portalSurface.visible=false;if(mode==="top"||p.devFlying||p.bossCinematic)return;
@@ -957,7 +981,7 @@ export class ThreeWorld{
    this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=opening>0;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
   }finally{this.surface.player.value.copy(previousPlayer);this.surface.wind.value=previousWind;this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
  }
- disposePortalView(){this.railWindows?.removeFromParent();for(const node of this.railWindows?.children??[])node.geometry.dispose();for(const t of this.railWindowTargets??[])t.dispose();for(const m of this.railWindowMaterials??[])m.dispose();for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
+ disposePortalView(){this.railWindows?.removeFromParent();for(const node of this.railWindows?.children??[])node.geometry.dispose();this.railViewTarget?.dispose();this.railViewMaterial?.dispose();for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(const side of [-1,1]){for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,side*.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.frame??(d.metal?0x899398:0x4c3d2d),w/2,yy,side*.065,w*.95,.065,.025);this.piece(g,"ball",d.metal?0xc6ced4:0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");}this.doorPanels.push({o,d,g});}
  updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const fraction=doorOpenFraction(o,time*1000,p);g.visible=true;
   // Both exterior and interior facades expose local +Z to the player.
@@ -1955,7 +1979,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
   this.updateAttractScreens(arcade,time);this.updateBallMachines(arcade);this.updateLightMachines(arcade,time);this.updateArcadeSurface(arcade,w,camera);this.updateHallVisuals(w,time);this.updatePusherVisuals(w,arcade);
   this.updateStationPlatformGates(w);
   this.updateLiveTrains(w,p);
-  if(w.railCar||this.railWindows)this.renderRailWindows(w,p,time,weather);
+  if(w.railCar||this.railWindows)this.renderRailWindows(w,p,time,weather,camera);
   if(!arcade)this.renderDoorPortal(w,p,time,mode,r,camera,weather);
   updateDistantSkyline(this,w,p,mode,sky,day);
   if(w.essenceTrialIndex>=0){

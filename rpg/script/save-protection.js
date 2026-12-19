@@ -7,8 +7,7 @@ export function farmLoss(previous,next){
  const tiles=new Set((b.farmTiles??[]).map(v=>v.x+","+v.y));
  if(a.farmEstateVersion&&(a.farmTiles??[]).some(v=>!tiles.has(v.x+","+v.y)))errors.push("tilled plots");
  if((a.farmTiles??[]).length>(b.farmTiles??[]).length)errors.push("plot count");
- // Route 1 ride and ticket records are deliberately removed on departure or exit.
- if(Object.keys(f).some(k=>k!=="routeOneTicket"&&k!=="routeOneRide"&&!Object.hasOwn(g,k)))errors.push("feature namespace");
+ if(Object.keys(f).some(k=>!Object.hasOwn(g,k)))errors.push("feature namespace");
  const old=f.construction??{},fresh=g.construction??{},buildings=new Map((fresh.buildings??[]).map(v=>[v.id,v]));
  if((old.xp??0)>(fresh.xp??0))errors.push("construction XP");
  for(const v of old.buildings??[]){const n=buildings.get(v.id);if(!n||n.kind!==v.kind||Object.entries(v.used??{}).some(([id,count])=>(n.used?.[id]??0)<count)||(v.tier??1)>(n.tier??1)){errors.push("building progress");break;}}

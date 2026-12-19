@@ -381,7 +381,8 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
    assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t),key);
    assert.equal(player.mapId,"rail-passenger");assert.equal(player.stats.health,15);
    assert.match(messages.at(-1),/need a Route 1 ticket/);
-   const preview=g.railRide;assert.equal(g.scene.width,8);
+   const preview=g.railRide;assert.equal(g.scene.width,8);assert.equal(preview.carIndex,d.car);
+   assert.ok(Math.abs(player.x/t-g.scene.width/2)>1.5,"walk-on places the rider just inside the side door, not in the middle of the aisle");
    assert.equal(captureRailRide(g),null,"offline saves cannot turn a preview into a free ride");
    if(seen.size===1){
     assert.ok(interactRail(g));assert.equal(player.mapId,"outside","leave voluntarily from the door before departure");
@@ -474,7 +475,7 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
   assert.deepEqual(pending.terminalOneTicket,g.terminalOneTicket,"leaving before departure still does not punch the ticket");
   const reloaded=make(226.5);assert.ok(restoreRailTravel(reloaded,JSON.parse(JSON.stringify(features))));
   assert.equal(reloaded.terminalOneTicket,null,"departure while logged out punches the ticket as the train continues");
-  const departed={...features};captureRailTravel(reloaded,departed);assert.equal(departed.routeOneTicket,undefined);assert.equal(departed.routeOneRide.pendingDeparture,undefined);
+  const departed={...features};captureRailTravel(reloaded,departed);assert.equal(departed.routeOneTicket,null);assert.equal(departed.routeOneRide.pendingDeparture,undefined);
   assert.equal(reloaded.scene.railPosition.id,p0.id);
   assert.equal(reloaded.railRide.to.stationId,to.stationId);
   assert.ok(Math.hypot(reloaded.scene.railPosition.x-p0.x,reloaded.scene.railPosition.z-p0.z)>20);
@@ -489,7 +490,8 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
 test("using the ticket or leaving a coach never triggers farm save protection",async()=>{
  const {farmLoss}=await import("../rpg/script/save-protection.js");
  const old={position:{farmEstateVersion:1,farmTiles:[{x:1,y:1}],farmLand:["lesson"]},features:{routeOneTicket:{route:"route-1",from:"willowfin-central"},routeOneRide:{route:"route-1"},construction:{xp:5}}};
- const next={position:old.position,features:{construction:{xp:5}}};
+ const next={position:old.position,features:{routeOneTicket:null,routeOneRide:null,construction:{xp:5}}};
+ assert.ok(Object.keys(old.features).every(k=>Object.hasOwn(next.features,k)),"retains all keys required by the deployed Firestore rule");
  assert.deepEqual(farmLoss(old,next),[]);
  assert.ok(farmLoss(old,{...next,features:{}}).includes("feature namespace"));
  assert.ok(farmLoss(old,{...next,position:{...old.position,farmTiles:[]}}).includes("tilled plots"));
