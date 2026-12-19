@@ -10,7 +10,7 @@ import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js?v=station-appro
 import {stairGrade} from "./building-access-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
 import {barrierBlocked} from "./landscape-assets.js";
-import { centerOf,canOccupy,terrainAt,tileAt,movementTerrainSpeed } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
+import { centerOf,canOccupy,terrainAt,tileAt,movementTerrainSpeed } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1";
 import { createStats } from "./stats.js";
 import {areaAccess} from "./expansion-areas.js";
 import { createSkills } from "./skills.js";

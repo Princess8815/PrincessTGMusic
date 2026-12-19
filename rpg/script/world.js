@@ -20,7 +20,7 @@ import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
 import {registerDeepConsumables} from "./deep-mine-content.js";
 import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked} from "./mine-shaft.js";
-import {objectBlocked,objectFootprint} from "./world-object-collision.js?v=rat-cellar-clues-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
+import {objectBlocked,objectFootprint} from "./world-object-collision.js?v=rat-cellar-clues-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1";
 import {barrierBlocked} from "./landscape-assets.js";
 import {clearGroveShopSite,groveShopBlocked} from "./grove-shop-site.js";
 import {onFishingDock} from "./fishing-dock.js";

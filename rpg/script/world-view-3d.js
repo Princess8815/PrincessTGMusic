@@ -29,7 +29,7 @@ import {regionalCityPath} from "./regional-cities.js";
 import {airFallDepth,drawAirSanctuary,updateAirFocus} from "./air-sanctuary.js";
 import {drawEssenceRelic} from "./essence-relic-art.js";
 import {isMapSign} from "./map-signs.js";
-import {outdoorParkContains,themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-access-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
+import {outdoorParkContains,themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-access-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1";
 import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js?v=boardwalk-access-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
 import {drawArcaneAltarPortal,drawArcaneTrial} from "./arcane-altars.js";
 import {batTrailPath,drawBatCaveDetails,buildRidgeBat,animateRidgeBat} from "./mountain-bat-cave.js";
@@ -112,7 +112,7 @@ import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];

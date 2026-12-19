@@ -1,3 +1,4 @@
+import {parkRideDock} from "../rpg/script/theme-park-rides.js";
 import {parkInteractive,updatePark} from "../rpg/script/theme-park-runtime.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {readFile} from "node:fs/promises";
@@ -71,6 +72,9 @@ test("the actual overworld streams a train-only mountain basin and a dry station
    const x=PARK_ORIGIN.x+ride.x,z=PARK_ORIGIN.y+ride.z,front=z+ride.depth/2;
    assert.ok(!occupied(w,x,z),ride.id+" body");
    for(const [xx,zz] of [[x,front-.8],[x+2.4,front+1.1],[x,front+3]])assert.ok(occupied(w,xx,zz),ride.id+" access");
+   const dock=parkRideDock(ride.id,park.parkStations.find(st=>st.id===ride.id));
+   for(const p of [dock.entry,dock.board,dock.exit,...dock.queue])
+    assert.ok(occupied(w,p.x,p.z),ride.id+" exact marked queue position "+p.x+","+p.z);
   }
   for(const o of park.objects.filter(o=>o.type==="park-game")){
    assert.ok(occupied(w,o.x+.5,o.y+.5+1.65),o.label+" has a clear walk-up");

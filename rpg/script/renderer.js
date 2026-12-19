@@ -1,4 +1,4 @@
-import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1-law-garden-1-whole-park-1";
+import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1-law-garden-1-whole-park-1-ride-queues-1";
 import {groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {drawFungus} from "./deep-mine-fungi.js";
@@ -17,7 +17,7 @@ import {drawEstateObject,FURNITURE} from "./construction.js";
 import {drawDeepCreature2D} from "./deep-mine-models.js";
 import {BLAST_HALF_WIDTH,WAVE_HALF_WIDTH} from "./bat-sonic.js";
 import {levelColor,playerCombatLevel} from "./monster-config.js";
-import { centerOf } from "./world.js?v=midway-in-world-1";
+import { centerOf } from "./world.js?v=midway-in-world-1-ride-queues-1";
 import {drawFarmTile,farmTargets} from "./farming.js?v=central-crops-farm-assets-1";
 import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
 import {wateringCanSource} from "./watering-can-art.js";
