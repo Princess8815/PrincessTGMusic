@@ -51,6 +51,46 @@ function art(id,item){
  const m=metals[metalKeys.find(k=>id.startsWith(k+"_"))]??colorOf(id),gold="#f1c47d",dark="#644b4b",wood="#a36242",cream="#fff0b6";
  const kind=item.weaponClass;
 
+  // Individually drawn silhouettes for materials, tackle and quest pieces.
+  switch(id){
+   case "rat_meat": return path("M8 37Q11 22 28 23l9 5 10-10 8 1 4 6-14 15q-13 14-26 11Z","#c77981")+path("M38 28l10-11 8 2 3 6-12 9Z","#ebd9ca")+line("M16 39q8-9 17-7","#faacaa");
+   case "raw_chicken": return path("M9 29Q15 17 27 20l14 12 10 1 3-5 6 3-2 8-13 4q-18 17-33 3Z","#edb392")+path("M39 34l12-1 3-5 6 3-2 8-13 4Z","#fff1d8")+line("M16 36q10-8 18-1","#fff0d1");
+   case "bat_wing": return path("M7 18q11 11 23 6 2 13 10 13l15-7-9 23q-5-9-14-5-5-9-15-7Z","#8e6d9c")+line("M9 20l23 27M30 24l3 24M40 37l6 13","#d5a4c3");
+   case "rat_tail": return path("M13 40q-3-17 14-24t26 4Q58 30 42 36l-4-6q14-5 9-9-12-2-22 9-6 9 1 15-5 4-10 1Z","#bf8e87")+line("M18 39q-1-14 18-20","#ebbbb2");
+   case "cave_chitin": return path("M12 33q1-15 20-23 19 8 20 23-2 14-20 23-18-9-20-23Z","#804f59")+line("M32 12v42m-18-22q18-6 36 0m-32 10q14-6 28 0","#d19182");
+   case "bronze_scrap": return path("M10 42 15 26 38 14 44 21 39 27 53 29 46 43 23 52Z","#bb7d4d")+line("M15 38l21-13m-9 20 17-12","#f2c18a");
+   case "iron_scrap": return path("M12 25 21 12 33 16 32 26 47 23 55 37 39 51 29 47 25 53 11 39Z","#9faab7")+line("M21 18l-4 12 17 5m10-5 6 7-11 8","#e9f4fa");
+   case "spider_silk": return path("M11 28 25 14 43 17 54 31 49 47 26 52 11 42Z","#c7beed")+line("M17 30l14-10 15 6 3 14-15 7-14-5ZM21 36l11-10 10 6-5 10-8 0m25 4 5 8","#f8efff");
+   case "wisp_dust": return ellipse(30,41,20,10,"#8472db65")+path("M12 43q9-14 18-8 9-14 21 4l4 8H12Z","#a397e7")+path("M22 21l3-6 3 6 6 3-6 3-3 6-3-6-6-3Z M43 13l2-5 2 5 5 2-5 2-2 5-2-5-5-2Z","#f8e6ff");
+   case "sentinel_shard": return path("M20 14 37 8 47 22 42 43 27 55 16 42Z","#72b1bc")+path("M23 32l9-13 8 11-8 11Z","#ffdb83")+line("M20 19l7-7m12 31-12 9","#c2eef0");
+   case "frost_essence": return path("M12 35 19 17 32 9 48 19 54 36 40 52 24 54Z","#5fafd3")+line("M32 15v34M17 24l30 17m0-17L17 41m10-22 5 5 5-5m-10 26 5-5 5 5","#f0fcff");
+   case "abyssal_essence": return path("M9 35 18 20 30 11 49 16 56 34 44 50 23 54Z","#5c58ae")+ellipse(32,32,15,12,"#282250")+line("M18 35q18-23 29-2-11 16-21 6 1-8 10-7","#d495fe");
+   case "hydra_scale": return path("M11 24q21-15 42 0 1 21-21 31Q10 45 11 24Z","#579875")+path("M14 27q18-8 36 0-7 13-18 20-10-7-18-20Z","#8ed693")+line("M32 22v30M20 30l12 8 12-8","#d6ef9c");
+   case "dungeon_wood": return path("M7 30 36 14q14-6 21 7l1 13-30 17Z","#536364")+ellipse(17,40,12,13,"#9da580")+ellipse(17,40,7,8,"#737e68")+line("M30 32l20-11M33 43l18-9","#adcfb5");
+   case "deep_sword_tip": return path("M15 47 23 21 53 8 45 35 25 49 20 44Z","#7f9ce0")+line("M25 40 45 17","#d8eaff");
+   case "deep_sword_edge": return path("M9 51 42 11 56 9 38 34 21 53 15 55Z","#a2c1ee")+line("M16 49 45 16","#eff8ff");
+   case "deep_sword_spine": return path("M9 50 44 12 54 10 53 18 18 56Z","#6676b4")+line("M17 51l31-34m-22 22-3-3m9-4-3-3m10-4-3-3","#c9b8fa");
+   case "deep_sword_core": return path("M16 32 26 13 39 13 49 32 38 52 26 52Z","#8a6fd1")+path("M22 31l10-13 10 13-10 15Z","#c7a6ff")+line("M32 22v17","#f3dcff");
+   case "deep_sword_hilt": return path("M10 30l9-8 14 7 15-7 7 8-18 8-1 14-7 4-4-4 1-14Z","#a687cc")+ellipse(32,32,5,5,"#f8d794")+line("M29 42l6 1m-6 3 6 1","#ffe4b7");
+   case "wool": return path("M14 43q-8-4-4-14 1-7 10-8 2-9 13-6 8-3 13 7 10 0 11 10 1 10-10 14-9 7-25 1Z","#f0e2c9")+line("M18 31q6-6 11 0m1-6q6-6 11-1m-12 14q8-5 14-1","#c5ae99");
+   case "wooden_bow_u": case "oak_bow_u": case "pine_bow_u":{
+    const c={wooden_bow_u:"#ab7753",oak_bow_u:"#d5a568",pine_bow_u:"#90a77b"}[id];
+    return path("M12 53q18-5 27-19Q46 20 49 9l5 1q1 17-8 29-9 14-32 20Z",c)+line("M22 53q19-13 27-36","#fff0bd")+path("M29 43l7-8 6 4-8 9Z","#79535e");
+   }
+   case "bow_string": return ellipse(31,33,20,18,"#65504d")+ellipse(31,33,13,11,"#263e50")+line("M16 34q10-20 30-7m-26 17q19 8 35-5l3-8","#f9e1af").replace("<path ","<path stroke-width=\"4\" ");
+   case "line_float": return line("M32 7v47","#f4d5a0")+ellipse(32,32,14,19,"#f4eee5")+path("M19 32h26q-1 17-13 19-12-2-13-19Z","#db777c")+line("M24 27q1-6 4-8","#fff");
+   case "line_sinker": return ellipse(32,14,7,6,"#e5ded5")+path("M30 19q-13 11-14 23 1 12 16 12t16-12q-1-12-14-23Z","#8996a4")+line("M27 34q-7 13 1 15","#dce7f2");
+   case "line_spinner": return line("M30 8l5 39 7 3 7-6","#f6db9f")+path("M27 20q10-16 23-7 6 15-16 22Z","#d29d58")+line("M32 19l12-5m-10 13 13-7","#fff0a8")+ellipse(35,42,5,4,"#d97581");
+   case "shears": return path("M30 35 44 8 51 8 45 27 34 41ZM34 35 20 8 13 8 19 27 30 41Z","#c0d0db")+ellipse(22,46,10,9,"#d89175")+ellipse(42,46,10,9,"#d89175")+ellipse(22,46,5,4,"#38515d")+ellipse(42,46,5,4,"#38515d")+ellipse(32,34,4,4,"#f2c578");
+   case "quest_broken_focus_spindle": return path("M9 49 27 35 32 41 15 56ZM33 26l11-15 13 4-2 13-12 7-4-6Z","#a882a1")+line("M13 50l12-11m20-23 8 2m-23 9 4-4m5 19 5-1","#e7baed");
+   case "quest_focus_spindle": return path("M10 51 16 57 48 23 41 16Z","#9b76ad")+path("M36 21 41 10 54 8 58 19 49 30Z","#94b5eb")+line("M17 50 46 20m-23 17 7 2m5-13 7 2","#f0deff");
+   case "quest_windwork_book": return path("M10 15 30 10l23 7v35l-22-4-21 6Z","#7175b4")+path("M14 17 29 14l20 6v26l-19-3-16 6Z","#f1d9ae")+line("M30 15v28m-12-15 9-4m7 2 11 4m-10 3 9 3","#7561a0")+line("M35 22q7-6 10 1","#5aaac1");
+   case "quest_vey_enchanted_log": return path("M8 29 39 14q16-7 18 15l-1 9-30 15Z","#765e99")+ellipse(19,40,14,14,"#d4b6eb")+ellipse(19,40,8,9,"#8f709e")+line("M31 28l16-9m-13 19 16-9m-35 11 4-5 4 5-4 6Z","#f4d8fb");
+   case "quest_trial_scroll": return path("M17 13h33l-5 8v24q1 9-10 9H14l5-9V24Z","#efe2b6")+ellipse(47,17,8,5,"#d0b68c")+ellipse(15,50,8,4,"#d0b68c")+line("M24 24h15m-15 5h15m-11 8 4-4 5 4-5 5Z","#8071b8")+ellipse(33,43,5,5,"#9ba2dc");
+   case "quest_broken_locator": return path("M30 11q-20 0-21 23 1 21 21 21l6-9-6-6 7-6-6-9 6-8Z","#c59a73")+path("M34 18l10-5q12 7 12 22l-7 14-9-3-4-7 6-5-5-7Z","#5f6d9d")+path("M19 42l8-13 5 6-9 10Z","#b3d3ec")+line("M44 20l5 9","#ffe19e");
+  }
+
+
  if(id.startsWith("novice_wizard_")&&Object.hasOwn(noviceArt,item.equipmentSlot)){
   const slot=item.equipmentSlot;
   return path(noviceArt[slot],"#8d69b6")+(slot==="head"?path("M25 43q1-12 7-16 6 4 7 16l-7 3Z","#46345e"):"")+line(noviceTrim[slot],"#f4d68b");
