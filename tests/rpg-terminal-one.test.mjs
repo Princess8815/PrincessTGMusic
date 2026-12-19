@@ -316,3 +316,24 @@ test("That Was Pointless only unlocks for a continuous full circuit on the same 
  assert.equal(g.featureState.achievements.counts.routeOneCircuits,1);
  assert.equal(g.saved,2);
 });
+
+test("placed chairs and carriage seats have real sitting positions and release movement safely",async()=>{
+ const {world}=await makeWorld(),{nearestSeat,sitOnChair,standFromChair,syncChairSeat}=await import("../rpg/script/chair-seating.js");
+ const t=world.tileSize,chair={x:3,y:3,w:1,h:1,furniture:{kind:"f0",rotation:1}},
+ room={id:"chair-test",width:8,height:8,tileSize:t,tiles:Array.from({length:8},()=> "........"),objects:[],furniture:[],estateObjects:[chair]};
+ const g={scene:room,player:{x:4.55*t,y:3.50*t,mapId:room.id,radius:11,facing:"left"},combat:{hostile:()=>false}};
+ const start=g.player.x;
+ assert.equal(nearestSeat(g)?.facing,"left");
+ assert.ok(sitOnChair(g));assert.ok(g.player.chairSeat);
+ assert.equal(g.player.chairSeat.origin.x,start);
+ assert.notEqual(g.player.x,start);
+ assert.ok(standFromChair(g));assert.equal(g.player.x,start);assert.equal(g.player.chairSeat,null);
+ assert.ok(sitOnChair(g));room.estateObjects=[];syncChairSeat(g);assert.equal(g.player.chairSeat,null);
+ room.estateObjects=[chair];g.player.x=6*t;assert.equal(sitOnChair(g),false);
+ const train={...room,id:"rail-passenger",railCar:true,terminalCar:true,width:6,height:23,tiles:Array.from({length:23},()=> "......"),estateObjects:[]};
+ Object.assign(g,{scene:train,railRide:{seated:false}});
+ Object.assign(g.player,{mapId:train.id,x:2.65*t,y:4.46*t});
+ assert.ok(sitOnChair(g));assert.equal(g.player.facing,"up");assert.equal(g.player.railSeated,true);assert.equal(g.railRide.seated,true);
+ assert.ok(standFromChair(g));assert.equal(g.player.x,2.65*t);assert.equal(g.player.railSeated,false);
+ g.player.x=3*t;g.player.y=5.92*t;assert.equal(sitOnChair(g),false,"standing in the aisle while distant does not snap to a seat");
+});
