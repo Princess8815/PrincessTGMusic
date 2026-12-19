@@ -1,5 +1,5 @@
 import {PLATFORM_GATE,platformBarrierRuns} from "./terminal-platform-gates.js?v=fleet-1-full-size-1";
-import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1";
+import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
 
 import {trackRibbonSections} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
 
@@ -9,7 +9,7 @@ const mid=(a,b)=>(a+b)/2;
 const name=["Starlight Express","North Hall","Cedar Hall","West Hall"];
 
 export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribbon){
- const y=terminal.height??ground(terminal.x,terminal.z),pos=frame.toWorld;
+ const y=terminal.height??ground(terminal.x,terminal.z),railDrop=terminal.railDrop??0,pos=frame.toWorld;
  const box=(c,u,h,v,w,t,d,rx=0,rz=0,shape="box")=>{
   if(w<=0||t<=0||d<=0)return;
   const [x,z]=pos(u,v);
@@ -73,7 +73,7 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribb
   const edge=q+.65;
   // Ballasted track well and maintenance ledge instead of a lawn indoors.
   slab(u0+.12,q-.54,v0,v1,-.13,.19,0x77756c);
-  slab(q-.55,q+.79,v0,v1,-.17,.15,0x5d6460);
+  slab(q-.55,q+.63,v0,v1,-.17-railDrop,.15,0x5d6460);
   slab(u0+.30,u0+.74,v0+.19,v1-.19,-.027,.065,0xaaa894);
   for(let p=v0+.45;p<v1-.4;p+=2.6)box(steel,u0+.47,.013,p,.29,.022,.20);
   // Full platform outside the stairwell; a continuous track-side shoulder
@@ -100,13 +100,13 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribb
    box(gold,q,.54,at,.82,.14,.27);
   }
   if(id!==1){
-   slab(q-.55,q+.55,v0-1,v1+1,-.09,.18,0x64605b);
+   slab(q-.55,q+.55,v0-1,v1+1,-.09-railDrop,.18,0x64605b);
    if(ribbon){
-    const ends=[v0-1,v1+1].map(v=>{const [x,z]=pos(q,v);return {x,y,z};});
+    const ends=[v0-1,v1+1].map(v=>{const [x,z]=pos(q,v);return {x,y:y-railDrop,z};});
     const [a,b]=trackRibbonSections(ends,()=>y-.13);
     for(let j=0;j<3;j++)for(let k=0;k<2;k++)ribbon([0x667478,0xa6b0b2,0x68767a][j],a.rails[k][j],a.rails[k][j+1],b.rails[k][j+1],b.rails[k][j]);
-   }else for(const side of [-1,1])box(0xa7afaf,q+side*.19,.09,v,.047,.055,d+2);
-   for(let p=v0-.8;p<v1+1;p+=.48)box(0x67594b,q,.020,p,.655,.072,.111,0,0,"rail-detail-box");
+   }else for(const side of [-1,1])box(0xa7afaf,q+side*.19,.09-railDrop,v,.047,.055,d+2);
+   for(let p=v0-.8;p<v1+1;p+=.48)box(0x67594b,q,.020-railDrop,p,.655,.072,.111,0,0,"rail-detail-box");
   }
   for(const at of id===1?[10.3]:[v0+3.85,12.5,16.95]){
    const face=id===1?2.82:u1;

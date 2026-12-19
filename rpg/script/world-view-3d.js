@@ -1,6 +1,6 @@
-import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset} from "./terminal-boarding.js?v=walk-on-1-full-size-1";
+import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1";
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
@@ -8,8 +8,8 @@ import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
-import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1";
+import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,ROUTE_PLATFORM_TOP,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -50,9 +50,9 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1";
 import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -530,7 +530,7 @@ export class ThreeWorld{
   if(w.arcadeBar)this.buildLounge(w);
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.publicShopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   if(w.terminalOne)for(const stop of w.terminalOne.stops.values()){const drew=drawTerminalOne((...args)=>this.add(...args),{
-   x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,length:14,
+   x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,railDrop:stop.platformRailDrop,length:14,
    name:stop.stationName.toUpperCase()+" · TERMINAL 1",activeReturn:stop.stationId==="starlight-boardwalk",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
   },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args),
    (id,x,y,z,bw,bh,f,back)=>this.terminalScreen(stop.stationId+"-platform-"+id,
@@ -867,10 +867,10 @@ export class ThreeWorld{
    const yaw=Math.atan2(-pose.dx,-pose.dz),pitch=Math.atan2(pose.dy,Math.hypot(pose.dx,pose.dz));
    car.root.position.set(pose.x,pose.y+EXPRESS_BASE,pose.z);car.root.rotation.set(pitch,yaw,0,"YXZ");
    const side=expressPlatformSide(train,yaw);
-   const inner=EXPRESS_DOOR.side-.018,run=.58*doors,rise=EXPRESS_DOOR.sill-.035;
+   const inner=EXPRESS_DOOR.side-.018,run=.58*doors,rise=pose.y+EXPRESS_DOOR.sill-((train.station?.height??pose.y)+ROUTE_PLATFORM_TOP);
    const central=train.station?.stationId==="willowfin-central";
    const doorX=pose.x+Math.sin(yaw)*expressDoorOffset(car.index);
-   car.boardingStep.visible=doors>.78&&(!central||Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2,expressDoorOffset(car.index));
+   car.boardingStep.visible=doors>.78&&(!central||Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2-.0215,expressDoorOffset(car.index));
    car.boardingStep.scale.set(Math.hypot(run,rise),.043,EXPRESS_DOOR.halfWidth*1.91);car.boardingStep.rotation.z=-side*Math.atan2(rise,run||.01);
    if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,doors);}
   }

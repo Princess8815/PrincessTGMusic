@@ -1,5 +1,5 @@
-import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
-import {TRAIN_HALLS,terminalStationClearing} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1";
+import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
+import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
 import {railKey} from "./railway.js";
@@ -91,14 +91,22 @@ export function installTerminalOne(w){
  for(let i=home+1;i<coast;i++)returnLine[i].y=Math.max(returnLine[i].y,returnLine[i-1].y-GRADE);
  for(let i=coast-1;i>home;i--)returnLine[i].y=Math.max(returnLine[i].y,returnLine[i+1].y-GRADE);
  for(let i=0;i<line.length;i++)if(returnLine[i].shared)returnLine[i].y=line[i].y;
+ // Preserve the finished station elevations. Lower the rails, train pose,
+ // and ballast together, with a graded approach instead of a vertical step.
+ const deckHeights=indexes.map(n=>line[n].y),drop=EXPRESS_DOOR.sill-ROUTE_PLATFORM_TOP,trackWells=new Map();
+ const outCuts=lowerThroughPlatforms(line,metric,indexes,deckHeights,drop);
+ const returnCuts=lowerThroughPlatforms(returnLine,metric,indexes,deckHeights,drop);
+ for(let i=0;i<line.length;i++)if(returnLine[i].shared)returnLine[i].y=line[i].y;
+ registerTrackWells(trackWells,line,outCuts);
+ registerTrackWells(trackWells,returnLine,returnCuts);
  const rail=w.railway??=new Map(),stops=new Map();
  const keys=new Set(tiles.map(({x,y})=>railKey(x,y))),cleared=new Set(keys);
  for(let i=0;i<tiles.length;i++){
   const {x,y}=tiles[i],s=stopTiles.findIndex(([a,b])=>a===x&&b===y),adjacent=[i-1,i+1].filter(j=>tiles[j]),ports=adjacent.map(j=>dir(tiles[i],tiles[j]));
-  const edges=Object.fromEntries(adjacent.map(j=>[dir(tiles[i],tiles[j]),(heights[j]+heights[i])/2]));
-  const row={...tiles[i],id:s>=0?"rail-station":"rail-straight",height:heights[i],grade:0,rotation:s===0||s===1?1:0,terminalTrack:true,ports,edges,alignment:Array.from({length:5},(_,j)=>trackSlice(line,i-.5+j*.25))};
+  const edges=Object.fromEntries(adjacent.map(j=>[dir(tiles[i],tiles[j]),(line[j].y+line[i].y)/2]));
+  const row={...tiles[i],id:s>=0?"rail-station":"rail-straight",height:line[i].y,grade:0,rotation:s===0||s===1?1:0,terminalTrack:true,ports,edges,alignment:Array.from({length:5},(_,j)=>trackSlice(line,i-.5+j*.25))};
   if(s>=0){
-   Object.assign(row,{terminal:"terminal-1",stationId:TERMINAL_ONE.stationIds[s],stationName:s===0?"Willowfin Central":s===2?"Starlight Boardwalk":w.areaAt(x,y).name,route:"",fare:0,trainCount:TERMINAL_FLEET_SIZE,stationSize:s===0||s===2?4:2});
+   Object.assign(row,{railHeight:row.height,height:deckHeights[s],platformRailDrop:drop,terminal:"terminal-1",stationId:TERMINAL_ONE.stationIds[s],stationName:s===0?"Willowfin Central":s===2?"Starlight Boardwalk":w.areaAt(x,y).name,route:"",fare:0,trainCount:TERMINAL_FLEET_SIZE,stationSize:s===0||s===2?4:2});
    stops.set(row.stationId,row);
   }
   tiles[i]=row;
@@ -110,7 +118,7 @@ export function installTerminalOne(w){
  for(const {track:offset,v0,v1} of station.stationId==="willowfin-central"?TRAIN_HALLS.slice(1).map(h=>({...h,v0:h.v0-1,v1:h.v1+1})):[-3.5,-7,-10.5].map(track=>({track,v0:-7,v1:7})))for(let v=v0;v<=v1;v++){
   const {x,y}=stationTile(station,Math.round(offset),v),k=railKey(x,y);if(keys.has(k)||rail.has(k))continue;
   keys.add(k);
-  rail.set(k,{id:"rail-straight",x,y,height:station.height,grade:0,rotation:station.rotation,terminalTrack:true,reserved:true});
+  rail.set(k,{id:"rail-straight",x,y,height:station.railHeight,grade:0,rotation:station.rotation,terminalTrack:true,reserved:true});
  }
  for(const station of stops.values()){
   for(let v=-9;v<=9;v++)for(let u=station.stationSize===4?-12:-1;u<=10;u++){
@@ -126,12 +134,41 @@ export function installTerminalOne(w){
  }
  if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}
  const loop=willowfinTurnbackLine(line[0],(x,z)=>groundHeight(w,x,z)+.13,GRADE);
+ registerTrackWells(trackWells,loop.line,loop.line.map(p=>p.y<groundHeight(w,p.x,p.z)+.12));
  registerTurnback(rail,keys,cleared,loop);
  const approach=line.slice(1,indexes[0]+1),approachLoop=[...approach.toReversed(),...loop.line,...approach];
  const turnback={line:approachLoop,metric:distances(approachLoop),loop};
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;
- return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),indexes,keys,cleared,line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
+ return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),trackWells,indexes,keys,cleared,line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
 }
+function lowerThroughPlatforms(line,metric,indexes,decks,drop){
+  return line.map((p,i)=>{
+   let max=Infinity;
+   for(let k=0;k<indexes.length;k++){
+    const [left,right]=PLATFORM_LEVEL_SPANS[k],a=indexes[k]+left,b=indexes[k]+right;
+    const d=i<a?metric[a]-metric[i]:i>b?metric[i]-metric[b]:0;
+    const cap=decks[k]-drop+GRADE*(d-1+Math.exp(-d));
+    max=Math.min(max,cap);
+   }
+   const cut=p.y-max>1e-8;
+   if(cut)p.y=max;
+   return cut;
+  });
+ }
+ function registerTrackWells(index,line,cuts){
+  for(let i=1;i<line.length;i++){
+   if(!cuts[i]&&!cuts[i-1])continue;
+   const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;
+   if(d2<1e-8)continue;
+   const data={a,b,dx,dz,d2};
+   for(let z=Math.floor(Math.min(a.z,b.z)-.66);z<=Math.floor(Math.max(a.z,b.z)+.66);z++)
+   for(let x=Math.floor(Math.min(a.x,b.x)-.66);x<=Math.floor(Math.max(a.x,b.x)+.66);x++){
+    const key=railKey(x,z);let bucket=index.get(key);
+    if(!bucket)index.set(key,bucket=[]);
+    bucket.push(data);
+   }
+  }
+ }
 const distances=line=>line.reduce((m,p,i)=>(m.push(i?m[i-1]+Math.hypot(p.x-line[i-1].x,p.z-line[i-1].z):0),m),[]);
 function registerTurnback(rail,keys,cleared,loop){
  for(let i=0;i<loop.line.length-1;i+=2){

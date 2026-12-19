@@ -79,6 +79,31 @@ export function centralRampDrop(v){const b=TERMINAL_LOWER;return b.depth*clamp((
 const lowerAt=(u,v,margin=0)=>inRoom(TERMINAL_LOWER,u,v,margin);
 const stairAt=(u,v)=>v>=TERMINAL_LOWER.start&&v<TERMINAL_LOWER.v0&&TERMINAL_STAIRS.some(a=>Math.abs(u-a)<=TERMINAL_LOWER.width/2);
 export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.10;
+ export const ROUTE_PLATFORM_TOP=.02;
+ // The near edge of each usable platform is exactly the same elevation the
+ // boarding bridge and the player use. The terrain below remains a track well.
+ export function regionalPlatformDeckAt(w,x,z){
+  const tracks=w.terminalOne?.platforms;if(!tracks)return null;
+  for(const s of tracks){
+   const dx=x-s.x-.5,dz=z-s.y-.5,u=s.rotation===1?dz:dx,v=s.rotation===1?-dx:dz;
+   if(Math.abs(v)<=7&&u>=.645&&u<=2.395||
+      s.stationId==="terminal-one-intermediate"&&Math.abs(v)<=6.5&&u>=-5.67&&u<=-3.97||
+      s.stationId==="starlight-boardwalk"&&Math.abs(v)<=7&&u>=-5.895&&u<=-4.145)return s.height+ROUTE_PLATFORM_TOP;
+  }
+  return null;
+ }
+ export function terminalTrackGround(w,x,z,base){
+  const bucket=w.terminalOne?.trackWells?.get(Math.floor(x)+","+Math.floor(z));if(!bucket)return base;
+  let low=base;
+  for(const s of bucket){
+   const t=clamp(((x-s.a.x)*s.dx+(z-s.a.z)*s.dz)/s.d2);
+   const d=Math.hypot(x-s.a.x-t*s.dx,z-s.a.z-t*s.dz);
+   if(d>=.66)continue;
+   const bottom=s.a.y+(s.b.y-s.a.y)*t-.15,f=clamp((d-.48)/.18);
+   low=Math.min(low,bottom+(base-bottom)*f*f*(3-2*f));
+  }
+  return low;
+ }
 // The crossing is lower than the railroad, not a hole that captures people
 // walking across its roof. Only approaching from a descending flight enters it.
 const useLower=(w,s,u,v)=>{

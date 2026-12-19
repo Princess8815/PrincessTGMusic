@@ -1,4 +1,4 @@
-import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1";
 import {drawCentralConcourse} from "./terminal-public-art.js";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
@@ -12,7 +12,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  if(!terminal)return false;
  const frame=terminalArtFrame(terminal), pos=(u,v)=>frame.toWorld(u,v);
  if(!near(terminal.x,terminal.z,terminal.publicConcourse?46:25))return false;
- const y=terminal.height??ground(terminal.x,terminal.z),len=terminal.length??16,half=len/2;
+ const y=terminal.height??ground(terminal.x,terminal.z),railDrop=terminal.railDrop??0,len=terminal.length??16,half=len/2;
  const tracks=terminal.trackOffsets??TERMINAL_TRACK_OFFSETS;
  const box=(c,u,h,v,w,t,d,ry=0,rz=0,rx=0,mesh="box")=>{
   const [x,z]=pos(u,v);add(mesh,c,x,y+h,z,w,t,d,ry-frame.r*Math.PI/2,rz,rx);
@@ -34,16 +34,16 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   // Track 1 is usually drawn by the live rail graph. The reserved lines
   // remain visible even with no simulated service on them yet.
   if((k||terminal.drawActiveTrack)&&!(k===1&&terminal.activeReturn)){
-   box(C.basalt,track,-.07,0,1.1,.12,len);
-   for(const offset of [-.19,.19])box(C.steel,track+offset,.09,0,.048,.055,len);
-   for(let z=-half+.22;z<half;z+=.46)box(C.sleeper,track,.021,z,.63,.075,.12);
+   box(C.basalt,track,-.07-railDrop,0,1.1,.12,len);
+   for(const offset of [-.19,.19])box(C.steel,track+offset,.09-railDrop,0,.048,.055,len);
+   for(let z=-half+.22;z<half;z+=.46)box(C.sleeper,track,.021-railDrop,z,.63,.075,.12);
    if(k)for(const z of [-half+.4,half-.4]){
     for(const x of [-.31,.31])box(C.ruby,track+x,.37,z,.13,.75,.13);
     box(C.cream,track,.53,z,.78,.16,.18);
    }
   }
   // Seamless elevated paving, yellow tactile edge, ribbed canopy and benches.
-  box(C.concrete,platform,-.065,0,1.75,.16,len);
+  box(C.concrete,platform,-.060,0,1.75,.16,len);
   box(C.gold,track+side*.70,.026,0,.11,.021,len);
   for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+side*.76,.028,z,.057,.023,.045);
   for(let z=-half+1.7;z<=half-1;z+=3.6){

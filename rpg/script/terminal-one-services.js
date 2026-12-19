@@ -93,8 +93,8 @@ export function drawStationServices(add,world,station,sign,screen){
  const entryFrame={r,toWorld:(x,z)=>at(x+k.u,k.v-.66+z)};
  sign?.("RAIL DISPATCH",0,base+2.06,0,1.18,.28,false,entryFrame,true);
  if(station.stationId==="terminal-one-intermediate"){
-  const lift=(station.returnHeight??base)-base;
-  box(0xa9aaa0,-4.82,lift-.07,0,1.7,.16,13);
+  const lift=0; // Platform 2 stays level with Platform 1; only its rails are recessed.
+  box(0xa9aaa0,-4.82,lift-.06,0,1.7,.16,13);
   box(0xd7ac56,-4.02,lift+.022,0,.08,.04,13);
   for(const v of [-5,0,5])box(0x28666d,-5.3,lift+1.1,v,.16,2.2,.16);
   box(0x325e66,-4.82,lift+2.23,0,1.72,.12,13);

@@ -9,8 +9,8 @@ const def=id=>RAIL_TYPES.find(t=>t[0]===id);
 export const railCatalogue=()=>({name:"Railway",items:RAIL_TYPES.map(([id,name])=>({kind:"railway",id,name,w:1,h:1,rotation:0,entries:[],height:null,grade:id==="rail-up"?.25:id==="rail-down"?-.25:0,fare:5,stationName:"Train Station",route:"",stationSize:2,trainCount:1}))});
 export function railAt(w,x,y){const a=w.railway?.get(railKey(x,y));return a?{...a,source:railKey(x,y),kind:"railway",w:1,h:1,entries:[],name:a.id==="rail-station"?a.stationName:def(a.id)?.[1]}:null;}
 export function railPorts(a){if(Array.isArray(a.ports))return a.ports;return (def(a.id)?.[2]??[]).map(d=>(d+quarterTurn(a.rotation))%4);}
-export function railEdge(a,d){if(Number.isFinite(a.edges?.[d]))return a.edges[d];const local=(d-quarterTurn(a.rotation)+4)%4;return a.height+(local===0?a.grade/2:local===2?-a.grade/2:0);}
-export function railHeight(w,x,y,a){if(Number.isFinite(a.height))return a.height;for(const d of railPorts(a)){const [dx,dy]=dirs[d],b=w.railway?.get(railKey(x+dx,y+dy));if(b&&railPorts(b).includes((d+2)%4))return railEdge(b,(d+2)%4)-(d===quarterTurn(a.rotation)?a.grade/2:d===(quarterTurn(a.rotation)+2)%4?-a.grade/2:0);}const h=groundHeight(w,x+.5,y+.5);const water=w.waterModel?.sample(x+.5,y+.5);return Math.max(h,water?.edge>=0?water.height+.45:h)+.12;}
+export function railEdge(a,d){if(Number.isFinite(a.edges?.[d]))return a.edges[d];const local=(d-quarterTurn(a.rotation)+4)%4;return (a.railHeight??a.height)+(local===0?a.grade/2:local===2?-a.grade/2:0);}
+export function railHeight(w,x,y,a){if(Number.isFinite(a.railHeight??a.height))return a.railHeight??a.height;for(const d of railPorts(a)){const [dx,dy]=dirs[d],b=w.railway?.get(railKey(x+dx,y+dy));if(b&&railPorts(b).includes((d+2)%4))return railEdge(b,(d+2)%4)-(d===quarterTurn(a.rotation)?a.grade/2:d===(quarterTurn(a.rotation)+2)%4?-a.grade/2:0);}const h=groundHeight(w,x+.5,y+.5);const water=w.waterModel?.sample(x+.5,y+.5);return Math.max(h,water?.edge>=0?water.height+.45:h)+.12;}
 export function applyRailEdit(w,e){if(w.id!=="outside"||!def(e.id)||!["place","move","remove"].includes(e.action)||typeof e.uid!=="string"||!Number.isInteger(e.x)||!Number.isInteger(e.y))return false;
  w.railway??=new Map();const k=railKey(e.x,e.y),old=w.railway.get(e.source);
  if(old?.terminalTrack||w.terminalOne?.keys.has(k))return false;
@@ -34,5 +34,5 @@ export function routeOptions(w,from,allowed=()=>true){
 }
 
 export function railTunnelCuts(w,x0,z0,x1,z1,height){
- const cuts=[];for(let row=z0;row<=z1;row++)for(let col=x0;col<=x1;col++){const a=w.railway?.get(railKey(col,row));if(!a||a.reserved)continue;const x=a.x+.5,z=a.y+.5;if(a.id!=="rail-tunnel"&&height(x,z)<a.height+.45)continue;cuts.push({id:"rail-cut",x:a.x,y:a.y,w:1,h:1,bottom:a.height-.10,rail:a});}return cuts;
+ const cuts=[];for(let row=z0;row<=z1;row++)for(let col=x0;col<=x1;col++){const a=w.railway?.get(railKey(col,row));if(!a||a.reserved)continue;const x=a.x+.5,z=a.y+.5;if(a.id!=="rail-tunnel"&&height(x,z)<(a.railHeight??a.height)+.45)continue;cuts.push({id:"rail-cut",x:a.x,y:a.y,w:1,h:1,bottom:(a.railHeight??a.height)-.10,rail:a});}return cuts;
 }

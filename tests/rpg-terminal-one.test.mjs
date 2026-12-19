@@ -1,4 +1,4 @@
-import {EXPRESS_CLEAR_WIDTH,EXPRESS_CLEAR_HEIGHT,EXPRESS_CLEAR_LENGTH,EXPRESS_HALF_LENGTH} from "../rpg/script/starlight-train-exterior.js";
+import {EXPRESS_CLEAR_WIDTH,EXPRESS_CLEAR_HEIGHT,EXPRESS_CLEAR_LENGTH,EXPRESS_HALF_LENGTH,EXPRESS_DOOR} from "../rpg/script/starlight-train-exterior.js";
 import {railBodyOverlap,railSweepImpact,tickRailImpact} from "../rpg/script/rail-impact.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -45,7 +45,7 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
   const a=tiles[i-1],b=tiles[i],dx=b.x-a.x,dy=b.y-a.y,d=dy<0?0:dx>0?1:dy>0?2:3;
   assert.equal(Math.abs(dx)+Math.abs(dy),1);assert.ok(railPorts(a).includes(d)&&railPorts(b).includes((d+2)%4));
   assert.equal(railEdge(a,d),railEdge(b,(d+2)%4));
-  assert.ok(Math.abs(a.height-b.height)<.111);
+  assert.ok(Math.abs((a.railHeight??a.height)-(b.railHeight??b.height))<.111);
   assert.equal(world.areaAt(b.x,b.y).memberOnly,false);
  }
  for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1:0)+.5)*t,11,{terrainSlopes:true,railArrival:s.stationId==="starlight-boardwalk"}),s.stationName+" is walkable from its platform");
@@ -281,10 +281,13 @@ test("every Route 1 platform has level rails and both end stations keep their fo
  const {world,route}=await makeWorld(),{groundHeight}=await import("../rpg/script/landscape-3d.js");
  for(const [k,n] of route.indexes.entries()){
   const station=[...route.stops.values()][k],left=k===0?-9:-7,right=k===0?28:7;
+  assert.ok(station.height-station.railHeight>.3,"tracks, not platform, are lowered");
+  assert.ok(Math.abs(station.railHeight+EXPRESS_DOOR.sill-(station.height+.02))<1e-8,"outbound sill and platform surface line up");
+  assert.ok(Math.abs(station.returnHeight+EXPRESS_DOOR.sill-(station.height+.02))<1e-8,"return sill and platform surface line up");
   for(let j=n+left;j<=n+right;j++){
    const a=route.line[j],b=route.returnLine[j];
-   assert.ok(Math.abs(a.y-station.height)<1e-8,station.stationName+" outbound platform is level");
-   assert.ok(Math.abs(b.y-station.height)<1e-8,station.stationName+" return platform is level");
+   assert.ok(Math.abs(a.y-station.railHeight)<1e-8,station.stationName+" outbound platform is level");
+   assert.ok(Math.abs(b.y-station.returnHeight)<1e-8,station.stationName+" return platform is level");
    for(const p of [a,b])assert.ok(groundHeight(world,p.x,p.z)<p.y+.02,station.stationName+" railhead sits clear of terrain");
    assert.ok(k===0||k===3?Math.hypot(a.x-b.x,a.z-b.z)<1e-9:Math.hypot(a.x-b.x,a.z-b.z)>3.4,station.stationName+" platform uses the correct physical rails");
    assert.ok(station.rotation===1?Math.abs(a.z-station.y-.5)<1e-9:Math.abs(a.x-station.x-.5)<1e-9,station.stationName+" platform track is straight");
@@ -349,6 +352,8 @@ test("walk-on turns away unticketed riders, boards each platform, and preserves 
    if(seen.has(key))continue;
    const d=terminalWalkDoors(world,train.x,train.z,now).find(a=>a.train.id===train.id&&a.car===1);
    if(!d)continue;
+   const {walkHeight}=await import("../rpg/script/landscape-3d.js"),threshold=d.ground(1.13);
+   assert.ok(Math.abs(walkHeight(world,threshold.x,threshold.z)-d.y-EXPRESS_DOOR.sill)<1e-6,key+" walks straight across the level threshold");
    seen.add(key);
    const old=d.ground(1.12),step=d.ground(.81),messages=[];
    const player={x:step.x*t,y:step.z*t,mapId:"outside",radius:11,facing:"down",stats:{health:15}};
