@@ -1,7 +1,7 @@
-import {EXPRESS_BASE,EXPRESS_CARS,EXPRESS_HULL,EXPRESS_WHEEL,EXPRESS_HALF_LENGTH} from "./starlight-train-exterior.js?v=coach-1";
+import {EXPRESS_BASE,EXPRESS_CARS,EXPRESS_HULL,EXPRESS_WHEEL,EXPRESS_HALF_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
 import {walkHeight} from "./landscape-3d.js";
-import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1";
-import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
+import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1-full-size-1";
+import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1";
 
 // Same offsets, body pieces and railhead height as the rendered consist.
 const SPACING=1.7,CARS=3,BASE=.06,PLAYER_HEIGHT=.85;
@@ -22,7 +22,7 @@ export function railBodyOverlap(p,pose){
    for(const [w,d,low,high] of EXPRESS_HULL)if(between(p,low,high,base)&&boxHit(p,x,z,w,d))return true;
    const wheelY=base+EXPRESS_WHEEL.y,vert=wheelY-clamp(wheelY,p.y,p.y+PLAYER_HEIGHT);
    if(Math.abs(vert)<EXPRESS_WHEEL.radius)for(const s of [-1,1])for(const end of EXPRESS_WHEEL.axles)
-    if(boxHit(p,x-s*EXPRESS_WHEEL.x,z-end,.045,Math.sqrt(EXPRESS_WHEEL.radius**2-vert**2)))return true;
+    if(boxHit(p,x-s*EXPRESS_WHEEL.x,z-end,.045,EXPRESS_WHEEL.depthRadius*Math.sqrt(1-(vert/EXPRESS_WHEEL.radius)**2)))return true;
   }
   return false;
  }

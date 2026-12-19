@@ -1,15 +1,15 @@
-import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1";
-import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS} from "./starlight-train-exterior.js?v=coach-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
+import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset} from "./terminal-boarding.js?v=walk-on-1-full-size-1";
+import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
-import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1";
+import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
-import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1";
+import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -50,9 +50,9 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1";
 import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -224,7 +224,7 @@ export class ThreeWorld{
    const T=this.T,plant=type.startsWith("plant-"),glow=type.startsWith("glow-"),ceiling=type==="ceiling-box",stationGlass=type==="station-glass",railDetail=type==="rail-detail-box",baseType=plant?type.slice(6):glow?type.slice(5):ceiling||stationGlass||railDetail?"box":type,foliage=type==="leaf"||type==="tree-crown"||type==="bush",mark=["ring","circle"].includes(type);
    const geometry=stationGlass?this.signGeometry:plant?this.geo[baseType].clone():this.geo[baseType];
    if(plant)geometry.setAttribute("plantRoot",new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>row[11])),3));
-   if(stationGlass&&!this.stationGlass)this.stationGlass=new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide,singlePass:true,color:0x91a5ae});
+   if(stationGlass&&!this.stationGlass)this.stationGlass=new T.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,color:0x91a5ae});
    const m=new T.InstancedMesh(geometry,stationGlass?this.stationGlass:plant?this.surface.plant:glow?this.fireMaterial:mark?this.floorMarkMaterial:type==="grass"?this.surface.grass:foliage?this.surface.foliage:type.startsWith("loom-rock-")?this.loomStoneMaterial:this.batchMaterial,rows.length);
    m.userData.plantGeometry=plant;m.castShadow=!stationGlass&&!railDetail&&!ceiling&&!glow&&!mark&&type!=="grass"&&type!=="bush";m.receiveShadow=!stationGlass&&!railDetail&&!glow&&!mark;
    for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(stationGlass){if(w<=h&&w<=d){this.tmp.rotateY(Math.PI/2);this.tmp.scale.set(d,h,1);}else if(h<=d){this.tmp.rotateX(Math.PI/2);this.tmp.scale.set(w,d,1);}else this.tmp.scale.set(w,h,1);}if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
@@ -292,7 +292,7 @@ export class ThreeWorld{
  if(w.deepLayout?.river?.fall)addSurface(deepWaterfallGeometry(w.deepLayout.river.fall,w.waterModel,x0,z0,x1,z1),this.surface.cascade);
  const ordinary=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"ordinary"});addSurface(ordinary,w.deepMineFloor?this.surface.caveWater:this.surface.water);if(ordinary.falls.length)addSurface({...ordinary,indices:ordinary.falls},this.surface.cascade);
  const data=waterMeshData(x0,z0,x1,z1,w.waterModel,h,sub,{layer:"channel"});if(data.indices.length||data.falls.length){const geo=createSurfaceGeometry(T,{...data,indices:[...data.indices,...data.falls]});geo.addGroup(0,data.indices.length,0);geo.addGroup(data.indices.length,data.falls.length,1);const mesh=new T.Mesh(geo,[this.surface.water,this.surface.cascade]);mesh.userData.ownedGeometry=true;mesh.receiveShadow=true;root.add(mesh);}
- 
+
  }
 
  updatePathChunk(w,x0,z0,root){
@@ -867,14 +867,18 @@ export class ThreeWorld{
    const yaw=Math.atan2(-pose.dx,-pose.dz),pitch=Math.atan2(pose.dy,Math.hypot(pose.dx,pose.dz));
    car.root.position.set(pose.x,pose.y+EXPRESS_BASE,pose.z);car.root.rotation.set(pitch,yaw,0,"YXZ");
    const side=expressPlatformSide(train,yaw);
-   car.boardingStep.visible=doors>.1;car.boardingStep.position.set(side*(.45+doors*.23),.10,car.index===2?-.66:.66);car.boardingStep.scale.x=Math.max(.027,doors*.43);
+   const inner=EXPRESS_DOOR.side-.018,run=.58*doors,rise=EXPRESS_DOOR.sill-.035;
+   const central=train.station?.stationId==="willowfin-central";
+   const doorX=pose.x+Math.sin(yaw)*expressDoorOffset(car.index);
+   car.boardingStep.visible=doors>.78&&(!central||Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2,expressDoorOffset(car.index));
+   car.boardingStep.scale.set(Math.hypot(run,rise),.043,EXPRESS_DOOR.halfWidth*1.91);car.boardingStep.rotation.z=-side*Math.atan2(rise,run||.01);
    if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,doors);}
   }
  }
  renderRailWindows(w,p,time,weather){
   const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(this.mobile?320:512,this.mobile?160:256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}
   const group=this.railWindows;group.visible=!!w.railCar;if(!group.visible)return;const pos=w.railPosition,world=this.worldSource?.();if(!pos||!world)return;
-  if(group.children.length===0)for(let side=0;side<2;side++)for(let z=1;z<w.height-1;z++){const m=new T.Mesh(this.railWindowGeometry,this.railWindowMaterials[side]);m.position.set(side===0?1.08:w.width-1.08,1.32,z+.52);m.rotation.y=Math.PI/2;group.add(m);}
+  if(group.children.length===0)for(let side=0;side<2;side++)for(let z=1;z<w.height-1;z++){if(w.terminalCar&&z===3)continue;const m=new T.Mesh(this.railWindowGeometry,this.railWindowMaterials[side]);m.position.set(side===0?1.08:w.width-1.08,1.32,z+.52);m.rotation.y=Math.PI/2;group.add(m);}
   if(time-(this.lastRailWindowTime??-Infinity)<(this.mobile?.14:.10))return;this.lastRailWindowTime=time;
   const state=this.prepareNeighbor(world,null,p,time,"first",12,{x:pos.x,z:pos.z,ix:0,iz:0});if(!state)return;
   const roots=this.cacheRoots(state),pc=this.portalCamera,prev=this.renderer.getRenderTarget(),shadow=this.renderer.shadowMap.enabled,clips=this.renderer.clippingPlanes;
@@ -1341,7 +1345,7 @@ export class ThreeWorld{
   add(0x1c2e43,x,2.18,z-18.25,1.6,.38,.15);sign("LANE "+(i+1),x,y+2.18,z-18.15,1.30,.28);
   // Lane-specific overhead score monitors at the approach, above head height.
   add(0x202936,x,2.13,z-2.0,2.06,.94,.15);add(0x354659,x,2.62,z-2.0,.15,.22,.18);
-  
+
   const rx=x+.65,rz=45.6;
   // Low pedestal, covered lift at the lane end, open mouth, twin receiving rails.
   add(0x222c37,rx,.12,rz,.40,.24,1.24);

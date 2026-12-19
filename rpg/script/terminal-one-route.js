@@ -1,5 +1,5 @@
-import {EXPRESS_SPACING} from "./starlight-train-exterior.js?v=coach-1";
-import {TRAIN_HALLS,terminalStationClearing} from "./terminal-public-layout.js";
+import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
+import {TRAIN_HALLS,terminalStationClearing} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
 import {railKey} from "./railway.js";
@@ -217,7 +217,7 @@ function extendedSample(line,metric,d){
 export function terminalExpressCarAt(train,index){
  const section=train.expressTrack;if(!section)return null;
  const {line,metric,d,heading}=section,center=d-(index-1)*EXPRESS_SPACING*heading;
- const front=extendedSample(line,metric,center+heading*.80),rear=extendedSample(line,metric,center-heading*.80);
+ const front=extendedSample(line,metric,center+heading*EXPRESS_AXLE_SPAN),rear=extendedSample(line,metric,center-heading*EXPRESS_AXLE_SPAN);
  return {x:(front.x+rear.x)/2,y:(front.y+rear.y)/2,z:(front.z+rear.z)/2,
   dx:front.x-rear.x,dy:front.y-rear.y,dz:front.z-rear.z};
 }

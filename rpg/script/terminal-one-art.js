@@ -1,4 +1,4 @@
-import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1";
 import {drawCentralConcourse} from "./terminal-public-art.js";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
@@ -124,7 +124,12 @@ export function drawTerminalCarriage(add,w,sign=()=>{}){
  for(const i of [-1,1])b(C.gold,mid+i*.65,.031,center,.04,.015,span);
  b(C.cream,mid,2.74,center,width-2,.14,span);
  for(const x of [1.16,width-1.16]){
-  b(C.teal,x,.31,center,.24,.62,span);
+  b(C.teal,x,.31,1.98,.24,.62,1.96);
+  b(C.teal,x,.31,(4.03+height-1)/2,.24,.62,height-1-4.03);
+  b(C.dark,x,.016,3.5,.38,.029,1.02);
+  for(const dz of [-.52,.52])b(C.gold,x,.91,3.5+dz,.25,1.82,.07);
+  b(C.dark,x,1.94,3.5,.26,.20,1.06);
+  b(C.pale,x,.99,3.5,.105,1.80,.91);
   b(C.sand,x,2.27,center,.24,.66,span);
   b(C.gold,x,.67,center,.27,.08,span);
   const inside=x<mid?1:-1;

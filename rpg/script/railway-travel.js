@@ -1,14 +1,14 @@
-import {crossesTrainDoor,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1";
+import {crossesTrainDoor,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1-full-size-1";
 import {sitOnChair} from "./chair-seating.js?v=chairs-1";
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
-import {stationRoomAt} from "./terminal-public-layout.js";
-import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1";
+import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1";
+import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
-import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
+import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1";
 import {stations} from "./railway.js";
-import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
+import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1";
 import {canOccupy} from "./world.js";
 const ID="rail-passenger";
 const clock=terminalNow;
@@ -39,7 +39,9 @@ export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  g.renderer?.setMode?.("first");if(g.renderer)g.renderer.railCameraLock=true;
  g.railRide={terminal:true,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt};
  g.railStationReturn=null;
- Object.assign(g.player,{mapId:ID,x:2.5*room.tileSize,y:3.5*room.tileSize,weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
+ const entrySide=walkOrigin?.entrySide??0;
+ if(entrySide&&g.renderer)g.renderer.yaw=entrySide<0?Math.PI/2:-Math.PI/2;
+ Object.assign(g.player,{mapId:ID,x:(entrySide<0?1.65:entrySide>0?room.width-1.65:2.5)*room.tileSize,y:3.5*room.tileSize,facing:entrySide<0?"right":entrySide>0?"left":g.player.facing,weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
  g.location.textContent=room.name;g.notify(walkOrigin?"Rail guard: Ticket checked. Get off at any stop.":"Boarded for "+to.stationName+". Look out either window.");
  void g.saves?.save();return true;
 }
@@ -55,11 +57,11 @@ function doorLanding(g,d){
   const w=g.world,p=g.player;
   if(!w?.terminalOne||!p||g.scene!==w||p.mapId!=="outside"||g.railRide||g.doorTravel||p.jumpActive||p.climb||p.swimY!=null||p.devFlying||p.devEditing||p.mount||g.dying||g.paused?.()||g.combat.hostile()||p.x===oldX&&p.y===oldY)return false;
   const t=w.tileSize,now=clock(g),x=p.x/t,z=p.y/t;
-  const door=terminalWalkDoors(w,x,z,now).find(d=>crossesTrainDoor(d,oldX/t,oldY/t,x,z));
+  const door=terminalWalkDoors(w,x,z,now).find(d=>crossesTrainDoor(d,oldX/t,oldY/t,x,z,(p.radius??11)/t));
   if(!door)return false;
   const {station,train}=door,ids=TERMINAL_ONE.stationIds,next=w.terminalOne.stops.get(ids[ids.indexOf(station.stationId)+train.schedule.direction]);
   if(!next)return false;
-  const origin=doorLanding(g,door)??{x:oldX,y:oldY,mapId:"outside",facing:p.facing};
+  const origin={...(doorLanding(g,door)??{x:oldX,y:oldY,mapId:"outside",facing:p.facing}),entrySide:train.schedule.track===2?1:-1};
   if(terminalTicketValid(g,station,next)&&boardTerminal(g,station,next,()=>{},train.fleetIndex,origin))return true;
   Object.assign(p,origin,{moving:false,sprinting:false});
   if(g.railGuardNoticeAt==null||now<g.railGuardNoticeAt||now-g.railGuardNoticeAt>.04){

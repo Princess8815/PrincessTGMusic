@@ -1,6 +1,6 @@
 import {STATION_DWELL_MINUTES,terminalFleetAt} from "./terminal-one-schedule.js?v=fleet-1";
 
-export const PLATFORM_GATE=Object.freeze({edge:.69,halfOpening:1.38,slide:1.46,thickness:.10});
+export const PLATFORM_GATE=Object.freeze({edge:.69,halfOpening:1.70,slide:1.84,thickness:.10});
 const clamp=n=>Math.max(0,Math.min(1,n));
 const smooth=n=>{const q=clamp(n);return q*q*(3-2*q);};
 

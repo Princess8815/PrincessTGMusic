@@ -2,8 +2,8 @@ import {nearestSeat,sitOnChair,standFromChair,syncChairSeat} from "./chair-seati
 import {syncBoardwalkRailVisit} from "./theme-park-world.js?v=rail-pass-1";
 import {installIdleLogout} from "./idle-logout.js?v=3";
 import {nearestTalkTarget} from "./interaction-reach.js";
-import {tickRailImpact} from "./rail-impact.js?v=fleet-1-coach-1";
-import {terminalServiceNear} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1";
+import {tickRailImpact} from "./rail-impact.js?v=fleet-1-coach-1-full-size-1";
+import {terminalServiceNear} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
@@ -91,13 +91,13 @@ import { createClock,advanceActivityClock,recoverStamina,bedNear,CalendarHUD } f
 import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1";
-import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1";
+import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1-full-size-1";
+import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
@@ -725,7 +725,7 @@ export class VillageGame {
       if(!doorReady&&isTravelDoor(scene,portal,this.world)){if(forcedPortal){if(portal.open)this.animateTravelDoor(scene,portal,()=>this.interact(portal,true));}else this.openTravelDoor(scene,portal);return;}
       if(portal.roomStair||portal.roomDoor){this.travelRoomStair(portal);return;}
       if(scene.dungeon){exitDungeon(this);return;}
-      
+
       if(portal.target===HEDGE_MAZE){if(!payDungeonEntry(this))return;resetMoleRun(this,createGroundEnemies);}
       const custom=this.world.interiors[portal.target];if(custom?.dungeon&&portal.target!==HEDGE_MAZE&&!payDungeonEntry(this))return;if(custom?.devRoom&&custom.dungeon){for(const floor of roomDungeonScenes(this.world,custom)){floor.enemies=createGroundEnemies(floor,this.world.monsters);floor.specialHazards=[];floor.mineHazards=[];floor.objects=floor.objects.filter(o=>!o.monsterLoot);}this.dungeonLoot=[];this.dungeonRunRewards=[];this.dungeonCleared=false;}
       const arrival=portal.estatePortal?estatePortalArrival(this.world,scene,portal,canOccupy):null;if(portal.estatePortal&&!arrival){this.notify("The next room doorway is blocked.");return;}const facing=this.player.facing;this.combat.stop();const destination=moveThroughPortal(this.world,this.player,arrival?{...portal,arrival}:portal,{inventory:this.inventory});if(portal.estatePortal)this.player.facing=facing;
@@ -765,7 +765,7 @@ export class VillageGame {
         this.tutorial.mined(result.item);rollShards(this,"rock");
         const gain=this.gainXp("mining",result.xp);this.skillsHUD.render();
         this.notify(rock.name+" mined! "+this.world.items[result.item].name+(result.collected?" added to dungeon loot.":" dropped.")+(gain?" +"+gain.amount+" Mining XP":"")+(gain?.leveledUp?" · Level "+gain.level+"!":""));
-        
+
       }else this.notify(rock.name+" · "+result.remaining+" / "+result.max+" hardness");
       this.vitals.render(this.player.stats);if(!scene.dungeon&&this.player.stats.stamina===0)void this.sleep("exhaustion");return;
     }
@@ -784,7 +784,7 @@ export class VillageGame {
         const xpText=gain?" +"+gain.amount+" Woodcutting XP":"";
         const levelText=gain?.leveledUp?" · Level "+gain.level+"!":"";
         this.notify(tree.name+(tree.type==="stick"?" broken! ":" felled! ")+this.world.items[result.item].name+" dropped."+xpText+levelText);
-        
+
       }else this.notify(tree.name+" · "+result.remaining+" / "+result.max+" hardness");
       if(this.player.stats.stamina===0)void this.sleep("exhaustion");
       return;
@@ -891,7 +891,7 @@ export class VillageGame {
       if(this.player.landingImpact){const hit=this.player.landingImpact;this.player.landingImpact=null;this.player.waterLanding=false;this.regenElapsed=0;this.player.damageFlash=now/1000+.35;this.player.hitDisplay={hit:hit.damage,start:now/1000};this.audio.playEffect("hurt");this.vitals.render(this.player.stats);this.notify(hit.waterRescue&&!hit.fall?WATER_MESSAGE:(hit.waterRescue?"Hard landing in water.":"Hard landing.")+" (-"+hit.damage+" HP)",true);if(this.player.stats.health<=0)this.defeated();}
       if(this.renderer.firstPersonActive&&!this.player.climb&&!this.player.chairSeat)this.player.facing=cameraFacing(this.renderer.yaw);if(!this.player.chairSeat&&!this.player.testFlight&&!this.player.climb&&!rescued&&!this.player.jumpActive&&!this.dying){if(now>=(this.doorReentryAt??0)){if(!this.doorTravel&&!approachingDoor){const door=walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves,now);if(door&&now>=(this.doorAttemptAt??0)){this.doorAttemptAt=now+450;this.interact(door);}else if(!door&&!this.walkRoomStair(scene,oldX,oldY))this.walkEstateDoor(scene,oldX,oldY);}}}scene=this.scene;if(this.player.moving&&!this.player.climb&&this.player.swimY==null&&!this.player.jumpActive&&now-(this.lastFootstep??-1000)>(this.player.sprinting?215:340)){this.lastFootstep=now;this.audio.playEffect("step");}this.expedition?.update(this);scene=this.scene;syncWeaponZone(this);tickDeepBoss(this,now);if(!this.player.bossCinematic){updateNpcs(scene,this.player,dt,canOccupy);const hpBeforeCombat=this.player.stats.health,hitBeforeCombat=this.player.hitDisplay;this.combat.tick(dt,canOccupy);tickEssenceTrialPuzzles(this,dt);this.combatLoadouts?.tickFood();if(this.player.weaponSheathed&&!this.player.sprinting&&this.combat.hostile()&&(this.player.stats.health<hpBeforeCombat||this.player.hitDisplay!==hitBeforeCombat))this.unsheatheWeapon(true);}if(!this.dying){tickDeepMine(this,now);if(!this.paused()&&scene===this.scene)walkDeepExit(this,oldX,oldY);}damage=Math.max(0,healthBefore-this.player.stats.health);regenHealth(this,dt);scene=this.scene;if(!this.paused()&&this.combat.time>=(this.nextPickup??0)){this.nextPickup=this.combat.time+150;autoPickup(this);claimDungeonRewards(this);}}
     else {this.player.sprinting=false;if(!this.doorTravel&&!gateSequence){this.clearKeys();this.player.moving=false;}}
-    
+
     tickRailImpact(this,now);
     tickHallBowling(this,dt);tickPusherWorld(this,dt);tickLightNpc(this,dt);this.enforceArcadeSheath();this.life.tick(now);this.tutorial.tick(dt);
     this.radio.tick(now);

@@ -1,3 +1,4 @@
+import {EXPRESS_CLEAR_WIDTH,EXPRESS_CLEAR_HEIGHT,EXPRESS_CLEAR_LENGTH,EXPRESS_HALF_LENGTH} from "../rpg/script/starlight-train-exterior.js";
 import {railBodyOverlap,railSweepImpact,tickRailImpact} from "../rpg/script/rail-impact.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -141,13 +142,13 @@ test("three moving trains stay apart over a full circuit, with exact stop interv
   assert.equal(new Set(fleet.map(p=>p.id)).size,TERMINAL_FLEET_SIZE);
   for(let i=0;i<fleet.length;i++)for(let j=i+1;j<fleet.length;j++){
    const u=fleet[i],v=fleet[j];
-   if(Math.hypot(u.x-v.x,u.z-v.z)>10)continue;
+   if(Math.hypot(u.x-v.x,u.z-v.z)>EXPRESS_HALF_LENGTH*2+1)continue;
    for(let c=0;c<3;c++)for(let d=0;d<3;d++){
     const a=terminalExpressCarAt(u,c),b=terminalExpressCarAt(v,d),distance=Math.hypot(a.x-b.x,a.z-b.z);
-    if(Math.abs(a.y-b.y)>1.45||distance>4)continue;
+    if(Math.abs(a.y-b.y)>EXPRESS_CLEAR_HEIGHT||distance>EXPRESS_CLEAR_LENGTH+.8)continue;
     const sep=(p,q)=>{
      const len=Math.hypot(p.dx,p.dz),ux=p.dx/len,uz=p.dz/len,dx=q.x-p.x,dz=q.z-p.z;
-     return Math.max(Math.abs(dx*ux+dz*uz)/2.60,Math.abs(dx*uz-dz*ux)/1.04);
+     return Math.max(Math.abs(dx*ux+dz*uz)/EXPRESS_CLEAR_LENGTH,Math.abs(dx*uz-dz*ux)/EXPRESS_CLEAR_WIDTH);
     };
     const clearance=Math.max(sep(a,b),sep(b,a));
     if(clearance<closest){closest=clearance;worst={t,i,j,a:u.schedule,b:v.schedule,distance,c,d};}

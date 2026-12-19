@@ -1,11 +1,17 @@
 
 // Terminal 1, in world tile units. Shared with ride poses and collision.
-export const EXPRESS_CARS=3,EXPRESS_SPACING=2.54,EXPRESS_BASE=.06;
-export const EXPRESS_HULL=Object.freeze([
- [.39,1.23,.22,.45],[.455,1.24,.41,1.14],[.42,1.23,1.14,1.34],
-].map(Object.freeze));
-export const EXPRESS_WHEEL=Object.freeze({radius:.155,y:.175,x:.201,axles:[-.94,-.69,.69,.94]});
-export const EXPRESS_HALF_LENGTH=EXPRESS_SPACING+1.26;
+export const EXPRESS_CARS=3,EXPRESS_BASE=.06,EXPRESS_X=1.24,EXPRESS_Z=1.50;
+ const coachY=y=>y<=.33?y:y<.43?.33+(y-.33)*.26:.356+(y-.43)*2.04;
+ const DOOR_Z=.58,DOOR_HALF=.32,DOOR_BOTTOM=.43,DOOR_TOP=1.12;
+ const LEAF_HALF=.16,LEAF_TRAVEL=.32;
+ export const EXPRESS_DOOR=Object.freeze({offset:DOOR_Z*EXPRESS_Z,halfWidth:DOOR_HALF*EXPRESS_Z,sill:EXPRESS_BASE+coachY(DOOR_BOTTOM),head:EXPRESS_BASE+coachY(DOOR_TOP),side:.49*EXPRESS_X});
+ export const EXPRESS_AXLE_SPAN=.80*EXPRESS_Z,EXPRESS_SPACING=2.54*EXPRESS_Z;
+ export const EXPRESS_HULL=Object.freeze([
+  [.39,1.23,.22,.45],[.455,1.24,.41,1.14],[.42,1.23,1.14,1.34],
+ ].map(([x,z,base,top])=>Object.freeze([x*EXPRESS_X,z*EXPRESS_Z,coachY(base),coachY(top)])));
+ export const EXPRESS_WHEEL=Object.freeze({radius:.155,y:.175,x:.201*EXPRESS_X,axles:[-.94,-.69,.69,.94].map(z=>z*EXPRESS_Z),depthRadius:.155*EXPRESS_Z});
+ export const EXPRESS_HALF_LENGTH=EXPRESS_SPACING+1.34*EXPRESS_Z;
+ export const EXPRESS_CLEAR_LENGTH=2.68*EXPRESS_Z,EXPRESS_CLEAR_WIDTH=1.048*EXPRESS_X,EXPRESS_CLEAR_HEIGHT=coachY(1.47);
 
 const L={shell:0xd8d8ca,roof:0x4a5459,skirt:0x263239,band:0x233b46,teal:0x2b7773,brass:0xc5a472,
  frame:0x101c22,window:0x35535e,glint:0x587780,door:0x677a79,rubber:0x182125,
@@ -17,15 +23,30 @@ const blade=(t,sx=1,sy=1,by=0)=>({t,sx,sy,by});
 const cross=(s,[x,y])=>[x*s.sx,y*s.sy+s.by,s.t];
 const front=[blade(-1.255,.80,.73,.10),blade(-1.19,.92,.84,.071),blade(-1.04,1,.98,.012),blade(-.96)];
 const rear=[blade(1.17),blade(1.24,.94,.99)];
-const sections=cab=>[...(cab?front:[blade(-1.24,.94,.99),blade(-1.17)]),blade(.84),...rear];
+const windowCenters=cab=>cab?[-.72,-.37,.01]:[-.93,-.59,-.25,.08];
+ const windowHalf=.123,windowBottom=.735,windowTop=1.00;
+ const cabinOpenings=cab=>[...windowCenters(cab).map(z=>({z0:z-windowHalf,z1:z+windowHalf,low:windowBottom,high:windowTop})),{z0:DOOR_Z-DOOR_HALF,z1:DOOR_Z+DOOR_HALF,low:DOOR_BOTTOM,high:DOOR_TOP}];
+ const sections=(cab,holes)=>[...(cab?front:[blade(-1.24,.94,.99),blade(-1.17)]),...holes.flatMap(h=>[blade(h.z0),blade(h.z1)]),...rear];
 const triangle=(batch,a,b,c,color)=>batch.tri(a,b,c,color);
 function quad(batch,a,b,c,d,color){triangle(batch,a,b,c,color);triangle(batch,a,c,d,color);}
 function shell(batch,cab){
- const frames=sections(cab);
+ const holes=cabinOpenings(cab),frames=sections(cab,holes);
  for(let i=1;i<frames.length;i++)for(let j=0;j<SHAPE.length;j++){
   const a=SHAPE[j],b=SHAPE[(j+1)%SHAPE.length];
   const col=j>=5&&j<=11?L.roof:j<=2||j>=14?L.skirt:L.shell;
-  quad(batch,cross(frames[i-1],a),cross(frames[i-1],b),cross(frames[i],b),cross(frames[i],a),col);
+  const previous=frames[i-1],next=frames[i],face=(lo,hi)=>quad(batch,cross(previous,lo),cross(previous,hi),cross(next,hi),cross(next,lo),col);
+  const opening=holes.find(h=>previous.t===h.z0&&next.t===h.z1);
+  if(opening&&Math.sign(a[0])===Math.sign(b[0])&&Math.min(a[1],b[1])<opening.high&&Math.max(a[1],b[1])>opening.low){
+   // Remove the actual side panels in the doorway, leaving roof and sill intact.
+   const clip=y=>[a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]),y];
+   if(a[1]<=b[1]){
+    if(a[1]<opening.low)face(a,clip(opening.low));
+    if(b[1]>opening.high)face(clip(opening.high),b);
+   }else{
+    if(a[1]>opening.high)face(a,clip(opening.high));
+    if(b[1]<opening.low)face(clip(opening.low),b);
+   }
+  }else face(a,b);
  }
  for(const [i,s] of [[0,frames[0]],[1,frames.at(-1)]]){
   const center=[0,.78*s.sy+s.by,s.t];
@@ -56,8 +77,9 @@ function builder(T){
   const root=new T.Group();
   for(const [name,b] of chunks){
    const g=new T.BufferGeometry();
+   for(let i=0;i<b.p.length;i+=3){b.p[i]*=EXPRESS_X;b.p[i+1]=coachY(b.p[i+1]);b.p[i+2]*=EXPRESS_Z;}
    g.setAttribute("position",new T.Float32BufferAttribute(b.p,3));g.setAttribute("color",new T.Float32BufferAttribute(b.color,3));g.computeVertexNormals();g.computeBoundingSphere();
-   const mesh=new T.Mesh(g,materials[name]);mesh.castShadow=name==="paint";mesh.receiveShadow=name!=="lamp";root.add(mesh);
+   const mesh=new T.Mesh(g,materials[name]);mesh.castShadow=name==="paint";mesh.receiveShadow=name!=="lamp"&&name!=="pane"&&name!=="cabin";root.add(mesh);
   }
   box.dispose();disc.dispose();return root;
  }
@@ -65,34 +87,56 @@ function builder(T){
 }
 function partFactory(T){
  const style=props=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,...props});
- return {paint:style({roughness:.62,metalness:.24}),metal:style({roughness:.47,metalness:.50}),glass:style({roughness:.31,metalness:.13}),lamp:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide})};
+ return {paint:style({roughness:.62,metalness:.24}),metal:style({roughness:.47,metalness:.50}),glass:style({roughness:.31,metalness:.13}),pane:new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.15,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}),cabin:style({roughness:.89,emissive:0x3b3024}),lamp:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide})};
 }
 function body(T,m,cab){
- const b=builder(T),p=b.part;shell(b,cab);
+ const b=builder(T),bld=b,p=b.part;shell(b,cab);
  p(L.skirt,0,.36,0,.79,.16,2.34,"metal");
  for(const side of [-1,1]){
   // Thin painted stripes and a solid charcoal window band, separate from the panes.
-  const from=cab?-.94:-1.16,to=1.16,midZ=(from+to)/2,span=to-from;
-  p(L.band,side*.455,.848,midZ,.012,.39,span);
-  p(L.teal,side*.463,.627,midZ,.013,.071,span);
-  p(L.brass,side*.467,.572,midZ,.010,.017,span);
-  p(L.steel,side*.434,.421,midZ,.018,.032,span,"metal");
-  const windows=cab?[-.72,-.37,.00]:[-.93,-.57,-.21,.15];
-  for(const z of windows){
-   p(L.frame,side*.468,.861,z,.024,.292,.320,"glass");
-   p(L.window,side*.481,.866,z,.014,.250,.277,"glass");
-   p(L.glint,side*.489,.957,z,.004,.017,.248,"glass");
-   p(L.skirt,side*.488,.776,z,.007,.013,.263);
-   p(L.rubber,side*.489,.862,z+.105,.007,.246,.012);
+  const from=cab?-.94:-1.16,to=1.16;
+  for(const [a,b] of [[from,DOOR_Z-DOOR_HALF],[DOOR_Z+DOOR_HALF,to]]){
+   const z=(a+b)/2,span=b-a;
+   p(L.band,side*.455,.688,z,.012,.094,span);
+   p(L.band,side*.450,1.020,z,.012,.040,span);
+   p(L.teal,side*.463,.627,z,.013,.071,span);
+   p(L.brass,side*.467,.572,z,.010,.017,span);
+   p(L.steel,side*.434,.421,z,.018,.032,span,"metal");
   }
-  // Dark vestibule, sliding door pocket, grab rails and tread.
-  p(L.rubber,side*.468,.738,.66,.023,.584,.434);
-  for(const dz of [-.226,.226])p(L.steel,side*.480,.733,.66+dz,.026,.600,.020,"metal");
-  p(L.steel,side*.475,.443,.66,.127,.037,.455,"metal");
-  p(L.brass,side*.508,.466,.66,.025,.009,.403);
-  p(L.steel,side*.482,1.06,.66,.020,.041,.465,"metal");
+  for(const z of windowCenters(cab)){
+   const yc=(windowBottom+windowTop)/2,h=windowTop-windowBottom;
+   for(const dz of [-windowHalf,windowHalf])p(L.frame,side*.462,yc,z+dz,.034,h+.024,.022,"glass");
+   for(const y of [windowBottom,windowTop])p(L.frame,side*.462,y,z,.034,.024,windowHalf*2+.026,"glass");
+   const x=side*.465;
+   quad({tri:(a,b,c,color)=>bld.tri(a,b,c,color,"pane")},[x,windowBottom,z-windowHalf],[x,windowTop,z-windowHalf],[x,windowTop,z+windowHalf],[x,windowBottom,z+windowHalf],0x9fc7c7);
+   p(L.glint,side*.472,windowTop-.023,z-.02,.006,.008,.159,"glass");
+  }
+  for(const dz of [-DOOR_HALF,DOOR_HALF])p(L.steel,side*.455,(DOOR_BOTTOM+DOOR_TOP)/2,DOOR_Z+dz,.052,DOOR_TOP-DOOR_BOTTOM,.021,"metal");
+  p(L.steel,0,DOOR_BOTTOM-.018,DOOR_Z,.98,.036,DOOR_HALF*2,"metal");
+  p(L.brass,side*.508,DOOR_BOTTOM+.003,DOOR_Z,.028,.009,DOOR_HALF*2);
+  p(L.steel,side*.464,DOOR_TOP+.016,DOOR_Z,.045,.032,DOOR_HALF*2+.04,"metal");
+  // The open door shows a recessed, lit vestibule rather than a black decal.
+  p(0x34464b,0,.74,DOOR_Z+DOOR_HALF+.024,.93,.59,.041,"cabin");
+  // Thin grab poles mark the vestibule without blocking the view down the aisle.
+  if(side===1)for(const x of [-.32,.32])p(0xb2a477,x,.744,DOOR_Z-DOOR_HALF-.028,.019,.60,.019,"metal");
+  if(side===1) p(L.light,0,1.094,DOOR_Z,.34,.013,.23,"lamp");
   p(L.skirt,side*.439,.573,1.079,.021,.157,.196);
   for(let j=0;j<4;j++)p(L.machined,side*.451,.53+j*.026,1.079,.007,.010,.175,"metal");
+ }
+ // Low-detail warm-lit passenger cabin, scaled with the physical car.
+ const rearFloor=-1.16,frontFloor=1.17,center=(rearFloor+frontFloor)/2;
+ p(0x253842,0,.412,center,.84,.035,frontFloor-rearFloor,"cabin");
+ p(0xa04753,0,.432,center,.258,.010,frontFloor-rearFloor,"cabin");
+ p(0xd4c6a3,0,1.162,center,.75,.027,frontFloor-rearFloor,"cabin");
+ for(const z of [-.88,-.27,.50,.98])p(L.light,0,1.142,z,.21,.013,.17,"lamp");
+ for(const z of windowCenters(cab).map(z=>z-.10)){
+  for(const side of [-1,1]){
+   p(0x293e47,side*.274,.50,z,.192,.12,.20,"cabin");
+   p(0x4e8b86,side*.274,.567,z,.231,.069,.232,"cabin");
+   p(0xab515d,side*.274,.732,z+.100,.230,.294,.056,"cabin");
+   p(0xe1c9a3,side*.274,.841,z+.065,.151,.063,.015,"cabin");
+   for(const dx of [-.112,.112])p(0xc4a279,side*.274+dx,.622,z,.022,.028,.173,"cabin");
+  }
  }
  for(const z of [-.815,.815]){
   p(L.skirt,0,.243,z,.58,.20,.48,"metal");
@@ -142,10 +186,14 @@ function body(T,m,cab){
 }
 function door(T,m,side){
  const b=builder(T),p=b.part;
- p(L.door,side*.481,.736,0,.024,.541,.203);
- p(L.frame,side*.498,.862,0,.008,.225,.153,"glass");
- p(L.window,side*.504,.866,0,.006,.192,.127,"glass");
- p(L.teal,side*.498,.614,0,.009,.037,.197);
+ const half=LEAF_HALF+.003,y0=.755,y1=1.005,wh=.115,x=side*.49;
+ const panel=(lo,hi,a,bz)=>p(L.door,side*.481,(lo+hi)/2,(a+bz)/2,.024,hi-lo,bz-a);
+ panel(DOOR_BOTTOM,y0,-half,half);panel(y1,DOOR_TOP,-half,half);
+ panel(y0,y1,-half,-wh);panel(y0,y1,wh,half);
+ for(const z of [-wh,wh])p(L.frame,x,(y0+y1)/2,z,.024,y1-y0+.020,.013,"glass");
+ for(const y of [y0,y1])p(L.frame,x,y,0,.024,.014,wh*2,"glass");
+ quad({tri:(a,d,e,c)=>b.tri(a,d,e,c,"pane")},[x,y0,-wh],[x,y1,-wh],[x,y1,wh],[x,y0,wh],0xa3c6c9);
+ p(L.teal,side*.498,.614,0,.009,.037,.312);
  p(L.steel,side*.503,.682,0,.007,.096,.021,"metal");
  return b.done(m);
 }
@@ -173,13 +221,13 @@ export function makeExpressCar(T,kit,index){
  const doors=[];
  for(const side of [-1,1]){
   for(const slide of [-1,1]){
-   const leaf=kit.doors.get(side).clone();leaf.position.z=.66+slide*.103;skin.add(leaf);doors.push({side,slide,leaf});
+   const leaf=kit.doors.get(side).clone();leaf.position.z=(DOOR_Z+slide*LEAF_HALF)*EXPRESS_Z;skin.add(leaf);doors.push({side,slide,leaf});
   }
   if(kit.plates){
-   const mesh=new T.Mesh(kit.plates.geometry,kit.plates.material);mesh.position.set(side*.467,.697,-.35);mesh.rotation.y=side*Math.PI/2;skin.add(mesh);
+   const mesh=new T.Mesh(kit.plates.geometry,kit.plates.material);mesh.position.set(side*.467*EXPRESS_X,coachY(.697),-.35*EXPRESS_Z);mesh.scale.set(EXPRESS_Z,2.04,1);mesh.rotation.y=side*Math.PI/2;skin.add(mesh);
   }
  }
- if(cab&&kit.plates){const sign=new T.Mesh(kit.plates.cabGeometry,kit.plates.cabMaterial);sign.position.set(0,1.056,-1.277);sign.rotation.y=Math.PI;skin.add(sign);}
+ if(cab&&kit.plates){const sign=new T.Mesh(kit.plates.cabGeometry,kit.plates.cabMaterial);sign.position.set(0,coachY(1.056),-1.277*EXPRESS_Z);sign.scale.set(EXPRESS_X,2.04,1);sign.rotation.y=Math.PI;skin.add(sign);}
  if(index===2)skin.rotation.y=Math.PI;
  root.add(skin);
  return {root,doors,index};
@@ -187,6 +235,6 @@ export function makeExpressCar(T,kit,index){
 export function poseExpressDoors(car,side,open){
  for(const d of car.doors){
   const valid=d.side*(car.index===2?-1:1)===side;
-  d.leaf.position.z=.66+d.slide*(.103+(valid?.112*open:0));
+  d.leaf.position.z=(DOOR_Z+d.slide*(LEAF_HALF+(valid?LEAF_TRAVEL*open:0)))*EXPRESS_Z;
  }
 }
