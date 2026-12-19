@@ -1,0 +1,21 @@
+.civ{--civ-bg:#1e2838;--civ-border:#536178;--civ-ink:#fbefef;--civ-accent:#f5bddc;box-sizing:border-box;width:min(100%,52rem);margin:0 auto;padding:clamp(.8rem,3vw,2rem);color:var(--civ-ink);font:1rem/1.4 system-ui,sans-serif}
+.civ-heading a{color:var(--civ-accent)}
+.civ-heading h1{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;margin:.35rem 0 1.2rem;font-size:clamp(1.55rem,4vw,2.3rem)}
+.civ-version{font-size:.75rem;font-weight:650;white-space:nowrap;color:var(--civ-accent);border:1px solid var(--civ-border);border-radius:999px;padding:.25rem .6rem}
+.civ-resources,.civ-village{background:var(--civ-bg);border:1px solid var(--civ-border);border-radius:.8rem;padding:clamp(.65rem,2.4vw,1rem)}
+.civ-resources h2{font-size:1.05rem;margin:1rem 0 .45rem}
+.civ-gather,.civ-counts{display:grid;gap:.4rem}
+.civ-gather{grid-template-columns:repeat(4,minmax(0,1fr))}
+.civ-counts{grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
+.civ button{font:inherit;color:inherit;cursor:pointer}
+.civ-gather button,.civ-tabs button{background:#36415a;border:1px solid #718099;border-radius:.55rem;min-height:44px;padding:.3rem .22rem}
+.civ-gather button span{display:block;font-size:1.35rem}
+.civ-gather button:hover:not(:disabled){background:#4c5872}
+.civ-gather button:disabled{opacity:.65;cursor:default}
+.civ :focus-visible{outline:2px solid var(--civ-accent);outline-offset:2px}
+.civ-counts div{background:#141d2c;border-radius:.45rem;text-align:center;padding:.4rem .08rem}
+.civ-counts dt{font-size:.84rem;font-weight:650}
+.civ-counts dd{margin:0;color:#dedff0;font-size:clamp(.68rem,2.6vw,.9rem);font-variant-numeric:tabular-nums;white-space:nowrap}
+.civ-tabs{margin-top:1rem}
+.civ-tabs button[aria-selected=true]{border-radius:.55rem .55rem 0 0;color:var(--civ-accent);padding-inline:1rem;border-bottom-color:var(--civ-bg)}
+.civ-village{min-height:8rem;border-top-left-radius:0}

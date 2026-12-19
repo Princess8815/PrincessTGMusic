@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axolotl Civilisation | Alpha 0.0.1</title>
+<link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
+<link rel="stylesheet" href="../styles/auth.css">
+<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/auth.js"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css">
+<script type="module" src="../script/axolotl-civilisation.mjs"></script>
+</head>
+<body>
+<div id="auth-container"></div>
+<main class="civ" id="civilisation">
+  <header class="civ-heading">
+    <a href="idle-games.html">Idle Games</a>
+    <h1>Axolotl Civilisation <span class="civ-version">Alpha 0.0.1</span></h1>
+  </header>
+  <section class="civ-resources" aria-labelledby="resource-heading">
+    <div class="civ-gather" role="group" aria-label="Gather one resource">
+      <button type="button" data-gather="food" aria-label="Gather 1 Food"><span aria-hidden="true">🍎</span>Food</button>
+      <button type="button" data-gather="wood" aria-label="Gather 1 Wood"><span aria-hidden="true">🪵</span>Wood</button>
+      <button type="button" data-gather="stone" aria-label="Gather 1 Stone"><span aria-hidden="true">🪨</span>Stone</button>
+      <button type="button" data-gather="iron" aria-label="Gather 1 Iron"><span aria-hidden="true">⚒️</span>Iron</button>
+    </div>
+    <h2 id="resource-heading">Resources</h2>
+    <dl class="civ-counts">
+      <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd></div>
+      <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd></div>
+      <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd></div>
+      <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd></div>
+      <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd></div>
+    </dl>
+  </section>
+  <div class="civ-tabs" role="tablist" aria-label="Civilisation">
+    <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
+  </div>
+  <section id="village-panel" class="civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0"></section>
+</main>
+</body>
+</html>

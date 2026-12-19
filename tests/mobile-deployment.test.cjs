@@ -75,7 +75,7 @@ test("download failures expose reasons and the progress UI is outside the collap
 
 test("playlist song lists default closed and each row can request its own download",()=>{const h=read("pages/profile.html").toString(),s=read("script/profile-playlists.js").toString();assert.match(h,/<details id="profile-playlist-track-section" class="playlist-track-section">/);assert.ok(s.includes('download.addEventListener("click",()=>requestPlaylistDownload(playlist))'));assert.ok(s.includes('const keys=p.tracks.filter(k=>audioPaths.includes(k))'));assert.ok(s.includes('if(!playlist||!$("profile-playlist-track-section").open)return;'));});
 
-test("mobile games menu lists all game categories and links to existing pages",()=>{const h=read("pages/mobile-games.html").toString();assert.match(read("app.html").toString(),/data-page="\/pages\/mobile-games.html">Games/);for(const href of [...h.matchAll(/href="(\/[^"]+\.html)"/g)].map(m=>m[1]))assert.ok(read(href.slice(1)).length);assert.equal((h.match(/class="game"/g)||[]).length,15);assert.equal((h.match(/<section>/g)||[]).length,6);});
+test("mobile games menu lists all game categories and links to existing pages",()=>{const h=read("pages/mobile-games.html").toString();assert.match(read("app.html").toString(),/data-page="\/pages\/mobile-games.html">Games/);for(const href of [...h.matchAll(/href="(\/[^"]+\.html)"/g)].map(m=>m[1]))assert.ok(read(href.slice(1)).length);assert.equal((h.match(/class="game"/g)||[]).length,16);assert.equal((h.match(/<section>/g)||[]).length,7);assert.match(h,/Idle Games.*axolotl-civilisation\.html.*Alpha 0\.0\.1/);});
 
 test("app playlist page uses the shared library without loading unrelated profile tools",()=>{
  const {appPlaylistPage}=require("../build-site.cjs");
