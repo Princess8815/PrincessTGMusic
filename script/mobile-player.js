@@ -6,6 +6,7 @@ const root=document.getElementById("ptg-mobile-player"),frame=document.getElemen
 root.innerHTML="<div id=\"player-bar\"><button id=\"player-toggle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"player-panel\" aria-label=\"Expand music player\"><span class=\"music-symbol\" aria-hidden=\"true\">♫</span><strong id=\"track\">Music · ready</strong><span id=\"player-chevron\" aria-hidden=\"true\">▲</span></button><button id=\"mini-play\" type=\"button\" aria-label=\"Play\" disabled>▶</button><button id=\"mini-next\" type=\"button\" aria-label=\"Next track\" disabled>⏭</button></div><div id=\"player-panel\" hidden><div class=\"panel-heading\"><strong>Music player</strong><button id=\"player-close\" type=\"button\" aria-label=\"Collapse music player\">Close ▾</button></div><audio controls controlslist=\"nodownload noremoteplayback\" id=\"audio\"></audio><div class=\"controls\"><button id=\"prev\">Previous</button><button id=\"next\">Next</button><button id=\"stop\">Stop</button><button id=\"shuffle\" aria-pressed=\"false\">Shuffle</button></div><p><label><input type=\"checkbox\" id=\"protect-music\" checked> Give music priority over game and tool sounds</label></p><details><summary>Offline music · Flowey and up</summary><p id=\"offline-membership-note\" role=\"status\">Checking membership…</p><div class=\"controls\"><button id=\"offline-upgrade\" type=\"button\" hidden>See Flowey membership</button><button id=\"offline-playlists\">My Playlists</button><button id=\"save\">Download current queue</button><button id=\"download-view\">Download status</button><button id=\"clear\">Remove offline music</button><select id=\"library\" aria-label=\"Offline playlists\"><option value=\"\">Offline playlists</option></select></div><p>Downloads stay on this device and are available to the signed-in account.</p></details><details><summary>Notifications</summary><fieldset id=\"pushPrefs\"><legend>Notification preferences</legend></fieldset><div class=\"controls\"><button id=\"pushSave\">Save preferences</button><button id=\"pushDisable\">Disable notifications</button></div></details></div><div id=\"download-progress\" hidden><button id=\"download-summary\" type=\"button\" aria-controls=\"download-details\" aria-expanded=\"false\"><span id=\"download-label\">Downloads</span><span id=\"download-percent\">0%</span></button><progress id=\"download-meter\" value=\"0\" max=\"1\" aria-label=\"Songs downloaded\"></progress><div id=\"download-details\" hidden><p id=\"download-current\"></p><p id=\"download-stats\"></p><p id=\"download-storage\"></p><details id=\"download-errors\" hidden><summary>Failed songs</summary><ul id=\"download-failed\"></ul></details><div class=\"controls\"><button id=\"download-cancel\">Pause</button><button id=\"download-resume\">Resume / retry</button><button id=\"download-dismiss\">Hide</button></div></div><small id=\"download-result\" role=\"status\" aria-live=\"polite\"></small></div><small id=\"status\" role=\"status\" aria-live=\"polite\"></small>";
 const $=id=>document.getElementById(id),audio=$("audio"),status=t=>$("status").textContent=t;
 let queue=[],index=0,shuffling=false,shuffleRemaining=[],owner="guest",accountReady=false,library={},generation=0,downloadGeneration=0,objectURL=null,installPrompt=null,currentName="Music queue",keyPromise,auth,app,functions,messaging,unsubscribeMessage,pushGeneration=0;
+let liveRadio=null,liveRadioRequest=null;
 const preroll=musicPreroll(audio,{message:status,enabled:()=>accountReady});
 const CACHE="ptg-offline-music-v2",LIBRARY="ptg-offline-library",TOKEN="ptg-push-device-v1";
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}}
@@ -77,21 +78,22 @@ function togglePlayback(){
     else if(queue.length)void play(index);
   }else audio.pause();
 }
-$("mini-play").onclick=togglePlayback;
+$("mini-play").onclick=()=>liveRadio?.owns?(liveRadio.running?liveRadio.stop():liveRadio.play()):togglePlayback();
 $("mini-next").onclick=()=>void nextTrack();
 function syncMiniPlayer(){
-  const playing=!audio.paused;
+  const isRadio=liveRadio?.owns,playing=isRadio?liveRadio.running:!audio.paused;
+  $("track").textContent=isRadio?liveRadio.title:(audio.getAttribute("src")&&queue.length?queue[index]?.title:"Music · ready");
   $("mini-play").textContent=playing?"❚❚":"▶";
   $("mini-play").setAttribute("aria-label",playing?"Pause":"Play");
-  $("mini-play").disabled=!queue.length&&!audio.getAttribute("src");
-  $("mini-next").disabled=!queue.length;
+  $("mini-play").disabled=!isRadio&&!queue.length&&!audio.getAttribute("src");
+  $("mini-next").disabled=!!isRadio||!queue.length;
 }
 let wantsMusic=false;
 const protectMusic=$("protect-music");
 const priorityPreference="ptg-music-priority-v1";
 protectMusic.checked=read(priorityPreference,true)!==false;
 function syncMusicPriority(){
-  const next=protectMusic.checked&&(wantsMusic||!audio.paused)?"on":"off";
+  const next=protectMusic.checked&&(wantsMusic||!audio.paused||liveRadio?.running)?"on":"off";
   const root=document.documentElement;
   if(root.dataset.ptgMusicPriority===next)return;
   root.dataset.ptgMusicPriority=next;
@@ -110,6 +112,7 @@ function nextTrack(){
 function resetPlayer(){wantsMusic=false;generation++;preroll.cancel();audio.pause();audio.removeAttribute("src");audio.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;$("track").textContent="Music · ready";if("mediaSession"in navigator)navigator.mediaSession.metadata=null;broadcastState()}
 async function play(i,auto=true){
   if(!queue.length)return;
+  if(liveRadio?.owns)liveRadio.stop(true);
   if(preroll.active)preroll.cancel();
   wantsMusic=auto;syncMusicPriority();
   const run=++generation;index=wrapIndex(i,queue.length);const t=queue[index],uid=owner;
@@ -144,6 +147,7 @@ window.addEventListener("message",e=>{
   const next=acceptQueue(e.data,location.origin,owner,accountReady);if(!next)return;
   queue=next.tracks;syncMiniPlayer();currentName=next.name;shuffleRemaining=[];if(typeof e.data.shuffle==="boolean")setShuffle(e.data.shuffle);void play(next.index);
 });
+audio.addEventListener("play",()=>{if(liveRadio?.owns){liveRadio.stop(true);if(queue[index]&&"mediaSession" in navigator&&typeof MediaMetadata!=="undefined")navigator.mediaSession.metadata=new MediaMetadata({title:queue[index].title,artist:"PrincessTG"});}});
 $("prev").onclick=()=>void play(index-1);$("next").onclick=()=>void nextTrack();$("stop").onclick=resetPlayer;$("shuffle").onclick=()=>setShuffle(!shuffling);audio.onended=()=>void nextTrack();
 for(const event of ["play","pause","emptied"])audio.addEventListener(event,broadcastState);frame.addEventListener("load",broadcastState);
 audio.onerror=()=>{if(audio.getAttribute("src"))status("This track could not be played. Check your connection or download it again.")};
@@ -278,9 +282,31 @@ $("clear").onclick=async()=>{
   const uid=owner;if(downloadBusy)return;pauseDownload();
   try{await caches.delete(CACHE+"-"+uid);for(const id of Object.keys(library))if(library[id].owner===uid)delete library[id];write(LIBRARY,library);deleteJob(uid);if(owner===uid){downloadJob=null;offlineUrls=new Set();offlineScan++;sendOfflineState();$("download-progress").hidden=true;if(objectURL)resetPlayer();renderLibrary();status("Offline music removed.")}}catch{status("Could not remove offline music.")}
 };
-$("offline-upgrade").onclick=()=>{frame.src="/pages/upgrade-membership.html#tier-flowey";setPlayerExpanded(false);};
+$("offline-upgrade").onclick=()=>{showLiveRadio(false);frame.src="/pages/upgrade-membership.html#tier-flowey";setPlayerExpanded(false);};
 const playlistNav=document.querySelector('[data-page="/pages/app-playlists"]');
-document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{frame.src=b.dataset.page;setPlayerExpanded(false);syncMusicPriority()});
+function showLiveRadio(show){
+  const zone=$("app-live-radio"),nav=$("live-radio-nav");
+  zone.hidden=!show;frame.hidden=show;nav.setAttribute("aria-pressed",String(show));
+  setPlayerExpanded(false);
+  if(!show)return;
+  if(liveRadio){liveRadio.focus();return;}
+  if(liveRadioRequest)return;
+  const dial=$("app-radio-dial");
+  liveRadioRequest=import("./live-radio.js?v=1").then(({mountLiveRadio})=>{
+    liveRadio=mountLiveRadio(dial,{mediaControls:false,beforePlay(){generation++;wantsMusic=false;preroll.cancel();audio.pause();},onChange(){syncMiniPlayer();syncMusicPriority();}});
+    return liveRadio.load().then(()=>{if(!zone.hidden)liveRadio.focus();});
+  }).catch(()=>{
+    const p=document.createElement("p"),retry=document.createElement("button");
+    p.textContent="Radio needs an internet connection.";retry.type="button";retry.textContent="Try again";retry.onclick=()=>showLiveRadio(true);dial.replaceChildren(p,retry);
+  }).finally(()=>{liveRadioRequest=null;});
+}
+$("live-radio-nav").onclick=()=>showLiveRadio(true);
+window.addEventListener("message",e=>{
+  if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=="ptg-open-live-radio")return;
+  try{if(/^\/pages\/radio(?:\.html)?\/?$/.test(frame.contentWindow.location.pathname))showLiveRadio(true);}catch{}
+});
+if(location.hash==="#radio")showLiveRadio(true);
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{showLiveRadio(false);frame.src=b.dataset.page;syncMusicPriority()});
 $("offline-playlists").onclick=()=>playlistNav?.click();
 function showInstallHelp(show){
   $("install-help").hidden=!show;
@@ -302,7 +328,7 @@ $("install-dismiss").onclick=()=>{showInstallHelp(false);if(!$("install").hidden
 if(alreadyInstalled())$("install").hidden=true;
 else if(location.hash==="#install")showInstallHelp(true);
 const worker="serviceWorker"in navigator?navigator.serviceWorker.register("/site-sw.js").catch(()=>null):Promise.resolve(null);
-if("mediaSession"in navigator){for(const [action,fn] of Object.entries({play:()=>audio.play().catch(()=>{}),pause:()=>audio.pause(),stop:resetPlayer,nexttrack:()=>nextTrack(),previoustrack:()=>play(index-1),seekto:d=>{if(Number.isFinite(d.seekTime))audio.currentTime=d.seekTime}})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
+if("mediaSession"in navigator){for(const [action,fn] of Object.entries({play:()=>liveRadio?.owns?liveRadio.play():audio.play().catch(()=>{}),pause:()=>liveRadio?.owns?liveRadio.stop():audio.pause(),stop:()=>liveRadio?.owns?liveRadio.stop(true):resetPlayer(),nexttrack:()=>{if(!liveRadio?.owns)nextTrack();},previoustrack:()=>{if(!liveRadio?.owns)play(index-1);},seekto:d=>{if(!liveRadio?.owns&&Number.isFinite(d.seekTime))audio.currentTime=d.seekTime}})){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}}
 if("caches"in window)caches.delete("ptg-offline-music-v1").catch(()=>{});
 const labels=["New songs","New albums","Game updates","Special events","Membership reminders","Rewards"];
 for(const [i,value] of categories.entries()){

@@ -167,6 +167,7 @@ const GROUPS=[
     ["Development Roadmap","pages/roadmap.html","roadmap"]]},
   {title:"Music",links:[
     ["All Songs","audioPlayer/index.html","music"],
+    ["Live Radio","pages/radio.html","music"],
     ["Albums","albums/index.html","albums"],
     ["Store","pages/store.html","store"],
     ["Starlight Store","pages/starlight-store.html","store"],

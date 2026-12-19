@@ -1,5 +1,5 @@
-const CACHE="ptg-public-v11";
-const SHELL=["/app.html","/pages/mobile-games.html","/script/mobile-player.js","/script/mobile-player.js?v=playlist-view-2","/script/mobile-core.mjs?v=app-view-1","/script/app-audio-priority.js","/script/mobile-core.mjs","/script/offline-membership.mjs","/script/membership-presentation.mjs","/script/membership-schedule.mjs","/script/membership-tiers.mjs","/script/firebase.js","/script/firebase-mode.js","/site.webmanifest","/ptg-app-icon-192.png","/ptg-app-icon-512.png","/ptg-app-icon-192.png?v=2","/ptg-app-icon-512.png?v=2"];
+const CACHE="ptg-public-v12";
+const SHELL=["/app.html","/pages/mobile-games.html","/script/mobile-player.js","/script/mobile-player.js?v=live-radio-1","/styles/live-radio.css?v=1","/script/mobile-core.mjs?v=app-view-1","/script/app-audio-priority.js","/script/mobile-core.mjs","/script/offline-membership.mjs","/script/membership-presentation.mjs","/script/membership-schedule.mjs","/script/membership-tiers.mjs","/script/firebase.js","/script/firebase-mode.js","/site.webmanifest","/ptg-app-icon-192.png","/ptg-app-icon-512.png","/ptg-app-icon-192.png?v=2","/ptg-app-icon-512.png?v=2"];
 const SDK=["app","auth","firestore","functions","messaging"].map(n=>"https://www.gstatic.com/firebasejs/13.2.0/firebase-"+n+".js");
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const c=await caches.open(CACHE);await c.addAll(SHELL);

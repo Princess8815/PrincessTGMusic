@@ -1,12 +1,8 @@
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay} from "./radio-catalog.js?v=radio-year-album-1";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
-import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=radio-year-album-1";
-const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
-let presentationPromise;
-const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
-import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
+import {addStarlightRadio,broadcastTime,loadRadioStations,refreshRadioLinks,radioReleaseDay,syncStarlightClock,emptyPresentation,loadPresentation,broadcastPresentations,broadcastSlot,broadcastTrackUrl,radioStationLabel} from "./radio-broadcast.js?v=1";
+import {currentStarlightAiring,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
 
 import {audibleRadio,farmhouseRadio,outdoorStoreRadio,routeOneRadio,ROUTE_ONE_RADIO_STATION,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1";
 export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1";
@@ -15,7 +11,7 @@ export const radioMediaCors=origin=>origin==="https://princesstg-creations.com"?
 const validId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id);
 const element=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
 export class FurnitureRadio{
- constructor(game,{catalog=loadRadioStations,trackUrl=radioTrackUrl,audioFactory=()=>new Audio(),prerollFactory=musicPreroll,wallTime=broadcastTime,presentation=loadPresentation}={}){
+ constructor(game,{catalog=loadRadioStations,trackUrl,audioFactory=()=>new Audio(),prerollFactory=musicPreroll,wallTime=broadcastTime,presentation=loadPresentation}={}){
   this.game=game;this.getCatalog=catalog;this.trackUrl=trackUrl;this.audioFactory=audioFactory;this.prerollFactory=prerollFactory;this.wallTime=wallTime;this.getPresentation=presentation;this.presentation=emptyPresentation;this.promoPresentation=null;this.nextClock=0;this.nextCatalog=0;this.nextReleaseCheck=0;
   this.stations=[];this.media=null;this.nextTick=0;this.serial=0;this.reset();
   document.addEventListener("visibilitychange",()=>this.tick(performance.now(),true));
@@ -26,11 +22,7 @@ export class FurnitureRadio{
   if(this.stations.length&&this.catalogReleaseDay===releaseDay)return Promise.resolve(this.stations);
   if(this.catalogPending)return this.catalogPending;
   this.catalogPending=Promise.all([this.getCatalog({today:releaseDay}),this.getPresentation()]).then(([music,presentation])=>{
-   const stations=addStarlightRadio(music);this.stations=stations;this.catalogReleaseDay=releaseDay;this.presentation=presentation;
-   this.promoPresentation=presentation.episodePromo?{...presentation,featuredPromo:presentation.episodePromo}:null;
-   const spots=presentation.yearAlbumPromos??[];
-   this.albumPresentations=spots.map(releasePromo=>({...presentation,releasePromo}));
-   this.combinedPresentations=spots.map(releasePromo=>({...this.promoPresentation,releasePromo}));
+   const stations=addStarlightRadio(music);this.stations=stations;this.catalogReleaseDay=releaseDay;Object.assign(this,broadcastPresentations(presentation));
    return stations;
   }).finally(()=>{this.catalogPending=null;});
   return this.catalogPending;
@@ -109,15 +101,11 @@ export class FurnitureRadio{
  }
  airing(station=this.station,now=this.wallTime()){return station?.program?currentStarlightAiring(now,station.program):null;}
  desiredSlot(station,now=this.wallTime()){
-  const a=this.airing(station,now);
-  if(a?.live)return {key:station.id+":show:"+a.start,track:a.program,start:a.start,end:a.end,offsetSeconds:a.offsetSeconds};
-  const phase=yearAlbumPromoPhase(now),spotlight=this.promoPresentation&&episode2PromoActive(now);
-  const presentation=spotlight?this.combinedPresentations?.[phase]??this.promoPresentation:this.albumPresentations?.[phase]??this.presentation;
-  return radioMusicSlot(station,now,presentation);
+  return broadcastSlot(station,now,this,this.airing(station,now));
  }
  loadSlot(slot){
   if(!slot||!this.audible||!this.canListen())return;
-  const chosen=slot.track,addr=chosen.program?starlightProgramUrl(chosen):chosen.ad||chosen.announcement||chosen.stationId?radioClipUrl(chosen):this.trackUrl(chosen);
+  const chosen=slot.track,addr=broadcastTrackUrl(chosen,this.trackUrl);
   this.serial++;this.slot=slot;this.track=chosen;this.endedSlot=null;this.failedSlot=null;this.notice="";this.nextAlign=0;
   this.started=false;this.starting=false;this.blocked=false;this.liveTarget=null;
   if(!addr){this.trackFailed();return;}
@@ -246,7 +234,7 @@ export class FurnitureRadio{
    try{
     const [stations]=await Promise.all([this.ensureCatalog(),syncStarlightClock()]);if(this.ui!==ui)return;
     const presentation=this.presentation;ui.error=!stations.length;
-    select.replaceChildren(...stations.map(s=>{const brand=presentation.ids?.[s.id]?.title, label=brand&&!s.label.startsWith(brand)?brand+" · "+s.label:s.label;const o=element("option",label+" ("+s.tracks.length+")");o.value=s.id;return o;}));
+    select.replaceChildren(...stations.map(s=>{const label=radioStationLabel(s,presentation);const o=element("option",label+" ("+s.tracks.length+")");o.value=s.id;return o;}));
     select.disabled=!stations.length;
     this.render();if(this.stationFor(furniture.id)?.program)void syncStarlightClock();if(stations.length)power.focus({preventScroll:true});
    }catch{if(this.ui!==ui)return;ui.error=true;this.render();}
