@@ -1,3 +1,4 @@
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
 const durations = [5, 30, 180, 900, 3600, 21600, 86400, 259200, 604800, 1814400];
 const costs = [1, 5, 20, 75, 250, 800, 2500, 7500, 20000, 50000];
 export const TECH = Object.freeze({
@@ -37,11 +38,11 @@ export function canResearch(state, id) {
   return !!quote && techUnlocked(state, id) && !state.research && state.techPoints >= quote.cost * 100;
 }
 
-export function startResearch(state, id, at) {
+export function startResearch(state, id, at, boost = null) {
   if (!canResearch(state, id)) return false;
   const quote = researchQuote(state, id);
   state.techPoints -= quote.cost * 100;
-  state.research = {id, finishesAt:at + quote.seconds * 1000};
+  state.research = {id, finishesAt:at + timedJobDuration(boost,at,quote.seconds * 1000)};
   return true;
 }
 

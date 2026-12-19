@@ -107,7 +107,7 @@ export function mountController(root) {
       focus(target);
       return;
     }
-    const controls = [...root.querySelectorAll('button, input[type="range"]')]
+    const controls = [...root.querySelectorAll('button, input[type="range"], input[type="number"]')]
       .filter(el => !el.disabled && el.getClientRects().length);
     if (!controls.includes(active)) {
       if (lastFocused && root.contains(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {
@@ -117,7 +117,7 @@ export function mountController(root) {
       return;
     }
     lastFocused = active;
-    if (active.type === "range" && (action === "left" || action === "right")) {
+    if ((active.type === "range" || active.type === "number") && (action === "left" || action === "right")) {
       const before = active.value;
       if (action === "left") active.stepDown();
       else active.stepUp();
@@ -125,7 +125,7 @@ export function mountController(root) {
       return;
     }
     if (action === "activate") {
-      if (active.type !== "range" && active.getAttribute("aria-disabled") !== "true") active.click();
+      if (active.type !== "range" && active.type !== "number" && active.getAttribute("aria-disabled") !== "true") active.click();
       return;
     }
     const options = controls.filter(el => el !== active).map(el => [el, el.getBoundingClientRect()]);

@@ -1,8 +1,10 @@
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs";
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
 import {mountResearchTree} from "./axolotl-civilisation-tree.mjs?v=1";
-import {TECH, TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=2";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=3";
+import {TECH, TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=4";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=3";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=4";
 
 export const RESOURCE_CAP = 100;
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
@@ -124,12 +126,16 @@ export function setTaxRate(state, rate) {
   return true;
 }
 
+export function grossProductionRate(state, resource) {
+  const id = PRODUCTION_IDS.find(id => BUILDINGS[id].resource === resource);
+  const tech = TECH_IDS.find(id => TECH[id].resource === resource);
+  return id && tech ? Math.round(state.workers[id] * WORK_RATE * techMultiplier(state.techLevels[tech])) / 100 : 0;
+}
 function resourceRateUnits(state) {
   const rates = {food: -100 * state.population, wood: 0, stone: 0, iron: 0, gold: state.population * state.taxRate};
   for (const id of PRODUCTION_IDS) {
     const resource = BUILDINGS[id].resource;
-    const tech = TECH_IDS.find(id => TECH[id].resource === resource);
-    rates[resource] += Math.round(state.workers[id] * WORK_RATE * techMultiplier(state.techLevels[tech]));
+    rates[resource] += hundredths(grossProductionRate(state,resource));
   }
   return rates;
 }
@@ -278,7 +284,7 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
   return !!quote && (!BUILDINGS[id].requires || state.techLevels[BUILDINGS[id].requires] > 0) && !state.construction && owned(state, id) < MAX_BUILDINGS
     && state.land >= quote.land && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
-export function startBuilding(state, id, now) {
+export function startBuilding(state, id, now, boost = null) {
   if (!isBuilding(id)) return false;
   const quote = buildingQuote(id, owned(state, id));
   if (!canBuild(state, id, quote)) return false;
@@ -286,7 +292,7 @@ export function startBuilding(state, id, now) {
     state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100);
   }
   state.land -= quote.land;
-  state.construction = {id, finishesAt: now + Math.round(quote.seconds * 1000)};
+  state.construction = {id, finishesAt: now + timedJobDuration(boost,now,Math.round(quote.seconds * 1000))};
   return true;
 }
 export const startHut = (state, now) => startBuilding(state, "hut", now);
@@ -347,6 +353,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       });
     }
   }
+  let shop;
   const saves = createVillageSaves({
     storage:getStorage,
     apply(raw) {
@@ -367,6 +374,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       render(now());
     },
   });
+  shop = mountShop(root,{now,state:()=>state,saves,grossRate:grossProductionRate});
   saveButton?.addEventListener("click", () => void saves.saveNow());
   loadButton?.addEventListener("click", () => void saves.loadCloud());
   if (saveButton) {
@@ -375,6 +383,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
         const store = firestoreVillageStore(sdk, db);
         onAuthStateChanged(auth, user => {
+          shop.connect(user,auth,usingLocalFirebaseEmulators);
           void saves.select(user && !user.isAnonymous ? {
             uid:user.uid, scope:app.options.projectId + (usingLocalFirebaseEmulators ? "-preview" : ""), store,
           } : {});
@@ -400,6 +409,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("free"), String(free));
     text(fields.get("land"), state.land + " / " + landLimit(state));
     text(fields.get("tech-points"), displayNum(state.techPoints / 100));
+    shop?.render();
     const tpRate = techPointRate(state) / 100;
     text(fields.get("tech-rate"), (tpRate > 0 ? "+" : "") + displayNum(tpRate) + "/s");
     for (const [id, button] of techButtons) {
@@ -413,7 +423,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const effect = id === "house" ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
       const status = active ? durationLabel(Math.ceil((state.research.finishesAt - time) / 1000)) + " left"
         : !techUnlocked(state,id) ? (id === "house" ? "Requires Forestry 1, Stoneworking 1 and Metallurgy 1" : "Requires Agriculture 1")
-        : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(quote.seconds) : id === "house" ? "Researched" : "Max level";
+        : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,quote.seconds * 1000)/1000)) : id === "house" ? "Researched" : "Max level";
       text(techInfo.get(id), effect + " · " + status);
       button.setAttribute("aria-disabled", String(saves.isLoading() || !canResearch(state,id)));
     }
@@ -438,7 +448,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (id === "house") button.closest(".civ-build-slot").hidden = !state.techLevels.house;
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
-      text(buildInfo.get(id), quote.seconds.toFixed(1) + "s build · " + owned(state, id) + " owned");
+      text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,quote.seconds*1000)/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
       text(button, BUILDINGS[id].label + (pending?.id === id ? " · " + countdown + "s" : ""));
       const disabled = String(saves.isLoading() || !canBuild(state, id, quote));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
@@ -452,11 +462,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function tick() {
     const time = now();
-    if (!saves.isLoading() && advanceCivilisation(state, time)) saves.cache(state);
+    if (!saves.isLoading() && !saves.isShopBusy() && advanceCivilisation(state, time)) saves.cache(state);
     render(time);
   }
   function action(fn) {
-    if (saves.isLoading()) return;
+    if (saves.isLoading() || saves.isShopBusy()) return;
     const time = now();
     const advanced = advanceCivilisation(state, time);
     const applied = fn(time);
@@ -464,7 +474,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     render(time);
   }
   for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id)));
-  for (const [id, button] of techButtons) button.addEventListener("click", () => action(time => startResearch(state,id,time)));
+  for (const [id, button] of techButtons) button.addEventListener("click", () => action(time => startResearch(state,id,time,shop?.meta())));
   landButton?.addEventListener("click", () => action(() => acquireLand(state)));
   for (const [id, button] of builds) {
     const slot = button.closest(".civ-build-slot");
@@ -476,7 +486,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       slot.removeAttribute("data-pointer-focus");
       if (event.key === "Escape") slot.setAttribute("data-tooltip-dismissed", "");
     });
-    button.addEventListener("click", () => action(time => startBuilding(state, id, time)));
+    button.addEventListener("click", () => action(time => startBuilding(state, id, time,shop?.meta())));
   }
   for (const button of jobs) button.addEventListener("click", () => action(() => assignWorker(state, button.dataset.workerJob, Number(button.dataset.direction))));
   tax?.addEventListener("input", () => action(() => setTaxRate(state, Number(tax.value))));

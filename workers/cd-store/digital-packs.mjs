@@ -3,6 +3,7 @@ import {membershipPack} from "../../script/membership-tiers.mjs";
 import {scheduledMembership} from "../../script/membership-schedule.mjs";
 import {tierProducts,grantPurchase,revokePurchase,fieldsToState} from "./membership-fulfillment.mjs";
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
+import {COIN_PACKS} from "../../script/axolotl-civilisation-shop-core.mjs";
 import {validatePack,validateCatalog,receiptMatches} from "../../script/digital-packs-core.mjs";
 import {creativeTopupOffer,topupEnabled,TOPUP_ID,validateCreativeSnapshot} from "./creative-topups.mjs";
 import {balance as creativeCreditBalance,history as creativeCreditHistory,recordPurchasedCredits,revokePurchasedCredits,requireCreativeLedgerMode} from "../ai/creative-access.mjs";
@@ -37,10 +38,17 @@ const catalog=async(read,mode="live")=>{
  if(mode!=="test")return validateCatalog(live??[]);
  return mergedCatalog(live,unpack(await read(catalogPath("test"))));
 };
+// The new offers inherit the live Star Coin SKU's existing tax treatment.
+export function withCivilisationCoinOffers(packs){
+ const anchor=packs.find(p=>p.kind==="coins"&&p.coins===10000&&p.priceCents===499&&p.active);
+ if(!anchor)return packs;
+ const offers=COIN_PACKS.filter(p=>p.id&&!packs.some(existing=>existing.id===p.id||existing.kind==="coins"&&existing.coins===p.coins));
+ return [...packs,...offers.map(p=>validatePack({...p,kind:"coins",active:true,taxCode:anchor.taxCode,description:p.name+" for your shared account wallet."}))];
+}
 export async function digitalAdminAction({read,commit,root,uid,input,mode="live"}){
  const account=await read("users/"+uid);
  if(!active(account)||val(account,"role")!=="owner")fail("Owner access required.",403);
- if(input.action==="list")return {packs:await catalog(read,mode)};
+ if(input.action==="list")return {packs:withCivilisationCoinOffers(await catalog(read,mode))};
  if(input.action==="order"){
   if(!UUID.test(input.id||""))fail("Invalid purchase reference.");
   const order=unpack(await read(orderPath(input.id,mode)));if(!order)fail("Purchase not found.",404);
@@ -52,11 +60,12 @@ export async function digitalAdminAction({read,commit,root,uid,input,mode="live"
   const path=catalogPath(mode),old=await read(path),packs=validateCatalog(unpack(old)??[]),index=packs.findIndex(p=>p.id===pack.id);
   if(index<0)packs.push(pack);else packs[index]=pack;
   validateCatalog(packs);
-  if(await commit([{verify:root+"/users/"+uid,currentDocument:pre(account)},jsonWrite(root,path,packs,old)]))return {packs:await catalog(read,mode)};
+  if(await commit([{verify:root+"/users/"+uid,currentDocument:pre(account)},jsonWrite(root,path,packs,old)]))return {packs:withCivilisationCoinOffers(await catalog(read,mode))};
  }
  fail("Catalog changed. Reload and retry.",409);
 }
 function purchasable(packs,taxCode){
+ packs=withCivilisationCoinOffers(packs);
  const defaults=tierProducts(taxCode);
  const current=packs.map(pack=>pack.tier?{...pack,priceCents:membershipPack(pack.tier,pack.days===365).priceCents}:pack);
  if(!defaults.length)return current;

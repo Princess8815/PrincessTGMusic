@@ -1,9 +1,18 @@
+import {serverFor} from "./axolotl-civilisation-shop-core.mjs";
 export const SAVE_KEY = "ptg:axolotl-civilisation:resources:v1";
-export const cloudSavePath = uid => ["users", uid, "civilisationSaves", "village"];
+export const cloudSavePath = (uid,server = "solo") => {
+  const slot = serverFor(server);
+  if (!slot) throw Error("Unknown server");
+  return ["users",uid,"civilisationSaves",slot.saveId];
+};
+export const localSaveKey = (server = "solo") => {
+  if (!serverFor(server)) throw Error("Unknown server");
+  return server === "solo" ? SAVE_KEY : SAVE_KEY + ":" + server;
+};
 
 export class SaveConflict extends Error {}
-export function firestoreVillageStore(sdk, db) {
-  const ref = uid => sdk.doc(db, ...cloudSavePath(uid));
+export function firestoreVillageStore(sdk, db, server = "solo") {
+  const ref = uid => sdk.doc(db, ...cloudSavePath(uid,server));
   return {
     async load(uid) {
       const snapshot = await sdk.getDocFromServer(ref(uid));
@@ -32,8 +41,9 @@ function withLoadDeadline(promise, ms = 4500) {
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
-export function createVillageSaves({storage, apply, snapshot, notify, readDeadline = withLoadDeadline}) {
-  const guest = {key:SAVE_KEY, uid:null, busy:false};
+export function createVillageSaves({storage, apply, snapshot, notify, readDeadline = withLoadDeadline, server = "solo"}) {
+  const saveKey = localSaveKey(server);
+  const guest = {key:saveKey, uid:null, busy:false};
   let slot = guest;
   const read = key => {
     try { return JSON.parse(storage().getItem(key)); } catch { return null; }
@@ -45,7 +55,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     if (account === slot) notify({message, saving:!!slot.busy, loading:!!slot.loading, conflict:!!slot.conflict});
   };
   function cache(state, played = false) {
-    if (!slot.uid) return write(SAVE_KEY, state);
+    if (!slot.uid) return write(saveKey, state);
     if (played) { slot.dirty = true; slot.playCount++; }
     return write(slot.key, {state, revision:slot.revision, dirty:slot.dirty});
   }
@@ -58,11 +68,11 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
   }
   async function select({uid, scope, store} = {}) {
     if (!uid) {
-      if (slot !== guest) { slot = guest; apply(read(SAVE_KEY)); }
+      if (slot !== guest) { slot = guest; apply(read(saveKey)); }
       signal("Sign in to save across devices.");
       return;
     }
-    const key = SAVE_KEY + ":" + scope + ":" + encodeURIComponent(uid);
+    const key = saveKey + ":" + scope + ":" + encodeURIComponent(uid);
     if (slot.key === key) return;
     const local = read(key);
     const account = {uid, key, store, revision:safeRevision(local?.revision) ? local.revision : null,
@@ -82,7 +92,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
         if (!local?.state || !account.dirty) adopt(account, remote);
       } else {
         // Start from the existing device village only if the account has no cloud save.
-        if (!local?.state) apply(read(SAVE_KEY));
+        if (!local?.state) apply(read(saveKey));
         account.revision = 0;
         cache(snapshot());
       }
@@ -156,5 +166,43 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
       if (message) signal(message, account);
     }
   }
-  return {cache, select, saveNow, loadCloud, isLoading:() => !!slot.loading};
+  async function shopPurchase(run) {
+    const account = slot;
+    if (!account.uid || account.busy || account.loading || account.conflict) throw Error("Load your account village before shopping.");
+    account.busy = true;
+    account.shopBusy=true;
+    signal("Saving progress before purchase.");
+    try {
+      let revision = account.revision;
+      if (revision === null) throw Error("Cloud village unavailable. Reconnect before shopping.");
+      const state = snapshot();
+      revision = await account.store.save(account.uid,state,revision);
+      if (slot !== account) throw Error("Account changed before purchase.");
+      account.revision=revision;
+      account.dirty=false;
+      cache(state);
+      const purchased = await run(revision,account.uid);
+      if (slot !== account) return null;
+      if (!validRemote(purchased?.village) || purchased.village.revision <= revision) throw Error("Purchase not confirmed. Reopen the shop to check.");
+      adopt(account,purchased.village);
+      return purchased;
+    } catch(error) {
+      if (error instanceof SaveConflict) account.conflict=true;
+      // A timed-out request can still commit. Reconcile the authoritative revision
+      // before another action; do not auto-retry a charged purchase with a new ID.
+      if (slot === account && !account.conflict) {
+        try {
+          const found = await readDeadline(account.store.load(account.uid));
+          if (slot === account && validRemote(found) && found.revision > (account.revision??0)) adopt(account,found);
+        } catch { /* Revision check on the next save also protects the cloud copy. */ }
+      }
+      throw error;
+    } finally {
+      account.busy=false;
+      account.shopBusy=false;
+      signal(account.conflict ? "Another device saved newer progress. Your local copy is safe." : "Cloud save ready.",account);
+    }
+  }
+  return {cache, select, saveNow, loadCloud, shopPurchase, isLoading:() => !!slot.loading,
+    isShopBusy:() => !!slot.shopBusy};
 }

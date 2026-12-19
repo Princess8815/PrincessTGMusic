@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-house-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=village-house-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-shop-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=village-shop-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -22,6 +22,11 @@
       <span id="civ-save-status" role="status">Saves on this device until you sign in.</span>
     </div>
   </header>
+  <section class="civ-server-picker" aria-label="Server selector">
+    <div data-server-options role="group" aria-label="Servers"></div>
+    <p data-server-status role="status">Server 1 is open. Server 2 is locked. Server 3 is locked: $2 entry when open, no item shop.</p>
+    <p data-city>City tile 16, 16</p>
+  </section>
   <section class="civ-resources" aria-labelledby="resource-heading">
     <div class="civ-gather" role="group" aria-label="Gather one resource">
       <button type="button" data-gather="food" aria-label="Gather 1 Food"><span aria-hidden="true">🍎</span>Food</button>
@@ -46,6 +51,7 @@
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
     <button type="button" id="tech-tab" role="tab" aria-selected="false" aria-controls="tech-panel" tabindex="-1">Tech</button>
     <button type="button" id="military-tab" role="tab" aria-selected="false" aria-controls="military-panel" tabindex="-1">Military</button>
+    <button type="button" id="shop-tab" role="tab" aria-selected="false" aria-controls="shop-panel" tabindex="-1">Item Shop</button>
     <button type="button" id="management-tab" role="tab" aria-selected="false" aria-controls="management-panel" tabindex="-1">Management</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
@@ -122,6 +128,22 @@
     <p class="civ-military-note">Troop roster · Select a unit to inspect its base stats. Training and combat are not active yet.</p>
     <div class="civ-troops" data-troop-list role="group" aria-label="Troop types"></div>
     <article class="civ-troop-details" data-troop-detail aria-live="polite"></article>
+  </section>
+  <section id="shop-panel" class="civ-panel civ-shop" role="tabpanel" aria-labelledby="shop-tab" tabindex="0" hidden>
+    <p><strong data-shop-balance>Wallet unavailable</strong> · <a href="star-coin-store.html">Buy Star Coins</a></p>
+    <p>Pack prices for shop launch:</p>
+    <ul data-shop-packs class="civ-shop-packs" aria-label="Star Coin pack prices"></ul>
+    <p data-shop-status role="status"></p><p data-shop-boost></p>
+    <p>Choose a job for speedups. Each job can accept one and only skips time it has left.</p>
+    <div class="civ-shop-controls" role="group" aria-label="Speedup target">
+      <button type="button" data-shop-target="construction" aria-pressed="true">Construction</button>
+      <button type="button" data-shop-target="research" aria-pressed="false">Research</button>
+    </div>
+    <div class="civ-shop-controls" role="group" aria-label="Advanced Teleport tile">
+      <label for="civ-tp-x">City destination X <input type="number" min="0" max="31" step="1" id="civ-tp-x"></label>
+      <label for="civ-tp-y">Y <input type="number" min="0" max="31" step="1" id="civ-tp-y"></label>
+    </div>
+    <div data-shop-items class="civ-shop-grid" aria-label="Items"></div>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-tax">
