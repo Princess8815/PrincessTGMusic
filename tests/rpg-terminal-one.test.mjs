@@ -249,3 +249,29 @@ test("each exterior coach follows its own rail chord and uses the same collision
   assert.equal(railBodyOverlap({x:nose.x,y:nose.y-4,z:nose.z,radius:.22},a),false);
  }
 });
+
+test("rendered railheads and roadbed meet exactly across sloping streamed tiles",async()=>{
+ const {world,route}=await makeWorld();
+ const {trackRibbonSections,drawRail}=await import("../rpg/script/railway-models.js");
+ const {groundHeight}=await import("../rpg/script/landscape-3d.js");
+ const ground=(x,z)=>groundHeight(world,x,z);
+ let connected=0,graded=false;
+ const compare=(a,b)=>a.forEach((v,i)=>assert.ok(v.every((n,j)=>Math.abs(n-b[i][j])<1e-9)));
+ for(let i=1;i<route.tiles.length;i++){
+  const a=route.tiles[i-1].alignment,b=route.tiles[i].alignment;
+  const left=trackRibbonSections(a,ground).at(-1),right=trackRibbonSections(b,ground)[0];
+  compare(left.bed,right.bed);for(let side=0;side<2;side++)compare(left.rails[side],right.rails[side]);
+  connected++;
+  if(Math.abs(left.pitch)>.03&&!graded){
+   graded=true;
+   const boxes=[],faces=[];
+   drawRail((...p)=>boxes.push(p),{...route.tiles[i],id:"rail-straight"},ground,()=>{},(...p)=>faces.push(p));
+   assert.ok(faces.length>=36);
+   assert.ok(faces.some(([,a,,b])=>Math.abs(a[1]-b[1])>.001),"continuous sloped faces");
+   assert.ok(boxes.some(row=>row[0]==="box"&&row[1]===0x614b39&&Math.abs(row[10])>.03),"ties follow grade");
+  }
+ }
+ assert.ok(connected>1000&&graded);
+ const segments=[...world.railway.values()].flatMap(a=>a.turnoutPieces??[]);
+ assert.ok(segments.some(slice=>slice.length===5&&slice.every(p=>Number.isFinite(p.tangentY))));
+});

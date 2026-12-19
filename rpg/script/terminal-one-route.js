@@ -46,6 +46,10 @@ function indexAtDistance(metrics,d){
  while(b-a>1){const m=(a+b)>>1;if(metrics[m]<=d)a=m;else b=m;}
  return a+(d-metrics[a])/(metrics[b]-metrics[a]);
 }
+function trackSlice(line,n){
+ const p=sampleLine(line,n),a=sampleLine(line,n-.24),b=sampleLine(line,n+.24);
+ return {...p,chain:n,tangentX:b.x-a.x,tangentZ:b.z-a.z,tangentY:b.y-a.y};
+}
 const isAcross=row=>row.rotation===1;
 const stationTile=(s,u,v)=>({x:s.x+(isAcross(s)?-v:u),y:s.y+(isAcross(s)?u:v)});
 function stationSolid(stops,x,y){
@@ -71,7 +75,7 @@ export function installTerminalOne(w){
  for(let i=0;i<tiles.length;i++){
   const {x,y}=tiles[i],s=stopTiles.findIndex(([a,b])=>a===x&&b===y),adjacent=[i-1,i+1].filter(j=>tiles[j]),ports=adjacent.map(j=>dir(tiles[i],tiles[j]));
   const edges=Object.fromEntries(adjacent.map(j=>[dir(tiles[i],tiles[j]),(heights[j]+heights[i])/2]));
-  const row={...tiles[i],id:s>=0?"rail-station":"rail-straight",height:heights[i],grade:0,rotation:s===0||s===1?1:0,terminalTrack:true,ports,edges,alignment:Array.from({length:5},(_,j)=>sampleLine(line,i-.5+j*.25))};
+  const row={...tiles[i],id:s>=0?"rail-station":"rail-straight",height:heights[i],grade:0,rotation:s===0||s===1?1:0,terminalTrack:true,ports,edges,alignment:Array.from({length:5},(_,j)=>trackSlice(line,i-.5+j*.25))};
   if(s>=0){
    Object.assign(row,{terminal:"terminal-1",stationId:TERMINAL_ONE.stationIds[s],stationName:s===0?"Willowfin Central":s===2?"Starlight Boardwalk":w.areaAt(x,y).name,route:"",fare:0,trainCount:TERMINAL_FLEET_SIZE,stationSize:s===0||s===2?4:2});
    indexes[s]=i;stops.set(row.stationId,row);
@@ -113,7 +117,7 @@ export function installTerminalOne(w){
 const distances=line=>line.reduce((m,p,i)=>(m.push(i?m[i-1]+Math.hypot(p.x-line[i-1].x,p.z-line[i-1].z):0),m),[]);
 function registerTurnback(rail,keys,cleared,loop){
  for(let i=0;i<loop.line.length-1;i+=2){
-  const segment=Array.from({length:5},(_,j)=>sampleLine(loop.line,i+j*.5));
+  const segment=Array.from({length:5},(_,j)=>trackSlice(loop.line,i+j*.5));
   const p=i===0||i===loop.line.length-3?loop.line[0]:segment[2],x=Math.floor(p.x),y=Math.floor(p.z),k=railKey(x,y);
   let row=rail.get(k);
   if(!row?.terminalTrack){row={id:"rail-straight",x,y,height:p.y,grade:0,rotation:0,terminalTrack:true,ports:[]};rail.set(k,row);}
@@ -150,7 +154,7 @@ function returnAlignment(w,line,indexes,metric){
  return returnLine;
 }
 function registerReturnSegment(rail,keys,cleared,line,i){
- const sample=Array.from({length:5},(_,j)=>sampleLine(line,i+j*.5));
+ const sample=Array.from({length:5},(_,j)=>trackSlice(line,i+j*.5));
  const p=sample[2],x=Math.floor(p.x),y=Math.floor(p.z),key=railKey(x,y);
  let row=rail.get(key);
  if(!row?.terminalTrack||row.reserved){

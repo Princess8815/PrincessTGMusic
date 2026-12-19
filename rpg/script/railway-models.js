@@ -1,13 +1,14 @@
 import {railPorts,railEdge} from "./railway.js";
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
-export function drawRail(add,a,ground,sign){
+export function drawRail(add,a,ground,sign,ribbon=null){
  if(a.turnoutPieces){
-  for(const alignment of a.turnoutPieces)drawRail(add,{...a,alignment,turnoutPieces:null},ground,sign);
+  for(const alignment of a.turnoutPieces)drawRail(add,{...a,alignment,turnoutPieces:null},ground,sign,ribbon);
   if(!a.alignment)return;
  }
  const x=a.x+.5,z=a.y+.5,h=a.height,ports=railPorts(a);
- const beam=(col,x1,y1,z1,x2,y2,z2,width,depth)=>{const dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.hypot(dx,dy,dz);add("box",col,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,width,depth,len,Math.atan2(dx,dz),0,-Math.atan2(dy,Math.hypot(dx,dz)));};
+ const beam=(col,x1,y1,z1,x2,y2,z2,width,depth)=>{const dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.hypot(dx,dy,dz);add("box",col,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,width,depth,len,0,0,-Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(dx,dz));};
  if(a.alignment){
+  if(ribbon){drawGradedTrack(a.alignment,ground,add,ribbon);return;}
   const normal=i=>{const p=a.alignment[Math.max(0,i-1)],q=a.alignment[Math.min(a.alignment.length-1,i+1)],dx=q.x-p.x,dz=q.z-p.z,k=Math.hypot(dx,dz)||1;return [-dz/k,dx/k];};
   for(let i=1;i<a.alignment.length;i++){
    const p=a.alignment[i-1],q=a.alignment[i];if(Math.hypot(q.x-p.x,q.z-p.z)<.001)continue;
@@ -71,4 +72,47 @@ export function drawStationInterior(add,w,sign){
  sign("DEPARTURES",W/2,2.1,1.12,Math.min(4,W-3),.4,false);
  sign("PLATFORMS",W/2,2.1,H-1.12,Math.min(4,W-3),.32,false);
  for(let x=5;x<W-2;x+=3)for(let z=4;z<H-3;z+=4){b(0x426577,x,.36,z,1.7,.16,.65);b(0x426577,x,.70,z-.27,1.7,.6,.13);}
+}
+
+
+// Every slice has two railheads and a single shaped roadbed. The slices at a
+// streamed tile boundary use the same track point and tangent on either side.
+export function trackRibbonSections(alignment,ground){
+ return alignment.map((p,i)=>{
+  const a=alignment[Math.max(0,i-1)],b=alignment[Math.min(alignment.length-1,i+1)],dx=p.tangentX??b.x-a.x,dz=p.tangentZ??b.z-a.z,n=Math.hypot(dx,dz)||1;
+  const lx=-dz/n,lz=dx/n,at=(u,h)=>[p.x+u*lx,p.y+h,p.z+u*lz];
+  const skirt=u=>{const rise=p.y-ground(p.x+u*lx,p.z+u*lz);return -.12-Math.min(.46,Math.max(0,rise-.14));};
+  return {bed:[at(-.56,skirt(-.56)),at(-.425,-.027),at(.425,-.027),at(.56,skirt(.56))],
+   rails:[-.19,.19].map(c=>[at(c-.025,.064),at(c-.022,.109),at(c+.022,.109),at(c+.025,.064)]),
+   yaw:Math.atan2(dx,dz),pitch:-Math.atan2(p.tangentY??b.y-a.y,n),point:p};
+ });
+}
+function drawGradedTrack(alignment,ground,add,ribbon){
+ const slice=trackRibbonSections(alignment,ground),railColors=[0x667478,0xa6b0b2,0x68767a],bedColors=[0x685d4c,0x796f5d,0x665c4e];
+ for(let i=1;i<slice.length;i++){
+  const a=slice[i-1],b=slice[i];
+  if(Math.hypot(a.point.x-b.point.x,a.point.z-b.point.z)<1e-5)continue;
+  for(let j=0;j<3;j++){
+   ribbon(bedColors[j],a.bed[j],a.bed[j+1],b.bed[j+1],b.bed[j]);
+   for(let side=0;side<2;side++)ribbon(railColors[j],a.rails[side][j],a.rails[side][j+1],b.rails[side][j+1],b.rails[side][j]);
+  }
+  if(i%2===1){
+   const p=b.point;
+   // Pitch the ties with the grade, and then turn the whole tie to the track yaw.
+   add("box",0x614b39,p.x,p.y+.020,p.z,.655,.072,.111,0,0,b.pitch,b.yaw);
+  }
+ }
+ const mid=slice[Math.floor(slice.length/2)],p=mid.point,base=ground(p.x,p.z),gap=p.y-base;
+ if(gap>.70&&(!Number.isFinite(p.chain)||Math.round(p.chain)%3===0)){
+  add("box",0x777264,p.x,(p.y-.115+base)/2,p.z,.46,gap-.17,.54,mid.yaw);
+  add("box",0x625e55,p.x,p.y-.14,p.z,.78,.14,.62,mid.yaw);
+ }
+}
+export function makeTrackRibbonMesh(T,material,positions,colors){
+ if(!positions.length)return null;
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+ geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+ geometry.computeVertexNormals();geometry.computeBoundingSphere();
+ const m=new T.Mesh(geometry,material);m.userData.ownedRailRibbon=true;m.receiveShadow=true;return m;
 }

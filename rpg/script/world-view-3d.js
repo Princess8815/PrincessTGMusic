@@ -1,5 +1,5 @@
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS} from "./starlight-train-exterior.js?v=coach-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
@@ -50,7 +50,7 @@ import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
-import {drawRail,drawTrainInterior,drawStationInterior} from "./railway-models.js";
+import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1";
 import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
@@ -208,11 +208,11 @@ export class ThreeWorld{
  }
  hide(){this.captureTVProjection=null;this.worldTV?.clear();this.shown=false;this.dom.hidden=true;this.canvas.classList.remove("rpg-world-overlay");}
  show(){if(this.shown)return;this.shown=true;this.dom.hidden=false;this.canvas.classList.add("rpg-world-overlay");}
- dispose(){this.worldTV?.dispose();this.worldTV=null;disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}this.groundLootView?.dispose();this.groundLootView=null;for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.loomStoneMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
+ dispose(){this.worldTV?.dispose();this.worldTV=null;disposeDistantSkylines(this);this.trainRoot?.removeFromParent();this.trainModels?.clear();this.clearPusherVisuals();this.clearHallVisuals();this.clearArcadeSurface();this.disposePortalView();this.campfires.dispose();this.meleeTrail?.geometry.dispose();this.meleeTrail?.material.dispose();for(const fx of this.meleeImpactPool??[])for(const sprite of [fx.flash,fx.number]){sprite.material.map.dispose();sprite.material.dispose();}this.hide();this.dom.remove();this.clearStatic();this.clearTerrain();this.clearFarmMarkers();for(const e of this.entities.values()){this.removeEntity(e);e.marker?.material.dispose();}this.groundLootView?.dispose();this.groundLootView=null;for(const g of this.firstPersonHandBodies?.values()??[])g.dispose();for(const g of Object.values(this.geo))g.dispose();for(const m of this.materials.values())m.dispose();for(const m of this.handMaterials.values())m.dispose();for(const m of this.supplyLabelMaterials.values()){m.map?.dispose();m.dispose();}this.batchMaterial.dispose();this.railRibbonMaterial?.dispose();this.loomStoneMaterial.dispose();this.distantGroundMaterial?.dispose();this.floorMarkMaterial.dispose();this.fireMaterial.dispose();this.contactShadowTexture.dispose();this.signRoot.clear();this.signGeometry.dispose();for(const m of this.signMaterials.values()){m.map?.dispose();m.dispose();}this.signMaterials.clear();for(const m of this.previewMaterials.values())m.dispose();for(const key of ["ground","water","caveWater","cascade","foliage","grass","plant","detail"])this.surface[key].dispose();this.trialSky?.geometry.dispose();this.trialSky?.material.dispose();this.prismCrystalMaterial?.dispose();this.sun.shadow.map?.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.renderer.dispose();}
  material(c,finish="skin"){const key=c+":"+finish;if(!this.materials.has(key))this.materials.set(key,new this.T.MeshStandardMaterial({color:c,emissive:finish==="emissive"?c:0x000000,emissiveIntensity:finish==="emissive"?1.7:0,roughness:finish==="metal"?.34:finish==="gloss"?.18:finish==="leather"?.86:finish==="cloth"?.96:.66,metalness:finish==="metal"?.52:0}));return this.materials.get(key);}
  piece(group,type,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin"){const m=new this.T.Mesh(this.geo[type],this.material(c,finish));m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(0,ry,rz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
  add(type,c,x,y,z,w,h,d,ry=0,rz=0,rx=0,assetYaw=0,plantRoot=null){if(![x,y,z,w,h,d].every(Number.isFinite))return;const key=plantRoot?"plant-"+type:type;let rows=this.batches.get(key);if(!rows)this.batches.set(key,rows=[]);rows.push([c,x,y,z,w,h,d,ry,rz,rx,assetYaw,plantRoot]);}
- clearStatic(keep=null){for(const m of [...this.staticRoot.children]){if(m===keep)continue;this.staticRoot.remove(m);if(m.userData.plantGeometry)m.geometry.dispose();m.dispose?.();}}
+ clearStatic(keep=null){for(const m of [...this.staticRoot.children]){if(m===keep)continue;this.staticRoot.remove(m);if(m.userData.plantGeometry||m.userData.ownedRailRibbon)m.geometry.dispose();m.dispose?.();}}
  disposeTerrainGroup(group){group.traverse(m=>{if(m.userData.ownedGeometry)m.geometry.dispose();});group.removeFromParent();}
  clearTerrain(){for(const group of [...this.terrainRoot.children])this.disposeTerrainGroup(group);this.terrainChunks.clear();this.terrainWindowKey=null;this.terrainWindow=null;this.terrainPending=[];this.horizonGroup=null;this.horizonKey=null;}
  clearFarmMarkers(){for(const mesh of [...this.farmMarkerRoot.children]){mesh.removeFromParent();mesh.dispose?.();}this.farmMarkerKey=null;}
@@ -229,6 +229,11 @@ export class ThreeWorld{
    for(let i=0;i<rows.length;i++){const [c,x,y,z,w,h,d,ry,rz,rx,assetYaw]=rows[i];this.tmp.position.set(x,y,z);this.tmp.scale.set(w,h,d);this.tmp.rotation.set(rx,ry,rz);if(assetYaw)this.tmp.rotateOnWorldAxis(this.assetAxis??=new T.Vector3(0,1,0),assetYaw);this.tmp.updateMatrix();m.setMatrixAt(i,this.tmp.matrix);m.setColorAt(i,this.tint.set(c));}
    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();if(plant&&m.boundingSphere)m.boundingSphere.radius+=.5;this.staticRoot.add(m);
   }this.batches.clear();
+  if(this.railPositions?.length){
+   this.railRibbonMaterial??=new this.T.MeshStandardMaterial({vertexColors:true,roughness:.64,side:this.T.DoubleSide});
+   this.staticRoot.add(makeTrackRibbonMesh(this.T,this.railRibbonMaterial,this.railPositions,this.railColors));
+   this.railPositions.length=this.railColors.length=0;
+  }
  }
  tile(w,x,z){return w.visualTile?.(x,z)??w.tiles?.[z]?.[x];}
  rawHeight(w,x,z){return visualElevation(w.elevationAt?.(x,z)??w.elevation??0,w.id==="outside");}
@@ -466,6 +471,10 @@ export class ThreeWorld{
   mesh.position.set(p.x,base+p.height,p.z);mesh.rotation.y=p.yaw;mesh.scale.set(p.width,p.boardHeight,1);
   this.signRoot.add(mesh);
  }
+ addTrackQuad(color,a,b,c,d){
+  this.railPositions??=[];this.railColors??=[];this.tint.set(color);
+  for(const point of [a,b,c,a,c,d]){this.railPositions.push(...point);this.railColors.push(this.tint.r,this.tint.g,this.tint.b);}
+ }
  buildTiles(w,p,now,mode,sceneryRadius=null){
   this.doorRoot.clear();this.doorPanels=[];this.stationPlatformGates=null;this.arcadeGlassDoors=[];this.moonlightCabinets=[];this.deepGatePanel=null;this.deepExitGatePanel=null;
   this.signRoot.clear();this.attractScreens=[];this.lightMachines=[];this.ballMachines=[];
@@ -475,7 +484,7 @@ export class ThreeWorld{
   const ruinTrail=w.id==="outside"&&w.runeRuinBounds?runeTrailWear(px-r,pz-r,px+r+1,pz+r+1):null;
   if(w.essenceTrial)drawTrialWorld((...args)=>this.add(...args),w);
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
-   const rail=w.railway?.get(x+","+z);if(rail&&!rail.reserved)drawRail((...args)=>this.add(...args),rail.terminal?{...rail,id:"rail-straight"}:rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args));
+   const rail=w.railway?.get(x+","+z);if(rail&&!rail.reserved)drawRail((...args)=>this.add(...args),rail.terminal?{...rail,id:"rail-straight"}:rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args),(...quad)=>this.addTrackQuad(...quad));
    if(w.essenceTrialHub||wingPerimeterTile(w,x,z)||archiveWallTile(w,x,z)||w.essenceTrialIndex===2&&Object.values(TRIAL_LEVER_GATES).some(([a,b])=>a===x&&b===z))continue;
    const t=this.tile(w,x,z);if(t===undefined||t===null||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
