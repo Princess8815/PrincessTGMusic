@@ -333,7 +333,7 @@ export class WillowfinTutorial{
   const kind=game.mobile?.inputKind??"keyboard";
   const act=kind==="xbox"?"press LT":kind==="playstation"?"press L2":kind==="touch"?"tap Use":"press "+keyLabel(game.controls?.keys?.use??DEFAULT_KEYS.use);
   const draw=kind==="xbox"||kind==="playstation"?"press L3":kind==="touch"?"tap the weapon button":"press "+keyLabel(game.controls?.keys?.sheath??DEFAULT_KEYS.sheath);
-  return "Draw your wand ("+draw+"), then "+act+" to cast Air Dust. Right here is fine. You don’t need a target. Tell me how it went.";
+  return "Draw your wand ("+draw+"), select combat slot 1, then "+act+" to cast Air Dust. Right here is fine. You don’t need a target. Tell me how it went.";
  }
  canPracticeMagic(spell,weapon){
   return this.stage===MAGIC_PRACTICE&&!this.replaying&&spell?.id==="air_dust"&&weapon?.freeRune==="rune_air";

@@ -273,8 +273,8 @@ export class GamepadControls{
   if(edge(1)){if(g.player.mount)g.mountButton.click();else{press("open-inventory");return;}}
   if(edge(11)&&!down[10])g.renderer.cycleMode();
   if(cx||cy)g.renderer.look(cx,cy,dt);if(g.renderer.firstPersonActive&&(cx||cy||edge(7)||edge(6))){const a=g.renderer.yaw;g.player.facing=Math.abs(Math.sin(a))>Math.abs(Math.cos(a))?Math.sin(a)>0?"right":"left":Math.cos(a)>0?"up":"down";}
-  if(edge(4)&&!g.combatLoadouts?.useEquipmentShortcut?.(0))g.inventory.select((g.inventory.selected+9)%10);
-  if(edge(5)&&!g.combatLoadouts?.useEquipmentShortcut?.(1))g.inventory.select((g.inventory.selected+1)%10);
+  if(edge(4)&&!g.combatLoadouts?.stepHotbar?.(-1))g.inventory.select((g.inventory.selected+9)%10);
+  if(edge(5)&&!g.combatLoadouts?.stepHotbar?.(1))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(BUTTON.x)){g.openProduction();return;}
   if(edge(BUTTON.y)&&!rotateFurnitureHotbar(g))g.tools.cycle();
   if(edge(BUTTON.left)&&g.quickWheel?.open({leftHeld:true})){this.l3Since=null;return;}

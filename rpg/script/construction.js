@@ -361,6 +361,7 @@ export function nearbyRotatableFurniture(g){
  return hammerTarget(g)?.item??null;
 }
 export function rotateFurnitureHotbar(g){
+ if(g.combatLoadouts?.active)return false;
  if(furnitureKind(g.inventory?.slots[g.inventory.selected]?.id)){
   g.furnitureRotation=((g.furnitureRotation??0)+1)%4;g.notify("Furniture rotation: "+g.furnitureRotation*90+"°");return true;
  }

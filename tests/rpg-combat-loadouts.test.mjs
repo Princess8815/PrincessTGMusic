@@ -109,3 +109,24 @@ test("gear buttons use the normal atomic equip route, and absent food and gear s
  assert.equal(l.settings().manualFood,"snack");assert.equal(l.settings().equip2,"hat");
  assert.equal(l.setItemShortcut(0,"equip2",null),true);assert.equal(l.useEquipmentShortcut(1),false);
 });
+
+test("combat slots use selection plus normal Use, without changing the inventory selection",()=>{
+ const g=fixture(["staff","snack","hat",null]),l=new CombatLoadouts(g,{styles:{magic:{manualSpell:"air"}}}),used=[];
+ g.player.equipment.set("sword",{id:"staff",quantity:1});
+ g.combat.manualCast=()=>used.push("spell");g.eat=i=>used.push(i);g.flashHotbar=m=>used.push(m);
+ g.equipIndex=i=>{used.push(i);return true;};g.inventory.selected=7;
+ assert.equal(l.assignItem(1,"manualFood").ok,true);
+ assert.equal(l.assignItem(2,"equip2").ok,true);
+ assert.equal(l.selectedHotbarIndex(),0);
+ assert.ok(l.useSelectedHotbar());assert.deepEqual(used,["spell"]);
+ assert.ok(l.stepHotbar(1));assert.equal(l.selectedHotbarIndex(),1);
+ assert.deepEqual(used,["spell"]);
+ assert.ok(l.useSelectedHotbar());assert.deepEqual(used,["spell",1]);
+ assert.ok(l.selectHotbar(3));assert.ok(l.useSelectedHotbar());assert.deepEqual(used,["spell",1,2]);
+ assert.ok(l.selectHotbar(9));assert.ok(l.useSelectedHotbar());assert.equal(used.at(-1),"Empty combat slot.");
+ assert.ok(l.stepHotbar(1));assert.equal(l.selectedHotbarIndex(),0);
+ assert.ok(l.selectHotbar(3));assert.ok(l.cycleBar(1));assert.equal(l.selectedHotbarIndex(),0);
+ assert.ok(l.cycleBar(-1));assert.equal(l.selectedHotbarIndex(),3);
+ assert.equal(g.inventory.selected,7);
+ g.player.weaponSheathed=true;assert.equal(l.selectHotbar(2),false);assert.equal(l.useSelectedHotbar(),false);
+});
