@@ -46,7 +46,7 @@ test("visible gates only give track access at Willowfin during a stopped dwell",
  for(const t of [153.12,153.5,154,154.8]){
   assert.ok(terminalGateOpen(t)>.9);
   assert.equal(platformBarrierBlocked(h,edge,0,.23,t),false);
-  assert.equal(platformBarrierBlocked(h,edge,2.5,.23,t),true);
+  assert.equal(platformBarrierBlocked(h,edge,6,.23,t),true);
  }
  assert.equal(platformBarrierBlocked(h,0,0,.23,128),false,"no wall in the track bed");
  assert.equal(platformBarrierBlocked(h,1.5,0,.23,128),false,"ordinary platform remains walkable");

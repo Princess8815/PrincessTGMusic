@@ -34,10 +34,11 @@ export function coachBlocked(w,x,z,r=0,seats=true){
  }
  return seats&&q.seats.some(s=>x+r>s.minX&&x-r<s.maxX&&z+r>s.minZ&&z-r<s.maxZ);
 }
-export function coachWindowBuffers(width,height,side){
+export function coachWindowBuffers(width,height,side,includeDoor=true){
  const {windows,left,right,near,far}=coachLayout(width,height),positions=[],uv=[];
  const x=side===0?left-.006:right+.006;
- for(const {start,end,low,high} of windows){
+ for(const {start,end,low,high,door} of windows){
+  if(door&&!includeDoor)continue;
   for(const [z,y] of [[start,low],[end,low],[end,high],[start,low],[end,high],[start,high]]){
    const progress=(z-near)/(far-near);
    positions.push(x,y,z);

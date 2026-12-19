@@ -153,7 +153,7 @@ test("one-minute rail test mode never changes the public clock",async()=>{
  assert.equal(railPreviewEnabled({hostname:"feat-test.project.pages.dev",search:""}),true);
  assert.equal(railPreviewEnabled({hostname:"localhost",search:"?railtest=0"}),false);
  assert.equal(railPreviewEnabled({hostname:"princesstgcreations.pages.dev",search:"?railtest=1"}),false);
- assert.equal(TERMINAL_PREVIEW.headway,1);assert.equal(TERMINAL_PREVIEW.dwell*60,20);assert.equal(terminalFleetSize(TERMINAL_PREVIEW),22);
+ assert.equal(TERMINAL_PREVIEW.headway,1);assert.equal(TERMINAL_PREVIEW.dwell*60,30);assert.equal(terminalFleetSize(TERMINAL_PREVIEW),22);
  assert.deepEqual(validateTerminalOneSchedule(TERMINAL_PREVIEW),[]);
  for(const [i,[a,b,f,d]] of TERMINAL_ONE.slots.entries())if(f!==d)assert.ok(Math.abs((b-a)-(TERMINAL_PREVIEW.slots[i][1]-TERMINAL_PREVIEW.slots[i][0]))<1e-8,"same travel speed on every leg");
 });
@@ -640,4 +640,35 @@ test("Route 1 relocates whole trees on both tracks, curves, and the Willowfin tu
    }
   }
  }
+});
+
+test("all coaches have a real platform door in both directions and the preview termini stop for thirty seconds",async()=>{
+ const {world,route}=await makeWorld(),{terminalWalkDoors}=await import("../rpg/script/terminal-boarding.js");
+ for(const k of [0,3])for(const [a,b,f,d] of TERMINAL_PREVIEW.slots)if(f===k&&d===k)assert.ok(Math.abs((b-a)*60-30)<1e-8);
+ for(const start of [125,155])for(const [a,b,f,d] of TERMINAL_ONE.slots){
+  if(f!==d)continue;
+  const s=route.stops.get(TERMINAL_ONE.stationIds[f]),minute=start+(a+b)/2;
+  const pose=terminalOnePose(world,minute,0,TERMINAL_ONE);
+  const doors=terminalWalkDoors(world,s.x+.5,s.y+.5,minute).filter(door=>door.train.id===pose.id);
+  assert.deepEqual(doors.map(door=>door.car),[0,1,2],s.stationName+" has all coach doors");
+  for(const door of doors){
+   const p=door.ground(1.30);
+   assert.ok(canOccupy(world,p.x*world.tileSize,p.z*world.tileSize,11,{terrainSlopes:true,railArrival:true}),"Walkable platform outside "+s.stationName+" door "+door.car);
+  }
+ }
+});
+
+test("the onboard renderer opens only the platform-side doors on every car",async()=>{
+ const {world}=await makeWorld(),{ThreeWorld}=await import("../rpg/script/world-view-3d.js"),
+  {expressPlatformSide}=await import("../rpg/script/terminal-boarding.js"),T=await import("../rpg/vendor/three/three.module.min.js");
+ const view={T,doorRoot:new T.Group(),piece:()=>{}},proto=ThreeWorld.prototype;
+ proto.buildCoachSideDoor.call(view,COACH.wall,-1);proto.buildCoachSideDoor.call(view,COACH_SIZE.width-COACH.wall,1);
+ const closed=view.doorRoot.children.map(p=>p.position.z);
+ for(const minute of [154,184])for(const i of [0,1,2]){
+  const p=terminalOnePose(world,minute,0,TERMINAL_ONE),car=terminalExpressCarAt(p,i),side=expressPlatformSide(p,Math.atan2(-car.dx,-car.dz));
+  proto.updateCoachSideDoors.call(view,{terminalCar:true,railCarIndex:i,railPosition:p});
+  view.doorRoot.children.forEach((group,j)=>assert.equal(group.position.z!==closed[j],group.userData.coachSideDoor.side===side));
+ }
+ proto.updateCoachSideDoors.call(view,{terminalCar:true,railCarIndex:1,railPosition:terminalOnePose(world,125.5,0,TERMINAL_ONE)});
+ assert.deepEqual(view.doorRoot.children.map(p=>p.position.z),closed);
 });

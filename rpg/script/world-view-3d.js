@@ -1,16 +1,16 @@
-import {COACH,COACH_SIZE,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1";
-import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset,railVestibulePoint,railDoorDepth} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1";
+import {COACH,COACH_SIZE,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
+import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset,railVestibulePoint,railDoorDepth} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1-all-coach-doors-1";
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_CLEAR_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
-import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1";
+import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1-all-coach-doors-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
-import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,ROUTE_PLATFORM_TOP,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1";
+import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,ROUTE_PLATFORM_TOP,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -51,9 +51,9 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
 import {drawRail,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage,coachStationDisplay,paintCoachStationDisplay} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1-coach-display-1";
+import {drawTerminalOne,drawTerminalCarriage,coachStationDisplay,paintCoachStationDisplay} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1-coach-display-1-all-coach-doors-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -112,7 +112,7 @@ import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -574,7 +574,7 @@ export class ThreeWorld{
    }
   }
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
-  if(w.railCar)drawTerminalCarriage((...args)=>this.add(...args),w,(...args)=>this.terminalSign(...args),(...args)=>this.coachDisplay(...args));
+  if(w.railCar)drawTerminalCarriage((...args)=>this.add(...args),w,(...args)=>this.terminalSign(...args),(...args)=>this.coachDisplay(...args),(...args)=>this.buildCoachSideDoor(...args));
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d),p=>matchedDoorFinish(w,p,this.worldSource?.()));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f),entry=exteriorDoor(w,b),finish=entry?matchedDoorFinish(w,entry,w):undefined;if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,entry,f,finish);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,entry,f,finish);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.publicShopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
@@ -842,18 +842,39 @@ export class ThreeWorld{
   try{for(const e of this.entities.values())this.removeEntity(e);state.root.removeFromParent();state.root.clear();this.portalActors.delete(w);}
   finally{[this.entities,this.dynamicRoot,this.shadowRoot]=previous;}
  }
+ buildCoachSideDoor(x,side){
+  const half=COACH.doorWidth/2;
+  for(const slide of [-1,1]){
+   const panel=new this.T.Group();panel.position.set(x,0,COACH.doorZ+slide*half/2);
+   panel.userData.coachSideDoor={side,slide};this.doorRoot.add(panel);
+   const part=(c,y,z,w,h,d)=>this.piece(panel,"box",c,0,y,z,w,h,d,0,0,"metal");
+   part(0x426467,.41,0,.15,.82,half);
+   part(0x426467,1.61,0,.15,.14,half);
+   for(const edge of [-1,1])part(0x426467,1.18,edge*(half/2-.032),.15,.76,.064);
+   part(0xc39b58,.73,0,.175,.046,half);
+  }
+ }
+ updateCoachSideDoors(w){
+  if(!w.terminalCar)return;
+  const train=w.railPosition,pose=train&&terminalExpressCarAt(train,w.railCarIndex??1);
+  const side=pose&&expressPlatformSide(train,Math.atan2(-pose.dx,-pose.dz)),open=pose?expressPassengerDoorsOpen(train):0;
+  const half=COACH.doorWidth/2;
+  for(const panel of this.doorRoot.children){
+   const d=panel.userData.coachSideDoor;if(d)panel.position.z=COACH.doorZ+d.slide*(half/2+(d.side===side?open*(half+.025):0));
+  }
+ }
  buildStationPlatformGates(stop){
   const {edge,halfOpening}=PLATFORM_GATE,z=stop.y+.5+edge,base=stop.height;
   const leaves=[];
-  for(let side=0;side<2;side++){
-   const panel=new this.T.Group();
-   panel.position.set(stop.x+.5,base,z-.075);
+  for(let j=0;j<2*PLATFORM_GATE.panels;j++){
+   const panel=new this.T.Group(),span=halfOpening/PLATFORM_GATE.panels;
+   panel.position.set(stop.x+.5,base,z-.075-(j%PLATFORM_GATE.panels)*.12);
    this.doorRoot.add(panel);leaves.push(panel);
    const part=(color,u,y,d,width,height,depth,finish)=>this.piece(panel,"box",color,u,y,d,width,height,depth,0,0,finish);
-   part(0x36565a,0,1.02,0,halfOpening,.11,.10);
-   part(0x36565a,0,.23,0,halfOpening,.10,.10);
-   for(let j=0;j<5;j++)part(0x476d70,(j-2)*.31,.60,0,.056,.86,.09);
-   part(0xc19345,0,.76,.053,halfOpening-.11,.075,.024);
+   part(0x36565a,0,1.02,0,span,.11,.10);
+   part(0x36565a,0,.23,0,span,.10,.10);
+   for(let j=0;j<5;j++)part(0x476d70,(j-2)*span/5,.60,0,.056,.86,.09);
+   part(0xc19345,0,.76,.053,span-.11,.075,.024);
   }
   const lights=[-1,1].map(side=>this.piece(this.doorRoot,"box",0xd77748,stop.x+.5+side*halfOpening,base+1.365,z,.10,.05,.10,0,0,"emissive"));
   this.stationPlatformGates={leaves,lights,x:stop.x+.5};
@@ -916,9 +937,9 @@ export class ThreeWorld{
    const inner=EXPRESS_DOOR.side-.018,run=.58*doors,rise=pose.y+EXPRESS_DOOR.sill-((train.station?.height??pose.y)+ROUTE_PLATFORM_TOP);
    const central=train.station?.stationId==="willowfin-central";
    const doorX=pose.x+Math.sin(yaw)*expressDoorOffset(car.index);
-   car.boardingStep.visible=doors>.78&&(!central||car.index===1&&Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2-.0215,expressDoorOffset(car.index));
+   car.boardingStep.visible=doors>.78&&(!central||Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2-.0215,expressDoorOffset(car.index));
    car.boardingStep.scale.set(Math.hypot(run,rise),.043,EXPRESS_DOOR.halfWidth*1.91);car.boardingStep.rotation.z=-side*Math.atan2(rise,run||.01);
-   if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,central&&car.index!==1?0:doors);}
+   if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,doors);}
   }
  }
  renderRailEntry(w,p,viewCamera){
@@ -1002,7 +1023,7 @@ export class ThreeWorld{
   if(this.railWindowLayout!==key){
    for(const node of [...group.children]){node.geometry.dispose();group.remove(node);}
    for(let side=0;side<2;side++){
-    const {positions}=coachWindowBuffers(w.width,w.height,side),mesh=new T.BufferGeometry();
+    const {positions}=coachWindowBuffers(w.width,w.height,side,!w.terminalCar),mesh=new T.BufferGeometry();
     mesh.setAttribute("position",new T.Float32BufferAttribute(positions,3));mesh.computeBoundingSphere();
     group.add(new T.Mesh(mesh,this.railGlassMaterial));
    }
@@ -2101,6 +2122,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
   }else if(this.trialSky)this.trialSky.visible=false;
   this.updateTerminalScreens(w.terminalOneClock);
   this.updateCoachDisplay(w);
+  this.updateCoachSideDoors(w);
   this.hintCamera=camera;this.hintWorld=w;
   const detachRail=this.renderRailScenery(w,p,time,weather,camera);
   try{this.renderer.render(this.scene,camera);}finally{detachRail?.();}

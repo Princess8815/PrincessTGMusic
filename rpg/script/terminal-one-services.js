@@ -1,8 +1,8 @@
-import {WESTWOOD_LINK as L} from "./terminal-public-layout.js?v=extra-trains-1";
+import {WESTWOOD_LINK as L} from "./terminal-public-layout.js?v=extra-trains-1-all-coach-doors-1";
 import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
 import {formatTime} from "./calendar.js";
 import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
-import {TERMINAL_ONE,ACTIVE_TERMINAL,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1";
+import {TERMINAL_ONE,ACTIVE_TERMINAL,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1-all-coach-doors-1";
 const CENTRAL="willowfin-central";
 export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000;
 export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute*60000)%1440)+1440)%1440)+" CT";

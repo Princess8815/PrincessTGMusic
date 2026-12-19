@@ -1,6 +1,6 @@
-import {COACH,coachLayout,COACH_GANGWAY,coachNeighborIndex} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1";
-import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1";
-import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1";
+import {COACH,coachLayout,COACH_GANGWAY,coachNeighborIndex} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
+import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1-all-coach-doors-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
  basalt:0x575b66,steel:0xb6c4c9,sleeper:0x6d4e3c,cream:0xf0e2c2,ruby:0xa04e57,dot:0x355d71,lamp:0xffe4ac};
@@ -146,7 +146,7 @@ export function paintCoachStationDisplay(canvas,{heading,name}){
 }
 
 // Windows, walk bounds and seat hitboxes use the same carriage plan.
- export function drawTerminalCarriage(add,w,sign=()=>{},display=null){
+ export function drawTerminalCarriage(add,w,sign=()=>{},display=null,sideDoor=null){
   const {width,height}=w,{center,seats,windows}=coachLayout(width,height),span=height-2,mid=height/2;
   const b=(c,x,y,z,dx,dy,dz)=>add("box",c,x,y,z,dx,dy,dz);
   b(C.dark,center,-.036,mid,width-1.78,.075,span);
@@ -154,14 +154,14 @@ export function paintCoachStationDisplay(canvas,{heading,name}){
   for(const i of [-1,1])b(C.gold,center+i*(COACH.aisleHalf-.02),.029,mid,.033,.012,span);
   b(C.cream,center,COACH.ceiling+.07,mid,width-1.74,.14,span);
   if(!w.sharedBody)for(const x of [COACH.wall,width-COACH.wall]){
-   const i=x<center?1:-1,entry=w.openVestibuleSide===-i,doorHalf=COACH.doorWidth/2,doorA=COACH.doorZ-doorHalf,doorB=COACH.doorZ+doorHalf;
+   const i=x<center?1:-1,entry=w.openVestibuleSide===-i,working=!!(w.terminalCar&&sideDoor),doorHalf=COACH.doorWidth/2,doorA=COACH.doorZ-doorHalf,doorB=COACH.doorZ+doorHalf;
    const strip=(color,a,d,bottom,top,thick=COACH.wallDepth)=>{if(d>a&&top>bottom)b(color,x,(bottom+top)/2,(a+d)/2,thick,top-bottom,d-a);};
-   if(entry){strip(C.teal,1,doorA,0,COACH.windowLow);strip(C.teal,doorB,height-1,0,COACH.windowLow);}
+   if(entry||working){strip(C.teal,1,doorA,0,COACH.windowLow);strip(C.teal,doorB,height-1,0,COACH.windowLow);}
    else strip(C.teal,1,height-1,0,COACH.windowLow);
    strip(C.sand,1,height-1,COACH.windowHigh,COACH.ceiling);
    let last=1;
    for(const q of windows){
-    if(q.door&&entry){strip(C.dark,last,doorA,COACH.windowLow,COACH.windowHigh);last=doorB;continue;}
+    if(q.door&&(entry||working)){strip(C.dark,last,doorA,COACH.windowLow,COACH.windowHigh);last=doorB;if(working)sideDoor(x,-i);continue;}
     strip(C.dark,last,q.start,COACH.windowLow,COACH.windowHigh);
     if(q.door){
      strip(0x5b7d80,q.start,q.end,COACH.windowLow,q.low);

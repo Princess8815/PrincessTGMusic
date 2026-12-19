@@ -1,7 +1,7 @@
-import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
+import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-all-coach-doors-1";
 
-import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
-import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1";
+import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
+import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1-all-coach-doors-1";
 import {EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_HULL} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
 
 export function expressPassengerDoorsOpen(train){
@@ -21,7 +21,6 @@ export function terminalWalkDoors(w,x,z,minute=w.terminalOneClock){
   const station=train.station;
   if(!station||expressPassengerDoorsOpen(train)<.85||station.stationId==="willowfin-central"&&terminalGateOpen(minute)<.92)continue;
   for(let i=0;i<EXPRESS_CARS;i++){
-   if(station.stationId==="willowfin-central"&&i!==1)continue;
    const p=terminalExpressCarAt(train,i),yaw=Math.atan2(-p.dx,-p.dz),side=expressPlatformSide(train,yaw);
    const fx=Math.sin(yaw),fz=Math.cos(yaw),nx=fz*side,nz=-fx*side,offset=expressDoorOffset(i);
    const dx=p.x+fx*offset,dz=p.z+fz*offset;

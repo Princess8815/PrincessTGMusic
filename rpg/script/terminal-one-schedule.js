@@ -7,9 +7,11 @@ const stationIds=Object.freeze(["willowfin-central","terminal-one-intermediate",
 export const TERMINAL_ONE=Object.freeze({id:"terminal-1",activeTrack:1,reservedTracks:Object.freeze([2,3,4]),stationIds,cycle:CYCLE,headway:TERMINAL_HEADWAY,mode:"regular",
  origins:Object.freeze([OFFSET]),
  slots:Object.freeze([[0,2,0,1,1],[2,4,1,1,1],[4,9,1,2,1],[9,10,2,2,1],[10,12,2,3,1],[12,14,3,3,-1],[14,16,3,2,-1],[16,17,2,2,-1],[17,22,2,1,-1],[22,24,1,1,-1],[24,28,1,0,-1],[28,30,0,0,1]].map(Object.freeze))});
-const previewSlots=[];let seconds=0;
-for(const [a,b,f,d,dir] of TERMINAL_ONE.slots){const duration=f!==d?(b-a)*60:f===2?9:f===3?21:f===0?41:20;previewSlots.push(Object.freeze([seconds/60,(seconds+duration)/60,f,d,dir]));seconds+=duration;}
-export const TERMINAL_PREVIEW=Object.freeze({...TERMINAL_ONE,cycle:seconds/60,headway:1,mode:"test",dwell:1/3,slots:Object.freeze(previewSlots)});
+// Keep the shared Boardwalk track clear between opposite-direction trains.
+const previewStops=[23,7,30,7,23,30];
+const previewSlots=[];let seconds=0,stopIndex=0;
+for(const [a,b,f,d,dir] of TERMINAL_ONE.slots){const duration=f!==d?(b-a)*60:previewStops[stopIndex++];previewSlots.push(Object.freeze([seconds/60,(seconds+duration)/60,f,d,dir]));seconds+=duration;}
+export const TERMINAL_PREVIEW=Object.freeze({...TERMINAL_ONE,cycle:seconds/60,headway:1,mode:"test",dwell:0.5,slots:Object.freeze(previewSlots)});
 export const ACTIVE_TERMINAL=RAIL_PREVIEW_ENABLED?TERMINAL_PREVIEW:TERMINAL_ONE;
 export const terminalHeadway=route=>route.headway??(route===TERMINAL_ONE?TERMINAL_HEADWAY:route.cycle);
 export const terminalFleetSize=(route=ACTIVE_TERMINAL)=>Math.round(route.cycle/terminalHeadway(route));
@@ -23,7 +25,7 @@ export function validateTerminalOneSchedule(route=TERMINAL_ONE){
  if(!route.origins.length||route.origins.some((m,i)=>!Number.isSafeInteger(m)||m<0||m>=DAY||i>0&&m<=route.origins[i-1]))errors.push("Origins must be sorted and unique");
  const path=TERMINAL_ONE.slots.map(slot=>slot.slice(2));let next=0;
  if(route.slots.length!==path.length||route.slots.some((slot,i)=>{if(!Array.isArray(slot)||slot.length!==5)return true;const [a,b,...leg]=slot,bad=a!==next||!Number.isFinite(b)||Math.abs(b*60-Math.round(b*60))>1e-6||b<=a||leg.join()!==path[i]?.join();next=b;return bad;})||next!==route.cycle)errors.push("Schedule must cover both directions, dwell and terminal turnarounds");
- if(route.slots.some(slot=>Array.isArray(slot)&&slot.length===5&&slot[2]===slot[3]&&Math.abs(slot[1]-slot[0]-(route.mode==="test"?(slot[2]===2?9:slot[2]===3?21:slot[2]===0?41:20)/60:slot[2]===2?1:STATION_DWELL_MINUTES))>1e-6))errors.push("Each platform stop must match its timetable");
+ if(route.slots.some(slot=>Array.isArray(slot)&&slot.length===5&&slot[2]===slot[3]&&Math.abs(slot[1]-slot[0]-(route.mode==="test"?(TERMINAL_PREVIEW.slots[route.slots.indexOf(slot)][1]-TERMINAL_PREVIEW.slots[route.slots.indexOf(slot)][0]):slot[2]===2?1:STATION_DWELL_MINUTES))>1e-6))errors.push("Each platform stop must match its timetable");
  if(route.origins.some((m,i)=>(route.origins[i+1]??(route.origins[0]+DAY))-m<route.cycle))errors.push("Track 1 occupancy overlaps, including midnight");
  return errors;
 }
