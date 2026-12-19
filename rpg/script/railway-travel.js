@@ -1,18 +1,18 @@
 import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
 import {COACH,COACH_SIZE,coachNeighborIndex,coachBlocked} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
-import {crossesTrainDoor,terminalWalkDoors,stoppedTrainContact,railDoorDepth,railVestibulePoint,withinRailDoor,BOARD_EDGE} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1-all-coach-doors-1";
-import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {crossesTrainDoor,terminalWalkDoors,stoppedTrainContact,railDoorDepth,railVestibulePoint,withinRailDoor,BOARD_EDGE} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-boardwalk-access-1";
 import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1-boarding-solid-1-vestibule-scale-1";
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
-import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
-import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
-import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1";
+import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1";
+import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,TERMINAL_PREVIEW,ACTIVE_TERMINAL,terminalFleetSize,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1-all-coach-doors-1";
-import {terminalOnePose,terminalOneFleet,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
+import {terminalOnePose,terminalOneFleet,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
 import {stations} from "./railway.js";
-import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
-import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1";
+import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1";
 const ID="rail-passenger";
 const clock=terminalNow;
 const allowed=(g,a)=>{const area=g.world.areaAt?.(a.x,a.y);return !!area&&(!area.memberOnly||g.player.paidMembership);};
@@ -22,7 +22,7 @@ export function nearbyStation(g){
  const delta=a=>[p.x/t-a.x-.5,p.y/t-a.y-.5],distance=a=>Math.hypot(...delta(a));
  const near=a=>{
   const [x,z]=delta(a),[across,along]=a.rotation===1?[z,x]:[x,z];
-  return distance(a)<2.5||a.stationId==="willowfin-central"&&!!stationRoomAt(across,-along,.1)||a.terminal&&across>2.8&&across<8.4&&Math.abs(along)<4.6;
+  return distance(a)<2.5||a.stationId==="willowfin-central"&&!!stationRoomAt(across,-along,.1)||a.terminal&&across>2.8&&across<(a.stationId===BOARDWALK_RAIL_STATION?12.8:8.4)&&Math.abs(along)<4.6;
  };
  return stations(g.world).filter(a=>allowed(g,a)&&near(a)).sort((a,b)=>distance(a)-distance(b))[0]??null;
 }

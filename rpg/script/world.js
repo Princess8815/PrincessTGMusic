@@ -1,12 +1,12 @@
 import {coachBlocked} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
-import {centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
+import {centralBlocked,boardwalkFootbridgeBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
 import {installPracticeYard,practiceBlocked} from "./willowfin-practice-yard.js";
 import {installMissingRuneWorld} from "./missing-rune-world.js";
 import {installSecretSkilling} from "./secret-skilling.js";
 import {airGapAt} from "./air-sanctuary.js";
 import {isMapSign,stripWorldSignboards} from "./map-signs.js";
 import {registerArcaneItems} from "./arcane-crafting.js";
-import {addThemePark,boardwalkRailAccess} from "./theme-park-world.js?v=rail-pass-1";
+import {addThemePark,boardwalkRailAccess} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1";
 import {installStarterAirAltar,installThemeParkLawAltar} from "./arcane-altars.js";
 import {addMountainBatCave} from "./mountain-bat-cave.js";
 import {ensureItemArt} from "./item-art.js?v=catalog-pc-art-3";
@@ -44,7 +44,7 @@ import {installEssenceTrials} from "./essence-trials.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js?v=rat-cellar-clues-1";
-import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js?v=boardwalk-access-1";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
@@ -236,7 +236,7 @@ export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(
 export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false,allowPitDrop=false,allowShaftDrop=false,railArrival=false}={}) {
   if(world.railCar)return !coachBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize);
   if(!boardwalkRailAccess(world,world.assetPlayer,x/world.tileSize,y/world.tileSize,railArrival))return false;
-  if(centralBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
+  if(centralBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize)||boardwalkFootbridgeBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
   if(practiceBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,fromX/world.tileSize,fromY/world.tileSize))return false;
   if(world.arcade&&radius>1){const a=x/world.tileSize,b=y/world.tileSize;if(a<10&&b<9)return false;if(b>HALL.foul&&b<51.6&&a>Math.min(laneX(0),laneX(HALL.count-1))-1.02&&a<Math.max(laneX(0),laneX(HALL.count-1))+1.02)return false;}
   if(groveShopBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize)||barrierBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,world.assetPlayer,fromX/world.tileSize,fromY/world.tileSize))return false;

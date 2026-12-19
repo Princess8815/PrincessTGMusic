@@ -1,4 +1,4 @@
-import {WESTWOOD_LINK as L} from "./terminal-public-layout.js?v=extra-trains-1-all-coach-doors-1";
+import {WESTWOOD_LINK as L,BOARDWALK_WALK} from "./terminal-public-layout.js?v=extra-trains-1-all-coach-doors-1-boardwalk-access-1";
 import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
 import {formatTime} from "./calendar.js";
 import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
@@ -30,7 +30,7 @@ export function terminalLocal(g,stop){
  const t=g.world.tileSize,dx=g.player.x/t-stop.x-.5,dz=g.player.y/t-stop.y-.5;
  return stop.rotation===1?[dz,-dx]:[dx,dz];
 }
-const kiosk=stop=>stop.stationId===CENTRAL?{u:13.55,v:-3.75,useU:12.73,useV:-3.75}:{u:7.32,v:2.12,useU:6.54,useV:2.12};
+const kiosk=stop=>stop.stationId===CENTRAL?{u:13.55,v:-3.75,useU:12.73,useV:-3.75}:(()=>{const d=stop.stationId==="starlight-boardwalk"?BOARDWALK_WALK.houseShift:0;return {u:7.32+d,v:2.12,useU:6.54+d,useV:2.12};})();
 export function terminalServiceNear(g,stop){
  if(!g.player||g.scene!==g.world||!stop?.terminal)return null;
  const [u,v]=terminalLocal(g,stop),desk=kiosk(stop);
@@ -101,7 +101,7 @@ export function drawStationServices(add,world,station,sign,screen){
  sign?.("RAIL DISPATCH",0,base+2.06,0,1.18,.28,false,entryFrame,true);
  if(station.stationId!==CENTRAL){
   const heading=station.stationId==="terminal-one-intermediate"?"PLATFORM 1: BOARDWALK / BAY   ·   FOOTBRIDGE TO PLATFORM 2":station.stationId==="terminal-one-coast"?"PLATFORM 1: WILLOWFIN   ·   TRACK 2: SERVICE":"PLATFORM 1: WILLOWFIN / SALTGLASS BAY";
-  label(heading,8.34,2.77,0,4.05,.25);
+  label(heading,8.34+(station.stationId==="starlight-boardwalk"?BOARDWALK_WALK.houseShift:0),2.77,0,4.05,.25);
  }
  if(station.stationId==="terminal-one-intermediate"){
   const deck=0x8e998c,timber=0x435349,rail=0x355456,end=L.end+L.deckDepth/2,n=23,step=(L.end-L.start)/n;

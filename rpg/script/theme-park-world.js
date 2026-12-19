@@ -2,14 +2,15 @@
 // Stable outdoor tiles and authored park tiles do not write to shared map storage.
 export const THEME_PARK="starlight-boardwalk";
 export const PARK_SIZE={width:88,height:80};
+export const PARK_OUTDOOR_HEIGHT=78;
 export const PARK_ENTRY={x:43,y:78};
 export const PARK_EXIT={x:43,y:79};
 export const PARK_ORIGIN=Object.freeze({x:-928,y:-592});
 export const PARK_LEVEL=6;
 const PARK_RAW_LEVEL=PARK_LEVEL/.44;
-export const PARK_OUTSIDE_GATE={x:PARK_ORIGIN.x+43,y:PARK_ORIGIN.y+78};
+export const PARK_OUTSIDE_GATE={x:PARK_ORIGIN.x+43,y:PARK_ORIGIN.y+PARK_OUTDOOR_HEIGHT-2};
 export const PARK_OUTSIDE_RETURN={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+2};
-export const PARK_STATION_APPROACH={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+13};
+export const PARK_STATION_APPROACH={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+15};
 export const BOARDWALK_RAIL_STATION=THEME_PARK;
 export const BOARDWALK_BASIN=Object.freeze({west:PARK_ORIGIN.x-13,east:PARK_ORIGIN.x+PARK_SIZE.width+15,north:PARK_ORIGIN.y-12,south:PARK_STATION_APPROACH.y+14});
 const basinEdge=(x,z)=>Math.max(BOARDWALK_BASIN.west-x,x-BOARDWALK_BASIN.east,BOARDWALK_BASIN.north-z,z-BOARDWALK_BASIN.south);
@@ -119,7 +120,7 @@ function approachTiles(w){
 export function themeParkTrailPath(w,x,z){
  if(w.id!=="outside"||!w.outdoorBoardwalk)return null;
  if(w.streamGroundTile?.(x,z)==="W"||w.assetGround?.has(key(x,z)))return null;
- return w.outdoorBoardwalk.paths.get(key(x,z))??(trailCenters.has(key(x,z))?{id:"wood",rotation:0}:null);
+ return w.outdoorBoardwalk.paths.get(key(x,z))??(!w.terminalOne&&trailCenters.has(key(x,z))?{id:"wood",rotation:0}:null);
 }
 
 export function createThemePark(w){
@@ -204,7 +205,7 @@ export function createThemePark(w){
 }
 export function addThemePark(w){
  if(w.outdoorBoardwalk)return w.outdoorBoardwalk;
- const park=createThemePark(w),{x,y}=PARK_ORIGIN,{width,height}=park;
+ const park=createThemePark(w),{x,y}=PARK_ORIGIN,{width}=park,height=PARK_OUTDOOR_HEIGHT;
  const paths=new Map(),terrain=w.combatTerrain??=new Map(),blocked=new Set();
  const absolute=o=>({...o,x:x+o.x,y:y+o.y});
  for(let z=0;z<height;z++)for(let i=0;i<width;i++){

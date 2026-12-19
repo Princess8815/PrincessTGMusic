@@ -1,4 +1,5 @@
 import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1-all-coach-doors-1";
+import {PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1";
 // One floor plan for movement, collision, scenery, lighting and wayfinding.
 // u runs toward the village; v runs west along the platforms.
 export const CENTRAL_TRACKS=Object.freeze([0,-11,-22,-33]);
@@ -91,10 +92,38 @@ export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.42;
  }
  // The near edge of each usable platform is exactly the same elevation the
  // boarding bridge and the player use. The terrain below remains a track well.
+ export const BOARDWALK_WALK=Object.freeze({u:11.8,half:1.45,south:-1.2,crestSouth:-8,crestNorth:-16.4,north:-33.2,rise:1.95,houseShift:2,platformEdge:4.78,piers:Object.freeze([-4.1,-16.75,-23.4,-28.7])});
+ export const boardwalkBridgeProfile=base=>[[BOARDWALK_WALK.south,base],[BOARDWALK_WALK.crestSouth,base+BOARDWALK_WALK.rise],[BOARDWALK_WALK.crestNorth,base+BOARDWALK_WALK.rise],[BOARDWALK_WALK.north,PARK_LEVEL]];
+ export function boardwalkBridgeHeight(base,v){
+  const points=boardwalkBridgeProfile(base);
+  if(v>points[0][0]||v<points.at(-1)[0])return null;
+  for(let i=1;i<points.length;i++){
+   const [a,h]=points[i-1],[b,k]=points[i];
+   if(v>=b)return h+(k-h)*(v-a)/(b-a);
+  }
+  return null;
+ }
+ export function boardwalkBridgeTile(w,x,z){
+  const s=w.terminalOne?.stops.get("starlight-boardwalk"),b=BOARDWALK_WALK;
+  return !!s&&Math.abs(x-s.x-b.u)<b.half+.60&&z-s.y<=b.south+.5&&z-s.y>=b.north-.5;
+ }
+ export function boardwalkFootbridgeBlocked(w,x,z,r){
+  const stop=w.terminalOne?.stops.get("starlight-boardwalk");if(!stop)return false;
+  const u=x-stop.x-.5,v=z-stop.y-.5,b=BOARDWALK_WALK;
+  if(v<b.south-.12&&v>b.north+.45&&Math.abs(Math.abs(u-b.u)-b.half)<r+.035)return true;
+  return Math.abs(Math.abs(v)-6.93)<r+.045&&u>.66-r&&u<b.platformEdge+r;
+ }
  export function regionalPlatformDeckAt(w,x,z){
   const tracks=w.terminalOne?.platforms;if(!tracks)return null;
   for(const s of tracks){
    const dx=x-s.x-.5,dz=z-s.y-.5,u=s.rotation===1?dz:dx,v=s.rotation===1?-dx:dz;
+   if(s.stationId==="starlight-boardwalk"){
+    const b=BOARDWALK_WALK,base=s.height+ROUTE_PLATFORM_TOP;
+    if(Math.abs(u-b.u)<=b.half){const h=boardwalkBridgeHeight(base,v);if(h!==null)return h;}
+    if(u>=.645&&u<=b.platformEdge&&Math.abs(v)<=7||
+       u>=4.42&&u<=10.57&&Math.abs(v)<=5.65||
+       u>=10.40&&u<=b.u+b.half&&v>=b.south-.035&&v<=1.68)return base;
+   }
    if(s.stationId==="terminal-one-intermediate"){const link=westwoodFootbridge(u,v);if(link!==null)return s.height+ROUTE_PLATFORM_TOP+link;}
    if(Math.abs(v)<=7&&u>=.645&&u<=2.395||
       s.stationId==="terminal-one-intermediate"&&Math.abs(v)<=6.5&&u>=-5.67&&u<=-3.97)return s.height+ROUTE_PLATFORM_TOP;
@@ -226,6 +255,19 @@ export function centralBlocked(w,x,z,r=0){
    const dx=x-s.x-.5,dz=z-s.y-.5;
    if(Math.abs(dx)>19||Math.abs(dz)>19)continue;
    const u=s.rotation===1?dz:dx,v=s.rotation===1?-dx:dz;
+   if(s.stationId==="starlight-boardwalk"){
+    const edge=Math.hypot(Math.max(-1.05-u,0,u-13.4),Math.max(0,-7.0-v,v-7.25));
+    const t=clamp(edge/(v<0?7.25:11.5)),fade=t*t*(3-2*t),level=s.height-(Math.abs(u)<.57?.19:.045);
+    const pad=level+(base-level)*fade;
+    let h=0,near=Infinity;
+    for(const g of w.terminalOne.boardwalkBanks?.get(Math.floor(x)+","+Math.floor(z))??[]){
+     const q=clamp(((x-g.a.x)*g.dx+(z-g.a.z)*g.dz)/g.d2),d=Math.hypot(x-g.a.x-q*g.dx,z-g.a.z-q*g.dz);
+     if(d<near){near=d;h=g.a.y+(g.b.y-g.a.y)*q;}
+    }
+    if(!Number.isFinite(near))return pad;
+    const l=clamp((near-.45)/3.1),m=clamp((v+12.05)/.85);
+    return pad+(h-.20-pad)*(1-l*l*(3-2*l))*m*m*(3-2*m);
+   }
    const left=s.stationSize===4?-13:s.stationId==="terminal-one-intermediate"?-5.75:-.60;
    const d=Math.hypot(Math.max(left-u,0,u-9.55),Math.max(0,Math.abs(v)-8.7));
    if(d>=3.8)continue;

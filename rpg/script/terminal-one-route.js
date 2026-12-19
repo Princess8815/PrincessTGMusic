@@ -1,10 +1,10 @@
 import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
-import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
+import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP,BOARDWALK_WALK,boardwalkBridgeTile} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
-import {groundHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {groundHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-boardwalk-access-1";
 import {railKey} from "./railway.js";
 import {TERMINAL_ONE,ACTIVE_TERMINAL,terminalFleetSize,terminalOneServiceAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1-all-coach-doors-1";
-import {PARK_STATION_APPROACH} from "./theme-park-world.js";
+import {PARK_STATION_APPROACH} from "./theme-park-world.js?v=boardwalk-access-1";
 import {SALTGLASS_STATION} from "./saltglass-bay.js";
 const {x:parkX,y:parkY}=PARK_STATION_APPROACH;
 // The old Boardwalk approach is by global tile 12,-38. The depot sits
@@ -57,7 +57,7 @@ const stationTile=(s,u,v)=>({x:s.x+(isAcross(s)?-v:u),y:s.y+(isAcross(s)?u:v)});
 function stationSolid(stops,x,y){
  for(const s of stops){
   if(s.stationId==="willowfin-central")continue; // Public concourse owns its own collision.
-  const u=isAcross(s)?y-s.y:x-s.x,v=isAcross(s)?s.x-x:y-s.y;
+  const u=(isAcross(s)?y-s.y:x-s.x)-(s.stationId==="starlight-boardwalk"?BOARDWALK_WALK.houseShift:0),v=isAcross(s)?s.x-x:y-s.y;
   // Walls of the separate passenger building. Doors face the platform and plaza.
   if((u===3||u===8)&&Math.abs(v)>=1&&Math.abs(v)<=5||Math.abs(v)===5&&u>=3&&u<=8)return true;
  }
@@ -149,14 +149,27 @@ export function installTerminalOne(w){
  for(let u=-37;u<=21;u++)for(let v=-17;v<=33;v++)if(terminalStationClearing(u,v)){
   const {x,y}=stationTile(central,u,v);cleared.add(railKey(x,y));
  }
- if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}
+ const park=stops.get("starlight-boardwalk"),boardwalkBanks=new Map(),B=BOARDWALK_WALK;
+ for(let y=Math.floor(park.y+B.north)-1;y<=park.y+8;y++)for(let x=park.x+10;x<=park.x+14;x++)cleared.add(railKey(x,y));
+ for(let y=park.y-8;y<=park.y+8;y++)for(let x=park.x+1;x<=park.x+14;x++)cleared.add(railKey(x,y));
+ for(const path of [line,returnLine])for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;
+  if(a.x<park.x-7||a.x>park.x+24||a.z<park.y-16||a.z>park.y+11||d2<1e-8)continue;
+  const seg={a,b,dx,dz,d2};
+  for(let z=Math.floor(Math.min(a.z,b.z)-3.6);z<=Math.floor(Math.max(a.z,b.z)+3.6);z++)for(let x=Math.floor(Math.min(a.x,b.x)-3.6);x<=Math.floor(Math.max(a.x,b.x)+3.6);x++){
+   const k=railKey(x,z);if(!boardwalkBanks.has(k))boardwalkBanks.set(k,[]);boardwalkBanks.get(k).push(seg);
+  }
+ }
+ if(w.outdoorBoardwalk){const p=w.outdoorBoardwalk;for(let x=p.x+40;x<=p.x+46;x++)p.blocked.add(railKey(x,p.y+p.height-1));}
+ w.regions?.unshift({id:"boardwalk-station",name:"Starlight Boardwalk Station",startX:park.x,endX:park.x+15,startY:park.y-11,endY:park.y+8});
+ if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>(previous(x,y,p)||boardwalkBridgeTile(w,x,y))&&!stationSolid(stops.values(),x,y);}
  const loop=willowfinTurnbackLine(returnLine[0],line[0],(x,z)=>groundHeight(w,x,z)+.13,GRADE);
  registerTrackWells(trackWells,loop.line,loop.line.map(()=>true));
  registerTurnback(rail,keys,cleared,loop);
  const bypass=returnLine.slice(0,indexes[1]+1).reverse(),approachLoop=[...bypass,...loop.line.slice(1),...line.slice(1,indexes[0]+12)],inboundMetric=distances(approachLoop);
  const turnback={line:approachLoop,metric:inboundMetric,stopDistance:inboundMetric[bypass.length+loop.line.length+indexes[0]-2],loop};
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;
- return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),trackWells,indexes,keys,cleared,treeClearance:railTreeClearance(line,returnLine,turnback.line),line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
+ return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),trackWells,boardwalkBanks,indexes,keys,cleared,treeClearance:railTreeClearance(line,returnLine,turnback.line),line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
 }
 function lowerThroughPlatforms(line,metric,indexes,decks,drop){
   return line.map((p,i)=>{
@@ -208,7 +221,8 @@ function returnAlignment(line,indexes,metric){
  const westSign=normal(west)[1]>0?-1:1,parkSign=normal(park)[0]>0?-1:1;
  const crossing=(metric[west]+metric[park])/2;
  return line.map((p,i)=>{
-  const at=metric[i],shift=westSign+(parkSign-westSign)*smooth((at-crossing+12)/24);
+  const at=metric[i],prior=westSign+(parkSign-westSign)*smooth((at-crossing+12)/24);
+  const outside=smooth((at-metric[park]-4.9)/2.4),shift=prior+(1-prior)*outside;
   const boardwalk=smooth((Math.abs(at-metric[park])-7.4)/6.5);
   const taper=boardwalk*smooth((metric[coast+PLATFORM_LEVEL_SPANS[3][0]]-at)/13);
   const [nx,nz]=normal(i),x=p.x+nx*shift*taper*TERMINAL_RETURN_OFFSET,z=p.z+nz*shift*taper*TERMINAL_RETURN_OFFSET-1.4*(1-smooth((at-metric[home+34])/28));

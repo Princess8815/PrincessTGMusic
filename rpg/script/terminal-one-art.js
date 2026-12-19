@@ -1,6 +1,7 @@
 import {COACH,coachLayout,COACH_GANGWAY,coachNeighborIndex} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
 import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
 import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1-all-coach-doors-1";
+import {BOARDWALK_WALK,boardwalkBridgeProfile,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=all-coach-doors-1-boardwalk-access-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
  basalt:0x575b66,steel:0xb6c4c9,sleeper:0x6d4e3c,cream:0xf0e2c2,ruby:0xa04e57,dot:0x355d71,lamp:0xffe4ac};
@@ -12,12 +13,14 @@ export function terminalArtFrame(terminal){
 export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=>{},screen=()=>{},ribbon=null){
  if(!terminal)return false;
  const frame=terminalArtFrame(terminal), pos=(u,v)=>frame.toWorld(u,v);
- if(!near(terminal.x,terminal.z,terminal.publicConcourse?46:25))return false;
+ if(!near(terminal.x,terminal.z,terminal.publicConcourse||terminal.style==="starlight-boardwalk"?46:25))return false;
  const y=terminal.height??ground(terminal.x,terminal.z),railDrop=terminal.railDrop??0,len=terminal.length??16,half=len/2;
  const tracks=terminal.trackOffsets??TERMINAL_TRACK_OFFSETS;
- const box=(c,u,h,v,w,t,d,ry=0,rz=0,rx=0,mesh="box")=>{
+ const park=terminal.style==="starlight-boardwalk",B=BOARDWALK_WALK;
+ const rawBox=(c,u,h,v,w,t,d,ry=0,rz=0,rx=0,mesh="box")=>{
   const [x,z]=pos(u,v);add(mesh,c,x,y+h,z,w,t,d,ry-frame.r*Math.PI/2,rz,rx);
  };
+ let box=rawBox;
  if(terminal.publicConcourse){
   drawCentralConcourse(add,terminal,ground,sign,frame);
   drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribbon);
@@ -44,11 +47,12 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
    }
   }
   // Seamless elevated paving, yellow tactile edge, ribbed canopy and benches.
-  box(C.concrete,platform,-.060,0,1.75,.16,len);
+  const lo=track+.645,hi=B.platformEdge;
+  box(C.concrete,park?(lo+hi)/2:platform,-.060,0,park?hi-lo:1.75,.16,len);
   box(C.gold,track+side*.70,.026,0,.11,.021,len);
   for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+side*.76,.028,z,.057,.023,.045);
   for(let z=-half+1.7;z<=half-1;z+=3.6){
-   if(terminal.style==="terminal-one-intermediate"&&z>0)continue;
+   if(park||terminal.style==="terminal-one-intermediate"&&z>0)continue;
    sup(platform+side*.55,z);
    box(C.sleeper,platform+side*.37,.43,z+.40,.48,.12,1.30);
    box(C.sleeper,platform+side*.56,.67,z+.40,.11,.39,1.30);
@@ -60,15 +64,52 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  // End passage lets players move along the platform shoulders without
  // requiring an invisible path across the railheads.
  const edge=tracks.at(-1)-(terminal.activeReturn?2.5:.6), passageMid=(edge+5.6)/2;
- for(const side of [-1,1]){
+ if(!park)for(const side of [-1,1]){
   box(C.sand,passageMid,-.043,side*(half+1),5.6-edge,.12,1.8);
   for(let u=edge+.3;u<5.6;u+=2)sup(u,side*(half+1));
  }
  // Enclosed station house: glazed brick walls, matching entry doors,
  // an actual public hall, and a deep roof that never projects over track 1.
- const park=terminal.style==="starlight-boardwalk",bay=terminal.style==="terminal-one-coast",woods=terminal.style==="terminal-one-intermediate";
+ const bay=terminal.style==="terminal-one-coast",woods=terminal.style==="terminal-one-intermediate";
  const brick=park?0x68a3a2:bay?0xc7c2ae:woods?0x80634c:0xa16e56,mortar=park?0xffe1ad:0xcabd9f,stone=bay?0x8c99a2:0x827b70,timber=woods?0x4f3a31:0x57453e,roof=park?0x33596b:bay?0x415c71:woods?0x36524a:0x34434e;
- box(C.sand,5.5,-.018,0,6.15,.19,11.35);
+ if(park){
+  const floor=ROUTE_PLATFORM_TOP,pts=boardwalkBridgeProfile(y+floor);
+  rawBox(C.sand,(10.42+B.u+B.half)/2,floor-.08,(1.68+B.south)/2,B.u+B.half-10.42,.16,1.68-B.south);
+  for(const v of [-6.93,6.93]){
+   rawBox(C.teal,(.66+B.platformEdge)/2,.90,v,B.platformEdge-.66,.09,.08);
+   for(let u=.75;u<B.platformEdge;u+=.63)rawBox(C.teal,u,.46,v,.08,.92,.085);
+  }
+  for(const v of [-4.6,4.6]){
+   rawBox(C.dark,3.55,1.34,v,.09,2.68,.09);
+   rawBox(C.lamp,3.55,2.61,v,.26,.15,.24,0,0,0,"glow-box");
+   label("PARK EXIT - THROUGH STATION",4.72,2.33,v,2.4,.23,true);
+  }
+  label("PARK EXIT - FOOTBRIDGE",4.76,2.50,0,2.66,.32,true);
+  label("PARK EXIT",B.u,2.23,B.south+.10,2.10,.33);
+  label("TRAINS",B.u,pts.at(-1)[1]-y+2.1,B.north-.42,1.5,.29);
+  for(let i=1;i<pts.length;i++){
+   const [a,h]=pts[i-1],[b,k]=pts[i],len=Math.hypot(a-b,k-h),v=(a+b)/2,m=(h+k)/2-y,pitch=Math.atan2(k-h,a-b);
+   rawBox(0xc8a676,B.u,m-.125,v,B.half*2,.245,len+.045,0,0,pitch);
+   rawBox(0xf6ce71,B.u,m+.002,v,.070,.014,len,0,0,pitch);
+   for(const e of [-1,1]){
+    const u=B.u+e*B.half;
+    for(const height of [.37,.92])rawBox(C.teal,u,m+height,v,.09,.074,len+.035,0,0,pitch);
+    for(let z=b+.40;z<a-.22;z+=.88)rawBox(C.dark,u,(k+(h-k)*(z-b)/(a-b))-y+.45,z,.09,.92,.09);
+   }
+  }
+  for(const v of B.piers){
+   const a=pts.findIndex(([z],i)=>i+1<pts.length&&v<=z&&v>=pts[i+1][0]);if(a<0)continue;
+   const [q,h]=pts[a],[r,k]=pts[a+1],top=h+(k-h)*(v-q)/(r-q)-.13;
+   for(const e of [-1,1]){
+    const u=B.u+e*1.07,[x,z]=pos(u,v),g=ground(x,z);
+    if(top>g+.15)rawBox(C.basalt,u,(top+g)/2-y,v,.36,top-g,.42);
+   }
+  }
+  box=(c,u,...args)=>rawBox(c,u+B.houseShift,...args);
+  box(C.teal,5.46,.30,-4.15,2.00,.16,.54);
+  box(C.teal,5.46,.58,-4.40,2.00,.56,.10);
+ }
+ box(C.sand,5.5,park?-.075:-.018,0,6.15,.19,11.35);
  box(stone,5.5,-.25,0,5.8,.46,11);
  for(const u of [2.98,8.02]){
   box(brick,u,2.92,0,.28,.78,10.25);
@@ -119,8 +160,8 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  }
  if(woods)for(const v of [-4.7,-3.1,3.1,4.7])box(0x4f3a31,8.15,1.66,v,.13,3.28,.16);
  box(C.dark,8.23,2.88,0,.15,.46,3.64);
- label(terminal.name??"TERMINAL 1",8.37,2.88,0,3.45,.33,true);
- label("TICKETS · DEPARTURES",4.87,2.49,-4.72,2.2,.24,true);
+ label(terminal.name??"TERMINAL 1",8.37+(park?B.houseShift:0),2.88,0,3.45,.33,true);
+ label("TICKETS · DEPARTURES",4.87+(park?B.houseShift:0),2.49,-4.72,2.2,.24,true);
  box(C.dark,5.9,.49,-3.55,1.18,.99,1.72);
  box(C.sand,5.9,1.02,-3.55,1.37,.105,1.90);
  box(C.teal,6.10,1.13,-3.55,.31,.22,.44);

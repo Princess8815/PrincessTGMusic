@@ -202,7 +202,7 @@ test("all four kiosk access points are walkable and select the matching station"
  const {world,route}=await makeWorld(),t=world.tileSize;
  const {terminalServiceNear}=await import("../rpg/script/terminal-one-services.js");
  for(const stop of route.stops.values()){
-  const [u,v]=stop.stationId==="willowfin-central"?[12.73,-3.75]:[6.54,2.12];
+  const [u,v]=stop.stationId==="willowfin-central"?[12.73,-3.75]:[6.54+(stop.stationId==="starlight-boardwalk"?2:0),2.12];
   const x=(stop.x+.5+(stop.rotation===1?-v:u))*t,y=(stop.y+.5+(stop.rotation===1?u:v))*t;
   const g={world,scene:world,player:{x,y}};
   assert.equal(nearbyStation(g),stop);
@@ -671,4 +671,35 @@ test("the onboard renderer opens only the platform-side doors on every car",asyn
  }
  proto.updateCoachSideDoors.call(view,{terminalCar:true,railCarIndex:1,railPosition:terminalOnePose(world,125.5,0,TERMINAL_ONE)});
  assert.deepEqual(view.doorRoot.children.map(p=>p.position.z),closed);
+});
+
+test("Boardwalk arrivals have a wide step-free route over the rails and into the park",async()=>{
+ const {world,route}=await makeWorld(),s=route.stops.get("starlight-boardwalk"),t=world.tileSize;
+ const {walkHeight}=await import("../rpg/script/landscape-3d.js"),{BOARDWALK_WALK:B}=await import("../rpg/script/terminal-public-layout.js"),{PARK_ORIGIN,PARK_SIZE,PARK_OUTDOOR_HEIGHT}=await import("../rpg/script/theme-park-world.js");
+ const player=createPlayer(world),old=world.assetPlayer;
+ const px=()=>player.x/t-s.x-.5,pz=()=>player.y/t-s.y-.5;
+ const go=(key,condition)=>{for(let i=0;i<420&&!condition();i++)movePlayer(player,world,new Set([key]),.025);assert.ok(condition(),key+" got stuck at "+px()+","+pz());};
+ try{
+  world.assetPlayer=player;
+  for(const [u,v] of [[1.35,-4.8],[1.35,4.8],[1.35,0]]){
+   Object.assign(player,{x:(s.x+.5+u)*t,y:(s.y+.5+v)*t,mapId:"outside",boardwalkRailVisit:true});player.stats.stamina=0;
+   go("d",()=>px()>=3.40);
+   if(v<0)go("s",()=>pz()>-.10);if(v>0)go("w",()=>pz()<.10);
+   go("d",()=>px()>=B.u-.10);
+   go("w",()=>pz()<=B.north-.60);
+   assert.ok(!player.jumpActive);
+  }
+  assert.equal(world.accessTile(s.x+12,s.y-12,player),true,"bridge enters over the old perimeter");
+  assert.equal(canOccupy(world,(s.x+.5+B.u+B.half)*t,(s.y+.5-11)*t,player.radius,{terrainSlopes:true}),false,"railings block stepping off the bridge");
+  let cross=0;
+  for(const line of [route.line,route.returnLine])for(const pt of line){
+   if(pt.x>=PARK_ORIGIN.x&&pt.x<PARK_ORIGIN.x+PARK_SIZE.width&&pt.z>=PARK_ORIGIN.y)assert.ok(pt.z>PARK_ORIGIN.y+PARK_OUTDOOR_HEIGHT+.85,"track kept clear of the park fence");
+   if(Math.abs(pt.x-s.x-.5-B.u)<B.half+.9&&Math.abs(pt.z-s.y-.5)<16&&pt.z<s.y-5){
+    cross++;assert.ok(walkHeight(world,s.x+.5+B.u,pt.z)>=pt.y+EXPRESS_CLEAR_HEIGHT+.32,"deck and supports clear whole coach");
+   }
+  }
+  assert.ok(cross>2);
+  for(const path of [route.line,route.returnLine])for(const pt of path)for(const v of B.piers)for(const side of [-1,1])assert.ok(Math.hypot(pt.x-s.x-.5-B.u-side*1.07,pt.z-s.y-.5-v)>1.29,"bridge piers are clear of the track");
+  go("s",()=>pz()>=-.16);go("a",()=>px()<=1.70);
+ }finally{world.assetPlayer=old;}
 });

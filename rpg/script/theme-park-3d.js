@@ -1,4 +1,4 @@
-import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js";
+import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1";
 // Art is built from the same tile-space path and mechanism samples used by the
 // ride runtime, so the moving car and the rails don't drift apart.
 import {PARK_RIDES,parkRideDock,parkRideMechanism,parkRidePose,parkRideTrack} from "./theme-park-rides.js";
@@ -311,11 +311,11 @@ export function buildThemePark3D(view,scene,x,z){
    const W=park.width,H=park.height;
    for(const x of [.6,W-.6])fence(a,ox+x,oz+H/2,Math.PI/2,H-1.2,0,0x4b5667);
    fence(a,ox+W/2,oz+.64,0,W-1.2,0,0x4b5667);
-   const edge=43.5,gap=4.5;
+   const edge=43.5,gap=scene.terminalOne?0:4.5;
    fence(a,ox+(edge-gap/2+.6)/2,oz+H-.64,0,edge-gap/2-.6,0,0x4b5667);
    fence(a,ox+(W-.6+edge+gap/2)/2,oz+H-.64,0,W-.6-edge-gap/2,0,0x4b5667);
   }
-  gate(a,ox+43.5,0,oz+77.1,0x61409a,"Starlight Boardwalk",0,4.4);
+  if(!scene.terminalOne)gate(a,ox+43.5,0,oz+77.1,0x61409a,"Starlight Boardwalk",0,4.4);
  }
  a.flush();
  const cache=states.get(view)??new WeakMap();states.set(view,cache);

@@ -1,14 +1,14 @@
 import {railPorts,railEdge} from "./railway.js";
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
-export function drawRail(add,a,ground,sign,ribbon=null){
+export function drawRail(add,a,ground,sign,ribbon=null,detail=true){
  if(a.turnoutPieces){
-  for(const alignment of a.turnoutPieces)drawRail(add,{...a,alignment,turnoutPieces:null},ground,sign,ribbon);
+  for(const alignment of a.turnoutPieces)drawRail(add,{...a,alignment,turnoutPieces:null},ground,sign,ribbon,detail);
   if(!a.alignment)return;
  }
  const x=a.x+.5,z=a.y+.5,h=a.height,ports=railPorts(a);
  const beam=(col,x1,y1,z1,x2,y2,z2,width,depth)=>{const dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.hypot(dx,dy,dz);add("box",col,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,width,depth,len,0,0,-Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(dx,dz));};
  if(a.alignment){
-  if(ribbon){drawGradedTrack(a.alignment,ground,add,ribbon);return;}
+  if(ribbon){drawGradedTrack(a.alignment,ground,add,ribbon,detail);return;}
   const normal=i=>{const p=a.alignment[Math.max(0,i-1)],q=a.alignment[Math.min(a.alignment.length-1,i+1)],dx=q.x-p.x,dz=q.z-p.z,k=Math.hypot(dx,dz)||1;return [-dz/k,dx/k];};
   for(let i=1;i<a.alignment.length;i++){
    const p=a.alignment[i-1],q=a.alignment[i];if(Math.hypot(q.x-p.x,q.z-p.z)<.001)continue;
@@ -87,7 +87,7 @@ export function trackRibbonSections(alignment,ground){
    yaw:Math.atan2(dx,dz),pitch:-Math.atan2(p.tangentY??b.y-a.y,n),point:p};
  });
 }
-function drawGradedTrack(alignment,ground,add,ribbon){
+function drawGradedTrack(alignment,ground,add,ribbon,detail){
  const slice=trackRibbonSections(alignment,ground),railColors=[0x667478,0xa6b0b2,0x68767a],bedColors=[0x685d4c,0x796f5d,0x665c4e];
  for(let i=1;i<slice.length;i++){
   const a=slice[i-1],b=slice[i];
@@ -96,7 +96,7 @@ function drawGradedTrack(alignment,ground,add,ribbon){
    ribbon(bedColors[j],a.bed[j],a.bed[j+1],b.bed[j+1],b.bed[j]);
    for(let side=0;side<2;side++)ribbon(railColors[j],a.rails[side][j],a.rails[side][j+1],b.rails[side][j+1],b.rails[side][j]);
   }
-  if(i%2===1){
+  if(detail&&i%2===1){
    const p=b.point;
    // Pitch the ties with the grade, and then turn the whole tie to the track yaw.
    add("rail-detail-box",0x614b39,p.x,p.y+.020,p.z,.655,.072,.111,0,0,b.pitch,b.yaw);
