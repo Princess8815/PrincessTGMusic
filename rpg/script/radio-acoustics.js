@@ -1,3 +1,4 @@
+import {centralLocal,centralDeckAt,stationRoomAt,TRAIN_HALLS,regionalPlatformDeckAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {travelDoorFrame} from "./house.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 
@@ -63,4 +64,28 @@ export function outdoorStoreRadio(world,scene,player){
   if(volume>(best?.volume??0))best={id:"business:"+id,businessId:id,volume,muffled:true};
  }
  return best;
+}
+
+export const ROUTE_ONE_RADIO_STATION="metal";
+// One receiver across the PA speakers and coach, so boarding doesn't cut the song.
+const railwayPA=Object.freeze({id:"route-1-pa",volume:.42});
+export function routeOneRadio(world,scene,player){
+ if(!scene||!player||!world?.terminalOne)return null;
+ if(scene.terminalCar===true)return railwayPA;
+ if(scene!==world||!scene.tileSize)return null;
+ const {x,z}=position(player,scene.tileSize);
+ const central=world.terminalOne.stops.get("willowfin-central");
+ if(central){
+  const {u,v}=centralLocal(central,x,z);
+  const inHall=TRAIN_HALLS.some(h=>u>=h.u0&&u<=h.u1&&v>=h.v0&&v<=h.v1);
+  if(inHall||stationRoomAt(u,v)||(player.stationTunnel&&centralDeckAt(world,x,z)!==null))return railwayPA;
+ }
+ if(regionalPlatformDeckAt(world,x,z)!==null)return railwayPA;
+ for(const stop of world.terminalOne.stops.values()){
+  if(stop===central)continue;
+  const dx=x-stop.x-.5,dz=z-stop.y-.5,u=stop.rotation===1?dz:dx,v=stop.rotation===1?-dx:dz;
+  // Regional ticket halls plus the short path to their platforms.
+  if(u>=2.395&&u<=8.02&&Math.abs(v)<=5.13)return railwayPA;
+ }
+ return null;
 }

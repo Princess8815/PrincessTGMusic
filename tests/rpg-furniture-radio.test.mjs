@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {audibleRadio,FurnitureRadio,RADIO_RANGE,radioMediaCors} from "../rpg/script/furniture-radio.js";
-import {farmhouseRadio,outdoorStoreRadio} from "../rpg/script/radio-acoustics.js";
+import {farmhouseRadio,outdoorStoreRadio,routeOneRadio} from "../rpg/script/radio-acoustics.js";
 const tile=48;
 const place=(id,x,y=4,kind="tabletop_radio")=>({x,y,w:1,h:1,furniture:{id,kind}});
 const player=(x,z)=>({x:x*tile,y:z*tile});
@@ -91,4 +91,38 @@ test("non-production origins retain native playback without requesting Web Audio
   assert.equal(radio.media.volume,.35);
   assert.equal(radio.media.muted,false);
  }
+});
+
+test("Route 1 PA covers the station halls, platforms, and coaches without leaking out into the world",()=>{
+ const central={stationId:"willowfin-central",x:100,y:100,height:10,rotation:1};
+ const regional=["terminal-one-intermediate","starlight-boardwalk","terminal-one-coast"].map((stationId,i)=>({stationId,x:200+i*50,y:200,height:10,rotation:i%2}));
+ const world={id:"outside",tileSize:tile,terminalOne:{stops:new Map([central,...regional].map(s=>[s.stationId,s])),platforms:regional}};
+ const at=(s,u,v)=>s.rotation===1?player(s.x+.5-v,s.y+.5+u):player(s.x+.5+u,s.y+.5+v);
+ const base=routeOneRadio(world,world,at(central,11.12,-1.8));
+ assert.equal(base.id,"route-1-pa");
+ assert.equal(routeOneRadio(world,world,at(central,-32,12)),base);
+ for(const stop of regional){
+  assert.equal(routeOneRadio(world,world,at(stop,5.5,0)),base);
+  assert.equal(routeOneRadio(world,world,at(stop,1.55,0)),base);
+ }
+ assert.equal(routeOneRadio(world,{terminalCar:true},player(2,4)),base);
+ assert.equal(routeOneRadio(world,{terminalCar:false,railCar:true},player(2,4)),null);
+ assert.equal(routeOneRadio(world,{id:"shop"},at(central,11.12,-1.8)),null);
+ assert.equal(routeOneRadio(world,world,at(central,11.12,-25)),null);
+ assert.ok(base.volume>0&&base.volume<1);
+});
+test("the radio tick tunes the existing Metal stream without reloading as you board",()=>{
+ const stop={stationId:"willowfin-central",x:100,y:100,height:10,rotation:1};
+ const world={id:"outside",tileSize:tile,terminalOne:{stops:new Map([[stop.stationId,stop]]),platforms:[]}};
+ const radio=Object.create(FurnitureRadio.prototype),metal={id:"metal",tracks:[{path:"audio/Song.mp3"}]},mix={id:"mix",tracks:[{path:"audio/Other.mp3"}]};
+ const calls=[];
+ Object.assign(radio,{game:{world,scene:world,player:player(102.3,111.62)},stations:[mix,metal],canListen:()=>true,isOn:()=>true,wallTime:()=>50,nextClock:Infinity,nextReleaseCheck:Infinity,clearTrack:()=>calls.push("tune"),suspend:()=>calls.push("suspend"),desiredSlot:station=>({key:station.id,track:station.tracks[0]}),loadSlot(slot){this.slot=slot;calls.push(slot.track.path);},adjustVolume(){},alignBroadcast(){},updatePromo(){},render(){}});
+ radio.tick(0,true);
+ assert.equal(radio.station,metal);
+ radio.game.scene={terminalCar:true};
+ radio.tick(200,true);
+ assert.deepEqual(calls,["tune","audio/Song.mp3"]);
+ radio.game.scene=world;radio.game.player=player(20,20);
+ radio.tick(400,true);
+ assert.equal(calls.at(-1),"suspend");
 });

@@ -8,8 +8,8 @@ let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
 import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
 
-import {audibleRadio,farmhouseRadio,outdoorStoreRadio,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
-export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
+import {audibleRadio,farmhouseRadio,outdoorStoreRadio,routeOneRadio,ROUTE_ONE_RADIO_STATION,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1";
+export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1";
 // Firebase authorizes Web Audio access only from the production origin.
 export const radioMediaCors=origin=>origin==="https://princesstg-creations.com"?"anonymous":null;
 const validId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id);
@@ -187,7 +187,8 @@ export class FurnitureRadio{
   const scene=g.scene,business=isStarlightBusiness(scene),isOn=id=>this.isOn(id);
   const local=audibleRadio(scene.estateObjects,g.player,scene.tileSize,isOn);
   const across=farmhouseRadio(g.world,scene,g.player,isOn),store=outdoorStoreRadio(g.world,scene,g.player);
-  if(!local&&!across&&!store&&!business){this.audible=null;this.suspend();this.render();return;}
+  const rail=routeOneRadio(g.world,scene,g.player);
+  if(!local&&!across&&!store&&!business&&!rail){this.audible=null;this.suspend();this.render();return;}
   if(!this.stations.length&&now>=this.nextCatalog){this.nextCatalog=now+10000;void this.ensureCatalog().catch(()=>{});}
   if(now>=this.nextClock){this.nextClock=now+60000;void syncStarlightClock();void refreshRadioLinks();}
   if(now>=this.nextReleaseCheck){
@@ -202,6 +203,8 @@ export class FurnitureRadio{
    if(station)near={...store,station};
   }
   if(shopStation&&(!near||shopStation.id===STARLIGHT_STATION))near={id:"business:"+scene.id,volume:.5,station:shopStation};
+  const railStation=rail&&this.stations.find(s=>s.id===ROUTE_ONE_RADIO_STATION);
+  if(railStation)near={...rail,station:railStation};
   const previous=this.audible?.id;
   this.audible=near;
   if(!near){this.suspend();if(previous)this.render();return;}
