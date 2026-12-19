@@ -8,7 +8,7 @@ import {registerArcaneItems} from "./arcane-crafting.js";
 import {addThemePark} from "./theme-park-world.js";
 import {installStarterAirAltar,installThemeParkLawAltar} from "./arcane-altars.js";
 import {addMountainBatCave} from "./mountain-bat-cave.js";
-import {ensureItemArt} from "./item-art.js?v=catalog-art-2";
+import {ensureItemArt} from "./item-art.js?v=catalog-pc-art-3";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
 import {registerRangeItems} from "./archery-range.js";
