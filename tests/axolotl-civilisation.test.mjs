@@ -27,8 +27,22 @@ test("all five counters start at zero and saved data never exceeds cap", () => {
 function fixture() {
   const outputs=RESOURCE_IDS.map(resource=>({dataset:{resource}}));
   const buttons=GATHER_IDS.map(key=>({dataset:{gather:key},addEventListener(_,click){this.click=click}}));
-  const root={querySelectorAll(selector){return selector==="[data-gather]"?buttons:outputs}};
-  return {root,outputs,buttons};
+  const panels={gather:{},totals:{}};
+  const toggles=Object.fromEntries(Object.keys(panels).map(id=>[id,{
+    dataset:{resourceToggle:id}, getAttribute(){return id;},
+    setAttribute(_,expanded){this.expanded=expanded;},
+    addEventListener(_,click){this.click=click;},
+  }]));
+  const root={
+    querySelectorAll(selector){
+      if(selector==="[data-gather]")return buttons;
+      if(selector==="[data-resource]")return outputs;
+      if(selector==="[data-resource-toggle]")return Object.values(toggles);
+      return [];
+    },
+    querySelector(selector){return panels[selector.slice(1)]??null;},
+  };
+  return {root,outputs,buttons,panels,toggles};
 }
 test("click updates only the matching counter, caps and survives reload",()=>{
   const disk=new Map();
@@ -43,6 +57,23 @@ test("click updates only the matching counter, caps and survives reload",()=>{
   mountCivilisation(b.root,store);
   assert.equal(b.outputs[3].textContent,"1 / 100");
   assert.equal(b.buttons[0].disabled,true);
+});
+test("gathering and totals collapse independently and remember their settings",()=>{
+  const disk=new Map(), store=()=>({getItem:key=>disk.get(key)??null,setItem:(key,value)=>disk.set(key,value)});
+  const a=fixture();
+  mountCivilisation(a.root,store);
+  assert.equal(a.toggles.gather.expanded,"true");
+  a.toggles.gather.click();
+  assert.equal(a.panels.gather.hidden,true);
+  assert.equal(a.panels.totals.hidden,false);
+  a.toggles.totals.click();
+  const b=fixture();
+  mountCivilisation(b.root,store);
+  assert.equal(b.panels.gather.hidden,true);
+  assert.equal(b.panels.totals.hidden,true);
+  b.toggles.gather.click();
+  assert.equal(b.panels.gather.hidden,false);
+  assert.equal(b.panels.totals.hidden,true);
 });
 test("blocked local storage does not block play",()=>{
   const a=fixture();

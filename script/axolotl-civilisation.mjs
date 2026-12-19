@@ -15,6 +15,21 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
   let state = restoreCivilisation(saved, now());
   let buildWake = null, buildDeadline = null;
+  for (const toggle of root.querySelectorAll("[data-resource-toggle]")) {
+    const panel=root.querySelector("#"+toggle.getAttribute("aria-controls"));
+    if(!panel)continue;
+    const key="ptg:civilisation:resource-panel:"+toggle.dataset.resourceToggle;
+    const setExpanded=expanded=>{
+      panel.hidden=!expanded;
+      toggle.setAttribute("aria-expanded",String(expanded));
+    };
+    try {setExpanded(getStorage().getItem(key)!=="closed");} catch {setExpanded(true);}
+    toggle.addEventListener("click",()=>{
+      const expanded=panel.hidden;
+      setExpanded(expanded);
+      try {getStorage().setItem(key,expanded?"open":"closed");} catch { /* No storage. */ }
+    });
+  }
   const byData = (selector, key) => new Map([...root.querySelectorAll(selector)]
     .filter(el => el.dataset[key]).map(el => [el.dataset[key], el]));
   const buttons = byData("[data-gather]", "gather");

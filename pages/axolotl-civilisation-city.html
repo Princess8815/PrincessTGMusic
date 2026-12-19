@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-speedups-radio-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-speedups-radio-2"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-resources-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-resources-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -81,15 +81,16 @@
     <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
     <button type="button" data-speedup-close>Close</button>
   </dialog>
-  <section class="civ-resources" aria-labelledby="resource-heading">
-    <div class="civ-gather" role="group" aria-label="Gather one resource">
+  <section class="civ-resources" aria-label="Resources">
+    <h2><button type="button" class="civ-resource-toggle" data-resource-toggle="gather" aria-expanded="true" aria-controls="civ-resource-gather">Gather resources</button></h2>
+    <div id="civ-resource-gather" class="civ-gather" role="group" aria-label="Gather one resource">
       <button type="button" data-gather="food" aria-label="Gather 1 Food"><span aria-hidden="true">🍎</span>Food</button>
       <button type="button" data-gather="wood" aria-label="Gather 1 Wood"><span aria-hidden="true">🪵</span>Wood</button>
       <button type="button" data-gather="stone" aria-label="Gather 1 Stone"><span aria-hidden="true">🪨</span>Stone</button>
       <button type="button" data-gather="iron" aria-label="Gather 1 Iron"><span aria-hidden="true">⚒️</span>Iron</button>
     </div>
-    <h2 id="resource-heading">Resources</h2>
-    <dl class="civ-counts">
+    <h2><button type="button" class="civ-resource-toggle" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
+    <dl id="civ-resource-totals" class="civ-counts">
       <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
       <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd><dd class="civ-rate" data-rate="wood" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
       <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
