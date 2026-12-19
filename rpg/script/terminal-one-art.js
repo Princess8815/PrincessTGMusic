@@ -1,5 +1,5 @@
 import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
-import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1";
 import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
@@ -124,12 +124,14 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   for(const i of [-1,1])b(C.gold,center+i*(COACH.aisleHalf-.02),.029,mid,.033,.012,span);
   b(C.cream,center,COACH.ceiling+.07,mid,width-1.74,.14,span);
   for(const x of [COACH.wall,width-COACH.wall]){
-   const i=x<center?1:-1;
+   const i=x<center?1:-1,entry=w.openVestibuleSide===-i,doorHalf=COACH.doorWidth/2,doorA=COACH.doorZ-doorHalf,doorB=COACH.doorZ+doorHalf;
    const strip=(color,a,d,bottom,top,thick=COACH.wallDepth)=>{if(d>a&&top>bottom)b(color,x,(bottom+top)/2,(a+d)/2,thick,top-bottom,d-a);};
-   strip(C.teal,1,height-1,0,COACH.windowLow);
+   if(entry){strip(C.teal,1,doorA,0,COACH.windowLow);strip(C.teal,doorB,height-1,0,COACH.windowLow);}
+   else strip(C.teal,1,height-1,0,COACH.windowLow);
    strip(C.sand,1,height-1,COACH.windowHigh,COACH.ceiling);
    let last=1;
    for(const q of windows){
+    if(q.door&&entry){strip(C.dark,last,doorA,COACH.windowLow,COACH.windowHigh);last=doorB;continue;}
     strip(C.dark,last,q.start,COACH.windowLow,COACH.windowHigh);
     if(q.door){
      strip(0x5b7d80,q.start,q.end,COACH.windowLow,q.low);

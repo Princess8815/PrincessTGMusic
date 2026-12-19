@@ -1,18 +1,18 @@
 import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js?v=forecourt-1";
 import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
-import {crossesTrainDoor,terminalWalkDoors,stoppedTrainContact} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1";
-import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1";
-import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1-boarding-solid-1";
+import {crossesTrainDoor,terminalWalkDoors,stoppedTrainContact,railDoorDepth,railVestibulePoint,withinRailDoor,BOARD_EDGE} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1";
+import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
+import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1-boarding-solid-1-vestibule-scale-1";
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
-import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1";
+import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
 import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,TERMINAL_FLEET_SIZE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
-import {terminalOnePose,terminalOneFleet,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1";
+import {terminalOnePose,terminalOneFleet,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
 import {stations} from "./railway.js";
-import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1";
-import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1";
+import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
 const ID="rail-passenger";
 const clock=terminalNow;
 const allowed=(g,a)=>{const area=g.world.areaAt?.(a.x,a.y);return !!area&&(!area.memberOnly||g.player.paidMembership);};
@@ -117,9 +117,9 @@ export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  if(walkOrigin&&axes){const vx=Math.sin(worldYaw),vz=-Math.cos(worldYaw);yaw=Math.atan2((-car.dz*vx+car.dx*vz)/axes,(car.dx*vx+car.dz*vz)/axes);}
  if(g.renderer){g.renderer.yaw=yaw;g.renderer.pitch=walkOrigin?worldPitch:0;}
  const inset=COACH.wall+COACH.wallDepth/2+(g.player.radius??11)/room.tileSize+.12;
- const spawn=entrySide===0?room.width/2:entrySide<0?inset:room.width-inset;
+ const spawn=walkOrigin?.entry?.x??(entrySide===0?room.width/2:entrySide<0?inset:room.width-inset),spawnZ=walkOrigin?.entry?.z??COACH.doorZ;
  const facing=["up","right","down","left"][(Math.round(yaw/(Math.PI/2))+4)%4];
- Object.assign(g.player,{mapId:ID,x:spawn*room.tileSize,y:COACH.doorZ*room.tileSize,facing,weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
+ Object.assign(g.player,{mapId:ID,x:spawn*room.tileSize,y:spawnZ*room.tileSize,facing,weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
  g.location.textContent=room.name;g.notify(!hasTicket?"Rail guard: You can look around, but you’ll need a Route 1 ticket to ride. Get one at the "+(from.stationId==="willowfin-central"?"ticket counter":"Rail Dispatch kiosk")+" before we leave.":walkOrigin?"Rail guard: Your ticket will be collected at departure. Get off at any stop.":"Boarded for "+to.stationName+". Look out either window.",!hasTicket);
  clearBoardingMotion(g);void g.saves?.save();return true;
 }
@@ -136,14 +136,18 @@ function doorLanding(g,d){
   if(!w?.terminalOne||!p||g.scene!==w||p.mapId!=="outside"||g.railRide||g.doorTravel||p.climb||p.swimY!=null||p.testFlight||p.devFlying||p.devEditing||g.dying||p.stationTunnel)return false;
   const t=w.tileSize,now=clock(g),x=p.x/t,z=p.y/t,r=(p.radius??11)/t,moved=p.x!==oldX||p.y!==oldY;
   if(moved&&!p.jumpActive&&!p.mount&&!g.paused?.()&&!g.combat.hostile()){
-   const door=terminalWalkDoors(w,x,z,now).find(d=>crossesTrainDoor(d,oldX/t,oldY/t,x,z,r));
+   const doors=terminalWalkDoors(w,x,z,now),door=doors.find(d=>crossesTrainDoor(d,oldX/t,oldY/t,x,z,r));
    if(door){
     const {station,train}=door,ids=TERMINAL_ONE.stationIds,next=w.terminalOne.stops.get(ids[ids.indexOf(station.stationId)+train.schedule.direction]);
     const safe=doorLanding(g,door);
     const car=terminalExpressCarAt(train,door.car),entrySide=Math.sign(-car.dz*door.nx+car.dx*door.nz)||1;
-    if(next&&safe&&boardTerminal(g,station,next,()=>{},train.fleetIndex,{...safe,carIndex:door.car,entrySide}))return true;
+    if(next&&safe&&boardTerminal(g,station,next,()=>{},train.fleetIndex,{...safe,carIndex:door.car,entrySide,entry:railVestibulePoint(door,x,z,r)}))return true;
    }
+   // Clear only the open doorway corridor. The former hull collision stopped
+   // players a full body radius before their feet reached the sill.
+   if(doors.some(d=>railDoorDepth(d,x,z)>BOARD_EDGE-.035&&withinRailDoor(d,x,z,r)))return false;
   }
+  if(!moved&&!p.jumpActive&&terminalWalkDoors(w,x,z,now).some(d=>railDoorDepth(d,x,z)>BOARD_EDGE-.035&&withinRailDoor(d,x,z,r)))return false;
   if(![...w.terminalOne.stops.values()].some(a=>Math.abs(a.x+.5-x)<12&&Math.abs(a.y+.5-z)<12))return false;
   const foot=walkHeight(w,x,z)+(p.jumpHeight??0),hit=stoppedTrainContact(w,x,z,r,now,foot);
   if(!hit)return false;

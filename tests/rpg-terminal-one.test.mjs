@@ -372,7 +372,7 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
    const {walkHeight}=await import("../rpg/script/landscape-3d.js"),threshold=d.ground(1.13);
    assert.ok(Math.abs(walkHeight(world,threshold.x,threshold.z)-d.y-EXPRESS_DOOR.sill)<1e-6,key+" walks straight across the level threshold");
    seen.add(key);
-   const old=d.ground(1.12),step=d.ground(.81),messages=[];
+   const old=d.ground(1.12),step=d.ground(.66),messages=[];
    const player={x:step.x*t,y:step.z*t,mapId:"outside",radius:11,facing:"down",stats:{health:15}};
    const g={world,player,expedition,now,terminalClockSource(){return this.now;},get scene(){return world.interiors[player.mapId]??world;},notify:m=>messages.push(m),location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
    assert.equal(tryWalkOnTrain(g,step.x*t,step.z*t),false);
@@ -511,4 +511,16 @@ test("the reported Willowfin entrance ditch and both lawn shoulders are level wi
   for(let i=0;i<140&&q.x/t>13.1;i++)movePlayer(q,world,new Set(["a"]),.024);
   assert.ok(q.x/t<13.25&&!q.jumpActive&&!q.needsRecovery,"walked from screenshot tile through the main doors with no jump");
  }finally{world.assetPlayer=old;}
+});
+
+test("a Route 1 walk-on commits at the sill and retains an off-center approach",async()=>{
+ const {world}=await makeWorld(),{terminalWalkDoors,crossesTrainDoor,railVestibulePoint,BOARD_EDGE}=await import("../rpg/script/terminal-boarding.js");
+ const station=world.terminalOne.stops.get("willowfin-central"),d=terminalWalkDoors(world,station.x+.5,station.y+.5,153.48)[0];
+ assert.ok(d);const before=d.ground(BOARD_EDGE+.10),onStep=d.ground(BOARD_EDGE+.015),inside=d.ground(BOARD_EDGE-.055),offset=.19;
+ const q={x:inside.x+d.fx*offset,z:inside.z+d.fz*offset};
+ const p={x:before.x+d.fx*offset,z:before.z+d.fz*offset};
+ assert.equal(crossesTrainDoor(d,p.x,p.z,onStep.x+d.fx*offset,onStep.z+d.fz*offset),false);
+ assert.equal(crossesTrainDoor(d,p.x,p.z,q.x,q.z),true);
+ const entry=railVestibulePoint(d,q.x,q.z);
+ assert.ok(Math.abs(entry.z-COACH.doorZ-offset)<1e-8,"no lateral recenter on handoff");
 });

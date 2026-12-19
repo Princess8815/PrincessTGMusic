@@ -1,7 +1,8 @@
+import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
 
-import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1";
+import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
 import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1";
-import {EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_HULL} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1";
+import {EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_HULL} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1";
 
 export function expressPassengerDoorsOpen(train){
  if(!train.waiting||!train.station||train.schedule.turnback==="turning")return 0;
@@ -25,17 +26,26 @@ export function terminalWalkDoors(w,x,z,minute=w.terminalOneClock){
    const dx=p.x+fx*offset,dz=p.z+fz*offset;
    if(Math.hypot(x-dx,z-dz)>7)continue;
    if(station.stationId==="willowfin-central"&&Math.abs(dx-station.x-.5)>PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth)continue;
-   out.push({train,station,car:i,open:expressPassengerDoorsOpen(train),x:dx,z:dz,y:p.y,nx,nz,fx,fz,
+   out.push({train,station,car:i,open:expressPassengerDoorsOpen(train),x:dx,z:dz,y:p.y,nx,nz,fx,fz,side,
     ground:(path)=>({x:dx+nx*path,z:dz+nz*path})});
   }
  }
  return out;
 }
 export const expressDoorOffset=i=>i===2?-EXPRESS_DOOR.offset:EXPRESS_DOOR.offset;
-export const BOARD_EDGE=.99;
+export const BOARD_EDGE=EXPRESS_DOOR.side+.058;
+export const railDoorDepth=(d,x,z)=>(x-d.x)*d.nx+(z-d.z)*d.nz;
+export const railDoorAlong=(d,x,z)=>(x-d.x)*d.fx+(z-d.z)*d.fz;
+export function railVestibulePoint(d,x,z,r=.23){
+ const side=d.side,depth=railDoorDepth(d,x,z),edge=COACH.wall+COACH.wallDepth/2+r+.014;
+ const start=side<0?edge:COACH_SIZE.width-edge;
+ const dz=railDoorAlong(d,x,z),along=Math.max(-.43,Math.min(.43,dz));
+ return {x:start+(depth-BOARD_EDGE)*side,z:COACH.doorZ+along};
+}
+export const withinRailDoor=(d,x,z,r)=>Math.abs(railDoorAlong(d,x,z))<=EXPRESS_DOOR.halfWidth*d.open-r-.014;
 export function crossesTrainDoor(d,x0,z0,x,z,radius=.23){
- const a=(x0-d.x)*d.nx+(z0-d.z)*d.nz,b=(x-d.x)*d.nx+(z-d.z)*d.nz;
- if(a<=.53||b>BOARD_EDGE||b<.30||a-b>.82||a-b<.001)return false;
+ const a=railDoorDepth(d,x0,z0),b=railDoorDepth(d,x,z);
+ if(a<BOARD_EDGE-.025||b>BOARD_EDGE||b<.30||a-b>.82||a-b<.001)return false;
  const f=Math.max(0,(a-BOARD_EDGE)/(a-b)),sx=x0+(x-x0)*f-d.x,sz=z0+(z-z0)*f-d.z;
  return Math.abs(sx*d.fx+sz*d.fz)<=Math.max(0,EXPRESS_DOOR.halfWidth*d.open-radius-.012);
 }

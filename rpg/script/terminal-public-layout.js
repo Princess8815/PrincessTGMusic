@@ -80,7 +80,7 @@ export const stationOwnedGround=(u,v,margin=0)=>!!stationRoomAt(u,v,margin)||inR
 export function centralRampDrop(v){const b=TERMINAL_LOWER;return b.depth*clamp((v-b.start)/(b.v0-b.start));}
 const lowerAt=(u,v,margin=0)=>inRoom(TERMINAL_LOWER,u,v,margin);
 const stairAt=(u,v)=>v>=TERMINAL_LOWER.start&&v<TERMINAL_LOWER.v0&&TERMINAL_STAIRS.some(a=>Math.abs(u-a)<=TERMINAL_LOWER.width/2);
-export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.10;
+export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.22;
  export const ROUTE_PLATFORM_TOP=.02;
  // The near edge of each usable platform is exactly the same elevation the
  // boarding bridge and the player use. The terrain below remains a track well.

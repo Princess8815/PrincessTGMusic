@@ -1,6 +1,6 @@
 
 // Terminal 1, in world tile units. Shared with ride poses and collision.
-export const EXPRESS_CARS=3,EXPRESS_BASE=.06,EXPRESS_X=1.36,EXPRESS_Z=1.50;
+export const EXPRESS_CARS=3,EXPRESS_BASE=.06,EXPRESS_X=1.48,EXPRESS_Z=1.50;
  const coachY=y=>y<=.33?y:y<.43?.33+(y-.33)*.26:.356+(y-.43)*2.04;
  const DOOR_Z=.58,DOOR_HALF=.373,DOOR_BOTTOM=.43,DOOR_TOP=1.12;
  const LEAF_HALF=DOOR_HALF/2,LEAF_TRAVEL=DOOR_HALF;
