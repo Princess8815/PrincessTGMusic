@@ -1,4 +1,8 @@
 export const VERSION=2, CHECKPOINT="arcadeCheckpoint";
+ // Newer branches share this character save. Keep their checkpoints and reward
+ // receipts intact even when this build cannot run the actual magic lesson.
+ const FORWARD_MAGIC_STAGES=new Set(["magicIntro","magicPractice","magicReturn","magicComplete"]);
+ export const playableOnboardingStage=stage=>FORWARD_MAGIC_STAGES.has(stage)?CHECKPOINT:stage;
 export const COIN_TASKS=Object.freeze({
  till:["plant","water","villageIntro"],plant:["water","villageIntro"],water:["villageIntro"],
  introductions:["villageDone"],mine:["oreReturn"],smelt:["barReturn"],smith:["daggerReturn"],
@@ -42,7 +46,7 @@ const FARM_KEYS=/^\d{1,6},\d{1,6}$/;
 const arr=(v,length,test)=>Array.isArray(v)?[...new Set(v.filter(test))].slice(0,length):[];
 const stringId=x=>typeof x==="string"&&/^[a-z0-9_-]{1,90}$/i.test(x);
 export function restoreOnboarding(raw){
- const original=raw?.stage,valid=FARM_STAGES.includes(original)||Object.hasOwn(OBJECTIVES,original)||OLD_STAGES.includes(original);
+ const original=raw?.stage,valid=FARM_STAGES.includes(original)||Object.hasOwn(OBJECTIVES,original)||OLD_STAGES.includes(original)||FORWARD_MAGIC_STAGES.has(original);
  const legacy=valid&&raw.version!==VERSION;
  const resetScanCredit=valid&&!legacy&&raw.farmActionCredit!==true&&["till","plant","water","villageIntro"].includes(original);
  const stage=!valid?"intro":resetScanCredit?"till":legacy&&OLD_STAGES.includes(original)?"villageIntro":original;
@@ -56,6 +60,8 @@ export function restoreOnboarding(raw){
   mined:arr(raw?.mined,2,x=>["copper_ore","tin_ore"].includes(x)),felled:raw?.felled===true,
   early:{...Object.fromEntries(EARLY_STEPS.map(id=>[id,raw?.early?.[id]===true])),logs:Math.min(2,Math.max(AFTER_FIRST_LOG.includes(stage)?1:0,Number.isInteger(raw?.early?.logs)?raw.early.logs:0))},
   craftedArrows:Number.isSafeInteger(raw?.craftedArrows)?Math.min(100,Math.max(0,raw.craftedArrows)):0,fish:stringId(raw?.fish)?raw.fish:null,
+  ...(Object.hasOwn(raw??{},"magicKit")?{magicKit:raw.magicKit===true}:{}),
+  ...(Object.hasOwn(raw??{},"magicPrize")?{magicPrize:raw.magicPrize===true}:{}),
   coinClaims:arr(raw?.coinClaims,32,stringId),
   claims:arr(raw?.claims,8,x=>["seeds","bronze","tinder","knife","arrows","ranged","arcade","rod"].includes(x)),recovery:arr(raw?.recovery,8,x=>["tinderbox","knife","fishing_rod","arrow_materials","wild_seed","ranged_gear"].includes(x))};
 }

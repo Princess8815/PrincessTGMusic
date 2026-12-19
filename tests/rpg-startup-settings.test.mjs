@@ -45,6 +45,46 @@ test("cold world load reads each settings collection once and dispatches the sec
    assert.equal(new Set(queried).size,queried.length,"do not repeat collection reads at merge time");
    assert.equal(world.items.stick.stackLimit,123,"prefetched override is applied to the final item catalogue");
    assert.ok(world.monsters&&world.life&&world.geography&&world.lootTables);
+
+   // No saved tutorial, previously claimed reward, or spawned NPC fixture.
+   const {WillowfinTutorial,TUTORIAL_ID,openingStep}=await import("../rpg/script/willowfin-tutorial.js");
+   const {moveThroughPortal}=await import("../rpg/script/house.js");
+   const {ExpeditionWindow}=await import("../rpg/script/expedition.js");
+   const {prepareWorldAssets,ensureWillowfinTutorialSites}=await import("../rpg/script/world-assets.js");
+   const player={radius:11,character:{name:"Fresh Willowfin QA"},mapId:"outside"};
+   prepareWorldAssets(world);
+   const expedition=new ExpeditionWindow(world);expedition.attach(player,{deferLadders:true});
+   ensureWillowfinTutorialSites(world);
+   const g={world,player,featureState:{},combat:{stop(){},hostile:()=>false},renderer:{},renderQuest(){}};
+   let conversation,finish,granted=0;
+   g.inventory={capacityFor:()=>4,add(id,n){assert.equal(id,"cabbage_seed");granted+=n;return true;}};
+   const tutorial=g.tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,
+     show(lines,done){assert.equal(conversation,undefined,"the greeting opens once");conversation=lines;finish=done;return true;},
+     updateHint(){}});
+   tutorial.setup();
+   assert.equal(tutorial.stage,"intro");
+   assert.equal(openingStep(tutorial.state,true),"intro");
+   assert.equal(player.mapId,"house");
+   tutorial.state.openingSeen=true;
+   assert.equal(openingStep(tutorial.state,true),"controls");
+   tutorial.setStage("marina"); // Continue from the controls card.
+   const exit=world.interiors.house.portals.find(portal=>portal.target==="outside");
+   assert.ok(exit,"the authored farmhouse has its outside door");
+   g.scene=moveThroughPortal(world,player,exit);
+   assert.equal(player.mapId,"outside");
+   const coralie=tutorial.npcs.find(npc=>npc.id==="tutorial-marina");
+   assert.ok(coralie&&!coralie.collected,JSON.stringify({farm:world.farmOrigin,house:world.houseReturn,player:[player.x,player.y],npcs:tutorial.npcs.map(n=>n.id)}));
+   const x=coralie.x,y=coralie.y;
+   for(let i=0;i<140&&!conversation;i++)tutorial.firstGreeting(0.05);
+   assert.ok(Math.hypot(coralie.x-x,coralie.y-y)>0.5,"Coralie walked toward the player from her authored starting spot");
+   assert.match(conversation?.[0]?.[1]??"",/I'm Coralie/);
+   finish();
+   assert.equal(granted,4);
+   assert.ok(tutorial.state.coralieBriefed);
+   const saved=JSON.parse(JSON.stringify(tutorial.state));
+   g.featureState[TUTORIAL_ID]=saved;
+   assert.equal(tutorial.firstGreeting(0.05),false,"the welcome does not duplicate after reloading a fresh character's progress");
+
  } finally {
    clearTimeout(timeout);release();
    if(pending)await pending.catch(()=>{});

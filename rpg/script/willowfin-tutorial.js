@@ -8,7 +8,7 @@ import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieVillageHome,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
-import {awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene-reward-safety-1";
+import {awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, playableOnboardingStage, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene-reward-safety-1-forward-checkpoint-1";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -73,7 +73,7 @@ export function moveToTutorialHouse(world,player,state,canStand=canOccupy){
  player.facing="down";player.elevation=0;state.houseSpawned=true;return true;
 }
 export function tutorialJournal(g){
- const s=restoreTutorial(g.featureState?.[TUTORIAL_ID]),stage=s.stage;
+ const s=restoreTutorial(g.featureState?.[TUTORIAL_ID]),stage=playableOnboardingStage(s.stage),finished=s.stage==="magicComplete",forward=s.stage!==stage;
  let objective=stage==="marina"&&s.coralieBriefed?"Talk to Coralie to start your first farming lesson.":OBJECTIVES[stage];
  if(stage==="introductions")objective+=" ("+s.met.length+"/5)";
  if(nextFarmLesson(s))objective=s.watered.length>=4?"Planting and watering complete. Talk to Coralie.":"Talk to Coralie for your next farming lesson.";
@@ -81,9 +81,9 @@ export function tutorialJournal(g){
  else if(stage==="water")objective+=" ("+s.watered.length+"/4)";
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
  if(stage==="mine")objective+=" ("+s.mined.length+"/2 ores mined)";
- return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",
+ return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:finished?"completed":stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",
   startNpc:FARM_STAGES.includes(stage)||["villageIntro","villageDone","oldFinDone","fishIntro","fishDone"].includes(stage)?"tutorial-marina":BLUE_AFTER.has(stage)?"tutorial-aqualily":null,
-  start:"Your farm at Willowfin.",notes:[objective]};
+  start:"Your farm at Willowfin.",notes:[finished?"First Roots complete.":forward?"Your progress is saved. Continue Vey’s lesson in a build that supports it.":objective]};
 }
 import {WILLOWFIN_CUES} from "./willowfin-opening-cues.mjs?v=willowfin-family-1";
 const OPENING_SPEAKERS={Li:"Lily",El:"Elara",Pl:"You",Co:"Corvin",Ma:"Marlow"};
@@ -169,7 +169,7 @@ export class WillowfinTutorial{
   const home=w.houseReturn??w.spawn,base={x:Math.floor(home.x),y:Math.ceil(home.y)+4};
   const candidates=[base,...[1,2,3,4,5,6].flatMap(n=>[[n,0],[-n,0],[0,n],[0,-n]].map(([dx,dy])=>({x:base.x+dx,y:base.y+dy})))];
   const farm=candidates.find(o=>canOccupy(w,(o.x+.5)*t,(o.y+.5)*t,g.player.radius,{terrainSlopes:true}))??home;
-  this.arriveAtHouse(s);
+  if(s.stage==="intro")this.arriveAtHouse(s);
   const {x,y}=farm;
   const spots=[[0,-2],[2,-1],[-2,-1],[0,2],[2,1],[-2,1],[3,0],[-3,0],...[1,-1,2,-2,3,-3].flatMap(dx=>[3,-3,4,-4].map(dy=>[dx,dy]))];
   const add=npc=>{w.objects.push(npc);this.npcs.push(npc);};
@@ -188,7 +188,7 @@ export class WillowfinTutorial{
   if(villageHome)add(Object.assign(puddleton,villageHome,{home:villageHome,homeX:villageHome.x,homeY:villageHome.y}));
   this.syncPeople();
  }
- get stage(){return this.game.featureState?.[TUTORIAL_ID]?.stage;}
+ get stage(){return playableOnboardingStage(this.game.featureState?.[TUTORIAL_ID]?.stage);}
  get replaying(){return Boolean(this.replayState);}
  arriveAtHouse(s){
   const g=this.game;if(!moveToTutorialHouse(g.world,g.player,s))return false;
@@ -336,7 +336,7 @@ export class WillowfinTutorial{
    s[flag]=true;this.dirty();this.checkFarm();
   });
  }
- tracksEarlyActions(){const s=this.state;return Boolean(s&&!this.replaying&&s.stage!==CHECKPOINT&&(s.coralieBriefed||Object.hasOwn(REVAMP,s.stage)));}
+ tracksEarlyActions(){const s=this.state;return Boolean(s&&!this.replaying&&this.stage!==CHECKPOINT&&(s.coralieBriefed||Object.hasOwn(REVAMP,s.stage)));}
  recordEarly(key){const s=this.state;if(!this.tracksEarlyActions()||s.early[key])return;s.early[key]=true;this.dirty();this.checkEarly();}
  meetEarly(npc){
   const s=this.state;
@@ -407,7 +407,7 @@ export class WillowfinTutorial{
  }
  guaranteedCook(id){return !this.replaying&&this.stage==="cook"&&!this.state.early.cooked&&id===this.state.fish;}
  cooked(id){if(id&&id===this.state?.fish)this.recordEarly("cooked");}
- freeArcade(){return !this.replaying&&["arcade","arcadeDone",CHECKPOINT].includes(this.stage)&&!this.state.claims.includes("arcade");}
+ freeArcade(){return !this.replaying&&["arcade","arcadeDone",CHECKPOINT].includes(this.state?.stage)&&!this.state.claims.includes("arcade");}
  finishArcade(free=this.freeArcade()){
   if(free&&this.freeArcade()){this.state.claims.push("arcade");this.dirty();}
   this.recordEarly("arcade");

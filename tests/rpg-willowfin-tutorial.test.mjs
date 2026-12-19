@@ -92,7 +92,7 @@ test("startup delegates to the opening, and the verified test replay keeps creat
  const game=readFileSync(new URL("../rpg/script/game.js",import.meta.url),"utf8");
  const character=readFileSync(new URL("../rpg/script/character.js",import.meta.url),"utf8");
  const admin=readFileSync(new URL("../rpg/script/admin-test.js",import.meta.url),"utf8");
- assert.match(game,/this.loading.hidden=true;this.canvas.focus\(\);this.tutorial.openStartup\(\)/);
+ assert.match(game,/this.loading.hidden=true;this.canvas.focus\(\);(?:this.idleLogout.start\(\);)?this.tutorial.openStartup\(\)/);
  assert.match(character,/this.fill\(c\);if\(this.required&&!c.name\)/);
  assert.match(admin,/const safe=\(\)=>this.canUse\(s\)&&g.saves===s[\s\S]*await verifyStaff\(\)[\s\S]*g.tutorial.restartOpening\(\)/);
  assert.match(character,/if\(this.reviewOnly\)\{if\(g.tutorial\?\.finishReplayReview\(\)\)/);
@@ -317,4 +317,25 @@ test("tutorial talk prompts follow the actual reachable NPC and clear on exit",a
  p.x=100;t.updateHint("villageIntro");assert.equal(t.hint.hidden,true);
  scene.objects=[other];p.x=155;t.updateHint("introductions");assert.equal(t.hint.hidden,false);
  t.state.met.push(other.id);t.updateHint("introductions");assert.equal(t.hint.hidden,true);
+});
+
+test("a newer Vey checkpoint survives opening and saving in the web performance build",()=>{
+ for(const stage of ["magicIntro","magicPractice","magicReturn","magicComplete"]){
+  const raw={version:2,stage,openingSeen:true,coralieGreeted:true,coralieBriefed:true,claims:["seeds","bronze","arcade"],magicKit:stage!=="magicIntro",magicPrize:stage==="magicComplete"};
+  const w={tileSize:48,houseReturn:{x:4,y:4},width:20,height:20,tiles:Array.from({length:20},()=>"G".repeat(20)),objects:[],portals:[],regions:[]};
+  const player={x:528,y:528,radius:10,character:{name:"Return Tester"},mapId:"outside"};
+  const g={world:w,scene:w,player,featureState:{[TUTORIAL_ID]:raw},needsBasicGuide:false};
+  const tutorial=Object.assign(Object.create(WillowfinTutorial.prototype),{game:g,arriveAtHouse(){assert.fail("a resumed newer save cannot be moved to the tutorial house");}});
+  tutorial.setup();
+  assert.equal(tutorial.stage,"arcadeCheckpoint");
+  assert.equal(tutorial.tracksEarlyActions(),false);
+  assert.equal(tutorial.freeArcade(),false);
+  assert.equal(player.mapId,"outside");
+  const roundTrip=restoreTutorial(JSON.parse(JSON.stringify(g.featureState[TUTORIAL_ID])));
+  assert.equal(roundTrip.stage,stage);assert.equal(roundTrip.magicKit,raw.magicKit);assert.equal(roundTrip.magicPrize,raw.magicPrize);
+  assert.deepEqual(roundTrip.claims,raw.claims);
+  const row=tutorialJournal(g);
+  assert.equal(row.status,stage==="magicComplete"?"completed":"checkpoint");
+  assert.notEqual(row.startNpc,"tutorial-marina");
+ }
 });
