@@ -10,7 +10,7 @@ import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1-all-coach-doors-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,ROUTE_PLATFORM_TOP,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1-midway-in-world-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -30,7 +30,7 @@ import {airFallDepth,drawAirSanctuary,updateAirFocus} from "./air-sanctuary.js";
 import {drawEssenceRelic} from "./essence-relic-art.js";
 import {isMapSign} from "./map-signs.js";
 import {outdoorParkContains,themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-access-1";
-import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js?v=boardwalk-access-1";
+import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js?v=boardwalk-access-1-midway-in-world-1";
 import {drawArcaneAltarPortal,drawArcaneTrial} from "./arcane-altars.js";
 import {batTrailPath,drawBatCaveDetails,buildRidgeBat,animateRidgeBat} from "./mountain-bat-cave.js";
 import {starlightPosterPose,paintStarlightPoster,loadStarlightPosterLogo} from "./starlight-poster.js?v=starlight-poster-times-1";
@@ -107,12 +107,12 @@ import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-r
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
 import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-boardwalk-access-1-boardwalk-guards-1";
 import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
-import {WorldRenderer} from "./renderer.js?v=central-crops-1-farm-assets-1-spell-fx-1-air-detail-1-loot-art-1";
+import {WorldRenderer} from "./renderer.js?v=central-crops-1-farm-assets-1-spell-fx-1-air-detail-1-loot-art-1-midway-in-world-1";
 import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -1959,7 +1959,7 @@ export class ThreeWorld{
   const tv=this.televisionView?.(w,this.dom.getBoundingClientRect());
   const camera=tv?this.orthographic:arcade?.id==="bowling"||arcade?.id===MOONLIGHT_CLAW||isBallCabinet(arcade?.id)?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py-(p.chairSeat&&mode==="first"?.17:0),pz,aspect);
   if(camera===this.orthographic){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
-  else{camera.aspect=aspect;camera.fov=65;}
+  else{camera.aspect=aspect;camera.fov=p.parkMidwayView?Math.min(115,Math.max(65,2*Math.atan(.66/aspect)*180/Math.PI)):65;}
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor||w.batCave),cellar=w.id==="rat-cellar",roof=cellar?this.height(w,px,pz)+2.20:enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;
 if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGatePanel.position.y=progress*2.7;this.deepGatePanel.visible=progress<1;}if(this.deepExitGatePanel){const q=w.deepArenaExitOpen?clamp((time*1000-(w.deepBossUnsealAt??0))/1200,0,1):0;this.deepExitGatePanel.position.y=q*q*(3-2*q)*2.7;this.deepExitGatePanel.visible=q<1;}
   const lower=centralLowerView(w,px,pz);
@@ -2100,6 +2100,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
     tool.visible=fit>.07;tool.scale.setScalar(Math.max(.07,fit*.98));tool.scale.y*=bladeScale;
    }
   }
+  if(p.parkMidwayView)this.hand.visible=false;
   this.scene.fog.near=flying?Math.max(24,(p.jumpHeight??0)+12):this.mobile?7:mode==="top"?22:14;this.scene.fog.far=flying?Math.max(48,(p.jumpHeight??0)+55):this.mobile?13:mode==="top"?42:25;if(w.id==="outside"&&!flying&&mode!=="top"){const budget=outdoorRenderBudget(this.mobile);this.scene.fog.near=budget.fogNear;this.scene.fog.far=budget.fogFar;}else if(w.themePark&&!flying&&mode!=="top"){this.scene.fog.near=48;this.scene.fog.far=96;}if(w.essenceTrialHub){this.scene.fog.near=this.mobile?26:39;this.scene.fog.far=this.mobile?62:91;}else if(w.essenceTrial){this.scene.fog.near=24;this.scene.fog.far=43;}if(w.airSanctuary){this.scene.fog.near=12;this.scene.fog.far=30;}if(w.arcaneTrial?.type==="cosmic"){this.scene.fog.near=this.mobile?28:45;this.scene.fog.far=this.mobile?66:100;}if(w.arcade||w.arcadeBar){this.scene.fog.near=38;this.scene.fog.far=65;}
   if(relief){this.scene.fog.near=relief.fogNear;this.scene.fog.far=relief.fogFar;}
   const outdoor=w.id==="outside"||w.secretSkilling||w.themePark||w.id==="expedition"||w.balconyView,hour=((weather?.minutes??720)%1440)/60,day=outdoor?clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1):.65;

@@ -1,3 +1,4 @@
+import {walkHeight} from "./landscape-3d.js?v=boardwalk-access-1-boardwalk-guards-1";
 export const THEME_PARK_GAMES=Object.freeze({
  "ring-toss":Object.freeze({id:"ring-toss",name:"Bottle Ring Toss",tag:"Precision booth",icon:"◎",seconds:26,maximum:60,goal:34,rules:"Six rings. Stop the moving markers inside the gold zones: first line up the ring, then set its throw. Stay close to score."}),
  "water-race":Object.freeze({id:"water-race",name:"Water Jet Derby",tag:"Tracking booth",icon:"≈",seconds:18,maximum:100,goal:100,rules:"Steer your water jet to follow the drifting gold target. A direct hit speeds up your float. Reach the finish before the rival or time runs out."}),
@@ -31,6 +32,7 @@ export function waterJetTarget(s,at=s.now){
  return clamp(.5+.29*Math.sin(t*1.8)+.15*Math.sin(t*3.7+.5),.06,.94);
 }
 function lanternAnswer(s,index){
+ s.lastHit={at:s.now,index,target:s.target};
  if(index===s.target){
   const earned=s.now-s.targetShow<620?2:1;
   s.score+=earned;s.note=earned===2?"Quick hit! +2":"Hit! +1";
@@ -72,6 +74,7 @@ export function themeParkAction(s,action){
   else{
    const error=Math.hypot(s.locked-t.aimTarget,t.power-t.powerTarget);
    const n=error<=.075?10:error<=.15?7:error<=.24?4:error<=.34?2:0;
+   s.lastThrow={at:s.now,aim:s.locked,power:t.power,points:n};
    s.note=n===10?"Ringer! +10":n?"On the board! +"+n:"Ring bounced off.";
    s.attempt++;s.score+=n;s.phase=0;s.phaseAt=s.now;s.locked=null;
    if(s.attempt>=ringCount)finish(s);
@@ -95,123 +98,156 @@ function addCss(){
  if(document.getElementById("theme-park-games-css"))return;
  const l=document.createElement("link");l.id="theme-park-games-css";l.rel="stylesheet";l.href=new URL("../styles/theme-park-games.css",import.meta.url).href;document.head.append(l);
 }
-const percent=n=>(n*100).toFixed(1)+"%";
 const setText=(e,t)=>{if(e.textContent!==t)e.textContent=t;};
-export function openThemeParkGame(game,id,{onFinish}={}){
- const def=getDef(id);
- if(!def||!game?.active||game.themeParkGame||game.player?.mount||game.saves?.blocked||game.saves?.deathPending||document.querySelector("dialog[open]"))return false;
- addCss();game.clearKeys?.();
- const d=add(document.body,"dialog","game-dialog theme-park-game");d.id="theme-park-game-dialog";d.setAttribute("aria-labelledby","theme-park-game-title");d.dataset.booth=id;
- const head=add(d,"header","park-booth-heading");add(head,"p","park-booth-tag","Starlight Boardwalk · "+def.tag);
- const title=add(head,"h2",null,def.icon+" "+def.name);title.id="theme-park-game-title";add(head,"p","park-brief",def.rules);
- const meterRow=add(d,"div","park-meter-row");const score=add(meterRow,"strong","park-score"),timer=add(meterRow,"span","park-timer");
- const countdown=add(d,"progress","park-countdown");countdown.max=def.seconds;countdown.setAttribute("aria-label","Time remaining");
- const board=add(d,"section","park-booth-board");board.setAttribute("aria-label",def.name+" play area");
- const stateLine=add(d,"p","park-booth-status","Ready to play.");stateLine.setAttribute("role","status");
- const controls=add(d,"p","park-booth-controls");
- const buttons=add(d,"footer","park-booth-buttons");
- const main=add(buttons,"button","park-booth-primary","Start round"),leave=add(buttons,"button",null,"Leave booth");main.type=leave.type="button";
- let s=null,raf=0,reported=null,cleaned=false,padAt=-Infinity,padDir=0,left=false,right=false,watchedInput=null;
- const send=(type,value)=>{if(s&&!s.done){advanceThemeParkRound(s,performance.now());themeParkAction(s,{type,value});render();}};
- const track=(label,positiveStyle)=>{
-  const labelNode=add(board,"div","park-track-label",label),bar=add(board,"div","park-track "+positiveStyle);
-  const zone=add(bar,"i","park-target-zone"),marker=add(bar,"b","park-moving-marker");
-  return {bar,zone,marker,label:labelNode};
- };
- const position=(e,n)=>e.style.left=percent(n);
- const show=(t,n,target,band)=>{position(t.marker,n);position(t.zone,target);t.zone.style.width=percent(band);};
- let aim,power,jet,userLane,rivalLane,lamps;
- if(id==="ring-toss"){aim=track("1 · Alignment","park-ring-aim");power=track("2 · Throw strength","park-ring-power");}
- if(id==="water-race"){
-  jet=track("Aim the jet at the gold target","park-jet");
-  userLane=add(board,"progress","park-float-you");userLane.max=100;userLane.setAttribute("aria-label","Your float");
-  rivalLane=add(board,"progress","park-float-rival");rivalLane.max=100;rivalLane.setAttribute("aria-label","Rival float");
-  const floatLabels=add(board,"div","park-float-labels");add(floatLabels,"span",null,"Your float");add(floatLabels,"span",null,"Rival");
-  const touchAim=e=>{const rect=jet.bar.getBoundingClientRect();if(rect.width)send("aim",(e.clientX-rect.left)/rect.width);};
-  jet.bar.addEventListener("pointerdown",e=>{if(!s||s.done)return;watchedInput=e.pointerId;jet.bar.setPointerCapture?.(e.pointerId);touchAim(e);});
-  jet.bar.addEventListener("pointermove",e=>{if(e.pointerId===watchedInput)touchAim(e);});
-  for(const type of ["pointerup","pointercancel","lostpointercapture"])jet.bar.addEventListener(type,e=>{if(e.pointerId===watchedInput)watchedInput=null;});
+const LEFT=new Set(["arrowleft","a"]),RIGHT=new Set(["arrowright","d"]);
+export function midwayScreenPoint(g,x,y,z){
+ const view=g.renderer?.view,T=view?.T,cam=view?.perspective,rect=g.canvas?.getBoundingClientRect?.();
+ if(!rect?.width||!rect.height)return null;
+ if(!T||!cam||!view.shown){
+  const p=g.player,t=g.scene?.tileSize;if(!p||!t)return null;
+  return {x:rect.left+rect.width/2+x*t-p.x,y:rect.top+rect.height/2+z*t-p.y};
  }
+ const q=new T.Vector3(x,y,z).project(cam);
+ if(!Number.isFinite(q.x)||!Number.isFinite(q.y)||Math.abs(q.z)>1)return null;
+ return {x:rect.left+(q.x+1)*rect.width/2,y:rect.top+(1-q.y)*rect.height/2};
+}
+export function midwayPointerAction(g,booth,id,e){
+ const {x,z,y}=booth,rect=g.canvas?.getBoundingClientRect?.();
+ if(id==="ring-toss")return {type:"select"};
  if(id==="lanterns"){
-  const rack=add(board,"div","park-lantern-rack");
-  lamps=Array.from({length:lanternSlots},(_,i)=>{
-   const lamp=add(rack,"button","park-lantern",String(i+1));lamp.type="button";lamp.disabled=true;lamp.setAttribute("aria-label","Lantern "+(i+1));
-   lamp.onclick=()=>send("lantern",i);return lamp;
-  });
+  const points=Array.from({length:lanternSlots},(_,i)=>midwayScreenPoint(g,x+(i-2)*.42,y+1.05,z-.16));
+  const spacing=points[0]&&points[1]?Math.abs(points[0].x-points[1].x):0;
+  let hit=-1,nearest=Infinity;
+  points.forEach((p,i)=>{if(p){const d=Math.hypot(e.clientX-p.x,e.clientY-p.y);if(d<nearest){nearest=d;hit=i;}}});
+  return hit>=0&&nearest<Math.max(17,spacing*.51)?{type:"lantern",value:hit}:null;
+ }
+ if(id==="water-race"){
+  const a=midwayScreenPoint(g,x-.93,y+1.05,z-.455),b=midwayScreenPoint(g,x+.93,y+1.05,z-.455);
+  if(a&&b&&b.x>a.x)return {type:"aim",value:clamp((e.clientX-a.x)/(b.x-a.x),0,1)};
+  if(rect?.width)return {type:"aim",value:clamp((e.clientX-rect.left)/rect.width,0,1)};
+ }
+ return null;
+}
+export function openThemeParkGame(game,id,{booth,stand,onFinish,now=()=>performance.now(),random=Math.random}={}){
+ const def=getDef(id),p=game?.player,scene=game?.scene,r=game?.renderer;
+ if(!def||!game?.active||!p||!scene||!booth||!stand||!scene.tileSize||!game.screen||
+    game.themeParkGame||p.mount||p.jumpActive||p.climb||p.chairSeat||game.doorTravel||
+    game.parkRideAnchor||game.saves?.blocked||game.saves?.deathPending||game.combat?.hostile?.()||document.querySelector("dialog[open]"))return false;
+ addCss();game.clearKeys?.();game.workQueue?.cancel?.("");game.combat?.stop?.();game.desktopMouse?.release();
+ const camera=r?{mode:r.mode,yaw:r.yaw,pitch:r.pitch}:null,canvas=game.canvas;
+ const location={x:booth.x+.5,z:booth.y+.5};
+ location.y=walkHeight(scene,location.x,location.z);
+ const d=add(game.screen,"section","park-midway-hud");
+ d.id="park-midway-hud";d.setAttribute("aria-label",def.name+" booth");
+ const status=add(d,"div","park-midway-readout");
+ add(status,"strong",null,def.name);
+ const tally=add(status,"span","park-midway-tally");
+ const note=add(status,"p","park-midway-hint");note.setAttribute("role","status");
+ const controls=add(d,"div","park-midway-controls");
+ const common=add(controls,"button","park-midway-main","Start round");
+ const leftBtn=add(controls,"button","park-midway-steer","Aim left");
+ const rightBtn=add(controls,"button","park-midway-steer","Aim right");
+ const leave=add(controls,"button","park-midway-leave","Leave booth");
+ for(const b of [common,leftBtn,rightBtn,leave])b.type="button";
+ leftBtn.hidden=rightBtn.hidden=id!=="water-race";
+ let round=null,reported=false,closed=false,padDir=0,padAt=-Infinity,held=0,drag=null;
+ const keys=new Map(),mapId=p.mapId,tx=stand.x*scene.tileSize,tz=stand.z*scene.tileSize;
+ Object.assign(p,{x:tx,y:tz,facing:"up",moving:false,sprinting:false,motionX:tx,motionY:tz,jumpHeight:0,attackAnim:null});
+ if(r){r.mode="first";r.yaw=0;r.pitch=-.092;r.syncCameraUI?.();if(!r.view)void r.load?.();}
+ game.screen.classList.add("park-midway-active");
+ const view={boothId:booth.id,gameId:id,...location,round:null,track:null,jetTarget:.5};
+ p.parkMidwayView=view;
+ function announce(){
+  view.round=round;view.track=round&&id==="ring-toss"?ringTossTrack(round):null;
+  view.jetTarget=round&&id==="water-race"?waterJetTarget(round):.5;
+  if(round?.done&&!reported){
+   reported=true;try{onFinish?.(round.result);}catch(error){console.error("Boardwalk game result callback failed",error);}
+  }
+  const live=round&&!round.done,s=round;
+  setText(tally,live?(s.score+" pts · "+Math.max(0,Math.ceil((s.end-s.now)/1000))+"s"):s?(s.score+" / "+def.maximum+" pts"):"");
+  setText(note,!s?def.rules:s.done?(s.result.won?"Booth challenge won! ":"Round complete. ")+s.note:s.note);
+  setText(common,!s?"Start round":s.done?"Play again":id==="ring-toss"?(s.phase?"Throw ring":"Lock alignment"):id==="lanterns"?"Hit selected lantern":"Track the gold target");
+  common.disabled=!!(live&&id==="water-race");leftBtn.disabled=rightBtn.disabled=!live;
  }
  function begin(){
-  s=createThemeParkRound(id,{now:performance.now()});left=right=false;padDir=0;padAt=-Infinity;reported=null;render();if(id!=="ring-toss")d.focus({preventScroll:true});
+  round=createThemeParkRound(id,{now:now(),random});reported=false;keys.clear();held=0;padDir=0;padAt=-Infinity;announce();
  }
- function render(){
-  const active=s&&!s.done;
-  if(s?.done&&s.result!==reported){reported=s.result;try{onFinish?.(reported);}catch(error){console.error("Boardwalk round result callback failed",error);}}
-  setText(score,(s?.score??0)+" / "+def.maximum+" points");
-  const secs=s?Math.max(0,(s.end-s.now)/1000):def.seconds;
-  setText(timer,active?Math.ceil(secs)+"s":s?.done?"Finished":"Ready");countdown.value=s?.done?0:secs;
-  setText(stateLine,s?.done?(s.result.won?"Booth challenge won! ":"Round complete. ")+s.score+" / "+def.maximum+" points. "+s.note:s?.note??"Ready to play.");
-  setText(main,s?.done?"Play again":!active?"Start round":id==="ring-toss"?(s.phase?"Throw ring":"Lock alignment"):"Playing…");
-  const disableMain=Boolean(active&&id!=="ring-toss");if(main.disabled!==disableMain){main.disabled=disableMain;if(!disableMain&&s?.done)main.focus({preventScroll:true});}
-  setText(controls,id==="ring-toss"?"Space / A: lock or throw · Tap the main button":id==="water-race"?"Left / Right or stick: aim · Tap or drag on the aim track":"1–5: hit a lantern · Left / Right + A: choose and hit · Tap any lantern");
-  if(id==="ring-toss"){
-   const r=s?ringTossTrack(s):{aim:0,power:0,aimTarget:.45,powerTarget:.48};
-   show(aim,s?.locked??r.aim,r.aimTarget,.15);show(power,r.power,r.powerTarget,.15);
-   aim.bar.classList.toggle("park-track-active",Boolean(active&&!s.phase));power.bar.classList.toggle("park-track-active",Boolean(active&&s.phase));
-   board.dataset.progress=(s?.attempt??0)+" / "+ringCount+" rings thrown";
-  }
-  if(id==="water-race"){
-   show(jet,s?.aim??.5,s?waterJetTarget(s):.57,.19);
-   userLane.value=s?.progress??0;rivalLane.value=s?.rival??0;
-   board.dataset.progress="Your float "+Math.floor(s?.progress??0)+"% · Rival "+Math.floor(s?.rival??0)+"%";
-  }
-  if(id==="lanterns"){
-   lamps.forEach((b,i)=>{
-    const lit=Boolean(active&&s.target===i),selected=Boolean(active&&s.selected===i);
-    b.disabled=!active;b.classList.toggle("park-lit",lit);b.classList.toggle("park-selected",selected);
-    if(b.getAttribute("aria-pressed")!==String(selected))b.setAttribute("aria-pressed",String(selected));
-    const label="Lantern "+(i+1)+(lit?" · lit":"");if(b.getAttribute("aria-label")!==label)b.setAttribute("aria-label",label);
-   });
-   board.dataset.progress=(s?.attempt??0)+" / "+lanternCount+" signals";
-  }
+ function send(type,value){
+  if(!round||round.done)return;
+  advanceThemeParkRound(round,now());
+  themeParkAction(round,{type,value});announce();
  }
- function press(){if(!s||s.done)begin();else if(id!=="water-race")send("select");}
- const clearInput=()=>{left=right=false;padDir=0;watchedInput=null;send("steer",0);};
- function cleanup(){
-  if(cleaned)return;cleaned=true;if(raf)cancelAnimationFrame(raf);
-  globalThis.removeEventListener("blur",clearInput);
+ function press(){
+  if(!round||round.done)begin();else if(id!=="water-race")send("select");
+ }
+ function close(){
+  if(closed)return;closed=true;
+  canvas?.removeEventListener("pointerdown",pointer,true);
+  canvas?.removeEventListener("pointermove",pointer,true);
+  for(const e of ["pointerup","pointercancel","lostpointercapture"])canvas?.removeEventListener(e,releasePointer,true);
+  globalThis.removeEventListener?.("blur",clearInput);
   if(game.themeParkGame===session)game.themeParkGame=null;
-  d.remove();game.clearKeys?.();game.canvas?.focus();
+  if(p.parkMidwayView===view)delete p.parkMidwayView;
+  if(camera&&game.player===p&&game.renderer===r){Object.assign(r,camera);r.syncCameraUI?.();}
+  d.remove();game.screen.classList.remove("park-midway-active");game.clearKeys?.();canvas?.focus?.({preventScroll:true});game.desktopMouse?.syncCursor?.();
  }
- function close(){if(d.open)d.close();cleanup();}
- const session={dialog:d,close,controller({x=0,edge=()=>false}={}){
-  if(!d.open)return;
-  if(edge(1)){close();return;}
-  const dir=Math.abs(x)>.24?Math.sign(x):0;
-  if(id==="water-race"){const applied=Math.abs(x)>.24?clamp(x,-1,1):0;if(applied||padDir)send("steer",applied);padDir=applied;}
-  if(id==="lanterns"){
-   const now=performance.now();if(dir&&(dir!==padDir||now-padAt>240)){send("move",dir);padAt=now;}padDir=dir;
+ function clearInput(){keys.clear();held=0;padDir=0;drag=null;if(round&&id==="water-race")round.steer=0;}
+ function pointer(e){
+  if(!round||round.done||closed||e.button!==0&&e.type==="pointerdown")return;
+  if(e.type==="pointermove"&&drag!==e.pointerId)return;
+  const action=midwayPointerAction(game,location,id,e);
+  if(!action)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(id==="water-race"&&e.type==="pointerdown"){drag=e.pointerId;canvas?.setPointerCapture?.(e.pointerId);}
+  send(action.type,action.value);
+ }
+ function releasePointer(e){if(e.pointerId===drag)drag=null;}
+ const keyboardSteer=()=>Number([...keys.values()].includes(1))-Number([...keys.values()].includes(-1));
+ const session={
+  booth,view,hud:d,close,press,
+  tick(at){
+   if(closed)return false;
+   if(!game.active||game.scene!==scene||game.player!==p||p.mapId!==mapId||game.dying||game.leaving||game.sleeping||document.hidden||
+      game.saves?.blocked||document.querySelector("dialog[open]")||Math.hypot(p.x-tx,p.y-tz)>.18*scene.tileSize){close();return false;}
+   if(round&&!round.done){
+    if(id==="water-race")round.steer=drag===null?(held||keyboardSteer()||padDir):0;
+    advanceThemeParkRound(round,at);announce();
+   }
+   return true;
+  },
+  keyDown(e,action){
+   const raw=e.key,k=raw.toLowerCase();if(e.ctrlKey||e.metaKey||e.altKey||k==="printscreen"||k==="f7")return false;
+   if(["escape","b","tab"].includes(k)){if(!e.repeat)close();return true;}
+   if(k===" "||k==="enter"||action==="interact"||action==="jump"){
+    if(!e.repeat)press();return true;
+   }
+   if(round&&!round.done&&(LEFT.has(k)||RIGHT.has(k)||action==="left"||action==="right")){
+    const dir=LEFT.has(k)||action==="left"?-1:1;
+    if(id==="water-race")keys.set(k,dir);
+    else if(id==="lanterns"&&!e.repeat)send("move",dir);
+   }else if(round&&!round.done&&id==="lanterns"&&/^[1-5]$/.test(k)&&!e.repeat)send("lantern",Number(k)-1);
+   return true;
+  },
+  keyUp(e){keys.delete(e.key.toLowerCase());},
+  controller({x=0,edge=()=>false}={}){
+   if(edge(1)||edge(9)){close();return;}
+   const dir=Math.abs(x)>.24?Math.sign(x):0;
+   if(id==="lanterns"&&round&&!round.done&&dir&&(dir!==padDir||now()-padAt>240)){send("move",dir);padAt=now();}
+   padDir=id==="water-race"&&dir?clamp(x,-1,1):dir;
+   if(edge(0)||edge(7))press();
   }
-  if(edge(0))press();
- }};
- const steerKeys=()=>send("steer",Number(right)-Number(left));
- d.addEventListener("keydown",e=>{
-  const dir=["ArrowLeft","a","A"].includes(e.key)?-1:["ArrowRight","d","D"].includes(e.key)?1:0;
-  if(dir&&(id==="water-race"||id==="lanterns")&&s&&!s.done){
-   e.preventDefault();e.stopPropagation();
-   if(id==="water-race"){if(dir<0)left=true;else right=true;steerKeys();}else if(!e.repeat)send("move",dir);
-  }else if(id==="lanterns"&&/^[1-5]$/.test(e.key)&&s&&!s.done){e.preventDefault();e.stopPropagation();if(!e.repeat)send("lantern",Number(e.key)-1);}
-  else if(e.code==="Space"&&(!e.target.matches("button")||e.target===main||id==="lanterns"&&lamps.includes(e.target))){
-   e.preventDefault();e.stopPropagation();if(!e.repeat)press();
-  }
- });
- d.addEventListener("keyup",e=>{
-  if(id!=="water-race")return;
-  if(["ArrowLeft","a","A"].includes(e.key)){left=false;steerKeys();}
-  if(["ArrowRight","d","D"].includes(e.key)){right=false;steerKeys();}
- });
- d.addEventListener("close",cleanup,{once:true});
- globalThis.addEventListener("blur",clearInput);
- main.onclick=press;leave.onclick=close;
- d.tabIndex=-1;d.showModal();game.themeParkGame=session;render();main.focus();
- function tick(now){if(cleaned||!d.open)return;if(s&&!s.done){advanceThemeParkRound(s,now);render();}raf=requestAnimationFrame(tick);}
- raf=requestAnimationFrame(tick);return true;
+ };
+ // Click or tap the actual booth, rather than a miniature UI playfield.
+ canvas?.addEventListener("pointerdown",pointer,true);
+ canvas?.addEventListener("pointermove",pointer,true);
+ for(const e of ["pointerup","pointercancel","lostpointercapture"])canvas?.addEventListener(e,releasePointer,true);
+ globalThis.addEventListener?.("blur",clearInput);
+ common.onclick=press;leave.onclick=close;
+ for(const [el,direction] of [[leftBtn,-1],[rightBtn,1]]){
+  el.onpointerdown=e=>{held=direction;el.setPointerCapture?.(e.pointerId);};
+  for(const name of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(name,()=>{held=0;});
+  el.onclick=e=>{if(e.detail===0&&round&&!round.done)send("aim",round.aim+direction*.09);};
+ }
+ game.themeParkGame=session;announce();canvas?.focus?.({preventScroll:true});
+ return true;
 }

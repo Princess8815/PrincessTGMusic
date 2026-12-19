@@ -1,7 +1,8 @@
 import {outdoorParkContains} from "./theme-park-world.js";
 import {PARK_RIDES,createParkRideRuntime,tickParkRides,parkRideInteract,parkRidePrompt,parkRideGuests,parkRideVehicles} from "./theme-park-rides.js";
 import {creditParkGame,creditParkRide,openParkStory} from "./theme-park-quest.js";
-import {openThemeParkGame} from "./theme-park-games.js";
+import {openThemeParkGame} from "./theme-park-games.js?v=midway-in-world-1";
+import {canOccupy} from "./world.js?v=boardwalk-guards-1-midway-in-world-1";
 
 export const parkRideLocked=g=>["boarding","riding","unloading"].includes(g.parkRideFrame?.phase);
 const tilePoint=g=>({x:g.player.x/g.scene.tileSize,z:g.player.y/g.scene.tileSize});
@@ -74,8 +75,13 @@ export function interactPark(g){
   return result?.handled===true;
  }
  if(o.type==="park-game"){
-  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
-  return openThemeParkGame(g,o.gameId,{onFinish:r=>creditParkGame(g,r)});
+  const t=g.scene.tileSize,p=g.player,x=o.x+.5,
+   portrait=(g.canvas?.clientHeight??0)>(g.canvas?.clientWidth??0)*1.16;
+  const stand=[portrait?2.05:1.65,1.85,2.1].map(d=>({x,z:o.y+.5+d})).find(q=>canOccupy(g.scene,q.x*t,q.z*t,p.radius??11,{terrainSlopes:true}));
+  if(!stand||p.y/t<o.y+.95||Math.hypot(p.x-stand.x*t,p.y-stand.z*t)>2.25*t){g.notify("Walk to the front of the booth to play.");return true;}
+  g.mobile?.setMenu(false);
+  if(!openThemeParkGame(g,o.gameId,{booth:o,stand,onFinish:r=>creditParkGame(g,r)}))g.notify("Stand safely in front of the booth to play.");
+  return true;
  }
  return openParkStory(g,o.id);
 }

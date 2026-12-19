@@ -3,13 +3,13 @@ import {syncBoardwalkRailVisit} from "./theme-park-world.js?v=rail-pass-1-boardw
 import {installIdleLogout} from "./idle-logout.js?v=3";
 import {nearestTalkTarget} from "./interaction-reach.js";
 import {tickRailImpact} from "./rail-impact.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
-import {terminalServiceNear} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1";
+import {terminalServiceNear} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1-midway-in-world-1";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
-import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
+import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js?v=midway-in-world-1";
 import {mountCombatShortcutEditor} from "./combat-shortcut-editor.js?v=bar-items-1-ten-bar-slots-1";
 import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1-bottom-combat-1-ten-bar-slots-1-manual-aim-1";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
@@ -92,13 +92,13 @@ import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-rail-tree-setback-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
-import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1";
+import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1-midway-in-world-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
-import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js?v=clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1";
+import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js?v=clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-window-projection-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1";
-import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1-chat-return-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-window-projection-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1-midway-in-world-1";
+import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1-chat-return-1-midway-in-world-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -116,7 +116,7 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-rail-tree-setback-1-all-coach-doors-1-boardwalk-access-1-boardwalk-reload-1-station-fast-travel-1-boardwalk-guards-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-rail-tree-setback-1-all-coach-doors-1-boardwalk-access-1-boardwalk-reload-1-station-fast-travel-1-boardwalk-guards-1-midway-in-world-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
@@ -187,7 +187,7 @@ export class VillageGame {
     this.inventoryDialog.addEventListener("close",()=>{this.clearKeys();if(this.active)this.canvas.focus();});
     document.addEventListener("keydown",event=>{if(event.key!=="PrintScreen")this.controls.handleCapture(event);},true);
     window.addEventListener("keydown",event=>this.keyDown(event));
-    window.addEventListener("keyup",event=>{if(this.controls.action(event.key.toLowerCase())==="interact")this.combat.releaseBow("keyboard");this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
+    window.addEventListener("keyup",event=>{if(this.themeParkGame){this.themeParkGame.keyUp(event);return;}if(this.controls.action(event.key.toLowerCase())==="interact")this.combat.releaseBow("keyboard");this.heldKeys.delete(event.key.toLowerCase());this.keys=new Set(this.heldKeys.values());});
     this.renderBindings();
     document.getElementById("rpg-jump").addEventListener("click",()=>this.jump());document.getElementById("rpg-recover").addEventListener("click",()=>this.recoverTerrain(false));
     document.getElementById("quick-food").addEventListener("click",()=>{if(this.active&&this.world&&!this.paused())this.quickEat();});
@@ -249,7 +249,7 @@ export class VillageGame {
     if(!this.inventory.exchange([{id:"bucket",quantity:1}],[{id:"bucket_of_seawater",quantity:1}])){this.notify("Make room for the bucket of seawater.");return true;}
     this.audio.playEffect("pickup");this.notify("Collected seawater. Evaporate it at a campfire to make salt.");return true;
   }
-  useHotbar(){if(parkRideLocked(this))return;if(this.combatLoadouts?.active){if(!this.paused())this.combatLoadouts.useSelectedHotbar();return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(!this.player.mount&&chooseFarmSeed(this))return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
+  useHotbar(){if(parkRideLocked(this)||this.themeParkGame)return;if(this.combatLoadouts?.active){if(!this.paused())this.combatLoadouts.useSelectedHotbar();return;}if(this.hallBowling?.holding){bowlingThrow(this);return;}if(this.developer?.active){this.developer.place();return;}if(this.developer?.busy||this.player?.climb)return;if(!this.player.mount&&chooseFarmSeed(this))return;if(this.player.mount){this.notify("Dismount to use items.");return;}const index=this.inventory.selected,s=this.inventory.slots[index],item=s&&this.world.items[s.id];const blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,s?.id))return;if(placeFurnitureHotbar(this)||useConstructionHammer(this))return;if(this.collectSeawater(index)||milkCow(this,index))return;else if(s?.id===LAMP)openCombatLamp(this,index);else if(item?.consumableCollectible)this.eat(index);else if(isEdibleFood(item)||item?.deepConsumable)this.eat(index);else if(this.life.light(index))return;else if(item?.equipmentSlot)this.equipIndex(index);else this.notify("No usable item selected.");}
   async enter() {
     if(this.reloadAfterIdle){this.confirmedReload=true;location.reload();return;}
     if(this.sessionTakenOver||this.saves?.blocked){this.confirmedReload=true;location.reload();return;}
@@ -342,6 +342,7 @@ export class VillageGame {
   }
   stopTelevision(){stopTVSession(this);}
   async leave({idle=false}={}) {
+    this.themeParkGame?.close();
     if(this.arcadeRun?.open)this.arcadeRun.close();
     if(this.hallBowling)endHallBowling(this);
     if(this.rangeRun)endRange(this);
@@ -392,7 +393,7 @@ export class VillageGame {
     }
     return gain;
   }
-  paused() { return Boolean(parkRideLocked(this)||this.arcadeRun||this.tutorial?.replaying||this.tutorial?.stage==="intro"||!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
+  paused() { return Boolean(parkRideLocked(this)||this.themeParkGame||this.arcadeRun||this.tutorial?.replaying||this.tutorial?.stage==="intro"||!this.player?.character?.name||this.mobile?.blocked||this.sleeping||this.dying||this.dungeonVictoryPending||this.player?.bossCinematic||this.player?.deepGateSequence||this.leaving||this.saves?.deathPending||this.saves?.bankPending||this.adminTest?.busy||this.saves?.blocked)||document.hidden||Boolean(document.querySelector("dialog[open]")); }
   openProduction(){if(this.developer?.active)return;if(this.player?.mount){this.notify("Dismount to craft.");return;}if(!this.active||!this.world||document.querySelector("dialog[open]"))return;this.clearKeys();this.productionHUD.feedback="";this.servicesHUD.open({name:"Crafting and Fletching",heading:"Production recipes",empty:"No recipes."},"portable");}
   equipmentFeedback(text,warning=false){
     const el=document.getElementById("equipment-feedback");el.textContent=text;el.classList.toggle("equipment-warning",warning);this.notify(text,warning);
@@ -448,6 +449,7 @@ export class VillageGame {
     if(this.developer?.keyboard(event))return;
     if(event.key==="F8"&&!event.repeat&&this.developer?.allowed){event.preventDefault();void this.developer.switch();return;}
     const key=event.key.toLowerCase(),action=this.controls.action(key);
+    if(this.themeParkGame?.keyDown(event,action)){event.preventDefault();return;}
     if(this.hallBowling?.holding&&(key==="b"||key==="backspace")){event.preventDefault();if(!event.repeat)bowlingDrop(this);return;}
     if(key==="tab"&&this.life?.dialog.open){event.preventDefault();if(!event.repeat){this.life.dialog.close();this.mobile.setMenu(true);}return;}
     if(!document.querySelector("dialog[open]")&&key==="tab"){event.preventDefault();if(!event.repeat)this.mobile.setMenu(!this.mobile.menuOpen);return;}
@@ -665,6 +667,7 @@ export class VillageGame {
     return true;
   }
   beginInteraction(source){
+    if(this.themeParkGame){this.themeParkGame.press();return;}
     if(parkRideLocked(this))return;
     if(!this.paused()&&!this.developer?.active&&!this.arcadeRun&&!this.rangeRun&&(this.player?.chairSeat||!hammerPrompt(this))&&sitOnChair(this))return;
     if(!this.paused()&&interactPark(this))return;
@@ -679,6 +682,7 @@ export class VillageGame {
     }
     this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
+    if(this.themeParkGame){this.themeParkGame.press();return;}
     if(this.arcadeRun||parkRideLocked(this))return;
     if(!forcedPortal&&!this.developer?.active&&bowlingThrow(this))return;
     if(this.rangeRun&&!forcedPortal){if(this.interactionSource)this.combat.beginBowDraw(this.interactionSource);return;}
@@ -855,6 +859,12 @@ export class VillageGame {
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
     if(this.arcadeRun){tickPusherWorld(this,dt);this.clearKeys();this.player.moving=false;this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,worldMinute(this)),this.combat.time);this.frame=requestAnimationFrame(time=>this.tick(time));return;}
+    if(this.themeParkGame?.tick(now)){
+      this.mobile.update(dt);this.desktopMouse.update();this.audio.setListener(this.scene,this.player,true);
+      this.renderer.draw(this.scene,this.player,now/1000,weatherForPlayer(this.world,this.player,sharedMinute),this.combat.time);
+      this.mapHUD.drawMinimap(now);this.recorder.frame();
+      this.frame=requestAnimationFrame(time=>this.tick(time));return;
+    }
     const riding=updatePark(this,now);
     if(riding){
       this.mobile.update(dt);this.desktopMouse.update();this.audio.setListener(this.scene,this.player,true);

@@ -16,7 +16,7 @@ import {drawEstateObject,FURNITURE} from "./construction.js";
 import {drawDeepCreature2D} from "./deep-mine-models.js";
 import {BLAST_HALF_WIDTH,WAVE_HALF_WIDTH} from "./bat-sonic.js";
 import {levelColor,playerCombatLevel} from "./monster-config.js";
-import { centerOf } from "./world.js";
+import { centerOf } from "./world.js?v=midway-in-world-1";
 import {drawFarmTile,farmTargets} from "./farming.js?v=central-crops-farm-assets-1";
 import {SLAM_RADIUS,slamPose} from "./boss-slam.js";
 import {wateringCanSource} from "./watering-can-art.js";
@@ -74,7 +74,7 @@ export class WorldRenderer {
       if(object.collected||object.type==="service") continue;
       let p=centerOf(world,object);if(!visible(p.x,p.y))continue;
       if(object.monsterLoot&&!object.arrowRecovery){const key=Math.floor(p.x/t*2)+":"+Math.floor(p.y/t*2),index=lootPileSizes.get(key)??0;lootPileSizes.set(key,index+1);const spread=groundLootOffset(index);p={x:p.x+spread.x*t,y:p.y+spread.z*t};}
-      foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
+      foreground.push({y:p.y+10,draw:()=>object.type==="park-game"?this.drawMidwayBooth(c,object,p,t,player.parkMidwayView?.boothId===object.id?player.parkMidwayView:null):this.drawObject(c,world,object,p,time)});
     }
     const sonicLane=(x,y,a,len,fire,locked,progress)=>{
       if(!(len>0))return;
@@ -591,6 +591,43 @@ export class WorldRenderer {
     else {for(const s of [-1,1])c.fillRect(x+(o.rotation%2?0:s*t*.44)-2,y+(o.rotation%2?s*t*.44:0)-2,4,4);}
     if(o.memberOnly){c.fillStyle="#f4d477";c.fillRect(x-3,y-3,6,6);}
    }else drawPlant2D(c,o.id,1,x,y,t);
+  }
+  drawMidwayBooth(c,o,p,t,view) {
+    const s=view?.round,live=s&&!s.done,color="#"+(o.color??0x6b9b93).toString(16).padStart(6,"0");
+    c.save();c.translate(p.x,p.y);
+    round(c,-1.19*t,-.54*t,2.38*t,1.08*t,.13*t,"#3c2b29");
+    round(c,-1.1*t,-.47*t,2.2*t,.80*t,.11*t,color);
+    c.fillStyle="#fbe5a9";c.font="bold "+Math.max(10,t*.23)+"px system-ui";c.textAlign="center";c.fillText(o.label,0,-.65*t);
+    if(o.gameId==="lanterns"){
+      for(let i=0;i<5;i++){
+        const x=(i-2)*.42*t,on=live&&s.target===i;
+        ellipse(c,x,-.16*t,.16*t,.16*t,on?"#ffda63":"#495568");
+        c.fillStyle=on?"#302818":"#eee9e9";c.fillText(String(i+1),x,-.08*t);
+      }
+      if(s)line(c,((s.selected-2)*.42-.15)*t,.13*t,((s.selected-2)*.42+.15)*t,.13*t,"#f9dda3",2);
+    }else if(o.gameId==="water-race"){
+      for(let i=0;i<2;i++){
+        const y=(i?0.14:-.23)*t,x=(-.88+(i?s?.rival??0:s?.progress??0)*.016)*t;
+        round(c,-.97*t,y,.1+1.94*t,.22*t,.09*t,"#245d80");ellipse(c,x,y+.11*t,.13*t,.087*t,i?"#e280a8":"#95eff5");
+      }
+      if(live){
+        line(c,(s.aim-.5)*1.86*t,.61*t,(s.aim-.5)*1.86*t,-.38*t,"#90e4ff",2);
+        ellipse(c,(view.jetTarget-.5)*1.86*t,-.44*t,.09*t,.065*t,"#ffe479");
+      }
+    }else{
+      for(let i=0;i<5;i++)ellipse(c,(i-2)*.38*t,-.22*t,.075*t,.13*t,i%2?"#fcdd91":"#80debc");
+      if(live&&view.track){
+        const q=view.track,pos=s.phase?q.power:q.aim,target=s.phase?q.powerTarget:q.aimTarget;
+        line(c,-.96*t,.20*t,.96*t,.2*t,"#392b26",4);
+        ellipse(c,(target-.5)*1.92*t,.2*t,.13*t,.055*t,"#a8803e");
+        ellipse(c,(pos-.5)*1.92*t,.2*t,.055*t,.07*t,"#fff0d1");
+      }
+      if(s?.lastThrow&&s.now-s.lastThrow.at<560){
+        const q=Math.max(0,(s.now-s.lastThrow.at)/560),x=(s.lastThrow.aim-.5)*1.65*t,y=(.45-.67*q)*t;
+        c.strokeStyle=s.lastThrow.points?"#ffcf73":"#d7a3b3";c.lineWidth=2;c.beginPath();c.ellipse(x,y,.10*t,.065*t,0,0,6.283);c.stroke();
+      }
+    }
+    c.restore();
   }
   drawObject(c,world,o,p,time) {
     if(o.type==="exchange-counter"||o.type==="city-bank"){const {x,y}=p;const color=o.type==="exchange-counter"?"#d7b761":"#8dc3b0";round(c,x-85,y-35,170,65,8,"#8b8579");round(c,x-79,y-30,158,48,6,"#d2c6ae");for(const dx of [-58,0,58]){round(c,x+dx-21,y-32,42,23,4,"#36565c");ellipse(c,x+dx,y-20,9,8,color);}round(c,x-85,y+8,170,18,4,"#76664d");round(c,x-78,y-57,156,21,5,"#273f42");c.font="bold 12px system-ui";c.textAlign="center";c.fillStyle=color;c.fillText(o.name,x,y-42);return;}

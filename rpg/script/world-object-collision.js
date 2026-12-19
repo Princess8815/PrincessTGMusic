@@ -7,7 +7,8 @@ export function objectFootprint(o){
  if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","rat-key","cellar-sconce","cellar-clue","deep-plate","deep-lava","deep-void","deep-floor-key","deep-clue-note","deep-clue-wall","deep-fishing","deep-treasure","deep-healing-well"].includes(type)||/cave/.test(type))return null;
  let w,d;
  if(type==="bowling-hall")return null;
- if(type==="bowling-cashier"){w=.73;d=1.60;}
+ if(type==="park-game"){w=2.44;d=o.gameId==="water-race"?1.70:1.33;}
+ else if(type==="bowling-cashier"){w=.73;d=1.60;}
  else if(type==="bowling-bar"){w=6.4;d=.95;}
  else if(type==="bowling-rack"){w=.56;d=1.30;}
  else if(type==="bowling-seat"){w=2.25;d=2.25;}
@@ -35,7 +36,7 @@ export function objectFootprint(o){
  else if(type==="burrow-decor"){if(o.style!==2)return null;w=d=.45;}
  else {w=d=.46;}
  if(Math.abs(o.rotation??0)%2===1)[w,d]=[d,w];
- return {x:o.x+.5,y:o.y+.5+(o.type==="arcade-station"?(arcadeStationLayout(o.game).offsetZ??0):0),w,d};
+ return {x:o.x+.5,y:o.y+.5+(type==="park-game"?-.14:o.type==="arcade-station"?(arcadeStationLayout(o.game).offsetZ??0):0),w,d};
 }
 function overlap(b,x,y,r){return Math.abs(x-b.x)<b.w/2+r&&Math.abs(y-b.y)<b.d/2+r;}
 function escapes(b,x,y,r,fx,fy){

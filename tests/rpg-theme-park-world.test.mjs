@@ -66,6 +66,11 @@ test("the actual overworld streams a train-only mountain basin and a dry station
    assert.ok(!occupied(w,x,z),ride.id+" body");
    for(const [xx,zz] of [[x,front-.8],[x+2.4,front+1.1],[x,front+3]])assert.ok(occupied(w,xx,zz),ride.id+" access");
   }
+  for(const o of park.objects.filter(o=>o.type==="park-game")){
+   assert.ok(occupied(w,o.x+.5,o.y+.5+1.65),o.label+" has a clear walk-up");
+   assert.ok(occupied(w,o.x+.5,o.y+.5+2.05),o.label+" fits portrait controls");
+   assert.ok(!occupied(w,o.x+.5+1.02,o.y+.5),o.label+" cabinet has collision at the outer edge");
+  }
   const iris=w.objects.find(o=>o.id==="keeper-iris");
   p.x=(iris.x+.5)*t;p.y=(iris.y+1.5)*t;
   const g={world:w,scene:w,player:p};
@@ -105,7 +110,7 @@ test("three distinct carnival booths, the ordinary bank, Law Garden and full mys
  const hits=["keeper-iris","brass-ticket","night-ledger","sealed-letter","founders-signal","park-bank",...from.map(g=>g.id)];
  for(const id of hits){
   const o=park.objects.find(o=>o.id===id);
-  assert.ok(o&&near(seen,o.x,o.y),id+" adjacent pedestrian access");
+  assert.ok(o&&(o.type==="park-game"?seen.has(tileKey(o.x,o.y+2)):near(seen,o.x,o.y)),id+" adjacent pedestrian access");
  }
  const bank=park.objects.find(o=>o.id==="park-bank");assert.equal(bank.type,"city-bank");
  assert.ok(seen.has(tileKey(LAW_GARDEN_TILE.x,LAW_GARDEN_TILE.y+1)));

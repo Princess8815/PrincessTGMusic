@@ -1,91 +1,10 @@
-.theme-park-game {
-  box-sizing: border-box;
-  width: min(640px, calc(100vw - 24px));
-  max-height: min(820px, calc(100dvh - 22px));
-  overflow: auto;
-  padding: clamp(14px, 3.5vw, 25px);
-  border: 1px solid #edc876;
-  border-radius: 19px;
-  background: linear-gradient(155deg, #28213d 0%, #172038 65%, #192e3c 100%);
-  color: #fff0cf;
-  box-shadow: 0 20px 60px #120e29a8;
-}
-.theme-park-game::backdrop { background: #100f22b8; }
-.theme-park-game .park-booth-heading,
-.theme-park-game .park-booth-board,
-.theme-park-game .park-booth-buttons,
-.theme-park-game .park-meter-row { display: block; }
-.theme-park-game h2 { margin: 0 0 .35rem; color: #ffe19b; }
-.theme-park-game p { margin: .25rem 0 .65rem; }
-.theme-park-game .park-booth-tag { margin: 0 0 .4rem; color: #eeb5e6; text-transform: uppercase; font-size: .73rem; font-weight: 850; letter-spacing: .15em; }
-.theme-park-game .park-brief { color: #f0e0cb; max-width: 46ch; }
-.theme-park-game .park-meter-row,
-.theme-park-game .park-booth-buttons,
-.theme-park-game .park-float-labels { display: flex; justify-content: space-between; gap: .6rem; }
-.theme-park-game .park-countdown,
-.theme-park-game .park-float-you,
-.theme-park-game .park-float-rival { width: 100%; accent-color: #ffc96c; }
-.theme-park-game .park-booth-board {
-  position: relative;
-  margin: .6rem 0 .85rem;
-  padding: .75rem;
-  border: 1px solid #82678b;
-  border-radius: 14px;
-  background: repeating-linear-gradient(105deg, #24243a 0 13px, #262642 13px 26px);
-}
-.theme-park-game .park-booth-board::after {
-  display: block;
-  margin-top: .6rem;
-  content: attr(data-progress);
-  color: #eee2d7;
-  font-size: .83rem;
-  font-variant-numeric: tabular-nums;
-}
-.theme-park-game .park-track-label { margin: .3rem 0 .2rem; font-size: .86rem; font-weight: 680; }
-.theme-park-game .park-track {
-  position: relative;
-  height: 26px;
-  margin: .35rem .35rem .7rem;
-  border: 1px solid #697492;
-  border-radius: 7px;
-  background: repeating-linear-gradient(90deg, #171f31 0, #171f31 9%, #3f4964 10%);
-}
-.theme-park-game .park-track-active { outline: 2px solid #ecd8ff; }
-.theme-park-game .park-target-zone, .theme-park-game .park-moving-marker {
-  position: absolute;
-  top: 2px; bottom: 2px;
-  border-radius: 4px;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.theme-park-game .park-target-zone { background: #b28142; outline: 1px dashed #ffe1a2; }
-.theme-park-game .park-moving-marker { width: 5px; height: auto; background: #fff8dd; outline: 1px solid #3a2d57; }
-.theme-park-game .park-jet {
-  height: 44px; touch-action: none; cursor: crosshair;
-  background: repeating-linear-gradient(90deg, #16384a 0, #1b4350 9%, #52758a 10%);
-}
-.theme-park-game .park-jet .park-moving-marker { width: 10px; background: #94edff; outline: 2px solid #10313e; }
-.theme-park-game .park-float-you { accent-color: #a0efff; }
-.theme-park-game .park-float-rival { accent-color: #f1aacd; }
-.theme-park-game .park-float-labels { font-size: .8rem; }
-.theme-park-game .park-lantern-rack { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: clamp(4px, 1.7vw, 12px); }
-.theme-park-game button { font: inherit; min-height: 44px; cursor: pointer; }
-.theme-park-game .park-lantern {
-  position: relative; color: #fff0d2; min-width: 0;
-  min-height: clamp(52px, 14vw, 88px); border-radius: 42% 42% 18% 18%;
-  background: #332747; border: 2px solid #825583;
-}
-.theme-park-game .park-lantern::before { display: block; content: "◇"; font-size: 1.35rem; color: #e4c3ee; }
-.theme-park-game .park-lantern.park-lit { background: #f8ce72; color: #241b33; border-color: #fff0c1; }
-.theme-park-game .park-lantern.park-lit::before { content: "✦"; color: #43204c; }
-.theme-park-game .park-lantern.park-selected { outline: 2px solid #c5eaff; outline-offset: 2px; }
-.theme-park-game .park-booth-status { min-height: 2.8em; font-weight: 750; color: #ffe6a8; }
-.theme-park-game .park-booth-controls { font-size: .8rem; color: #d6d9ee; }
-.theme-park-game .park-booth-buttons button { padding: .4rem .75rem; border: 1px solid #886e96; border-radius: 9px; color: #fff0cf; background: #342c48; }
-.theme-park-game .park-booth-buttons .park-booth-primary { background: #f7cb79; border-color: #fff0b0; color: #221c31; font-weight: 800; }
-.theme-park-game button:focus-visible { outline: 3px solid #b8ecff; outline-offset: 3px; }
-.theme-park-game button:disabled { opacity: .68; cursor: default; }
-@media (max-width: 420px) {
-  .theme-park-game .park-booth-status { min-height: 1.7em; }
-  .theme-park-game .park-booth-board { margin: .35rem 0 .55rem; }
-}
+/* A small scoreboard and controls; the world canvas is the playfield. */
+.park-midway-hud{position:absolute;z-index:9;inset:0;pointer-events:none;color:#fff3ca}
+.park-midway-readout{position:absolute;top:9%;left:50%;transform:translateX(-50%);max-width:min(82vw,33rem);width:max-content;padding:.43rem .68rem;background:#102832e7;border:1px solid #d6b56c;border-radius:.5rem;text-align:center}
+.park-midway-readout strong,.park-midway-tally{display:inline-block;margin:0 .24em;font-size:.94rem}
+.park-midway-hint{margin:.25rem 0 0;font-size:.83rem}
+.park-midway-controls{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);display:flex;justify-content:center;flex-wrap:wrap;gap:.35rem;width:min(92vw,30rem)}
+.park-midway-controls button{pointer-events:auto;background:#173938;color:#fff3ca;border:1px solid #c7ad73;border-radius:.45rem;padding:.38rem .52rem;font:inherit;font-weight:600;font-size:.82rem;touch-action:none;cursor:pointer}
+.park-midway-controls button:disabled{opacity:.6;cursor:default}
+.park-midway-controls button[hidden],.park-midway-active #rpg-camera-crosshair,.park-midway-active #mobile-menu-toggle,.park-midway-active #mobile-interact,.park-midway-active #rpg-touch-stick,.park-midway-active #rpg-look-stick{display:none}
+@media(max-height:500px){.park-midway-readout{top:4%}.park-midway-controls{bottom:13%}}
