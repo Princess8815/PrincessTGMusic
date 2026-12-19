@@ -1,3 +1,4 @@
+import {COACH,coachLayout,coachWindowBuffers} from "../rpg/script/passenger-coach-layout.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {drawTerminalOne,drawTerminalCarriage,terminalArtFrame} from "../rpg/script/terminal-one-art.js";
@@ -26,10 +27,15 @@ test("rotated terminus keeps entrance and reserved rail bed aligned to its axis"
 test("coach adds seating and ceiling without covering the existing windows or aisle",()=>{
  const rows=[],signs=[];drawTerminalCarriage((...m)=>rows.push(m),{width:6,height:23},(...s)=>signs.push(s));
  assert.deepEqual(signs.map(s=>s[0]),["STARLIGHT EXPRESS","PASSENGER COACH"]);
- assert.equal(rows.filter(m=>m[5]===.78&&m[6]===.17).length,14);
- assert.ok(rows.some(m=>m[0]==="glow-box"&&m[3]>2.6));
- const obscured=rows.filter(([, ,x,y,z,w,h,d])=>x-w/2<1.08&&x+w/2>1.08&&y-h/2<1.32&&y+h/2>1.32&&Math.abs(z-4.52)<d/2);
- assert.deepEqual(obscured,[]);
+ assert.equal(rows.filter(m=>m[5]===.76&&m[6]===.130).length,14);
+ assert.ok(rows.some(m=>m[0]==="glow-box"&&m[3]>2.25));
+
+ const {left,windows,seats}=coachLayout(6,23),pane=windows.find(q=>q.start>4&&q.start<5),faces=coachWindowBuffers(6,23,0);
+ assert.ok(faces.positions.every((n,j)=>j%3!==0||n===left-.006));
+ assert.notEqual(faces.uv[0],faces.uv[12],"outside view is continuous across windows, not duplicated");
+ const cut=rows.filter(([, ,x,y,z,w,h,d])=>x-w/2<left-.006&&x+w/2>left-.006&&Math.abs(y-(pane.low+pane.high)/2)<h/2&&Math.abs(z-(pane.start+pane.end)/2)<d/2);
+ assert.deepEqual(cut,[],"side walls do not cover the window aperture");
+ assert.ok(COACH.seatBackTop<1.05&&seats.every(s=>s.maxX<2.06||s.minX>3.94));
  const passage=rows.filter(([, ,x,y,z,w,h,d])=>x-w/2<3&&x+w/2>3&&y-h/2<1.1&&y+h/2>1.1&&z-d/2<12&&z+d/2>12);
  assert.deepEqual(passage,[]);
 });

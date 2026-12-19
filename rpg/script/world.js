@@ -1,3 +1,4 @@
+import {coachBlocked} from "./passenger-coach-layout.js?v=clear-aisle-1";
 import {centralBlocked} from "./terminal-public-layout.js";
 import {installPracticeYard,practiceBlocked} from "./willowfin-practice-yard.js";
 import {installMissingRuneWorld} from "./missing-rune-world.js";
@@ -233,6 +234,7 @@ export function usesSlopeCollision(world,tile){return tile==="^"&&world.id==="ou
 export function blocksViewAboveGround(world,tile){return !!(TERRAIN[tile]?.solid&&tile!=="W"&&!usesSlopeCollision(world,tile));}
 export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(usesSlopeCollision(world,tileAt(world,x,y)))return .85;return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
 export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false,allowPitDrop=false,allowShaftDrop=false,railArrival=false}={}) {
+  if(world.railCar)return !coachBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize);
   if(!boardwalkRailAccess(world,world.assetPlayer,x/world.tileSize,y/world.tileSize,railArrival))return false;
   if(centralBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
   if(practiceBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,fromX/world.tileSize,fromY/world.tileSize))return false;

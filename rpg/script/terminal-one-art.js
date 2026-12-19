@@ -1,3 +1,4 @@
+import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1";
 import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1";
 import {drawCentralConcourse} from "./terminal-public-art.js";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
@@ -114,45 +115,52 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  return true;
 }
 
-// Preserve the existing real-time side windows; mesh components around the
-// window apertures never cover their .88 × 1.22 camera-texture planes.
-export function drawTerminalCarriage(add,w,sign=()=>{}){
- const width=w.width,height=w.height,mid=width/2,span=height-2,center=height/2;
- const b=(c,x,y,z,dx,dy,dz)=>add("box",c,x,y,z,dx,dy,dz);
- b(C.dark,mid,-.03,center,width-2,.085,span);
- b(C.ruby,mid,.018,center,1.32,.025,span);
- for(const i of [-1,1])b(C.gold,mid+i*.65,.031,center,.04,.015,span);
- b(C.cream,mid,2.74,center,width-2,.14,span);
- for(const x of [1.16,width-1.16]){
-  b(C.teal,x,.31,1.98,.24,.62,1.96);
-  b(C.teal,x,.31,(4.03+height-1)/2,.24,.62,height-1-4.03);
-  b(C.dark,x,.016,3.5,.38,.029,1.02);
-  for(const dz of [-.52,.52])b(C.gold,x,.91,3.5+dz,.25,1.82,.07);
-  b(C.dark,x,1.94,3.5,.26,.20,1.06);
-  b(C.pale,x,.99,3.5,.105,1.80,.91);
-  b(C.sand,x,2.27,center,.24,.66,span);
-  b(C.gold,x,.67,center,.27,.08,span);
-  const inside=x<mid?1:-1;
-  b(C.dark,x+inside*.31,2.28,center,.61,.083,span-.8);
-  b(C.gold,x+inside*.59,2.33,center,.034,.135,span-.8);
-  for(let z=1;z<height-1;z++){
-   b(C.dark,x-inside*.035,1.33,z+.024,.16,1.24,.102);
-   if(z%3!==1||z>=height-2)continue;
-   const xx=x+inside*.62;
-   b(C.dark,xx,.20,z+.48,.68,.40,.49);
-   b(C.teal,xx,.48,z+.46,.78,.17,.69);
-   b(C.ruby,xx,.79,z+.76,.78,.67,.15);
-   b(C.cream,xx,.985,z+.665,.43,.22,.055);
-   for(const s of [-1,1])b(C.sand,xx+s*.38,.64,z+.46,.087,.08,.52);
+// Windows, walk bounds and seat hitboxes use the same carriage plan.
+ export function drawTerminalCarriage(add,w,sign=()=>{}){
+  const {width,height}=w,{center,seats,windows}=coachLayout(width,height),span=height-2,mid=height/2;
+  const b=(c,x,y,z,dx,dy,dz)=>add("box",c,x,y,z,dx,dy,dz);
+  b(C.dark,center,-.036,mid,width-1.78,.075,span);
+  b(C.ruby,center,.016,mid,COACH.aisleHalf*2,.025,span);
+  for(const i of [-1,1])b(C.gold,center+i*(COACH.aisleHalf-.02),.029,mid,.033,.012,span);
+  b(C.cream,center,COACH.ceiling+.07,mid,width-1.74,.14,span);
+  for(const x of [COACH.wall,width-COACH.wall]){
+   const i=x<center?1:-1;
+   const strip=(color,a,d,bottom,top,thick=COACH.wallDepth)=>{if(d>a&&top>bottom)b(color,x,(bottom+top)/2,(a+d)/2,thick,top-bottom,d-a);};
+   strip(C.teal,1,height-1,0,COACH.windowLow);
+   strip(C.sand,1,height-1,COACH.windowHigh,COACH.ceiling);
+   let last=1;
+   for(const q of windows){
+    strip(C.dark,last,q.start,COACH.windowLow,COACH.windowHigh);
+    if(q.door){
+     strip(0x5b7d80,q.start,q.end,COACH.windowLow,q.low);
+     strip(0x5b7d80,q.start,q.end,q.high,COACH.windowHigh);
+     b(C.dark,x+i*.115,.522,COACH.doorZ,.021,1.044,COACH.doorWidth);
+     for(const z of [q.start-.043,q.end+.043])b(C.gold,x+i*.095,1.20,z,.13,.94,.052);
+    }
+    b(C.gold,x+i*.106,COACH.windowLow-.026,(q.start+q.end)/2,.041,.049,q.end-q.start);
+    last=q.end;
+   }
+   strip(C.dark,last,height-1,COACH.windowLow,COACH.windowHigh);
+   b(C.dark,x+i*.213,1.99,mid,.42,.065,span-.48);
+   b(C.gold,x+i*.415,2.012,mid,.029,.090,span-.48);
   }
+  for(const {x,z} of seats){
+   b(C.dark,x,.194,z,.56,.388,.53);
+   b(C.teal,x,COACH.seatHeight-.065,z,.76,.130,.70);
+   b(C.ruby,x,.645,z+.304,.76,.39,.123);
+   b(C.cream,x,.753,z+.233,.43,.107,.022);
+   for(const i of [-1,1])b(C.sand,x+i*.365,.582,z,.072,.086,.55);
+  }
+  for(let z=2;z<height-1;z+=3){
+   add("glow-box",C.lamp,center,2.309,z,.50,.054,1.21);
+   b(C.gold,center,2.360,z,.63,.067,1.32);
+  }
+  for(const z of [1,height-1]){
+   b(C.dark,center,1.19,z,width-1.78,2.38,.16);
+   b(C.teal,center,.98,z+(z===1?.094:-.094),.87,1.96,.077);
+   b(C.pale,center,1.50,z+(z===1?.141:-.141),.52,.39,.026);
+   b(C.gold,center+.274,.71,z+(z===1?.143:-.143),.021,.069,.020);
+  }
+  sign(w.terminalCar===false?"PASSENGER EXPRESS":"STARLIGHT EXPRESS",center,2.18,1.14,2.22,.21,false);
+  sign("PASSENGER COACH",center,2.18,height-1.14,2.18,.21,false,null,true);
  }
- for(let z=2;z<height-1;z+=3){add("glow-box",C.lamp,mid,2.63,z,.51,.052,1.16);b(C.gold,mid,2.66,z,.67,.06,1.27);}
- for(const z of [1,height-1]){
-  b(C.dark,mid,1.28,z,width-2,2.56,.13);
-  b(C.teal,mid,1.03,z+(z===1?.081:-.081),.87,2.06,.08);
-  b(C.pale,mid,1.58,z+(z===1?.13:-.13),.57,.44,.04);
-  b(C.gold,mid+.28,.74,z+(z===1?.14:-.14),.055,.22,.065);
- }
- sign("STARLIGHT EXPRESS",mid,2.31,1.12,2.22,.24,false);
- sign("PASSENGER COACH",mid,2.31,height-1.12,2.18,.24,false,null,true);
-}

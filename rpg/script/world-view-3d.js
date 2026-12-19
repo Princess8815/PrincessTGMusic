@@ -1,3 +1,4 @@
+import {COACH,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1";
 import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1";
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
 import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1";
@@ -51,8 +52,8 @@ import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1";
-import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1";
+import {drawRail,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -111,7 +112,7 @@ import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -487,7 +488,7 @@ export class ThreeWorld{
   for(let z=pz-r;z<=pz+r;z++)for(let x=px-r;x<=px+r;x++){
    const rail=w.railway?.get(x+","+z);if(rail&&!rail.reserved)drawRail((...args)=>this.add(...args),rail.terminal?{...rail,id:"rail-straight"}:rail,(a,b)=>this.height(w,a,b),(...args)=>this.shopSign(...args),(...quad)=>this.addTrackQuad(...quad));
    if(w.essenceTrialHub||wingPerimeterTile(w,x,z)||archiveWallTile(w,x,z)||w.essenceTrialIndex===2&&Object.values(TRIAL_LEVER_GATES).some(([a,b])=>a===x&&b===z))continue;
-   const t=this.tile(w,x,z);if(t===undefined||t===null||w.railCar&&t==="#"||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
+   const t=this.tile(w,x,z);if(t===undefined||t===null||w.railCar||shaftAt(w,x,z)||mineCutAt(w,x+.5,z+.5))continue;const xx=x+.5,zz=z+.5,y=this.height(w,xx,zz),tree=w.treeByTile?.[t],rock=w.rockByTile?.[t],under=rock||tree?w.streamGroundTile?.(x,z)??"G":t;
    const hash=((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0)%19;
    if(cellar){drawCellarTile((...args)=>this.add(...args),w,x,z,y,hash,mode==="first",cellarDoors.get(x+","+z));continue;}
    if(w.terminalOne?.cleared.has(x+","+z))continue;
@@ -553,7 +554,7 @@ export class ThreeWorld{
    }
   }
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
-  if(w.railCar)(w.terminalCar?drawTerminalCarriage:drawTrainInterior)((...args)=>this.add(...args),w,(...args)=>(w.terminalCar?this.terminalSign(...args):this.shopSign(...args)));
+  if(w.railCar)drawTerminalCarriage((...args)=>this.add(...args),w,(...args)=>this.terminalSign(...args));
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d),p=>matchedDoorFinish(w,p,this.worldSource?.()));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f),entry=exteriorDoor(w,b),finish=entry?matchedDoorFinish(w,entry,w):undefined;if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,entry,f,finish);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,entry,f,finish);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.publicShopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
@@ -876,15 +877,25 @@ export class ThreeWorld{
   }
  }
  renderRailWindows(w,p,time,weather){
-  const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(this.mobile?320:512,this.mobile?160:256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));this.railWindowGeometry=new T.PlaneGeometry(.88,1.22);}
+  const T=this.T;if(!this.railWindows){this.railWindows=new T.Group();this.scene.add(this.railWindows);this.railWindowTargets=[-1,1].map(()=>new T.WebGLRenderTarget(this.mobile?320:512,this.mobile?160:256));this.railWindowMaterials=this.railWindowTargets.map(t=>new T.MeshBasicMaterial({map:t.texture,side:T.DoubleSide,toneMapped:false}));}
   const group=this.railWindows;group.visible=!!w.railCar;if(!group.visible)return;const pos=w.railPosition,world=this.worldSource?.();if(!pos||!world)return;
-  if(group.children.length===0)for(let side=0;side<2;side++)for(let z=1;z<w.height-1;z++){if(w.terminalCar&&z===3)continue;const m=new T.Mesh(this.railWindowGeometry,this.railWindowMaterials[side]);m.position.set(side===0?1.08:w.width-1.08,1.32,z+.52);m.rotation.y=Math.PI/2;group.add(m);}
+  const key=w.width+","+w.height;
+  if(this.railWindowLayout!==key){
+   for(const node of [...group.children]){node.geometry.dispose();group.remove(node);}
+   for(let side=0;side<2;side++){
+    const {positions,uv}=coachWindowBuffers(w.width,w.height,side),mesh=new T.BufferGeometry();
+    mesh.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+    mesh.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    mesh.computeBoundingSphere();group.add(new T.Mesh(mesh,this.railWindowMaterials[side]));
+   }
+   this.railWindowLayout=key;this.lastRailWindowTime=-Infinity;
+  }
   if(time-(this.lastRailWindowTime??-Infinity)<(this.mobile?.14:.10))return;this.lastRailWindowTime=time;
   const state=this.prepareNeighbor(world,null,p,time,"first",12,{x:pos.x,z:pos.z,ix:0,iz:0});if(!state)return;
   const roots=this.cacheRoots(state),pc=this.portalCamera,prev=this.renderer.getRenderTarget(),shadow=this.renderer.shadowMap.enabled,clips=this.renderer.clippingPlanes;
   const hour=((weather?.minutes??720)%1440)/60,day=clamp(Math.sin((hour-6)*Math.PI/12)*1.2+.12,0,1),sky=new T.Color(0x26364f).lerp(new T.Color(0xb4d5e6),day);
   this.portalScene.background.copy(sky);this.portalScene.fog.color.copy(sky);this.portalAmbient.intensity=.65+day*1.15;this.portalSun.intensity=.18+day*2.1;this.portalScene.add(...roots);
-  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=(i===0?-1:1)*(pos.physicalFacing??(pos.terminal?pos.schedule.direction:1)),dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=65;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
+  try{this.renderer.shadowMap.enabled=false;this.renderer.clippingPlanes=[];for(let i=0;i<2;i++){const side=(i===0?-1:1)*(pos.physicalFacing??(pos.terminal?pos.schedule.direction:1)),dx=(pos.dz||0)*side,dz=-(pos.dx||0)*side;pc.aspect=2;pc.fov=58;pc.updateProjectionMatrix();pc.position.set(pos.x,pos.y+1.6,pos.z);pc.lookAt(pos.x+(dx||(!dz?side:0))*10,pos.y+1.1,pos.z+dz*10);this.renderer.setRenderTarget(this.railWindowTargets[i]);this.renderer.clear();this.renderer.render(this.portalScene,pc);}}
   finally{this.renderer.setRenderTarget(prev);this.renderer.shadowMap.enabled=shadow;this.renderer.clippingPlanes=clips;for(const root of roots)root.removeFromParent();}
  }
  renderDoorPortal(w,p,time,mode,r,camera,weather){
@@ -946,7 +957,7 @@ export class ThreeWorld{
    this.surface.player.value.set(to.x,walkHeight(dest,to.x,to.z)+.65,to.z);this.surface.wind.value=outdoor?clamp((weather?.wind??8)/24,.12,1.7):0;this.renderer.shadowMap.enabled=false;this.renderer.setRenderTarget(this.portalTarget);this.renderer.clear();this.renderer.render(this.portalScene,pc);surface.visible=opening>0;if(!state.terrainPending?.length)this.portalWarmed.set(dest,state.sceneryStamp);
   }finally{this.surface.player.value.copy(previousPlayer);this.surface.wind.value=previousWind;this.renderer.setRenderTarget(previousTarget);this.renderer.clippingPlanes=previousClips;this.renderer.shadowMap.enabled=previousShadow;if(destPanel)destPanel.g.visible=previousDoorVisible;for(const root of roots)root.removeFromParent();actors.removeFromParent();}
  }
- disposePortalView(){this.railWindows?.removeFromParent();this.railWindowGeometry?.dispose();for(const t of this.railWindowTargets??[])t.dispose();for(const m of this.railWindowMaterials??[])m.dispose();for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
+ disposePortalView(){this.railWindows?.removeFromParent();for(const node of this.railWindows?.children??[])node.geometry.dispose();for(const t of this.railWindowTargets??[])t.dispose();for(const m of this.railWindowMaterials??[])m.dispose();for(const state of this.sceneCaches.values())this.discardCache(state);this.sceneCaches.clear();for(const w of this.portalActors.keys())this.discardPortalActors(w);this.portalSurface.geometry.dispose();this.portalMaterial.dispose();this.portalTarget.dispose();}
  addHingedDoor(o,d){const g=new this.T.Group(),w=d.width??.82;g.position.set(d.x,d.y,d.z);this.doorRoot.add(g);this.piece(g,"box",d.metal?0x555f64:d.color??0x90623a,w/2,d.h/2,0,w,d.h,.09,0,0,d.metal?"metal":"skin");for(const side of [-1,1]){for(let k=1;k<6;k++)this.piece(g,"box",d.metal?0x353f46:0x654529,k*w/6,d.h/2,side*.048,.017,d.h*.95,.014);for(const yy of [d.h*.22,d.h*.78])this.piece(g,"box",d.frame??(d.metal?0x899398:0x4c3d2d),w/2,yy,side*.065,w*.95,.065,.025);this.piece(g,"ball",d.metal?0xc6ced4:0xd6b574,w*.85,d.h*.51,side*.075,.075,.075,.075,0,0,"metal");}this.doorPanels.push({o,d,g});}
  updateHingedDoors(p,time){for(const {o,d,g} of this.doorPanels){const fraction=doorOpenFraction(o,time*1000,p);g.visible=true;
   // Both exterior and interior facades expose local +Z to the player.
@@ -1796,6 +1807,7 @@ export class ThreeWorld{
 if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGatePanel.position.y=progress*2.7;this.deepGatePanel.visible=progress<1;}if(this.deepExitGatePanel){const q=w.deepArenaExitOpen?clamp((time*1000-(w.deepBossUnsealAt??0))/1200,0,1):0;this.deepExitGatePanel.position.y=q*q*(3-2*q)*2.7;this.deepExitGatePanel.visible=q<1;}
   const lower=centralLowerView(w,px,pz);
   const blocked=(x,y,z)=>{
+   if(w.railCar)return y<0||y>COACH.ceiling||coachBlocked(w,x,z,.046,y<COACH.seatBackTop);
    if(lower){
     const section=centralLowerView(w,x,z);
     if(section)return centralBlocked(w,x,z,.07)||y<section.floor+.06||y>section.roof-.16;
@@ -1812,6 +1824,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
    return !!(!w.railCar&&blocksViewAboveGround(w,tile)&&y<floor+(cellar?2.24:enclosed?CEILING_HEIGHT:cave?caveRoofHeight(x,z):1.55));
   };
   if(mode==="first"&&w.deepMineFloor&&deepStairCut(w,Math.floor(px),Math.floor(pz))){const lift=Math.max(0,.52-pose.position[1]);pose.position[1]+=lift;pose.target[1]+=lift;}
+  if(mode==="first"&&w.railCar&&pose.position[1]>COACH.ceiling-.21){const dy=COACH.ceiling-.21-pose.position[1];pose.position[1]+=dy;pose.target[1]+=dy;}
   if((enclosed||cellar)&&mode!=="top"){
    const floor=this.height(w,px,pz),limit=roof-.33;
    if(mode==="first"){const old=pose.position[1];pose.position[1]=clamp(old,floor+.24,limit);pose.target[1]+=pose.position[1]-old;}

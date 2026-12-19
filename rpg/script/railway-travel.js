@@ -1,5 +1,6 @@
+import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1";
 import {crossesTrainDoor,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1";
-import {sitOnChair} from "./chair-seating.js?v=chairs-1";
+import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1";
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
 import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
@@ -9,7 +10,7 @@ import {TERMINAL_ONE,terminalOneDepartures,fleetNextArrival} from "./terminal-on
 import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1";
 import {stations} from "./railway.js";
 import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1";
-import {canOccupy} from "./world.js";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1";
 const ID="rail-passenger";
 const clock=terminalNow;
 const allowed=(g,a)=>{const area=g.world.areaAt?.(a.x,a.y);return !!area&&(!area.memberOnly||g.player.paidMembership);};
@@ -25,7 +26,7 @@ export function nearbyStation(g){
 }
 function landing(g,a){const w=g.world,t=w.tileSize;for(let r=1;r<=3;r++)for(const [dx,dy] of [...(a.terminal?[a.rotation===1?[0,1]:[1,0]]:[]),[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const x=a.x+dx*r,y=a.y+dy*r;if(!allowed(g,{x,y}))continue;const px=(x+.5)*t,py=(y+.5)*t;if(canOccupy(w,px,py,g.player.radius,{terrainSlopes:true,railArrival:a.stationId===BOARDWALK_RAIL_STATION}))return {x:px,y:py,mapId:"outside",facing:"down"};}return null;}
 export function stationInterior(w,a){const n=a.stationSize??2,width=8+n*2,height=8+n*3;return {id:"rail-station-"+a.stationId,name:a.stationName,railStation:true,stationId:a.stationId,stationSize:n,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z===0||z===height-1||x===0||x===width-1?"#":x===3&&z>=2&&z<=3*n+1&&z%3===0?"#":".").join("")),spawn:{x:Math.floor(width/2),y:2},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:a.stationName,startY:0,endY:height}]};}
-function carriage(w,terminal=false){const width=6,height=23;return {id:ID,name:"Starlight Passenger Express",railCar:true,terminalCar:terminal,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z<=0||z>=height-1||x===0||x===width-1||((x===1||x===width-2)&&z%3===1)?"#":".").join("")),spawn:{x:2,y:3},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:"Passenger Express",startY:0,endY:height}]};}
+function carriage(w,terminal=false){const {width,height}=COACH_SIZE;return {id:ID,name:"Starlight Passenger Express",railCar:true,terminalCar:terminal,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z<=0||z>=height-1||x===0||x===width-1?"#":".").join("")),spawn:{x:2,y:3},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:"Passenger Express",startY:0,endY:height}]};}
 export function railSavePosition(g){return g.railRide?.origin??g.railStationReturn??null;}
 export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  const ids=TERMINAL_ONE.stationIds,heading=Math.sign(ids.indexOf(to.stationId)-ids.indexOf(from.stationId));
@@ -40,8 +41,8 @@ export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  g.railRide={terminal:true,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt};
  g.railStationReturn=null;
  const entrySide=walkOrigin?.entrySide??0;
- if(entrySide&&g.renderer)g.renderer.yaw=entrySide<0?Math.PI/2:-Math.PI/2;
- Object.assign(g.player,{mapId:ID,x:(entrySide<0?1.65:entrySide>0?room.width-1.65:2.5)*room.tileSize,y:3.5*room.tileSize,facing:entrySide<0?"right":entrySide>0?"left":g.player.facing,weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
+ if(g.renderer)g.renderer.yaw=Math.PI+entrySide*.15;
+ Object.assign(g.player,{mapId:ID,x:(room.width/2+entrySide*.38)*room.tileSize,y:COACH.doorZ*room.tileSize,facing:"down",weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
  g.location.textContent=room.name;g.notify(walkOrigin?"Rail guard: Ticket checked. Get off at any stop.":"Boarded for "+to.stationName+". Look out either window.");
  void g.saves?.save();return true;
 }

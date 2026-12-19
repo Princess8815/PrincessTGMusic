@@ -1,6 +1,7 @@
+import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1";
 
 import {FURNITURE} from "./construction.js";
-import {canOccupy} from "./world.js";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1";
 import {groundHeight,walkHeight} from "./landscape-3d.js";
 const facingNames=["down","left","up","right"],yawFor={down:Math.PI,left:-Math.PI/2,up:0,right:Math.PI/2};
 const MAX_REACH=1.20;
@@ -30,8 +31,7 @@ function furnitureSeats(w){
  };
  for(const o of w.estateObjects??[])if(o.furniture)add(o,FURNITURE[o.furniture.kind],o.furniture.rotation??0,true);
  for(const o of w.furniture??[])add(o,null,o.rotation??0,false);
- if(w.railCar)for(let row=1;row<w.height-2;row+=3)for(const x of [w.terminalCar?1.78:1.65,w.width-(w.terminalCar?1.78:1.65)])
-  result.push({x,z:row+(w.terminalCar?.46:.50),height:w.terminalCar?.565:.52,facing:"up",scene:w,label:"Train seat"});
+ if(w.railCar)for(const {x,z} of coachLayout(w.width,w.height).seats)result.push({x,z,height:COACH.seatHeight,facing:"up",scene:w,label:"Train seat"});
  return result;
 }
 const cache=new WeakMap();

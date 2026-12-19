@@ -1,3 +1,5 @@
+import {coachLayout,COACH} from "../rpg/script/passenger-coach-layout.js";
+import {createPlayer,movePlayer} from "../rpg/script/player.js";
 import {EXPRESS_CLEAR_WIDTH,EXPRESS_CLEAR_HEIGHT,EXPRESS_CLEAR_LENGTH,EXPRESS_HALF_LENGTH,EXPRESS_DOOR} from "../rpg/script/starlight-train-exterior.js";
 import {railBodyOverlap,railSweepImpact,tickRailImpact} from "../rpg/script/rail-impact.js";
 import test from "node:test";
@@ -378,3 +380,29 @@ test("walk-on turns away unticketed riders, boards each platform, and preserves 
  }
  assert.equal(seen.size,6,"both directions at intermediate stations and both termini");
 });
+
+ test("the boarding spawn looks down the aisle and real movement stops at chair edges",async()=>{
+  const {world,route}=await makeWorld(),t=world.tileSize,from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
+  const p=createPlayer(world);Object.assign(p,{x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside"});
+  const g={world,player:p,terminalOneTicket:{from:from.stationId,route:"route-1"},terminalClockSource:()=>152,
+   get scene(){return world.interiors[p.mapId]??world;},renderer:{firstPersonActive:true,setMode(){}},workQueue:{cancel(){}},combat:{hostile:()=>false,stop(){}},clearKeys(){},location:{},notify(){}};
+  assert.ok(boardTerminal(g,from,to,()=>{}));
+  const hall=g.scene,{seats,left,right}=coachLayout(hall.width,hall.height);
+  assert.equal(p.x/t,hall.width/2);assert.equal(g.renderer.yaw,Math.PI);assert.equal(p.facing,"down");
+  assert.ok(canOccupy(hall,p.x,p.y,p.radius));
+  for(let n=0;n<145;n++)movePlayer(p,hall,new Set(["s"]),.035);
+  assert.ok(p.y/t>20&&p.y/t<hall.height-1,"walked the length of the center aisle");
+  for(const seat of seats){
+   assert.equal(canOccupy(hall,seat.x*t,seat.z*t,p.radius),false);
+   assert.ok(canOccupy(hall,3*t,seat.z*t,p.radius));
+  }
+  const row=seats.find(q=>q.z>7&&q.x<3);
+  p.x=3*t;p.y=row.z*t;
+  for(let n=0;n<24;n++)movePlayer(p,hall,new Set(["a"]),.020);
+  assert.ok(p.x/t>=row.maxX+p.radius/t&&p.x/t<row.maxX+p.radius/t+.08,"avatar stops at the rendered chair");
+  for(let n=0;n<24;n++)movePlayer(p,hall,new Set(["d"]),.020);
+  assert.ok(p.x/t<=seats.find(q=>q.z===row.z&&q.x>3).minX-p.radius/t&&p.x/t>left);
+  assert.ok(p.x/t<right);
+  // Stand and seated eye lines both clear the shortened headrest.
+  assert.ok(COACH.seatBackTop<1.05-.17);
+ });
