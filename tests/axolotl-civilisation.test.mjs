@@ -55,7 +55,13 @@ test("both listings link to Alpha 0.0.1; the Village has a hut and both new reso
   for(const listing of ["pages/idle-games.html","pages/mobile-games.html"])
     assert.match(read(listing),/axolotl-civilisation\.html/);
   assert.match(read("script/site-shell.js"),/Idle Games","pages\/idle-games\.html/);
-  const html=read("pages/axolotl-civilisation.html");
+  const launcher=read("pages/axolotl-civilisation.html");
+  const html=read("pages/axolotl-civilisation-city.html");
+  assert.match(launcher,/Select a server/);
+  assert.ok(launcher.includes("axolotl-civilisation-city.html?server=solo"));
+  assert.doesNotMatch(launcher,/data-resource=|id="civ-save"/);
+  assert.doesNotMatch(html,/data-server-options|data-server="multiplayer"/);
+  assert.match(html,/href="axolotl-civilisation.html">Change server/);
   assert.match(html,/Alpha 0\.0\.1/);
   assert.equal((html.match(/data-gather=/g)||[]).length,4);
   assert.equal((html.match(/data-resource=/g)||[]).length,5);

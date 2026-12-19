@@ -1,4 +1,4 @@
-import {mountShop} from "./axolotl-civilisation-shop-ui.mjs";
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=server-screen-1";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
 import {mountResearchTree} from "./axolotl-civilisation-tree.mjs?v=1";
 import {TECH, TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
@@ -494,7 +494,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   return tick;
 }
 const root = globalThis.document?.getElementById("civilisation");
-if (root) {
+if (root && new URLSearchParams(globalThis.location.search).get("server") !== "solo") {
+  globalThis.location.replace("axolotl-civilisation.html");
+} else if (root) {
   const tick = mountCivilisation(root);
   mountController(root);
   setInterval(tick, 200);

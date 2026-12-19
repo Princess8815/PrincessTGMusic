@@ -1,11 +1,11 @@
 
-import {ITEMS,COIN_PACKS,SERVERS,emptyShop,itemOffer} from "./axolotl-civilisation-shop-core.mjs";
+import {ITEMS,COIN_PACKS,emptyShop,itemOffer} from "./axolotl-civilisation-shop-core.mjs";
 import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
 
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 export function mountShop(root,{now,state,saves,grossRate}) {
-  const select=root.querySelector?.("[data-server-options]"), listing=root.querySelector?.("[data-shop-items]");
-  if(!select||!listing)return {render(){},connect(){},meta:()=>null};
+  const listing=root.querySelector?.("[data-shop-items]");
+  if(!listing)return {render(){},connect(){},meta:()=>null};
   const doc=root.ownerDocument, q=selector=>root.querySelector(selector);
   const money=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
   const coins=new Intl.NumberFormat("en-US");
@@ -14,18 +14,6 @@ export function mountShop(root,{now,state,saves,grossRate}) {
   const server="solo";
   let account=null, session=0, meta=emptyShop(), balance=null, busy=false, target="construction", refreshPromise=null;
   const status=value=>text(q("[data-shop-status]"),value);
-  for(const [id,entry] of Object.entries(SERVERS)){
-    const button=el("button","Server "+entry.number+" · "+entry.name+(entry.locked?" 🔒":""));
-    button.type="button";
-    button.dataset.server=id;
-    button.setAttribute("aria-pressed",String(id===server));
-    button.setAttribute("aria-disabled",String(entry.locked));
-    button.title=entry.locked?entry.entryCents?"Locked. $2 entry when open; no item shop.":"Locked until multiplayer opens.":"Your existing village is here.";
-    button.addEventListener("click",() => {
-      text(q("[data-server-status]"),entry.locked?button.title:"Solo selected. Your village saves to Server 1.");
-    });
-    select.append(button);
-  }
   const buttons=new Map();
   for(const [id,item] of Object.entries(ITEMS)){
     const card=el("article"), button=el("button",item.name+" · "+coins.format(item.price)+" SC");
