@@ -42,14 +42,14 @@ export function mountCombatLoadoutUI(game){
  const by=id=>document.getElementById(id);
  const dialogs={spellbook:by("rpg-spellbook-dialog"),loadouts:by("rpg-combat-loadouts-dialog"),settings:by("combat-settings-dialog")};
  const search=by("spellbook-search"),spellList=by("spellbook-list"),detail=by("spellbook-details"),spellState=by("spellbook-status");
- const autoSpell=by("spellbook-assign-auto"),manualSpell=by("spellbook-assign-manual"),barSelect=by("spellbook-bar");
+ const autoSpell=by("spellbook-assign-auto"),manualSpell=by("spellbook-assign-manual"),barSelect=by("spellbook-bar"),barPreview=by("spellbook-bar-preview");
  const loadoutStyle=by("loadout-style"),equipped=by("loadout-saved-gear"),capture=by("loadout-capture"),apply=by("loadout-apply"),loadoutState=by("loadout-status");
  const settingsStyle=by("combat-settings-loadout-style"),food=by("combat-manual-food"),autoFood=by("combat-auto-food"),autoEat=by("combat-auto-eat"),threshold=by("combat-auto-eat-below"),below=by("combat-auto-eat-lower"),above=by("combat-auto-eat-higher"),summary=by("combat-assignment-summary"),foodInput=by("combat-settings-use-food"),settingsState=by("combat-loadout-settings-status");
  const spellSlots=by("combat-settings-spell-slots"),settingsAutoSpell=by("combat-loadout-auto-spell"),settingsManualSpell=by("combat-loadout-manual-spell");
  const api=()=>game.combatLoadouts;
  const getItems=()=>game.world?.items??{};
  const itemsLabel=id=>getItems()[id]?.name??id?.replaceAll("_"," ")??"Not assigned";
- let style="melee",spellId=null;
+ let style="melee",spellId=null,spellGridStamp="";
  function changeStyle(id){style=validStyle(id)?id:style;refresh();}
  const getSettings=()=>api()?.settings(style)??{};
  const getSpells=()=>entries(api()?.getUiSpells());
@@ -70,6 +70,10 @@ export function mountCombatLoadoutUI(game){
  function renderSpellDetails(spell){
   const settings=getSettings(),number=(settings.activeBar??0)+1;
   barSelect.value=String(number-1);
+  for(const [i,button] of [...barPreview.children].entries()){
+   const bar=settings.bars?.[i];button.textContent="Bar "+(i+1)+" · "+(bar?.manualSpell?spellName(bar.manualSpell):bar?.manualFood?itemsLabel(bar.manualFood):"Empty");
+   button.setAttribute("aria-pressed",String(i===number-1));
+  }
   by("spellbook-clear-auto").disabled=!settings.autoSpell;
   by("spellbook-clear-bar").disabled=!settings.manualSpell;
   if(!spell){detail.replaceChildren(text("p","No spells match your search."));autoSpell.disabled=manualSpell.disabled=true;return;}
@@ -94,25 +98,36 @@ export function mountCombatLoadoutUI(game){
   for(const button of spellList.querySelectorAll("button[data-spell-id]"))button.setAttribute("aria-pressed",String(button.dataset.spellId===id));
   renderSpellDetails(getSpells().find(spell=>spell.id===id));
  }
+ function focusSpell(focus=button=>button.focus({preventScroll:true})){
+  const cell=[...spellList.children].find(button=>button.dataset.spellId===spellId);
+  if(cell)focus(cell);
+ }
  function renderSpellbook(){
-  const filtered=filterLoadoutSpells(getSpells(),search.value).sort((a,b)=>(a.rank??8)-(b.rank??8)||((a.rank&&b.rank)?elementalOrder.indexOf(a.element)-elementalOrder.indexOf(b.element):a.level-b.level)),settings=getSettings(),focused=document.activeElement?.dataset?.spellId;
-  if(!filtered.some(spell=>spell.id===spellId))spellId=filtered[0]?.id??null;
-  const list=document.createDocumentFragment();
-  for(const spell of filtered){
-   const button=text("button","","loadout-spell-choice");button.type="button";button.dataset.spellId=spell.id;button.dataset.element=spell.element??"arcane";
-   const rune=text("span",glyph[spell.element]??"✧","spell-glyph");rune.setAttribute("aria-hidden","true");
-   button.append(rune,text("strong",spell.name,"spell-name"));
-   button.setAttribute("aria-pressed",String(spell.id===spellId));
-   if(spell.level!=null)button.append(text("small","Lv "+spell.level+(spell.rank?" · "+spell.rank+"/7":"")));
-   const slots=[settings.autoSpell===spell.id?"Auto":null,...(settings.bars??[]).map((bar,i)=>bar.manualSpell===spell.id?"Bar "+(i+1):null)].filter(Boolean);
-   if(slots.length)button.append(text("small",slots.join(" / "),"loadout-spell-slots"));
-   button.addEventListener("focus",()=>pickSpell(spell.id));
-   button.addEventListener("click",()=>pickSpell(spell.id));
-   list.append(button);
+  const filtered=filterLoadoutSpells(getSpells(),search.value).sort((a,b)=>(a.rank??8)-(b.rank??8)||((a.rank&&b.rank)?elementalOrder.indexOf(a.element)-elementalOrder.indexOf(b.element):a.level-b.level));
+  const focused=document.activeElement?.dataset?.spellId,stamp=filtered.map(s=>s.id).join(",");
+  if(!filtered.some(s=>s.id===spellId))spellId=filtered[0]?.id??null;
+  if(stamp!==spellGridStamp){
+   spellGridStamp=stamp;
+   const list=document.createDocumentFragment();
+   for(const spell of filtered){
+    const button=text("button","","loadout-spell-choice");button.type="button";button.dataset.spellId=spell.id;button.dataset.controllerKey="spell:"+spell.id;button.dataset.element=spell.element??"arcane";
+    const rune=text("span",glyph[spell.element]??"✧","spell-glyph");rune.setAttribute("aria-hidden","true");
+    button.append(rune,text("strong",spell.name,"spell-name"),text("small","Lv "+spell.level+(spell.rank?" · "+spell.rank+"/7":"")));
+    button.addEventListener("focus",()=>pickSpell(spell.id));
+    button.addEventListener("click",()=>pickSpell(spell.id));
+    list.append(button);
+   }
+   spellList.replaceChildren(list);
+   if(focused)focusSpell();
   }
-  spellList.replaceChildren(list);
-  if(focused)[...spellList.children].find(button=>button.dataset.spellId===focused)?.focus({preventScroll:true});
-  renderSpellDetails(filtered.find(spell=>spell.id===spellId));
+  const auto=getSettings().autoSpell;
+  for(const button of spellList.children){
+   const assigned=button.dataset.spellId===auto;
+   button.classList.toggle("spell-auto-assigned",assigned);
+   const name=button.querySelector("strong").textContent;
+   button.setAttribute("aria-label",name+(assigned?", auto attack spell":""));
+  }
+  pickSpell(spellId);
  }
  function assign(key){
   if(!spellId)return;
@@ -124,19 +139,19 @@ export function mountCombatLoadoutUI(game){
   if(index==null)api().stepBar(direction,"magic");else api().selectBar(index,"magic");
   refresh();
  }
- function gridStep(dx,dy){
+ function gridStep(dx,dy,focus=button=>button.focus()){
   const cells=[...spellList.querySelectorAll("button[data-spell-id]")],at=cells.indexOf(document.activeElement);
   if(at<0)return false;
   const columns=getComputedStyle(spellList).gridTemplateColumns.split(/ +/).length;
   const next=at+dx+dy*columns;
-  if(next>=0&&next<cells.length&&(!dx||Math.floor(at/columns)===Math.floor(next/columns)))cells[next].focus();
+  if(next>=0&&next<cells.length&&(!dx||Math.floor(at/columns)===Math.floor(next/columns)))focus(cells[next]);
   return true;
  }
- dialogs.spellbook.spellbookController=({edge})=>{
+ dialogs.spellbook.spellbookController=({edge,focus})=>{
   if(edge(4)||edge(5)){chooseBar(edge(4)?-1:1);return true;}
-  if(edge(6)||edge(7)){assign(edge(7)?"autoSpell":"manualSpell");return true;}
+  if(edge(6)||edge(7)){assign(edge(7)?"autoSpell":"manualSpell");focusSpell(focus);return true;}
   const dx=Number(edge(15))-Number(edge(14)),dy=Number(edge(13))-Number(edge(12));
-  return Boolean((dx||dy)&&gridStep(dx,dy));
+  return Boolean((dx||dy)&&gridStep(dx,dy,focus));
  };
  function currentProfile(){return validStyle(api()?.currentStyle())?api().currentStyle():style;}
  function renderLoadouts(){
@@ -198,6 +213,7 @@ export function mountCombatLoadoutUI(game){
   update({autoEatBelow:next},settingsState,`Auto-eat threshold: ${next}%.`);
  }
  search.addEventListener("input",renderSpellbook);
+ for(const [i,button] of [...barPreview.children].entries())button.addEventListener("click",()=>chooseBar(0,i));
  barSelect.addEventListener("change",()=>chooseBar(0,Number(barSelect.value)));
  by("spellbook-clear-auto").addEventListener("click",()=>update({autoSpell:null},spellState,"Auto spell cleared."));
  by("spellbook-clear-bar").addEventListener("click",()=>update({manualSpell:null},spellState,"Spell removed from the selected combat bar."));

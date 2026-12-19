@@ -42,3 +42,22 @@
 .loadout-spell-slots{font-size:.72em}
 @media(max-width:700px){#rpg-spellbook-dialog .loadout-split{grid-template-columns:1fr}.loadout-spell-list{max-height:min(39dvh,22rem)}}
 @media(max-width:390px){.loadout-spell-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}}
+
+.spellbook-bar-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+.spellbook-bar-preview>button{background:#253a4a;color:#f7e8d0;border:1px solid #788da1;border-radius:.45rem;min-height:2.55rem;padding:.3rem}
+.spellbook-bar-preview>button[aria-pressed=true]{background:#4a4163;border-color:#e9cb8a}
+.rpg-combat-loadout-dialog button.loadout-spell-choice.spell-auto-assigned{outline:2px solid #65f49a;outline-offset:1px;border-color:#65f49a;box-shadow:0 0 .48rem #4ff58b60}
+.rpg-combat-loadout-dialog button.loadout-spell-choice:focus-visible,.rpg-combat-loadout-dialog button.loadout-spell-choice.rpg-pad-focus{box-shadow:inset 0 0 0 2px #fff2ca}
+.inventory-combat-bars{background:#152939;border:1px solid #8b8a82;border-radius:.55rem;padding:.52rem;margin:.45rem 0;color:#fff0d0}
+.inventory-combat-bars h3{margin:0 0 .3rem;font-size:1rem}
+.shortcut-editor-toolbar{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.45rem}
+.shortcut-editor-list{display:grid;gap:.32rem}
+.shortcut-editor-row{display:grid;grid-template-columns:minmax(4.4rem,.65fr) repeat(3,minmax(0,1fr));gap:.27rem;align-items:stretch;border:1px solid #53647b;border-radius:.38rem;padding:.26rem}
+.shortcut-editor-row:has(.shortcut-editor-spell:not([hidden])){grid-template-columns:minmax(4.4rem,.65fr) minmax(4.8rem,.8fr) repeat(3,minmax(0,1fr))}
+.shortcut-current{border-color:#d8b874;background:#343449}
+.shortcut-editor-row>strong,.shortcut-editor-row>small{align-self:center}
+.inventory-combat-bars button{font:inherit;font-size:.84em;background:#273e51;color:#fff0d0;border:1px solid #71879a;border-radius:.3rem;padding:.32rem .28rem;overflow-wrap:anywhere}
+.inventory-combat-bars button[aria-pressed=true]{border-color:#f8d899;background:#584970}
+.inventory-combat-bars button:disabled,.inventory-combat-bars button.shortcut-unavailable{color:#acb1bb;background:#232832}
+.shortcut-editor-status{font-size:.8rem;min-height:1.25rem;margin:.35rem 0 0;color:#e4ddca}
+@media(max-width:500px){.shortcut-editor-row:has(.shortcut-editor-spell:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}.shortcut-editor-row>strong,.shortcut-editor-row>small{grid-column:1/-1}.shortcut-editor-row{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {CombatLoadouts,restoreCombatLoadouts,swapCombatGear} from "../rpg/script/combat-loadouts.js";
-import {Equipment} from "../rpg/script/equipment.js";
+import {Equipment,equipFromInventory} from "../rpg/script/equipment.js";
 import {Inventory} from "../rpg/script/inventory.js";
 import {createSkills} from "../rpg/script/skills.js";
 
@@ -74,4 +74,38 @@ test("all three bars save independently and switching never changes the auto spe
  assert.deepEqual(saved.styles.magic.bars.map(b=>b.manualSpell),["water_dust","earth_dust","fire_dust"]);
  assert.deepEqual(saved.styles.magic.bars.map(b=>b.manualFood),[null,"snack","meal"]);
  assert.equal(saved.styles.melee.activeBar,0);
+});
+
+test("inventory shortcut assignment and swaps leave all inventory and equipment unchanged",()=>{
+ const g=fixture(["snack","meal","hat","bow",null]),l=new CombatLoadouts(g);
+ const snapshot=()=>JSON.stringify([g.inventory.slots,g.player.equipment.slots]);
+ const original=snapshot();
+ assert.equal(l.assignItem(0,"manualFood",0).ok,true);
+ assert.equal(l.assignItem(1,"manualFood",2).ok,true);
+ assert.equal(l.assignItem(2,"equip2",0).ok,true);
+ assert.equal(l.assignItem(3,"equip1",1).ok,true);
+ assert.equal(l.assignItem(0,"equip2").ok,false);
+ assert.equal(l.moveItemShortcut({bar:0,key:"manualFood"},{bar:1,key:"equip1"}),false);
+ assert.equal(l.moveItemShortcut({bar:0,key:"manualFood"},{bar:2,key:"manualFood"}),true);
+ assert.equal(l.moveItemShortcut({bar:1,key:"equip1"},{bar:0,key:"equip2"}),true);
+ assert.equal(snapshot(),original);
+ const saved=restoreCombatLoadouts(JSON.parse(JSON.stringify(l.data))).styles.melee.bars;
+ assert.deepEqual(saved.map(row=>[row.manualFood,row.equip1,row.equip2]),[["meal",null,"bow"],[null,"hat",null],["snack",null,null]]);
+});
+test("gear buttons use the normal atomic equip route, and absent food and gear stay assigned",()=>{
+ const g=fixture(["snack","hat",null]),l=new CombatLoadouts(g);
+ const used=[];g.flashHotbar=m=>used.push(m);g.eat=index=>used.push(index);
+ g.equipIndex=index=>equipFromInventory(g.player.equipment,g.inventory,index,g.player.skills).ok;
+ assert.equal(l.assignItem(0,"manualFood").ok,true);
+ assert.equal(l.assignItem(1,"equip2").ok,true);
+ assert.deepEqual(l.equipmentShortcutState("hat"),{index:1,equipped:false});
+ assert.equal(l.useEquipmentShortcut(1),true);assert.equal(g.player.equipment.get("head").id,"hat");
+ assert.deepEqual(l.equipmentShortcutState("hat"),{index:-1,equipped:true});
+ assert.equal(l.useEquipmentShortcut(1),true);
+ assert.equal(l.eatManual(),true);assert.deepEqual(used,[0]);
+ g.inventory.slots[0]=null;g.player.equipment.set("head",null);
+ assert.equal(l.foodIndex("snack"),-1);assert.deepEqual(l.equipmentShortcutState("hat"),{index:-1,equipped:false});
+ assert.equal(l.eatManual(),true);assert.equal(l.useEquipmentShortcut(1),true);
+ assert.equal(l.settings().manualFood,"snack");assert.equal(l.settings().equip2,"hat");
+ assert.equal(l.setItemShortcut(0,"equip2",null),true);assert.equal(l.useEquipmentShortcut(1),false);
 });

@@ -2,10 +2,10 @@ import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-v
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=release-main-sync-1";
-import { VillageGame } from "./game.js?v=willowfin-byte-shop-1-farm-assets-1-idle-1-cutoff-2-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1-menu-return-1-combat-input-2-spell-grid-1";
+import { VillageGame } from "./game.js?v=willowfin-byte-shop-1-farm-assets-1-idle-1-cutoff-2-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1-menu-return-1-combat-input-2-spell-grid-1-bar-items-1";
 import {installRpgWiki} from "./rpg-wiki.js?v=staff-strike-1";
 import {installQuickWheel} from "./quick-wheel.js?v=alpha-220-merge-1-full-wheel-1-combat-input-2-spell-grid-1";
-import {mountCombatLoadoutUI} from "./combat-loadout-ui.js?v=spell-grid-1";
+import {mountCombatLoadoutUI} from "./combat-loadout-ui.js?v=spell-grid-1-bar-items-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";

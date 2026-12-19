@@ -14,15 +14,15 @@
   <link rel="stylesheet" href="styles/controller.css?v=alpha-220-merge-1">
   <link rel="stylesheet" href="styles/rpg-wiki.css">
   <link rel="stylesheet" href="styles/quick-wheel.css?v=alpha-220-merge-1">
-  <link rel="stylesheet" href="styles/combat-loadout-ui.css?v=spell-grid-1">
-  <link rel="stylesheet" href="styles/arcane-hud.css?v=locator-distance-1-spell-grid-1">
+  <link rel="stylesheet" href="styles/combat-loadout-ui.css?v=spell-grid-1-bar-items-1">
+  <link rel="stylesheet" href="styles/arcane-hud.css?v=locator-distance-1-spell-grid-1-bar-items-1">
   <link rel="stylesheet" href="styles/monster-wiki-catalog.css">
   <link rel="stylesheet" href="styles/combat-wiki-calculator.css">
   <link rel="stylesheet" href="styles/willowfin-tutorial.css?v=opening-hold-1">
   <link rel="stylesheet" href="styles/furniture-radio.css?v=starlight-ep2-1">
   <script type="module" src="../script/site-global-chat.mjs?v=rpg-production-boot-1"></script>
   <script src="script/play-intent.js?v=1"></script>
-  <script type="module" id="rpg-home-module" src="script/home.js?v=willowfin-byte-shop-1-farm-assets-1-idle-1-cutoff-2-tv-power-1-fps-1-render-relief-1-play-intent-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1-menu-return-1-combat-input-2-spell-grid-1"></script>
+  <script type="module" id="rpg-home-module" src="script/home.js?v=willowfin-byte-shop-1-farm-assets-1-idle-1-cutoff-2-tv-power-1-fps-1-render-relief-1-play-intent-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1-menu-return-1-combat-input-2-spell-grid-1-bar-items-1"></script>
   <link rel="stylesheet" href="styles/rpg-ads.css">
   <script type="module" src="script/rpg-ads.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23354f43%27/%3E%3Cpath d=%27M16 32L5 15 9 36 5 45 20 45M48 32L59 15 55 36 59 45 44 45%27 fill=%27%23e78aab%27/%3E%3Cellipse cx=%2732%27 cy=%2735%27 rx=%2721%27 ry=%2718%27 fill=%27%23f6b8cd%27/%3E%3Ccircle cx=%2723%27 cy=%2733%27 r=%273%27/%3E%3Ccircle cx=%2741%27 cy=%2733%27 r=%273%27/%3E%3C/svg%3E">
@@ -77,6 +77,7 @@
     
     <canvas id="world-canvas" tabindex="0" aria-label="Axolotl RPG world. WASD moves; mouse looks; left click interacts; right click uses items. Controller and touchscreen supported."></canvas>
     <div id="rpg-camera-crosshair" hidden aria-hidden="true"></div>
+    <section id="rpg-combat-loadout-bar" aria-label="Combat action bar" hidden></section>
     <output id="rpg-arcane-locator" aria-label="Rune locator distance" aria-live="off" hidden></output>
     <div id="rpg-boss-cinematic" hidden aria-hidden="true"><span></span></div>
     <section id="rpg-boss-hud" hidden aria-label="Boss health"><div class="boss-hud-title"><strong id="rpg-boss-name"></strong><small id="rpg-boss-hp"></small></div><div class="boss-hud-track" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuenow="0" aria-valuemax="1"><div id="rpg-boss-fill"></div></div></section>
@@ -124,7 +125,6 @@
     <p id="boardwalk-ride-hud" class="boardwalk-ride-hud" hidden aria-label="Ride status"></p>
     <div id="interaction-prompt" hidden aria-hidden="true"></div>
     <div class="game-bottom">
-      <section id="rpg-combat-loadout-bar" aria-label="Combat action bar" hidden><strong></strong><span></span><span></span><span></span><span aria-disabled="true"></span></section>
       <p class="game-controls" hidden></p>
       <div id="bow-draw-hud" role="status" hidden><span id="bow-draw-label">Draw 0%</span><progress id="bow-draw-progress" max="1" value="0"></progress></div>
       <div id="rpg-hotbar-flash" role="status" aria-live="polite" hidden></div>
@@ -306,6 +306,7 @@
       <button type="button" id="unequip-gear" class="inventory-close" disabled>Unequip selected gear</button>
     </section>
     <section data-inventory-panel="items" class="inventory-storage"><div class="inventory-toolbar"><button type="button" id="inventory-sort" class="inventory-close">Sort by type</button><label><input type="checkbox" id="inventory-keep-hotbar"> Keep hotbar</label><button type="button" id="inventory-upgrade" class="inventory-close">Buy inventory slots</button></div>
+    <section id="inventory-combat-bars" class="inventory-combat-bars" aria-label="Edit combat bar shortcuts"></section>
     <h3 class="storage-title">Item storage</h3>
     <p class="inventory-help">Gold slots are your hotbar. D-pad Up cycles rows. Sort by type groups all items; check Keep hotbar to sort only the backpack.</p>
     <div id="inventory-pages" class="inventory-pages" aria-label="Inventory pages"></div><div class="inventory-body">
@@ -413,11 +414,12 @@
     <button type="button" class="inventory-close" data-close="rpg-spellbook-dialog">Close</button>
   </header>
   <div class="rpg-combat-loadout-body">
+    <nav id="spellbook-bar-preview" class="spellbook-bar-preview" aria-label="Combat bars"><button type="button">Bar 1</button><button type="button">Bar 2</button><button type="button">Bar 3</button></nav>
     <div class="loadout-toolbar">
       <label class="loadout-field">Combat bar <select id="spellbook-bar"><option value="0">Bar 1</option><option value="1">Bar 2</option><option value="2">Bar 3</option></select></label>
       <label class="loadout-field">Search spells <input type="search" id="spellbook-search" autocomplete="off" placeholder="Name, element, or level"></label>
     </div>
-    <p class="audio-hint">RT sets the spell your attacks cast. LT assigns to the selected bar. LB / RB switches bars here; D-pad Up / Down switches bars in combat.</p>
+    <p class="audio-hint">RT sets the spell your attacks cast. LT assigns to the selected bar. LB / RB switches bars here; D-pad Up / Down switches bars in combat. The green outline marks your auto spell.</p>
     <div class="loadout-split">
       <div id="spellbook-list" class="loadout-spell-list" role="group" aria-label="Available spells"></div>
       <section id="spellbook-details" class="loadout-card" aria-label="Selected spell details"></section>

@@ -184,6 +184,7 @@ export class Inventory {
       if(slot.id==="bucket")actions.push({label:"Use bucket (seawater / owned cow)",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
       if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});
+      actions.push(...(this.onCombatItemActions?.(index,item,slot.id)??[]));
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
     }
@@ -221,5 +222,6 @@ export class Inventory {
     this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(item?" · "+(this.stackLimit(inspected.id)>1?"Stackable (max "+this.stackLimit(inspected.id)+")":"Not stackable"):"");
     this.sortButton.disabled=!!this.isBusy?.();this.equipButton.disabled=!item?.equipmentSlot||isEdibleFood(item);this.equipButton.textContent=item?.equipmentSlot&&!isEdibleFood(item)?"Equip "+item.name:"Equip selected item";
     this.stats.replaceChildren();if(item)for(const section of statSections(item))appendStatSection(this.stats,section.name,section.fields);
+    this.onInspection?.(this.inspected);
   }
 }

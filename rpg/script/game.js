@@ -8,7 +8,8 @@ import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
 import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
-import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1";
+import {mountCombatShortcutEditor} from "./combat-shortcut-editor.js?v=bar-items-1";
+import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
 import {openArcaneCrafting} from "./arcane-crafting.js";
 import {itemMembershipRestriction} from "./arcane-catalog.js";
@@ -95,8 +96,8 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1";
-import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1";
-import { Inventory } from "./inventory.js";
+import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1";
+import { Inventory } from "./inventory.js?v=bar-items-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
@@ -113,7 +114,7 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
@@ -282,6 +283,7 @@ export class VillageGame {
           this.inventory.onUse=index=>{const entry=this.inventory.slots[index],item=entry&&world.items[entry.id],blocked=itemMembershipRestriction(item,this.player)||itemRequirement(item,this.player.skills);if(blocked){this.notify(blocked,true);return;}if(useArcaneLocator(this,entry?.id))return;if(!this.collectSeawater(index)&&!milkCow(this,index))openCombatLamp(this,index);};this.inventory.onEat=index=>this.eat(index);this.inventory.hotbarLabel=index=>keyLabel(this.controls.keys["slot"+(index+1)]);
           this.player.equipment=new Equipment(world.items,()=>this.player.skills,()=>this.player);
           this.combatLoadouts=new CombatLoadouts(this);
+          this.combatShortcutEditor=mountCombatShortcutEditor(this);
           this.tools=new ToolSlot(this.player.equipment,tool=>{
             clearFarmSeedUnlessBag(this.player,tool);if(tool?.toolType==="seed_bag"&&this.player.tool?.id!==tool.id)delete this.player.seedChoice;
             this.player.tool=tool?{...tool,id:this.player.equipment.get(tool.toolType??tool.equipmentSlot)?.id??tool.id}:null;
@@ -403,7 +405,8 @@ export class VillageGame {
     const result=equipFromInventory(this.player.equipment,this.inventory,index,this.player.skills);
     if(!result.ok){this.equipmentFeedback(result.reason,true);return;}
     const previous=this.tools.currentType;this.equipmentHUD.selectedSlot=result.slot;
-    if(result.removedWeapon)this.combat.cancelBowDraw();this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+"."+([result.removedOffhand,result.removedWeapon].filter(Boolean).map(name=>" Unequipped "+name+".").join("")));
+    if(result.slot==="sword"||result.slot==="ammo"||result.removedWeapon)this.combat.cancelBowDraw();this.tools.refresh(previous??result.slot);this.equipmentHUD.render();this.equipmentFeedback("Equipped "+result.name+"."+([result.removedOffhand,result.removedWeapon].filter(Boolean).map(name=>" Unequipped "+name+".").join("")));
+    return true;
   }
   unequipGear(slot){
     if(this.rangeRun)return;

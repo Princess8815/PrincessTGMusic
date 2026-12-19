@@ -29,3 +29,14 @@
 .combat-bar-tabs>button{min-width:0;padding:.28rem .48rem;color:#eedcfb;background:#262b48f2;border:1px solid #806eab;border-radius:.35rem;font:inherit;white-space:normal}
 .combat-bar-tabs>button[aria-pressed=true]{color:#fff1b3;border-color:#ffdc8e;background:#48405b;box-shadow:0 0 .4rem #b692e956}
 #rpg-combat-loadout-bar>.combat-bar-keys{border:0;background:#14222bde;font-size:.9em}
+
+#rpg-combat-loadout-bar{position:absolute;left:50%;top:max(.45rem,env(safe-area-inset-top));transform:translateX(-50%);z-index:25;display:grid;justify-items:center;grid-template-columns:1fr;gap:.25rem;width:min(48vw,33rem);max-width:none;box-sizing:border-box;padding:.38rem;background:#12212dee;border:1px solid #a6997f;border-radius:.55rem;margin:0;color:#fff3d3;font-size:clamp(.72rem,1.18vw,.93rem);box-shadow:0 .16rem .5rem #0007;pointer-events:none}
+#rpg-combat-loadout-bar[hidden],body.rpg-watching-tv #rpg-combat-loadout-bar,.boss-cinematic #rpg-combat-loadout-bar,.deep-gate-sequence #rpg-combat-loadout-bar{display:none!important}
+#rpg-combat-loadout-bar .combat-bar-tabs,#rpg-combat-loadout-bar .combat-bar-shortcuts{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.24rem;border:0;background:none;padding:0;pointer-events:auto}
+.combat-bar-shortcuts>button{font:inherit;color:#fff2d8;background:#263c50;border:1px solid #788fa3;border-radius:.28rem;padding:.28rem .22rem;overflow-wrap:anywhere}
+.combat-bar-shortcuts>button:disabled{color:#a8adb5;background:#252933;border-color:#5c6069;opacity:.83}
+#game-screen:has(#rpg-combat-loadout-bar:not([hidden])) #rpg-resume-camera{top:calc(max(.45rem,env(safe-area-inset-top)) + 8.25rem)}
+#game-screen:has(#rpg-arcane-locator:not([hidden])) #rpg-combat-loadout-bar{top:calc(max(.45rem,env(safe-area-inset-top)) + 2.75rem)}
+#game-screen:has(#rpg-boss-hud:not([hidden])) #rpg-combat-loadout-bar{top:calc(max(.45rem,env(safe-area-inset-top)) + 4rem)}
+#game-screen:has(#rpg-arcane-locator:not([hidden])):has(#rpg-boss-hud:not([hidden])) #rpg-combat-loadout-bar{top:calc(max(.45rem,env(safe-area-inset-top)) + 6.5rem)}
+@media(max-width:650px){#rpg-combat-loadout-bar{width:min(65vw,27rem);font-size:.7rem}.combat-bar-tabs>button{overflow-wrap:anywhere}}
