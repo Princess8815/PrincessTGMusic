@@ -49,3 +49,5 @@
 .civ-controller-hint{margin:.6rem 0 0;font-size:.78rem;color:#dedff0}
 .civ[data-controller] :focus{outline:2px solid var(--civ-accent);outline-offset:2px}
 .civ[data-controller] .civ-build-slot:not([data-tooltip-dismissed]):has(button:focus) .civ-build-tooltip{visibility:visible}
+
+.civ-counts .civ-growth{color:var(--civ-accent);font-size:.7rem;white-space:normal}

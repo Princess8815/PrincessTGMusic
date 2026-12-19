@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createPadReader, directionalTarget} from "../script/axolotl-civilisation-controller.mjs";
-import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation, restoreCivilisation, populationLimit, hutQuote, startHut, advanceCivilisation, JOB_IDS, buildingQuote, startBuilding, setTaxRate, effectivePopulationLimit, workerLimit, freePopulation, assignWorker, resourceRates} from "../script/axolotl-civilisation.mjs";
+import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation, restoreCivilisation, populationLimit, hutQuote, startHut, advanceCivilisation, JOB_IDS, buildingQuote, startBuilding, setTaxRate, effectivePopulationLimit, workerLimit, freePopulation, assignWorker, resourceRates, nextPopulationBatch} from "../script/axolotl-civilisation.mjs";
 
 test("only food, wood, stone and iron gather one at a time and cap at 100", () => {
   const state = normaliseResources();
@@ -296,4 +296,45 @@ test("directional focus prefers aligned controls and ignores controls behind it"
   assert.equal(directionalTarget(origin,targets,"left"),"left");
   assert.equal(directionalTarget(origin,targets,"down"),"next row");
   assert.equal(directionalTarget(origin,targets,"up"),null);
+});
+
+test("growth countdown matches the next birth batch and hides when tax prevents growth",()=>{
+  const state=restoreCivilisation({huts:5},0);
+  assert.deepEqual(nextPopulationBatch(state),{count:1,seconds:60});
+  advanceCivilisation(state,59000);
+  assert.deepEqual(nextPopulationBatch(state),{count:1,seconds:1});
+  advanceCivilisation(state,60000);
+  assert.equal(state.population,1);
+  assert.deepEqual(nextPopulationBatch(state),{count:1,seconds:60});
+  setTaxRate(state,80);
+  assert.equal(nextPopulationBatch(state),null);
+});
+
+test("starvation takes unassigned population, then randomly selects staffed non-farm jobs",()=>{
+  const save={huts:4,population:4,taxRate:100,starvationCarry:99,lossSeed:0,
+    buildings:{farm:1,woodcutter:1,quarry:1}, workers:{farm:1,woodcutter:1,quarry:1}};
+  const state=restoreCivilisation(save,0);
+  advanceCivilisation(state,1000);
+  assert.equal(freePopulation(state),0);
+  assert.equal(state.lossSeed,0);
+  assert.equal(state.workers.woodcutter,1);
+  assert.equal(state.workers.quarry,1);
+  const restored=restoreCivilisation(JSON.parse(JSON.stringify(state)),1000);
+  advanceCivilisation(state,34000);
+  advanceCivilisation(restored,34000);
+  assert.deepEqual(restored,state);
+  assert.equal(state.population,2);
+  assert.equal(state.workers.woodcutter,0);
+  assert.equal(state.workers.quarry,1);
+  assert.equal(state.workers.farm,1);
+  const other=restoreCivilisation({...save,lossSeed:1000},0);
+  advanceCivilisation(other,34000);
+  assert.equal(other.workers.woodcutter,1);
+  assert.equal(other.workers.quarry,0);
+  assert.equal(other.workers.farm,1);
+  advanceCivilisation(other,1200000);
+  assert.equal(other.population,1);
+  assert.equal(other.workers.farm,1);
+  assert.equal(other.workers.woodcutter,0);
+  assert.equal(other.resources.food,100);
 });

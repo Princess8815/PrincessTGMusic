@@ -9,6 +9,7 @@ const ECONOMY_VERSION = 3;
 const MAX_BUILDINGS = 1000;
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
 const GROWTH_INTERVAL = 60;
+const DEFAULT_LOSS_SEED = 0x4c92c693;
 const common = {wood: 10, land: 1, seconds: 2, multiplier: 1.01};
 export const BUILDINGS = Object.freeze({
   hut: Object.freeze({...common, label: "Hut", population: 1}),
@@ -70,6 +71,28 @@ function trimWorkers(state) {
   }
 }
 
+function applyStarvationLoss(state, deaths) {
+  const unassigned = Math.min(deaths, freePopulation(state));
+  state.population -= unassigned;
+  for (let left = deaths - unassigned; left > 0; left--) {
+    const jobs = JOB_IDS.filter(id => id !== "farm" && state.workers[id] > 0);
+    if (!jobs.length) break;
+    // Persist this sequence so live and offline ticks apply the same losses.
+    if (jobs.length > 1) state.lossSeed = (Math.imul(state.lossSeed, 1664525) + 1013904223) >>> 0;
+    const job = jobs[Math.floor(state.lossSeed / 0x100000000 * jobs.length)];
+    state.workers[job]--;
+    state.population--;
+  }
+}
+
+export function nextPopulationBatch(state) {
+  const remaining = effectivePopulationLimit(state) - state.population;
+  return remaining <= 0 ? null : {
+    count: Math.min(remaining, Math.max(1, Math.floor(remaining / 100))),
+    seconds: GROWTH_INTERVAL - state.growthSeconds,
+  };
+}
+
 export function assignWorker(state, id, direction) {
   if (!JOB_IDS.includes(id)) return false;
   if (direction === 1 && freePopulation(state) > 0 && state.workers[id] < workerLimit(state, id)) {
@@ -122,6 +145,7 @@ export function restoreCivilisation(saved, now) {
     taxRate: clampInt(saved?.taxRate, 100),
     growthSeconds: clampInt(saved?.growthSeconds, GROWTH_INTERVAL - 1),
     starvationCarry: clampInt(saved?.starvationCarry, 99),
+    lossSeed: clampInt(saved?.lossSeed, 0xffffffff, DEFAULT_LOSS_SEED),
     lastTickAt,
   };
   for (const id of JOB_IDS) state.workers[id] = clampInt(saved?.workers?.[id], workerLimit(state, id));
@@ -142,15 +166,14 @@ function simulateSecond(state) {
   }
   if (state.population && state.resources.food === 0) {
     const loss = state.starvationCarry + state.population;
-    state.population = Math.max(0, state.population - Math.floor(loss / 100));
+    applyStarvationLoss(state, Math.floor(loss / 100));
     state.starvationCarry = state.population ? loss % 100 : 0;
-    trimWorkers(state);
     changed = true;
   }
-  const remaining = effectivePopulationLimit(state) - state.population;
-  if (remaining > 0) {
+  const batch = nextPopulationBatch(state);
+  if (batch) {
     if (++state.growthSeconds >= GROWTH_INTERVAL) {
-      state.population += Math.min(remaining, Math.max(1, Math.floor(remaining / 100)));
+      state.population += batch.count;
       state.growthSeconds = 0;
     }
     changed = true;
@@ -168,7 +191,7 @@ function simulateSeconds(state, count) {
   const seen = count > 120 ? new Map() : null;
   for (let i = 0; i < count; i++) {
     if (seen && seen.size < 10000) {
-      const key = [state.population, state.growthSeconds, state.starvationCarry,
+      const key = [state.population, state.growthSeconds, state.starvationCarry, state.lossSeed,
         ...RESOURCE_IDS.map(id => state.resources[id]), ...JOB_IDS.map(id => state.workers[id])].join(",");
       const previous = seen.get(key);
       if (previous !== undefined) {
@@ -231,6 +254,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const fields = byData("[data-village]", "village");
   const builds = byData("[data-build]", "build");
   const quotes = byData("[data-quote]", "quote");
+  const buildInfo = byData("[data-build-info]", "buildInfo");
   const workerFields = byData("[data-workers]", "workers");
   const jobs = [...root.querySelectorAll("[data-worker-job]")].filter(el => el.dataset.workerJob);
   const tax = root.querySelector?.("#civ-tax");
@@ -276,6 +300,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     const free = freePopulation(state);
     text(fields.get("population"), state.population + " / " + populationLimit(state));
+    const batch = nextPopulationBatch(state);
+    text(fields.get("growth"), batch ? "Next +" + batch.count + " in " + batch.seconds + "s" : "No growth");
     text(fields.get("free"), String(free));
     text(fields.get("land"), state.land + " / " + LAND_CAP);
     text(fields.get("tax"), state.taxRate + "%");
@@ -287,6 +313,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     for (const [id, button] of builds) {
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
+      text(buildInfo.get(id), quote.seconds + "s build · " + owned(state, id) + " owned");
       text(button, BUILDINGS[id].label + (pending?.id === id ? " · " + countdown + "s" : ""));
       const disabled = String(!canBuild(state, id, quote));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
