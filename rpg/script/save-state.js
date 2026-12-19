@@ -1,4 +1,4 @@
-import {captureRailRide,restoreRailRide} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1";
+import {captureRailTravel,restoreRailTravel} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1";
 import {centralSavedTunnel} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 import {legacyBoardwalkExit,inBoardwalkBasin} from "./theme-park-world.js?v=rail-pass-1";
 import {captureGroveResources,restoreGroveResources} from "./secret-skilling.js";
@@ -36,7 +36,7 @@ export function restoreFeatures(raw){return raw&&typeof raw==='object'&&!Array.i
 export function captureSave(game){
   const {player:p,inventory:i,world:w,tools}=game;const climb=p.climb,anchor=climb?.path?.points?.[climb.down?climb.path.points.length-1:0],exit=game.parkRideAnchor??game.railRide?.origin??game.railStationReturn??(p.chairSeat?.origin?.mapId===p.mapId?p.chairSeat.origin:null)??dungeonSavePosition(w,p)??(p.shaftFall&&p.jumpSafe?{...p.jumpSafe,mapId:p.mapId,facing:p.facing}:null)??(anchor?{x:anchor.x*w.tileSize,y:anchor.z*w.tileSize,mapId:p.mapId,facing:p.facing}:null);
   const features={...restoreFeatures(game.featureState),extraEquipment:p.equipment.extraSnapshot()};
-  const railRide=captureRailRide(game);if(railRide)features.routeOneRide=railRide;else delete features.routeOneRide;
+  captureRailTravel(game,features);
   const grove=captureGroveResources(w);
   if(grove.trees.length||grove.rocks.length)features.secretGroveResources=grove;else delete features.secretGroveResources;
   if(p.skills[ARCANE_SKILL])features.arcaneCrafting={xp:encodeXp(p.skills[ARCANE_SKILL].xp)};
@@ -72,7 +72,7 @@ export function restoreSave(game,state){
   game.ratQuest=ratState(state?.position?.ratQuest);game.player.lodestones=restoreLodestones(state?.position?.lodestones);game.player.character=restoreCharacter(state?.character);game.messages.restore(state?.messages);game.bank=restoreBank(state?.bank,game.world.items);game.fisherQuest=questState(state?.fisherQuest);game.player.slimeBurrowDiscovered=restoreBurrowDiscovery(state?.position,game.fisherQuest);game.dungeonLoot=[];game.essenceRun=null;game.essenceTrialRun=null;game.dungeonCleared=false;game.dungeonRun=null;game.dungeonTutorialSeen=state?.position?.dungeonTutorialSeen===true;game.testGroveOwned=game.saves?.testMode===true&&state?.position?.testGroveOwned===true;game.dungeonBestTimes=restoreDungeonTimes(state?.position?.dungeonBestTimes,game.world);game.dungeonRewards={};for(const [id,n] of Object.entries(state?.position?.dungeonRewards??{}))queueDungeonReward(game,id,n);for(const [id,n] of Object.entries(game.bank.stacks))if(isQuestItem(id,game.world.items[id])){delete game.bank.stacks[id];queueDungeonReward(game,id,n);}
   game.shopPurchases={};const purchases=state?.shopPurchases;if(Number.isSafeInteger(purchases?.day)){game.shopPurchases.day=purchases.day;for(const id of [...Object.keys(game.world.shopStock),"iron_nails"])if(Number.isInteger(purchases[id])&&purchases[id]>=0)game.shopPurchases[id]=purchases[id];}
   const job=state?.position?.villageJob;game.villageJob=job&&Number.isInteger(job.day)&&Number.isInteger(job.completed)&&job.completed>=0&&job.completed<=5&&Number.isInteger(job.index)&&job.index>=0&&job.index<4?{...job}:null;
-  if(!state||typeof state!=="object"){restoreFarm(game,null);restoreRailRide(game,null);return;}
+  if(!state||typeof state!=="object"){restoreFarm(game,null);restoreRailTravel(game,null);return;}
   const {player:p,inventory:i,world:w,tools}=game;
   const offset=state.position?.layoutVersion===2?0:w.legacyOffsetX??0;
   p.equipment.restoreExtra(game.featureState.extraEquipment);
@@ -141,7 +141,7 @@ export function restoreSave(game,state){
   }
   if(["up","down","left","right"].includes(pos?.facing))p.facing=pos.facing;
   retireLegacyExpansions(game);restoreFarm(game,pos);ejectFromPaidArea(w,p);
-  restoreRailRide(game,game.featureState.routeOneRide);
+  restoreRailTravel(game,game.featureState);
   tools.refresh(state.activeTool);
   restoreMissingAlbums(game);claimDungeonRewards(game);i.render();game.skillsHUD.render();game.equipmentHUD.render();game.vitals.render(p.stats);
 }

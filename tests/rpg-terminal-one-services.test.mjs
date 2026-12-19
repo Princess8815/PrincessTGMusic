@@ -8,7 +8,7 @@ test("information, tickets and both shops have distinct interaction points",()=>
  assert.equal(terminalPlatformNear({world,scene:world,player:{x:7.5*48,y:-44.35*48}},stop),true);
  assert.equal(terminalPlatformNear({world,scene:world,player:{x:7.5*48,y:-43.15*48}},stop),false,"not on boarding side when on ramp");
 });
-test("Route 1 tickets work for any stop on the route and are consumed when boarding",()=>{
+test("Route 1 tickets work for any stop on the route and can be consumed once when departing",()=>{
  const g={};assert.equal(issueTerminalTicket(g,stop,"invalid"),false);assert.equal(issueTerminalTicket(g,stop,"route-1"),true);
  for(const to of ["terminal-one-intermediate","starlight-boardwalk","terminal-one-coast"])assert.equal(terminalTicketValid(g,stop,to),true);
  assert.equal(terminalTicketValid(g,stop,"not-a-stop"),false);

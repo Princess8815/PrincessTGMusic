@@ -9,7 +9,7 @@ import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,validateTerminal
 import {installTerminalOne,terminalOnePose,terminalOneFleet,terminalExpressCarAt,WILLOWFIN_CENTRAL} from "../rpg/script/terminal-one-route.js";
 import {applyRailEdit,railPath,railKey,railPorts,railEdge} from "../rpg/script/railway.js";
 import {liveTrains,buildServices} from "../rpg/script/railway-service.js";
-import {boardTerminal,interactRail,tickRail,nearbyStation,tryWalkOnTrain,captureRailRide,restoreRailRide} from "../rpg/script/railway-travel.js";
+import {boardTerminal,interactRail,tickRail,nearbyStation,tryWalkOnTrain,captureRailRide,restoreRailRide,captureRailTravel,restoreRailTravel} from "../rpg/script/railway-travel.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {ExpeditionWindow} from "../rpg/script/expedition.js";
@@ -317,10 +317,10 @@ test("That Was Pointless only unlocks for a continuous full circuit on the same 
  const g=make(1432),train=g.railRide.fleetIndex,end=g.railRide.circuitAt;
  for(let n=1432;n<end;n+=.25){step(g,n);assert.equal(unlocked(g),false);}
  step(g,end);assert.equal(g.railRide.fleetIndex,train);assert.ok(unlocked(g),"an actual returning trip may cross midnight");
- assert.equal(g.saved,2,"saved on boarding and when awarded");
+ assert.equal(g.saved,3,"saved when boarding, departing, and when awarded");
  for(let n=end+.5;n<=end+30;n+=.5)step(g,n);
  assert.equal(g.featureState.achievements.counts.routeOneCircuits,1);
- assert.equal(g.saved,2);
+ assert.equal(g.saved,3);
 });
 
 test("placed chairs and carriage seats have real sitting positions and release movement safely",async()=>{
@@ -382,11 +382,12 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
    Object.assign(player,{x:step.x*t,y:step.z*t});
    assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t));assert.ok(g.railRide.walkOn);
    assert.equal(g.railRide.fleetIndex,train.fleetIndex);
-   assert.equal(g.terminalOneTicket,null);assert.equal(g.scene.terminalCar,true);
+   assert.equal(g.terminalOneTicket.from,id);assert.equal(g.scene.terminalCar,true);
    assert.ok(captureRailRide(g),"ticketed rider can log out and resume aboard");
    tickRail(g);assert.notEqual(g.railRide.arrived,true,"no immediate exit at the boarding station");
    const nextId=TERMINAL_ONE.stationIds[TERMINAL_ONE.stationIds.indexOf(id)+train.schedule.direction];
    for(let at=now+.25;at<now+12&&!g.railRide.arrived;at+=.25){g.now=at;tickRail(g);}
+   assert.equal(g.terminalOneTicket,null,"the ticket is collected when the train leaves");
    assert.equal(g.railRide.arrived,true,"any next platform permits alighting");
    assert.equal(g.railRide.to.stationId,nextId);
    assert.ok(interactRail(g));assert.equal(player.mapId,"outside");
@@ -444,7 +445,19 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
   const g=make(152.30);g.terminalOneTicket={route:"route-1",from:from.stationId};assert.ok(boardTerminal(g,from,to,()=>{}));
   g.player.y=11.3*t;g.player.facing="down";const p0=g.scene.railPosition;
   const data=JSON.parse(JSON.stringify(captureRailRide(g)));assert.equal(data.route,"route-1");assert.equal(data.fleetIndex,g.railRide.fleetIndex);
-  const reloaded=make(226.5);assert.ok(restoreRailRide(reloaded,data));
+  const before=make(152.30),unused={};
+  before.terminalOneTicket={route:"route-1",from:from.stationId};captureRailTravel(before,unused);
+  const atStation=make(226.5);assert.equal(restoreRailTravel(atStation,JSON.parse(JSON.stringify(unused))),false);
+  assert.deepEqual(atStation.terminalOneTicket,before.terminalOneTicket,"unused ticket has no logout or departure expiry when not aboard");
+  assert.equal(restoreRailTravel(atStation,{routeOneTicket:{route:"bogus",from:from.stationId}}),false);assert.equal(atStation.terminalOneTicket,null);
+  const features={};captureRailTravel(g,features);
+  const pending=make(152.40);assert.ok(restoreRailTravel(pending,JSON.parse(JSON.stringify(features))));
+  assert.deepEqual(pending.terminalOneTicket,g.terminalOneTicket,"logging back in before departure does not punch the ticket");
+  pending.player.y=COACH.doorZ*t;assert.ok(interactRail(pending));assert.equal(pending.player.mapId,"outside");
+  assert.deepEqual(pending.terminalOneTicket,g.terminalOneTicket,"leaving before departure still does not punch the ticket");
+  const reloaded=make(226.5);assert.ok(restoreRailTravel(reloaded,JSON.parse(JSON.stringify(features))));
+  assert.equal(reloaded.terminalOneTicket,null,"departure while logged out punches the ticket as the train continues");
+  const departed={...features};captureRailTravel(reloaded,departed);assert.equal(departed.routeOneTicket,undefined);assert.equal(departed.routeOneRide.pendingDeparture,undefined);
   assert.equal(reloaded.scene.railPosition.id,p0.id);
   assert.equal(reloaded.railRide.to.stationId,to.stationId);
   assert.ok(Math.hypot(reloaded.scene.railPosition.x-p0.x,reloaded.scene.railPosition.z-p0.z)>20);
@@ -452,6 +465,6 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
   assert.ok(Math.abs(reloaded.player.y/t-11.3)<.002);assert.equal(reloaded.player.facing,"down");
   assert.equal(reloaded.railRide.circuitAt,null,"offline time does not award the uninterrupted ride challenge");
   const blocked=make(227);assert.equal(restoreRailRide(blocked,{...data,fleetIndex:99}),false);assert.equal(blocked.player.mapId,"outside");
-  const badSeat=make(228);assert.ok(restoreRailRide(badSeat,{...data,x:-9999,z:-9999}));assert.equal(badSeat.player.x/t,3,"invalid saved spots fall back to the aisle");
+  const badSeat=make(228);assert.ok(restoreRailRide(badSeat,{...departed.routeOneRide,x:-9999,z:-9999}));assert.equal(badSeat.player.x/t,3,"invalid saved spots fall back to the aisle");
   badSeat.player.mapId="outside";assert.equal(captureRailRide(badSeat),null);
  });

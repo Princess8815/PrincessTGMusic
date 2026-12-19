@@ -41,11 +41,15 @@ export function terminalPlatformNear(g,stop){
  const [u,v]=terminalLocal(g,stop);
  return u>=.90&&u<=1.55&&Math.abs(v)<2.5;
 }
+export function terminalTicketSnapshot(raw){
+ const route=TERMINAL_ROUTES.find(r=>r.id===raw?.route&&r.stops.includes(raw?.from));
+ return route?{route:route.id,from:raw.from}:null;
+}
 export function issueTerminalTicket(g,from,routeId){
  const route=TERMINAL_ROUTES.find(r=>r.id===routeId&&r.stops.includes(from?.stationId));
  if(blocked(g)||!route)return false;
  if(route.fare>0&&!g.inventory?.exchange?.([{id:"coin",quantity:route.fare}],[]))return false;
- g.terminalOneTicket={from:from.stationId,route:route.id};return true;
+ g.terminalOneTicket={from:from.stationId,route:route.id};void (g.saves?.flush?.()??g.saves?.save?.());return true;
 }
 export function terminalTicketValid(g,from,to,routeId="route-1"){
  const route=TERMINAL_ROUTES.find(r=>r.id===routeId),destination=typeof to==="string"?to:to?.stationId;
