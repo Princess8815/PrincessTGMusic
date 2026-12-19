@@ -6,7 +6,7 @@ import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=dispatch-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=dispatch-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=dispatch-2";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";

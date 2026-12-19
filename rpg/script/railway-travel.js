@@ -1,5 +1,5 @@
 import {stationRoomAt} from "./terminal-public-layout.js";
-import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=dispatch-1";
+import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=dispatch-2";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,terminalOneDepartures,readRailDispatch,railServiceMinute,railWallMinute,nextTerminalArrival} from "./terminal-one-schedule.js?v=dispatch-1";
 import {terminalOnePose} from "./terminal-one-route.js?v=dispatch-1";

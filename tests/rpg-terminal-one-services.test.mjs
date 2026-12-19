@@ -55,3 +55,13 @@ test("clock-time selection uses Central time and rolls across midnight",async()=
  assert.equal(nextLocalArrivalTime("00:08",now),Date.parse("2026-12-19T06:08:00Z")/60000);
  assert.ok(Number.isNaN(nextLocalArrivalTime("23:55",now)));
 });
+
+test("a luminous sign identifies each kiosk from the entrance",async()=>{
+ const {drawStationServices}=await import("../rpg/script/terminal-one-services.js");
+ for(const station of [stop,{...stop,stationId:"terminal-one-intermediate"}]){
+  const parts=[],signs=[];
+  drawStationServices((...p)=>parts.push(p),world,station,(...p)=>signs.push(p));
+  assert.ok(parts.some(([kind,color])=>kind==="glow-box"&&color===0x82e9df));
+  assert.equal(signs.filter(p=>p[0]==="RAIL DISPATCH").length,2);
+ }
+});

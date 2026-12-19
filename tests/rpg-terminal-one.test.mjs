@@ -162,12 +162,13 @@ test("all four kiosk access points are walkable and select the matching station"
  const {world,route}=await makeWorld(),t=world.tileSize;
  const {terminalServiceNear}=await import("../rpg/script/terminal-one-services.js");
  for(const stop of route.stops.values()){
-  const [u,v]=stop.stationId==="willowfin-central"?[12.32,2.92]:[6.54,2.12];
+  const [u,v]=stop.stationId==="willowfin-central"?[12.73,-3.75]:[6.54,2.12];
   const x=(stop.x+.5+(stop.rotation===1?-v:u))*t,y=(stop.y+.5+(stop.rotation===1?u:v))*t;
   const g={world,scene:world,player:{x,y}};
   assert.equal(nearbyStation(g),stop);
   assert.ok(canOccupy(world,x,y,11,{terrainSlopes:true}),stop.stationName+" kiosk is reachable");
   assert.equal(terminalServiceNear(g,stop)?.id,"dispatch");
+  if(stop.stationId==="willowfin-central")for(let f=0;f<=1;f+=.05){const u=11.12+(12.73-11.12)*f,v=-7+(-3.75+7)*f;assert.ok(canOccupy(world,(stop.x+.5-v)*t,(stop.y+.5+u)*t,11,{terrainSlopes:true}),"clear line from main entrance to kiosk");}
  }
 });
 

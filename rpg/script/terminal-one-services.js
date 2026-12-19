@@ -25,11 +25,11 @@ export function terminalLocal(g,stop){
  const t=g.world.tileSize,dx=g.player.x/t-stop.x-.5,dz=g.player.y/t-stop.y-.5;
  return stop.rotation===1?[dz,-dx]:[dx,dz];
 }
-const kiosk=stop=>stop.stationId===CENTRAL?{u:13.10,v:2.92,useU:12.32,useV:2.92}:{u:7.32,v:2.12,useU:6.54,useV:2.12};
+const kiosk=stop=>stop.stationId===CENTRAL?{u:13.55,v:-3.75,useU:12.73,useV:-3.75}:{u:7.32,v:2.12,useU:6.54,useV:2.12};
 export function terminalServiceNear(g,stop){
  if(!g.player||g.scene!==g.world||!stop?.terminal)return null;
  const [u,v]=terminalLocal(g,stop),desk=kiosk(stop);
- if(Math.hypot(u-desk.useU,v-desk.useV)<.86)return {...desk,id:"dispatch",name:"Train Dispatch Kiosk"};
+ if(Math.hypot(u-desk.useU,v-desk.useV)<1.10)return {...desk,id:"dispatch",name:"Train Dispatch Kiosk"};
  if(stop.stationId!==CENTRAL)return null;
  return TERMINAL_DESKS.find(d=>Math.hypot(u-d.useU,v-d.useV)<.95)??null;
 }
@@ -67,16 +67,20 @@ export function drawStationServices(add,world,station,sign,screen){
  const box=(color,u,h,v,w,t,d,shape="box")=>{const [x,z]=at(u,v);add(shape,color,x,base+h,z,w,t,d,-r*Math.PI/2);};
  const frame=(u,v)=>({r:r-1,toWorld:(x,z)=>at(u+z,v-x)});
  const label=(text,u,h,v,w,d)=>sign?.(text,0,base+h,0,w,d,false,frame(u,v),false);
- const k=kiosk(station),baseMetal=0x2b4153;
+ const k=kiosk(station),baseMetal=0x28666d;
  box(0x25323d,k.u,.10,k.v,.69,.19,.86);
  box(baseMetal,k.u,.91,k.v,.58,1.61,.73);
- box(0x557c86,k.u-.09,1.48,k.v,.52,.57,.82);
+ box(0xd4a34e,k.u-.09,1.48,k.v,.52,.57,.90);
  box(0x132631,k.u-.37,1.51,k.v,.040,.41,.64);
- box(0x86cdd6,k.u-.40,1.55,k.v,.034,.25,.49);
+ box(0x82e9df,k.u-.40,1.55,k.v,.034,.25,.49,"glow-box");
  box(0x25333b,k.u-.35,1.15,k.v,.22,.10,.55);
  for(let i=0;i<3;i++)for(let j=0;j<4;j++)box(i===2&&j===3?0x83c8a1:0xe1d3ae,k.u-.42+(i*.035),1.207,k.v+(j-1.5)*.095,.025,.018,.056);
  box(0x172b38,k.u-.303,.83,k.v,.030,.055,.36);
- label("RAIL DISPATCH",k.u-.433,1.87,k.v,.78,.18);
+ box(0x16333f,k.u-.03,2.04,k.v,.68,.37,1.28);
+ box(0xf1bc59,k.u-.04,2.225,k.v,.69,.052,1.32,"glow-box");
+ label("RAIL DISPATCH",k.u-.385,2.045,k.v,1.22,.28);
+ const entryFrame={r,toWorld:(x,z)=>at(x+k.u,k.v-.66+z)};
+ sign?.("RAIL DISPATCH",0,base+2.06,0,1.18,.28,false,entryFrame,true);
  if(station.stationId!==CENTRAL)return;
  const wood=0x644634,cream=0xe7cda5,teal=0x356566,glass=0xa5d1d3,dark=0x23383d;
  for(const {id,u,v} of TERMINAL_DESKS){
@@ -181,7 +185,7 @@ export function interactStationService(g,stop){
   update();
   const timer=setInterval(update,1000);dialog.addEventListener("close",()=>clearInterval(timer),{once:true});
  }else if(desk.id==="guide"){
-  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. Pick up a free ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
+  p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. The teal and gold Rail Dispatch kiosk is just inside the main entrance. Pick up a free ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
  }else if(desk.id==="tickets"){
   p.textContent="Starlight Express · Terminal 1. Choose your destination, then take your free ticket to the platform.";
   const update=()=>{status.textContent=g.terminalOneTicket?"Ticket held for "+stationName(g.world,g.terminalOneTicket.to)+".":"";};
