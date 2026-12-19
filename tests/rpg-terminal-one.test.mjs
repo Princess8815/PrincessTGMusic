@@ -22,7 +22,11 @@ async function makeWorld(){
   const world=await loadWorld({placements:false});
   const expedition=new ExpeditionWindow(world);
   prepareWorldAssets(world);expedition.attach({mapId:"outside",x:39.5*48,y:15.5*48},{deferLadders:true});
-  fixture={world,expedition,route:installTerminalOne(world)};return fixture;
+  const route=installTerminalOne(world);
+  const [x,y]=[WILLOWFIN_CENTRAL.x,WILLOWFIN_CENTRAL.y];
+  world.assetResources.set(x+","+y,{kind:"tree",id:"oak",rotation:0});
+  expedition.relocateRailTrees();
+  fixture={world,expedition,route};return fixture;
  }finally{globalThis.fetch=fetchBefore;console.warn=warn;}
 }
 test("the timetable repeats, boards both directions, and rejects overlaps at midnight",()=>{
@@ -600,4 +604,40 @@ test("walking through connected end doors keeps the same moving train, and resum
  assert.equal(snapshot.carIndex,2);assert.equal(snapshot.fleetIndex,ride.fleetIndex);
  assert.ok(restoreRailRide(g,snapshot));
  assert.equal(g.scene.railCarIndex,2);assert.equal(g.railRide.carIndex,2);assert.equal(g.railRide.fleetIndex,ride.fleetIndex);
+});
+
+test("Route 1 relocates whole trees on both tracks, curves, and the Willowfin turnback",async()=>{
+ const {world,route,expedition}=await makeWorld();
+ assert.ok(route.relocatedTrees.size>20,"nearby woodland is relocated");
+ assert.equal(route.relocatedTrees.size,route.railTreeCount,"every affected tree gets a new position");
+ const original=WILLOWFIN_CENTRAL.x+","+WILLOWFIN_CENTRAL.y,oak=route.relocatedTreeSources.get(original);
+ assert.ok(oak,"an edited tree by the station also moves as a whole tree");
+ assert.equal(expedition.treeAt(oak.x,oak.y)?.type,"oak");
+ for(const key of route.treeClearance){
+  const [x,y]=key.split(",").map(Number);
+  assert.equal(world.treeByTile[world.visualTile(x,y)],undefined,key+" must look clear");
+  assert.equal(expedition.treeAt(x,y),null);
+  assert.equal(world.trees.has(key),false);
+ }
+ for(const [key,moved] of route.relocatedTrees){
+  assert.ok(!route.treeClearance.has(key)&&!route.cleared.has(key));
+  assert.equal(world.visualTile(moved.x,moved.y),moved.tile);
+  assert.ok(expedition.treeAt(moved.x,moved.y));
+ }
+ world.streamTreeDamage.set(oak.x+","+oak.y,0);
+ try{assert.equal(expedition.treeAt(oak.x,oak.y),null);assert.notEqual(world.visualTile(oak.x,oak.y),world.treeTypes.oak.tile);}
+ finally{world.streamTreeDamage.delete(oak.x+","+oak.y);}
+ // Sample actual coach corners with another two tiles for a complete crown.
+ for(let min=125;min<155;min+=.01){
+  const pose=terminalOnePose(world,min);
+  for(let car=0;car<3;car++){
+   const p=terminalExpressCarAt(pose,car),n=Math.hypot(p.dx,p.dz),fx=p.dx/n,fz=p.dz/n;
+   for(const side of [-1,1])for(const end of [-3.3,0,3.3]){
+    const x=p.x+fx*end-fz*side*.88,z=p.z+fz*end+fx*side*.88;
+    for(let b=Math.floor(z-2);b<=Math.floor(z+2);b++)for(let a=Math.floor(x-2);a<=Math.floor(x+2);a++){
+     if(Math.hypot(a+.5-x,b+.5-z)<=2)assert.ok(route.treeClearance.has(a+","+b),"Coach clearance at "+a+","+b+" time "+min);
+    }
+   }
+  }
+ }
 });

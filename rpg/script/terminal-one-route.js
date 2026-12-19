@@ -63,6 +63,23 @@ function stationSolid(stops,x,y){
  }
  return false;
 }
+// Set back whole crowns from the actual swept route, including the reversing loop.
+export const RAIL_TREE_SETBACK=5;
+export function railTreeClearance(...lines){
+ const result=new Set(),r=RAIL_TREE_SETBACK;
+ const extend=(a,b)=>{const span=EXPRESS_SPACING+EXPRESS_AXLE_SPAN+1,dx=a.x-b.x,dz=a.z-b.z,d=Math.hypot(dx,dz)||1;return {x:a.x+dx*span/d,z:a.z+dz*span/d};};
+ for(const line of lines){
+  const path=[extend(line[0],line[1]),...line,extend(line.at(-1),line.at(-2))];
+  for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i],dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz||1;
+   for(let y=Math.floor(Math.min(a.z,b.z)-r);y<=Math.floor(Math.max(a.z,b.z)+r);y++)for(let x=Math.floor(Math.min(a.x,b.x)-r);x<=Math.floor(Math.max(a.x,b.x)+r);x++){
+    const u=Math.max(0,Math.min(1,((x+.5-a.x)*dx+(y+.5-a.z)*dz)/d2));
+    if((x+.5-a.x-u*dx)**2+(y+.5-a.z-u*dz)**2<=r*r)result.add(railKey(x,y));
+   }
+  }
+ }
+ return result;
+}
 export function installTerminalOne(w){
  if(w.terminalOne)return w.terminalOne;
  const tiles=terminalOneTiles(),line=alignment(tiles),indexes=stopTiles.map(([x,y])=>tiles.findIndex(p=>p.x===x&&p.y===y));
@@ -139,7 +156,7 @@ export function installTerminalOne(w){
  const bypass=returnLine.slice(0,indexes[1]+1).reverse(),approachLoop=[...bypass,...loop.line.slice(1),...line.slice(1,indexes[0]+12)],inboundMetric=distances(approachLoop);
  const turnback={line:approachLoop,metric:inboundMetric,stopDistance:inboundMetric[bypass.length+loop.line.length+indexes[0]-2],loop};
  w.assetRevision=(w.assetRevision??0)+1;w.railTerrainRevision=(w.railTerrainRevision??0)+1;
- return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),trackWells,indexes,keys,cleared,line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
+ return w.terminalOne={tiles,stops,platforms:[...stops.values()].slice(1),trackWells,indexes,keys,cleared,treeClearance:railTreeClearance(line,returnLine,turnback.line),line,metric,turnback,returnLine,returnMetric:distances(returnLine)};
 }
 function lowerThroughPlatforms(line,metric,indexes,decks,drop){
   return line.map((p,i)=>{

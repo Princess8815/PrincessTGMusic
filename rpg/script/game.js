@@ -57,7 +57,7 @@ import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceT
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js?v=rat-cellar-clues-1-quest-complete-1";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js?v=grove-visibility-1";
-import {ExpeditionWindow,areaAtGlobal} from "./expedition.js?v=grove-visibility-1-rail-pass-1";
+import {ExpeditionWindow,areaAtGlobal} from "./expedition.js?v=grove-visibility-1-rail-pass-1-rail-tree-setback-1";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
 import {QuestLog} from "./quest-log.js?v=coralie-catch-scene-quest-complete-1-rail-pass-1";
 import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage-menu-return-1";
@@ -91,7 +91,7 @@ import { createClock,advanceActivityClock,recoverStamina,bedNear,CalendarHUD } f
 import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-rail-tree-setback-1";
 import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1";
@@ -116,7 +116,7 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-rail-tree-setback-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
@@ -295,7 +295,7 @@ export class VillageGame {
           });
           this.equipmentHUD=new EquipmentHUD(this.player.equipment,this.tools,this.inventory.tooltip,slot=>this.unequipGear(slot),this.inventory.contextMenu,this.inventory,index=>this.equipIndex(index));this.inventory.onTab=tab=>{if(tab==="equipment")this.equipmentHUD.render();};
           this.loadingMessage.textContent="Preparing terrain…";await new Promise(resolve=>setTimeout(resolve,0));
-          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);installTerminalOne(world);stripWorldSignboards(world);ensureWillowfinTutorialSites(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.resourceCache.clear();restoreSave(this,saved);this.player.tvSettings=null;this.applyCharacterMode(saved);syncRuneFocus(this);if(!isWeaponSheathed(this.player))this.tools.refresh("sword");this.combatLoadoutUI?.refresh();initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.tutorial.setup();this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
+          prepareWorldAssets(world);this.expedition.attach(this.player,{deferLadders:true});this.loadingMessage.textContent="Loading shared world layout…";this.worldLayout=await readWorldLayout(this.saves);for(const edit of this.worldLayout.edits)applyAssetEdit(world,edit);installTerminalOne(world);stripWorldSignboards(world);ensureWillowfinTutorialSites(world);this.loadingMessage.textContent="Checking safe terrain routes…";await new Promise(resolve=>setTimeout(resolve,0));this.expedition.refreshEscapeLadders();this.expedition.relocateRailTrees();this.expedition.resourceCache.clear();restoreSave(this,saved);this.player.tvSettings=null;this.applyCharacterMode(saved);syncRuneFocus(this);if(!isWeaponSheathed(this.player))this.tools.refresh("sword");this.combatLoadoutUI?.refresh();initConstruction(this);migrateFurnitureStock(this);initLivestock(this);this.tutorial.setup();this.expedition.update(this);this.needsBasicGuide=!saved&&!this.guidesSeen.includes("basics");this.renderCharacter();this.renderQuest();this.player.showMonsterNames=this.monsterNames.checked;this.combat.init();checkAchievements(this,true);this.renderBindings();
           document.getElementById("map-name").textContent=this.scene.name;
         }
       }

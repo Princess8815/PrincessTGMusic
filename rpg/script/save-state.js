@@ -97,12 +97,14 @@ export function restoreSave(game,state){
   }
   if(Number.isInteger(state.inventory?.selected)&&state.inventory.selected>=0&&state.inventory.selected<10)i.selected=i.inspected=state.inventory.selected;
   for(const [slot,entry] of Object.entries(state.equipment??{})){if(!Object.hasOwn(p.equipment.slots,slot))continue;if(entry===null)p.equipment.slots[slot]=null;else if(entry&&!w.items[entry.id]?.temporary&&p.equipment.accepts(slot,entry.id,entry.quantity))p.equipment.slots[slot]={id:entry.id,quantity:entry.quantity};}
+  const treeCoords=entry=>w.terminalOne?.relocatedTreeSources?.get((entry.x+offset)+","+entry.y)??{x:entry.x+offset,y:entry.y};
   if(Array.isArray(state.trees))for(const entry of state.trees){
-    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y);
-    if(t&&!t.protected&&Number.isInteger(entry.remaining)&&entry.remaining>0)t.remaining=Math.min(t.maxHardness,entry.remaining);else if(!t&&Number.isInteger(entry.x)&&Number.isInteger(entry.y)&&Number.isInteger(entry.remaining)&&entry.remaining>0&&w.streamTreeAt?.(entry.x+offset,entry.y))w.streamTreeDamage.set((entry.x+offset)+","+entry.y,entry.remaining);
+    if(!entry||!Number.isInteger(entry.x)||!Number.isInteger(entry.y)||!Number.isInteger(entry.remaining)||entry.remaining<=0)continue;
+    const {x,y}=treeCoords(entry),key=x+","+y,t=w.trees.get(key)??w.streamTreeAt?.(x,y);
+    if(t&&!t.protected){t.remaining=Math.min(t.maxHardness,entry.remaining);if(t.streamed)w.streamTreeDamage.set(key,t.remaining);}
   }
   if(Array.isArray(state.felled))for(const entry of state.felled){
-    if(!entry)continue;const t=w.trees.get((entry.x+offset)+","+entry.y)??w.streamTreeAt?.(entry.x+offset,entry.y);
+    if(!entry)continue;const {x,y}=treeCoords(entry),t=w.trees.get(x+","+y)??w.streamTreeAt?.(x,y);
     if(!t||t.protected)continue;
     if(t.streamed){w.streamTreeDamage.set(t.x+","+t.y,0);w.objects.push({id:"tree-drop-"+t.x+"-"+t.y,type:"pickup",item:t.dropItem,quantity:1,x:t.x,y:t.y,collected:entry.collected===true});continue;}
     const row=w.tiles[t.y];w.tiles[t.y]=row.slice(0,t.x)+"G"+row.slice(t.x+1);w.trees.delete(t.x+","+t.y);
