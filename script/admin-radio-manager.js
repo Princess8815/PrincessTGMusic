@@ -2,11 +2,13 @@
 import {auth,db} from "./firebase.js";
 import {verifyStaff} from "./staff-auth.js";
 import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,FieldPath} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=radio-manager-1";
+import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=store-radio-1";
 import {stationWrite} from "./admin-song-radio.js?v=radio-manager-1";
 import {readRadioSetting} from "./radio-song-settings.js?v=radio-manager-1";
 import {buildManagerCatalog,buildManagerSetting,changeCustomStation} from "./radio-station-manager-model.js";
 import {mountRadioManager} from "./radio-station-manager-ui.js";
+import {mountStoreStations} from "./admin-store-radio-stations.js";
+import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";
 
 const problem=(message,stale=false)=>Object.assign(Error(message),{radioManagerIssue:true,radioManagerStale:stale});
 const changed=()=>problem("A song or station changed since this list loaded. Refresh the lineup and try again.",true);
@@ -43,6 +45,19 @@ document.addEventListener("DOMContentLoaded",()=>{
  if(!panel)return;
  const registryRef=doc(db,"enums","rpgRadioStations");
  let loadedRegistry={},loadedCatalog=null;
+ const storePanel=mountStoreStations(document.querySelector("#radio-store-stations"),{async save(edits){
+  const uid=await staff(),choices=new Map(loadedCatalog?.choices);
+  return runTransaction(db,async tx=>{
+   const registry=(await tx.get(registryRef)).data()??{};
+   assertUser(uid);
+   for(const {value} of edits.values())if(value.startsWith("custom-")&&!Object.hasOwn(registry.names??{},value))throw changed();
+   let storeStations;
+   try{storeStations=Object.fromEntries(applyStoreStationEdits(registry.storeStations,edits,choices));}
+   catch(error){throw problem(error.message,true);}
+   tx.set(registryRef,{storeStations},{mergeFields:["storeStations"]});
+   return storeStations;
+  });
+ }});
  const manager=mountRadioManager(root,{
   async load(){
    const uid=await staff(),today=radioReleaseDay();
@@ -54,6 +69,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    const registry=config.data()??{};
    const catalog=buildManagerCatalog({baseline,all,streams,registry,today,songs:songs.docs.map(d=>({...d.data(),id:d.id}))});
    loadedRegistry=registry;loadedCatalog=catalog;
+   storePanel.setData(catalog.stations,registry.storeStations);
    return catalog;
   },
   async save(updates){
@@ -92,8 +108,14 @@ document.addEventListener("DOMContentLoaded",()=>{
    const id=await runTransaction(db,async tx=>{
     const snap=await tx.get(registryRef);
     assertUser(uid);
-    const {id,names,songs}=changeCustomStation(snap.data()??{},change,choices);
-    tx.set(registryRef,{names,songs},{mergeFields:["names","songs"]});
+    const registry=snap.data()??{}, {id,names,songs}=changeCustomStation(registry,change,choices);
+    const data={names,songs},fields=["names","songs"];
+    if(change.action==="delete"){
+     const stores=readStoreStations(registry.storeStations);
+     for(const [location,station] of stores)if(station===id)stores.delete(location);
+     data.storeStations=Object.fromEntries(stores);fields.push("storeStations");
+    }
+    tx.set(registryRef,data,{mergeFields:fields});
     return id;
    });
    document.dispatchEvent(new Event("rpg-radio-registry-changed"));

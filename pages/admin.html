@@ -12,8 +12,8 @@
   <link rel="stylesheet" href="../styles/auth.css">
   <link rel="stylesheet" href="../styles/admin-newsletter.css">
   <link rel="stylesheet" href="../styles/admin-inbox.css">
-  <link rel="stylesheet" href="../styles/admin-radio-manager.css?v=1">
-  <script type="module" src="../script/admin-radio-manager.js?v=1"></script>
+  <link rel="stylesheet" href="../styles/admin-radio-manager.css?v=2">
+  <script type="module" src="../script/admin-radio-manager.js?v=2"></script>
 
   <script type="module" src="../script/auth.js"></script>
   <script src="../script/genres.js" defer></script>
@@ -278,6 +278,12 @@
           <section class="admin-card radio-manager">
             <h2>Radio Stations</h2>
             <p class="helper">Pick a station to see its songs, or select songs from your catalog and add them to several stations at once.</p>
+            <details id="radio-store-stations" class="radio-manager-crud">
+              <summary>Store Stations</summary>
+              <p class="helper">Pick the usual station for each location. Starlight Show broadcasts still take over at their scheduled times. Empty or unavailable stations use the automatic lineup.</p>
+              <div class="radio-store-rows" data-store-radio-rows></div>
+              <div class="radio-manager-line"><button type="button" disabled>Save Store Stations</button><p class="helper" role="status" data-store-radio-status></p></div>
+            </details>
             <div id="radio-manager-app"></div>
             <p class="helper">PrincessTG Mix automatically includes every on-air song. Starlight Radio has its own show schedule.</p>
           </section>

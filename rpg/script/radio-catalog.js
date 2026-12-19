@@ -1,3 +1,4 @@
+import {readStoreStations} from "./radio-store-stations.js";
 import {isCustomRadioKey,readRadioSetting,christianGenre,isRadioDuration,radioStationRefs,radioStationKey} from "../../script/radio-song-settings.js?v=radio-manager-1";
 // Furniture receives only the public website's track keys, never member/private music.
 const lineupUrl=new URL("../json/radio-lineup.json",import.meta.url);
@@ -123,7 +124,8 @@ const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry
 const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
 const LINKS_TTL=5*60*1000;
 let links=new Map(),linksChecked=0,linksPending,lineupPending;
-let stationRows=[],stationRowsChecked=0,stationRowsPending;
+let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map();
+export const currentStoreStations=()=>storeStations;
 const songIndex=publicIndex.replace(/audioIndex$/,"songs");
 const decode=v=>v?.stringValue??v?.booleanValue??v?.doubleValue??(v?.integerValue!=null?Number(v.integerValue):undefined)
  ??(v?.arrayValue?(v.arrayValue.values??[]).map(decode):v?.mapValue?decodeFields(v.mapValue.fields):undefined);
@@ -138,6 +140,7 @@ export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
   const config=await fetcher(configUrl,{cache:"no-store",credentials:"omit",signal:controller.signal});
   if(!config.ok&&config.status!==404)throw Error("Radio station settings unavailable.");
   const data=config.ok?decodeFields((await config.json()).fields):{};
+  storeStations=readStoreStations(data.storeStations);
   const settings=data.songs??{};
   // Name-only records keep empty stations selectable by staff but not on air.
   const names=Object.entries(data.names??{}).filter(([id,name])=>typeof name==="string"&&isCustomRadioKey(id)).map(([id,name])=>({id,radio:{mode:"station",id:"custom",key:id,name,durationSeconds:2}}));

@@ -50,11 +50,14 @@ export function episode2LocalSchedule(timeZone){
  for(const {date,time} of episode2LocalAirings(timeZone)){if(!days.has(date))days.set(date,[]);days.get(date).push(time);}
  return [...days].map(([day,times])=>day+": "+times.join(", ")).join(" / ");
 }
-export function businessRadioStation(stations,id,now){
+export function businessRadioStation(stations,id,now,preferred){
  if(!Array.isArray(stations)||!id||!Number.isFinite(now))return null;
  const show=stations.find(s=>s.id===STARLIGHT_STATION);
  if(show?.program&&currentStarlightAiring(now,show.program)?.live)return show;
- const choices=stations.filter(s=>s.id!==STARLIGHT_STATION&&s.tracks?.length).sort((a,b)=>a.id.localeCompare(b.id,"en"));
+ const available=s=>s.id!==STARLIGHT_STATION&&(s.tracks?.length||s.yearAlbum?.length);
+ const selected=preferred&&stations.find(s=>s.id===preferred&&available(s));
+ if(selected)return selected;
+ const choices=stations.filter(available).sort((a,b)=>a.id.localeCompare(b.id,"en"));
  let hash=2166136261;for(const c of id){hash^=c.codePointAt(0);hash=Math.imul(hash,16777619);}
  return choices.length?choices[(hash>>>0)%choices.length]:null;
 }
