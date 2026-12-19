@@ -45,7 +45,7 @@ export function buildingQuote(id, owned) {
   const factor = multiplier ** clampInt(owned, MAX_BUILDINGS);
   const costs = {wood: Math.round(wood * factor)};
   if (resource) costs[resource] = (costs[resource] || 0) + Math.round(materials * factor);
-  return {costs, land, seconds: Math.round(seconds * factor)};
+  return {costs, land, seconds: Math.round(seconds * factor * 10) / 10};
 }
 
 export function hutQuote(huts) {
@@ -130,7 +130,7 @@ export function restoreCivilisation(saved, now) {
   const building = saved?.construction?.id ?? "hut";
   const count = building === "hut" ? huts : buildings[building];
   const construction = isBuilding(building) && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < MAX_BUILDINGS
-    ? {id: building, finishesAt: Math.min(finishesAt, now + buildingQuote(building, count).seconds * 1000)} : null;
+    ? {id: building, finishesAt: Math.min(finishesAt, now + Math.ceil(buildingQuote(building, count).seconds) * 1000)} : null;
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
   const state = {
@@ -237,7 +237,7 @@ export function startBuilding(state, id, now) {
     state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100);
   }
   state.land -= quote.land;
-  state.construction = {id, finishesAt: now + quote.seconds * 1000};
+  state.construction = {id, finishesAt: now + Math.round(quote.seconds * 1000)};
   return true;
 }
 export const startHut = (state, now) => startBuilding(state, "hut", now);
@@ -246,6 +246,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
   const state = restoreCivilisation(saved, now());
+  let buildWake = null, buildDeadline = null;
   const byData = (selector, key) => new Map([...root.querySelectorAll(selector)]
     .filter(el => el.dataset[key]).map(el => [el.dataset[key], el]));
   const buttons = byData("[data-gather]", "gather");
@@ -307,13 +308,18 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("tax"), state.taxRate + "%");
     if (tax && Number(tax.value) !== state.taxRate) tax.value = state.taxRate;
     const pending = state.construction;
+    if (pending?.finishesAt !== buildDeadline) {
+      clearTimeout(buildWake);
+      buildDeadline = pending?.finishesAt;
+      if (pending) buildWake = setTimeout(tick, Math.max(1, buildDeadline - time));
+    }
     const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
     text(fields.get("building"), pending ? "Building " + BUILDINGS[pending.id].label + ": " + countdown + "s left"
       : state.population && !state.resources.food ? "Out of food. Your village is starving." : "");
     for (const [id, button] of builds) {
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
-      text(buildInfo.get(id), quote.seconds + "s build · " + owned(state, id) + " owned");
+      text(buildInfo.get(id), quote.seconds.toFixed(1) + "s build · " + owned(state, id) + " owned");
       text(button, BUILDINGS[id].label + (pending?.id === id ? " · " + countdown + "s" : ""));
       const disabled = String(!canBuild(state, id, quote));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);

@@ -102,10 +102,10 @@ test("a hut charges once, remains pending across reload, and only increases capa
 
 test("hut multipliers use the saved build count instead of rounding prices before compounding",()=>{
   const loaded=restoreCivilisation({resources:{},huts:23},0);
-  assert.deepEqual(hutQuote(4),{wood:10,seconds:2});
-  assert.deepEqual(hutQuote(5),{wood:11,seconds:2});
-  assert.equal(hutQuote(22).seconds,2);
-  assert.deepEqual(hutQuote(loaded.huts),{wood:13,seconds:3});
+  assert.deepEqual(hutQuote(4),{wood:10,seconds:2.1});
+  assert.deepEqual(hutQuote(5),{wood:11,seconds:2.1});
+  assert.equal(hutQuote(22).seconds,2.5);
+  assert.deepEqual(hutQuote(loaded.huts),{wood:13,seconds:2.5});
   assert.equal(populationLimit(loaded),23);
 });
 
@@ -179,7 +179,7 @@ test("production buildings reserve one land and charge the correct combined and 
     assert.equal(restored.land, 99);
     assert.equal(buildingQuote(id, 5).costs.wood, resource === "wood" ? 16 : 11);
     assert.equal(buildingQuote(id, 10).costs[resource], resource === "wood" ? 17 : 6);
-    assert.equal(buildingQuote(id, 23).seconds, 3);
+    assert.equal(buildingQuote(id, 23).seconds, 2.5);
     assert.equal(buildingQuote(id, 90).land, 1);
   }
   const short = restoreCivilisation({wood:14}, 0);
@@ -337,4 +337,19 @@ test("starvation takes unassigned population, then randomly selects staffed non-
   assert.equal(other.workers.farm,1);
   assert.equal(other.workers.woodcutter,0);
   assert.equal(other.resources.food,100);
+});
+
+test("build duration uses the displayed tenths and survives reload at its exact deadline",()=>{
+  const state=restoreCivilisation({huts:5, resources:{wood:99}},150);
+  assert.equal(startHut(state,150),true);
+  assert.equal(state.construction.finishesAt,2250);
+  assert.equal(buildingQuote("hut",state.huts).seconds,2.1);
+  advanceCivilisation(state,2249);
+  assert.equal(state.huts,5);
+  const loaded=restoreCivilisation(JSON.parse(JSON.stringify(state)),2249);
+  assert.equal(loaded.construction.finishesAt,2250);
+  advanceCivilisation(loaded,2250);
+  assert.equal(loaded.huts,6);
+  const legacy=restoreCivilisation({huts:23,pendingHut:{finishesAt:3000}},0);
+  assert.equal(legacy.construction.finishesAt,3000);
 });
