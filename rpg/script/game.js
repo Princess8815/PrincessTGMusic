@@ -70,7 +70,7 @@ import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js?v=portable-work-queue";
 import {interactRail,tickRail,nearbyStation} from "./railway-travel.js";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js?v=door-flow-1";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=rat-cellar-clues-1-reward-art-1-catalog-art-2";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=rat-cellar-clues-1-reward-art-1-catalog-art-2-pc-art-3";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=farm-targets-1-fps-1-render-relief-1";

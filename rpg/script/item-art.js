@@ -53,6 +53,12 @@ function art(id,item){
 
   // Individually drawn silhouettes for materials, tackle and quest pieces.
   switch(id){
+
+   case "computer_case": return path("M15 9h34v45H15Z","#697d97")+path("M20 13h24v35H20Z","#26354b")+ellipse(32,24,7,7,"#345a79")+ellipse(32,40,6,6,"#5baeb2")+line("M20 51h24m-5-34h3","#b5d7ef");
+   case "computer_board": return path("M10 13h44v39H10Z","#498475")+path("M20 20h17v17H20Z","#b2c4d5")+path("M41 18h6v26h-6ZM15 43h22v4H15Z","#e2b77a")+line("M14 17h8m-8 21h4m12-16v12m-8-6h13m14 18h3","#c3eccf");
+   case "computer_memory": return path("M8 20h48v22H35l-3 4-4-4H8Z","#70a58d")+path("M12 24h9v11h-9zm12 0h9v11h-9zm12 0h9v11h-9zm12 0h4v11h-4Z","#263c55")+line("M14 37v5m4-5v5m4-5v5m4-5v5m13-5v5m4-5v5m4-5v5m4-5v5","#f8d17c");
+   case "computer_display_kit": return path("M6 11h52v33H6Z","#3e516b")+path("M11 15h42v24H11Z","#80c7eb")+path("M28 44h8v7h14v5H14v-5h14Z","#8694af")+line("M17 31q9-14 23-10","#cef2ff");
+
    case "rat_meat": return path("M8 37Q11 22 28 23l9 5 10-10 8 1 4 6-14 15q-13 14-26 11Z","#c77981")+path("M38 28l10-11 8 2 3 6-12 9Z","#ebd9ca")+line("M16 39q8-9 17-7","#faacaa");
    case "raw_chicken": return path("M9 29Q15 17 27 20l14 12 10 1 3-5 6 3-2 8-13 4q-18 17-33 3Z","#edb392")+path("M39 34l12-1 3-5 6 3-2 8-13 4Z","#fff1d8")+line("M16 36q10-8 18-1","#fff0d1");
    case "bat_wing": return path("M7 18q11 11 23 6 2 13 10 13l15-7-9 23q-5-9-14-5-5-9-15-7Z","#8e6d9c")+line("M9 20l23 27M30 24l3 24M40 37l6 13","#d5a4c3");
