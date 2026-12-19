@@ -703,3 +703,20 @@ test("Boardwalk arrivals have a wide step-free route over the rails and into the
   go("s",()=>pz()>=-.16);go("a",()=>px()<=1.70);
  }finally{world.assetPlayer=old;}
 });
+
+test("a valid rail visit saved in a newly fenced Boardwalk tile recovers to the platform, not Willowfin",async()=>{
+ const {world,route}=await makeWorld(),{safeBoardwalkSavePosition}=await import("../rpg/script/terminal-public-layout.js");
+ const s=route.stops.get("starlight-boardwalk"),tile=world.tileSize,p=createPlayer(world);
+ const x=(s.x+.5+1.35)*tile,y=(s.y+.5-6.93)*tile;
+ const walker=(a,b)=>canOccupy(world,a,b,p.radius,{terrainSlopes:true,railArrival:true});
+ assert.equal(safeBoardwalkSavePosition(world,p,x,y,walker),null,"no shortcut without an earned visit");
+ const old=world.assetPlayer;
+ try{
+  world.assetPlayer=p;p.boardwalkRailVisit=true;
+  assert.equal(canOccupy(world,x,y,p.radius,{terrainSlopes:true}),false,"new railing invalidates this old save spot");
+  const dest=safeBoardwalkSavePosition(world,p,x,y,walker);
+  assert.ok(dest&&canOccupy(world,dest.x,dest.y,p.radius,{terrainSlopes:true}));
+  assert.ok(Math.abs(dest.x/tile-s.x-.5)<4,"stays on the Boardwalk platform");
+  assert.equal(safeBoardwalkSavePosition(world,p,0,0),null);
+ }finally{world.assetPlayer=old;}
+});

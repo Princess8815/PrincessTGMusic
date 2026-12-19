@@ -1,5 +1,5 @@
 import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1-all-coach-doors-1";
-import {PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1";
+import {PARK_LEVEL,inBoardwalkBasin} from "./theme-park-world.js?v=boardwalk-access-1";
 // One floor plan for movement, collision, scenery, lighting and wayfinding.
 // u runs toward the village; v runs west along the platforms.
 export const CENTRAL_TRACKS=Object.freeze([0,-11,-22,-33]);
@@ -277,3 +277,15 @@ export function centralBlocked(w,x,z,r=0){
   }
   return base;
  }
+
+// A layout update may put an old position against a new fence or door.
+ // Keep legitimate rail visits in Boardwalk by recovering to its wide platform.
+export function safeBoardwalkSavePosition(w,p,x,y,walkable){
+ const t=w.tileSize,s=w.terminalOne?.stops.get("starlight-boardwalk");
+ if(!s||p.boardwalkRailVisit!==true||!inBoardwalkBasin(x/t,y/t))return null;
+ for(const [u,v] of [[3.1,0],[2.75,.65],[3.2,-.65]]){
+  const sx=(s.x+.5+u)*t,sy=(s.y+.5+v)*t;
+  if(walkable(sx,sy))return {x:sx,y:sy,mapId:"outside",facing:"right"};
+ }
+ return null;
+}

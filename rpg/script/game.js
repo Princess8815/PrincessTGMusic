@@ -116,7 +116,7 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-rail-tree-setback-1-all-coach-doors-1-boardwalk-access-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-rail-tree-setback-1-all-coach-doors-1-boardwalk-access-1-boardwalk-reload-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
