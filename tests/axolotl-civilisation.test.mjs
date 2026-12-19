@@ -62,6 +62,9 @@ test("both listings link to Alpha 0.0.1; the Village has a hut and both new reso
   assert.match(html,/id="village-panel"[^>]*>[\s\S]*data-build="hut"/);
   assert.match(html,/data-village="population">0 \/ 0/);
   assert.match(html,/data-village="land">100 \/ 100/);
+  assert.match(html,/aria-describedby="hut-tooltip">Hut<\/button>/);
+  assert.match(html,/role="tooltip"[^>]*>[\s\S]*\+1 max pop/);
+  assert.doesNotMatch(html,/Build Hut|Each hut adds|civ-owned/);
 });
 
 test("a new village has no residents or capacity, and migrates the original gather-only save",()=>{

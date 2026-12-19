@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=village-land-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=compact-hut-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=compact-hut-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -39,15 +39,11 @@
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
   </div>
   <section id="village-panel" class="civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
-    <article class="civ-building" aria-labelledby="hut-heading">
-      <div>
-        <h2 id="hut-heading"><span aria-hidden="true">🛖</span> Hut <span class="civ-owned" data-village="huts">0 built</span></h2>
-        <p>Each hut adds 1 to your population limit.</p>
-        <p class="civ-build-cost" data-village="quote">10 wood · 1 Land · 2 seconds</p>
-      </div>
-      <button type="button" data-build="hut" disabled>Build Hut</button>
-    </article>
-    <p class="civ-build-status" data-village="building" role="status"></p>
+    <span class="civ-build-slot">
+      <button type="button" data-build="hut" aria-disabled="true" aria-describedby="hut-tooltip">Hut</button>
+      <span class="civ-build-tooltip" id="hut-tooltip" role="tooltip"><span data-village="quote">10 wood · 1 Land</span><span>+1 max pop</span></span>
+    </span>
+    <p class="civ-sr-only" data-village="building" role="status"></p>
   </section>
 </main>
 </body>

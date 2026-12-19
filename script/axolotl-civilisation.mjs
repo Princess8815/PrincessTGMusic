@@ -121,14 +121,17 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const quote = hutQuote(state.huts);
     text(fields.get("population"), state.population + " / " + populationLimit(state));
     text(fields.get("land"), state.land + " / " + LAND_CAP);
-    text(fields.get("huts"), state.huts + " built");
-    text(fields.get("quote"), quote.wood + " wood · " + BUILDINGS.hut.land + " Land · " + quote.seconds + " seconds");
+    text(fields.get("quote"), quote.wood + " wood · " + BUILDINGS.hut.land + " Land");
     const pending = state.pendingHut;
     text(fields.get("building"), pending ? "Building Hut: " + Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) + "s left"
       : state.population && !state.resources.food ? "Out of food. Your village is starving."
       : state.land < BUILDINGS.hut.land ? "No free land for another hut."
       : state.huts ? "Housing available: " + populationLimit(state) : "");
-    if (build) build.disabled = !!pending || state.resources.wood < quote.wood || state.land < BUILDINGS.hut.land;
+    if (build) {
+      text(build, pending ? "Hut · " + Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) + "s" : "Hut");
+      const disabled = String(!!pending || state.resources.wood < quote.wood || state.land < BUILDINGS.hut.land);
+      if (build.getAttribute("aria-disabled") !== disabled) build.setAttribute("aria-disabled", disabled);
+    }
   }
   function tick() {
     const time = now();
@@ -143,7 +146,15 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     render(time);
   }
   for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id)));
-  build?.addEventListener("click", () => action(time => startHut(state, time)));
+  if (build) {
+    const slot = build.closest(".civ-build-slot");
+    slot?.addEventListener("pointerenter", () => slot.removeAttribute("data-tooltip-dismissed"));
+    build.addEventListener("focus", () => slot?.removeAttribute("data-tooltip-dismissed"));
+    build.addEventListener("keydown", event => {
+      if (event.key === "Escape") slot?.setAttribute("data-tooltip-dismissed", "");
+    });
+    build.addEventListener("click", () => action(time => startHut(state, time)));
+  }
   tick();
   return tick;
 }

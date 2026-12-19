@@ -18,13 +18,14 @@
 .civ-counts dd{margin:0;color:#dedff0;font-size:clamp(.68rem,2.6vw,.9rem);font-variant-numeric:tabular-nums;white-space:nowrap}
 .civ-tabs{margin-top:1rem}
 .civ-tabs button[aria-selected=true]{border-radius:.55rem .55rem 0 0;color:var(--civ-accent);padding-inline:1rem;border-bottom-color:var(--civ-bg)}
-.civ-village{min-height:8rem;border-top-left-radius:0}
+.civ-village{display:flex;flex-wrap:wrap;gap:.45rem;width:fit-content;max-width:100%;border-top-left-radius:0;padding:.45rem}
 .civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
-.civ-building{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1.2rem;flex-wrap:wrap}
-.civ-building h2{font-size:1.1rem;margin:0 0 .25rem}
-.civ-building p,.civ-build-status{font-size:.9rem;margin:.25rem 0;color:#dedff0}
-.civ-building .civ-build-cost,.civ-owned{color:var(--civ-accent)}
-.civ-owned{font-size:.75rem;font-weight:550;margin-left:.35rem}
-.civ-building button{background:#36415a;border:1px solid #718099;border-radius:.55rem;min-height:44px;padding:.4rem .8rem}
-.civ-building button:disabled{opacity:.65;cursor:default}
+.civ-build-slot{position:relative;display:inline-flex;flex:0 0 auto}
+.civ-build-slot button{background:#36415a;border:1px solid #718099;border-radius:.45rem;min-height:34px;padding:.23rem .72rem;font-size:.9rem;white-space:nowrap}
+.civ-build-slot button[aria-disabled=true]{opacity:.65;cursor:default}
+.civ-build-tooltip{visibility:hidden;position:absolute;z-index:2;top:100%;left:0;width:max-content;max-width:calc(100vw - 2rem);box-sizing:border-box;background:#141d2c;border:1px solid var(--civ-border);border-radius:.45rem;padding:.4rem .65rem;color:var(--civ-ink);font-size:.82rem}
+.civ-build-tooltip span{display:block}
+.civ-build-slot:not([data-tooltip-dismissed]):is(:hover,:focus-within) .civ-build-tooltip{visibility:visible}
+.civ-sr-only{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(pointer:coarse){.civ-build-slot button{min-height:44px}}
 @media(max-width:520px){.civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}}
