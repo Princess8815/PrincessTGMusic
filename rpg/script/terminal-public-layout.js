@@ -1,10 +1,10 @@
-import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1";
+import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1";
 // One floor plan for movement, collision, scenery, lighting and wayfinding.
 // u runs toward the village; v runs west along the platforms.
 export const CENTRAL_TRACKS=Object.freeze([0,-11,-22,-33]);
 // Four independent train sheds, each oriented along its own rail.
 export const TRAIN_HALLS=Object.freeze(CENTRAL_TRACKS.map((track,i)=>Object.freeze({
- id:i+1,track,u0:track-2.70,u1:track+(i===0?3.15:4.40),v0:[-9,1,6,3][i],v1:[28,28,28,28][i],
+ id:i+1,track,u0:track-(i===0?3.45:2.70),u1:track+(i===0?4.70:4.40),v0:[-9,1,6,3][i],v1:[28,28,28,28][i],
  ramp:track+(i===0?1.93:2.65),color:[0x276b65,0x436b91,0x8b6031,0x754b76][i]
 })));
 export const TERMINAL_LOWER=Object.freeze({u0:TRAIN_HALLS.at(-1).track-2.10,u1:7.74,v0:28,v1:31.55,depth:3.82,start:19,width:2.20});
@@ -80,17 +80,24 @@ export const stationOwnedGround=(u,v,margin=0)=>!!stationRoomAt(u,v,margin)||inR
 export function centralRampDrop(v){const b=TERMINAL_LOWER;return b.depth*clamp((v-b.start)/(b.v0-b.start));}
 const lowerAt=(u,v,margin=0)=>inRoom(TERMINAL_LOWER,u,v,margin);
 const stairAt=(u,v)=>v>=TERMINAL_LOWER.start&&v<TERMINAL_LOWER.v0&&TERMINAL_STAIRS.some(a=>Math.abs(u-a)<=TERMINAL_LOWER.width/2);
-export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.22;
+export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.42;
  export const ROUTE_PLATFORM_TOP=.02;
+ export const WESTWOOD_LINK=Object.freeze({near:2.10,far:-5.43,start:.34,end:6.84,width:1.06,rise:2.57,deckDepth:1.25});
+ export function westwoodFootbridge(u,v){
+  const b=WESTWOOD_LINK,h=b.width/2;
+  if(v>=b.end&&v<=b.end+b.deckDepth&&u>=b.far-h&&u<=b.near+h)return b.rise;
+  if(v>=b.start&&v<b.end&&[b.near,b.far].some(a=>Math.abs(u-a)<=h))return b.rise*(v-b.start)/(b.end-b.start);
+  return null;
+ }
  // The near edge of each usable platform is exactly the same elevation the
  // boarding bridge and the player use. The terrain below remains a track well.
  export function regionalPlatformDeckAt(w,x,z){
   const tracks=w.terminalOne?.platforms;if(!tracks)return null;
   for(const s of tracks){
    const dx=x-s.x-.5,dz=z-s.y-.5,u=s.rotation===1?dz:dx,v=s.rotation===1?-dx:dz;
+   if(s.stationId==="terminal-one-intermediate"){const link=westwoodFootbridge(u,v);if(link!==null)return s.height+ROUTE_PLATFORM_TOP+link;}
    if(Math.abs(v)<=7&&u>=.645&&u<=2.395||
-      s.stationId==="terminal-one-intermediate"&&Math.abs(v)<=6.5&&u>=-5.67&&u<=-3.97||
-      s.stationId==="starlight-boardwalk"&&Math.abs(v)<=7&&u>=-5.895&&u<=-4.145)return s.height+ROUTE_PLATFORM_TOP;
+      s.stationId==="terminal-one-intermediate"&&Math.abs(v)<=6.5&&u>=-5.67&&u<=-3.97)return s.height+ROUTE_PLATFORM_TOP;
   }
   return null;
  }
@@ -134,7 +141,7 @@ export function centralDeckAt(w,x,z){
  const {u,v}=centralLocal(s,x,z);
  if(useLower(w,s,u,v))return s.height+.02-TERMINAL_LOWER.depth;
  if(stairAt(u,v))return s.height+.02-centralRampDrop(v);
- if(stationOwnedGround(u,v,.075)||TRAIN_HALLS.some(h=>u>=h.track+.65&&inRoom(h,u,v,.035)))return s.height+.02;
+ if(stationOwnedGround(u,v,.075)||TRAIN_HALLS.some(h=>u>=h.track+(h.id===1?.82:.65)&&inRoom(h,u,v,.035)))return s.height+.02;
  return null;
 }
 // Camera volume matching the real lower concourse and its sloped approaches.

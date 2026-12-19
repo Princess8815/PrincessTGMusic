@@ -1,12 +1,13 @@
 import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
 
-import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
-import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1";
-import {EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_HULL} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1";
+import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1";
+import {EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_HULL} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
 
 export function expressPassengerDoorsOpen(train){
  if(!train.waiting||!train.station||train.schedule.turnback==="turning")return 0;
- const f=Math.max(0,Math.min(1,train.schedule.stopElapsed/.055,train.remaining/.075));
+ const test=train.schedule.headway===1;
+ const f=Math.max(0,Math.min(1,train.schedule.stopElapsed/(test?.030:.055),train.remaining/(test?.035:.075)));
  return f*f*(3-2*f);
 }
 export function expressPlatformSide(train,yaw){

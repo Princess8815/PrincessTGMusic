@@ -1,9 +1,9 @@
-import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1";
-import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
+import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
+import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
-import {groundHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
+import {groundHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {railKey} from "./railway.js";
-import {TERMINAL_ONE,TERMINAL_HEADWAY,TERMINAL_FLEET_SIZE,terminalOneServiceAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
+import {TERMINAL_ONE,ACTIVE_TERMINAL,terminalFleetSize,terminalOneServiceAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1";
 import {PARK_STATION_APPROACH} from "./theme-park-world.js";
 import {SALTGLASS_STATION} from "./saltglass-bay.js";
 const {x:parkX,y:parkY}=PARK_STATION_APPROACH;
@@ -106,7 +106,7 @@ export function installTerminalOne(w){
   const edges=Object.fromEntries(adjacent.map(j=>[dir(tiles[i],tiles[j]),(line[j].y+line[i].y)/2]));
   const row={...tiles[i],id:s>=0?"rail-station":"rail-straight",height:line[i].y,grade:0,rotation:s===0||s===1?1:0,terminalTrack:true,ports,edges,alignment:Array.from({length:5},(_,j)=>trackSlice(line,i-.5+j*.25))};
   if(s>=0){
-   Object.assign(row,{railHeight:row.height,height:deckHeights[s],platformRailDrop:drop,terminal:"terminal-1",stationId:TERMINAL_ONE.stationIds[s],stationName:s===0?"Willowfin Central":s===2?"Starlight Boardwalk":w.areaAt(x,y).name,route:"",fare:0,trainCount:TERMINAL_FLEET_SIZE,stationSize:s===0||s===2?4:2});
+   Object.assign(row,{railHeight:row.height,height:deckHeights[s],platformRailDrop:drop,terminal:"terminal-1",stationId:TERMINAL_ONE.stationIds[s],stationName:s===0?"Willowfin Central":s===2?"Starlight Boardwalk":w.areaAt(x,y).name,route:"",fare:0,trainCount:terminalFleetSize(),stationSize:s===0?4:2,stationTracks:[4,2,1,2][s]});
    stops.set(row.stationId,row);
   }
   tiles[i]=row;
@@ -114,19 +114,19 @@ export function installTerminalOne(w){
  }
  for(const row of tiles)rail.set(railKey(row.x,row.y),row);
  // Terminals 2–4 are short rail sidings, physically separate and unscheduled.
- for(const station of [stops.get(TERMINAL_ONE.stationIds[0]),stops.get(TERMINAL_ONE.stationIds[2])])
- for(const {track:offset,v0,v1} of station.stationId==="willowfin-central"?TRAIN_HALLS.slice(1).map(h=>({...h,v0:h.v0-1,v1:h.v1+1})):[-3.5,-7,-10.5].map(track=>({track,v0:-7,v1:7})))for(let v=v0;v<=v1;v++){
+ for(const station of [stops.get(TERMINAL_ONE.stationIds[0]),stops.get(TERMINAL_ONE.stationIds[3])])
+ for(const {track:offset,v0,v1} of station.stationId==="willowfin-central"?TRAIN_HALLS.slice(1).map(h=>({...h,v0:h.v0-1,v1:h.v1+1})):[{track:-3.5,v0:-7,v1:7}])for(let v=v0;v<=v1;v++){
   const {x,y}=stationTile(station,Math.round(offset),v),k=railKey(x,y);if(keys.has(k)||rail.has(k))continue;
   keys.add(k);
   rail.set(k,{id:"rail-straight",x,y,height:station.railHeight,grade:0,rotation:station.rotation,terminalTrack:true,reserved:true});
  }
  for(const station of stops.values()){
-  for(let v=-9;v<=9;v++)for(let u=station.stationSize===4?-12:-1;u<=10;u++){
+  for(let v=-9;v<=9;v++)for(let u=station.stationSize===4?-12:station.stationId==="terminal-one-intermediate"?-7:-1;u<=10;u++){
    const {x,y}=stationTile(station,u,v);cleared.add(railKey(x,y));
   }
  }
  const start=Math.max(0,returnLine.findIndex(p=>!p.shared)-1),end=returnLine.findLastIndex(p=>!p.shared)+1;
- for(let i=start;i<end;i+=2)registerReturnSegment(rail,keys,cleared,returnLine,i,Math.min(i+2,end));
+ for(let i=start;i<end;i+=2){const j=Math.min(i+2,end);if(returnLine.slice(i,j+1).some(p=>!p.shared))registerReturnSegment(rail,keys,cleared,returnLine,i,j);}
  for(const [i,id] of TERMINAL_ONE.stationIds.entries())stops.get(id).returnHeight=returnLine[indexes[i]].y;
  const central=stops.get("willowfin-central");
  for(let u=-37;u<=21;u++)for(let v=-17;v<=33;v++)if(terminalStationClearing(u,v)){
@@ -192,7 +192,8 @@ function returnAlignment(line,indexes,metric){
  const crossing=(metric[west]+metric[park])/2;
  return line.map((p,i)=>{
   const at=metric[i],shift=westSign+(parkSign-westSign)*smooth((at-crossing+12)/24);
-  const taper=smooth((metric[coast+PLATFORM_LEVEL_SPANS[3][0]]-at)/13);
+  const boardwalk=smooth((Math.abs(at-metric[park])-7.4)/6.5);
+  const taper=boardwalk*smooth((metric[coast+PLATFORM_LEVEL_SPANS[3][0]]-at)/13);
   const [nx,nz]=normal(i),x=p.x+nx*shift*taper*TERMINAL_RETURN_OFFSET,z=p.z+nz*shift*taper*TERMINAL_RETURN_OFFSET-1.4*(1-smooth((at-metric[home+34])/28));
   const lift=westSign!==parkSign?3.6*smooth(1-Math.abs(at-crossing)/45):0;
   return {x,z,lift,shared:taper===0};
@@ -212,9 +213,9 @@ function registerReturnSegment(rail,keys,cleared,line,i,end){
 }
 const byStop=(route,id)=>route.indexes[TERMINAL_ONE.stationIds.indexOf(id)];
 // Saltglass is push-pull, but the Willowfin loop turns the physical consist.
-const facing=(at,side)=>side*(Math.round((at.cycleStart-at.fleetIndex*TERMINAL_HEADWAY-TERMINAL_ONE.origins[0])/TERMINAL_ONE.cycle)%2?-1:1);
-export function terminalOnePose(w,minutes=w.terminalOneClock,fleetIndex=0){
- const route=w.terminalOne,at=terminalOneServiceAt(minutes,TERMINAL_ONE,fleetIndex);if(!route||!at)return null;
+const facing=(at,side)=>side*(Math.round((at.cycleStart-at.fleetIndex*at.headway-TERMINAL_ONE.origins[0])/at.cycle)%2?-1:1);
+export function terminalOnePose(w,minutes=w.terminalOneClock,fleetIndex=0,timetable=ACTIVE_TERMINAL){
+ const route=w.terminalOne,at=terminalOneServiceAt(minutes,timetable,fleetIndex);if(!route||!at)return null;
  const id=TERMINAL_ONE.id+":"+(fleetIndex+1);
  if(at.to===TERMINAL_ONE.stationIds[0]){
   const {line,metric,stopDistance}=route.turnback,d=at.turnback?stopDistance:stopDistance*at.progress,n=indexAtDistance(metric,d),p=sampleLine(line,n);
@@ -233,12 +234,12 @@ export function terminalOnePose(w,minutes=w.terminalOneClock,fleetIndex=0){
 }
 
 const fleetCache=new WeakMap();
-export function terminalOneFleet(w,minute=w.terminalOneClock){
+export function terminalOneFleet(w,minute=w.terminalOneClock,timetable=ACTIVE_TERMINAL){
  if(!w.terminalOne||!Number.isFinite(minute))return [];
  const cached=fleetCache.get(w);
- if(cached?.minute===minute)return cached.poses;
- const poses=Array.from({length:TERMINAL_FLEET_SIZE},(_,i)=>terminalOnePose(w,minute,i));
- fleetCache.set(w,{minute,poses});
+ if(cached?.minute===minute&&cached.timetable===timetable)return cached.poses;
+ const poses=Array.from({length:terminalFleetSize(timetable)},(_,i)=>terminalOnePose(w,minute,i,timetable));
+ fleetCache.set(w,{minute,poses,timetable});
  return poses;
 }
 

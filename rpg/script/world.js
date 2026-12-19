@@ -1,5 +1,5 @@
 import {coachBlocked} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
-import {centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
+import {centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {installPracticeYard,practiceBlocked} from "./willowfin-practice-yard.js";
 import {installMissingRuneWorld} from "./missing-rune-world.js";
 import {installSecretSkilling} from "./secret-skilling.js";

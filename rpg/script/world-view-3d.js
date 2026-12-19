@@ -1,16 +1,16 @@
 import {COACH,COACH_SIZE,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
-import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset,railVestibulePoint,railDoorDepth} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1";
-import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
+import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset,railVestibulePoint,railDoorDepth} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1";
+import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_CLEAR_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
 import {mountFpsCounter} from "./fps-counter.js";
 import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
-import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1";
+import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1-extra-trains-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
-import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,ROUTE_PLATFORM_TOP,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1";
+import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,ROUTE_PLATFORM_TOP,centralLowerView,centralBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -51,9 +51,9 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {drawRail,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -72,7 +72,7 @@ import {cutExcavations,excavationMesh,drawExcavation,drawMountainMine,caveShellM
 import {pitAt,mineCut,mineCutAt,moduleOpen} from "./custom-mines.js";
 import {drawLandscape,landscapeAt} from "./landscape-assets.js";
 import {isMineShaft,shaftAt,shaftOpening,SHAFT_DEPTH,cutShaftTriangles,drawMineShaft,drawMineShaftExit} from "./mine-shaft.js";
-import {drawPlacedMine} from "./world-assets.js?v=forecourt-1-vestibule-scale-1";
+import {drawPlacedMine} from "./world-assets.js?v=forecourt-1-vestibule-scale-1-extra-trains-1";
 import {isGroveMineEntrance,drawGroveMineEntrance} from "./grove-mine-entrance.js";
 import {groveShopFoundation} from "./grove-shop-site.js";
 import {CampfireView} from "./campfire-3d.js?v=visible-light-1";
@@ -85,7 +85,7 @@ import {isMineRail,isMineProp,drawMineRail,drawMineProp} from "./mine-props.js";
 import {drawRuneOreBoulder,updateEssenceArt} from "./essence-mine-3d.js";
 import {ESSENCE_ORE} from "./essence-mine.js";
 import {rockGeometries,drawNaturalRock} from "./rock-model-3d.js";
-import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js?v=forecourt-1-vestibule-scale-1";
+import {pathAt,resourceRotation,PATH_PRESETS} from "./world-assets.js?v=forecourt-1-vestibule-scale-1-extra-trains-1";
 import {exteriorLayouts,exteriorLayout,drawExteriorFoundation,exteriorDoor} from "./building-access-3d.js";
 import {terrainWindow,nearSceneryAnchor,sceneState,terrainState,renderTiles,graphicsScale,observeFrame,terrainStreamBudget,outdoorRenderBudget,CHUNK_SIZE,refreshFarmPreview,sceneryTileBlockers,updateRenderRelief,outdoorRelief,shouldRefreshSunShadow} from "./render-budget.js?v=outdoor-relief-1";
 import {createWaterField,waterMeshData,WATER_SUBDIVISIONS} from "./water-system-3d.js";
@@ -105,14 +105,14 @@ import {reservoirDamTile} from "./moonmere-reservoir.js";
 import {shadowTexture,createContactShadow,positionContactShadow} from "./contact-shadows-3d.js";
 import {buildRig,applyGait,gaitPose,updateGait,smoothFacing} from "./character-rig-3d.js";
 import {entranceKind,caveModel,isSlimeBurrow,slimeBurrowDiscovered,slimeHoleColor} from "./dungeon-approach.js";
-import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
+import {smoothHeight,blendWeights,landscapeNoise,terrainData,createSurfaceGeometry,surfaceMaterials,grassGeometry,visualElevation,reliefShade,groundHeight,baseGroundHeight,walkHeight,slopeAt} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {treeModel,treeCanopyGeometry,sceneryModel,visualNoise,equippedVisuals,armorModel} from "./world-art-3d.js";
 import {WorldRenderer} from "./renderer.js?v=central-crops-1-farm-assets-1-spell-fx-1-air-detail-1-loot-art-1";
 import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -532,7 +532,7 @@ export class ThreeWorld{
   if(w.id==="townhall"){townHallDetails((...args)=>this.add(...args),w,(x,z)=>this.height(w,x,z));this.publicShopSign("Willowfin Town Hall",5,2.02,1.10,2.25,.48);}
   if(w.terminalOne)for(const stop of w.terminalOne.stops.values()){const drew=drawTerminalOne((...args)=>this.add(...args),{
    x:stop.x+.5,z:stop.y+.5,rotation:stop.rotation,height:stop.height,railDrop:stop.platformRailDrop,length:14,
-   name:stop.stationName.toUpperCase()+" · TERMINAL 1",activeReturn:stop.stationId==="starlight-boardwalk",publicConcourse:stop.stationId==="willowfin-central",...(stop.stationSize!==4?{trackOffsets:[0]}:{})
+   name:stop.stationName.toUpperCase()+" · TERMINAL 1",activeReturn:stop.stationId==="terminal-one-intermediate",publicConcourse:stop.stationId==="willowfin-central",style:stop.stationId,trackOffsets:stop.stationTracks===4?[0,-11,-22,-33]:stop.stationTracks===2?[0,-3.5]:[0]
   },(x,z)=>this.height(w,x,z),(x,z,range)=>Math.abs(x-px)<=range&&Math.abs(z-pz)<=range,(...args)=>this.terminalSign(...args),
    (id,x,y,z,bw,bh,f,back)=>this.terminalScreen(stop.stationId+"-platform-"+id,
     minutes=>terminalBoardRows(w,stop,minutes,4,id),x,y,z,bw,bh,f,back),(...quad)=>this.addTrackQuad(...quad));
@@ -855,11 +855,36 @@ export class ThreeWorld{
   }g.visible=true;const facing=a.physicalFacing??(a.terminal&&a.schedule.direction<0?-1:1);g.position.set(a.x,a.y+.06,a.z);g.rotation.y=Math.atan2(-a.dx*facing,-a.dz*facing);g.position.x+=a.terminal?Math.sin(g.rotation.y)*-1.7:0;g.position.z+=a.terminal?Math.cos(g.rotation.y)*-1.7:0;}
   for(const [id,g] of this.trainModels)if(!active.has(id))g.visible=false;
  }
+ mountSharedExpressCabin(car){
+  const T=this.T,root=new T.Group();
+  if(!this.sharedExpressCabin){
+   const batches=new Map(),items=[],mat=new T.Matrix4(),q=new T.Quaternion(),rot=new T.Euler(),p=new T.Vector3(),size=new T.Vector3();
+   drawTerminalCarriage((type,c,x,y,z,a,b,d,ry=0,rz=0,rx=0)=>{
+    const key=type+":"+c;if(!batches.has(key))batches.set(key,{type,c,rows:[]});
+    batches.get(key).rows.push([x,y,z,a,b,d,ry,rz,rx]);
+   },{...COACH_SIZE,sharedBody:true});
+   for(const {type,c,rows} of batches.values()){
+    const mesh=new T.InstancedMesh(this.geo.box,type==="glow-box"?new T.MeshBasicMaterial({color:c}):this.material(c,"skin"),rows.length);
+    rows.forEach(([x,y,z,a,b,d,ry,rz,rx],i)=>{mat.compose(p.set(x,y,z),q.setFromEuler(rot.set(rx,ry,rz)),size.set(a,b,d));mesh.setMatrixAt(i,mat);});mesh.instanceMatrix.needsUpdate=true;
+    if(type==="glow-box")mesh.userData.railCabinOwnMaterial=true;
+    items.push(mesh);
+   }
+   this.sharedExpressCabin=new T.Group();this.sharedExpressCabin.add(...items);
+  }
+  const sx=(EXPRESS_DOOR.side-.11)/(COACH_SIZE.width/2-COACH.wall),sy=(EXPRESS_DOOR.head-EXPRESS_DOOR.sill)/2.16,sz=(EXPRESS_CLEAR_LENGTH-.42)/(COACH_SIZE.height-2);
+  const cabin=this.sharedExpressCabin.clone();
+  cabin.scale.set(sx,sy,sz);
+  cabin.position.set(-COACH_SIZE.width*sx/2,EXPRESS_DOOR.sill-EXPRESS_BASE,-COACH_SIZE.height*sz/2);
+  root.add(cabin);car.root.add(root);
+  // The detailed coach uses the same floor, seats, and fixtures as the room
+  // you enter; the simple placeholder benches belong only to the base kit.
+  car.root.children[0].traverse(node=>{if(node.material?.emissive?.getHex()===0x3b3024)node.visible=false;});
+ }
  updateExpressTrain(train,group){
   if(!group){
    group=new this.T.Group();this.trainRoot.add(group);this.trainModels.set(train.id,group);
    this.expressKit??=makeExpressKit(this.T);
-   group.userData.express=Array.from({length:EXPRESS_CARS},(_,i)=>{const car=makeExpressCar(this.T,this.expressKit,i);group.add(car.root);car.boardingStep=this.piece(car.root,"box",0xd2ad55,0,.10,0,.43,.052,.45,0,0,"metal");car.boardingStep.visible=false;car.boardingStep.castShadow=false;return car;});
+   group.userData.express=Array.from({length:EXPRESS_CARS},(_,i)=>{const car=makeExpressCar(this.T,this.expressKit,i);group.add(car.root);this.mountSharedExpressCabin(car);car.boardingStep=this.piece(car.root,"box",0xd2ad55,0,.10,0,.43,.052,.45,0,0,"metal");car.boardingStep.visible=false;car.boardingStep.castShadow=false;return car;});
   }
   group.visible=true;
   const doors=expressPassengerDoorsOpen(train);

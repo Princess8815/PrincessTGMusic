@@ -5,7 +5,7 @@ import {railBodyOverlap,railSweepImpact,tickRailImpact} from "../rpg/script/rail
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,validateTerminalOneSchedule,STATION_DWELL_MINUTES,TERMINAL_HEADWAY,TERMINAL_FLEET_SIZE,fleetNextArrival} from "../rpg/script/terminal-one-schedule.js";
+import {TERMINAL_ONE,TERMINAL_PREVIEW,terminalFleetSize,terminalOneDepartures,terminalOneServiceAt,validateTerminalOneSchedule,STATION_DWELL_MINUTES,TERMINAL_HEADWAY,TERMINAL_FLEET_SIZE,fleetNextArrival} from "../rpg/script/terminal-one-schedule.js";
 import {installTerminalOne,terminalOnePose,terminalOneFleet,terminalExpressCarAt,WILLOWFIN_CENTRAL} from "../rpg/script/terminal-one-route.js";
 import {applyRailEdit,railPath,railKey,railPorts,railEdge} from "../rpg/script/railway.js";
 import {liveTrains,buildServices} from "../rpg/script/railway-service.js";
@@ -35,12 +35,13 @@ test("the timetable repeats, boards both directions, and rejects overlaps at mid
  assert.equal(terminalOneServiceAt(149).direction,-1);
  assert.equal(terminalOneServiceAt(153).phase,"turnaround");
  assert.deepEqual(terminalOneDepartures("willowfin-central",1439,2).map(x=>x.minute),[1445,1455]);
+ assert.deepEqual(terminalOneDepartures("willowfin-central",1439,2,TERMINAL_PREVIEW).map(x=>x.minute),[1439,1440]);
  assert.deepEqual(terminalOneDepartures("terminal-one-intermediate",125,2).map(x=>x.destination),["terminal-one-coast","willowfin-central"]);
  for(let minute=-20;minute<1460;minute+=.25)assert.ok(terminalOneServiceAt(minute),"schedule remains consistent over midnight");
 });
 test("one contiguous public track, paired rail joints, four accessible stops, and three distinct trains",async()=>{
  const {world,route}=await makeWorld(),{tiles,stops}=route,t=world.tileSize;
- assert.equal(stops.size,4);assert.deepEqual(route.indexes.slice(1).map((n,i)=>Math.round((route.metric[n]-route.metric[route.indexes[i]])/24)),[25,35,23]);
+ assert.equal(stops.size,4);assert.deepEqual([...stops.values()].map(stop=>stop.stationTracks),[4,2,1,2]);assert.deepEqual(route.indexes.slice(1).map((n,i)=>Math.round((route.metric[n]-route.metric[route.indexes[i]])/24)),[25,35,23]);
  assert.deepEqual([...stops.values()].map(s=>s.stationName),["Willowfin Central","Westwood","Starlight Boardwalk","Saltglass Bay"]);
  for(const id of ["terminal-one-intermediate","terminal-one-coast"]){const s=stops.get(id);assert.equal(world.areaAt(s.x,s.y).name,s.stationName);}
  for(let i=1;i<tiles.length;i++){
@@ -50,7 +51,7 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
   assert.ok(Math.abs((a.railHeight??a.height)-(b.railHeight??b.height))<.111);
   assert.equal(world.areaAt(b.x,b.y).memberOnly,false);
  }
- for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1:0)+.5)*t,11,{terrainSlopes:true,railArrival:s.stationId==="starlight-boardwalk"}),s.stationName+" is walkable from its platform");
+ for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1.48:0)+.5)*t,11,{terrainSlopes:true,railArrival:s.stationId==="starlight-boardwalk"}),s.stationName+" is walkable from its platform");
  const reserved=[...world.railway.values()].filter(x=>x.reserved);
  for(const offset of [-11,-22,-33]){
   assert.ok(reserved.some(x=>x.y===WILLOWFIN_CENTRAL.y+offset&&x.x<WILLOWFIN_CENTRAL.x-18),"its own reserved rail hall");
@@ -140,15 +141,17 @@ test("Willowfin trains take the bypass and loop before arriving westbound",async
  assert.deepEqual(railTunnelCuts(world,stop.x+6,stop.y-7,stop.x+24,stop.y+5,()=>stop.height+1),[],"surface rails cannot punch terrain holes by the portal");
 });
 test("one-minute rail test mode never changes the public clock",async()=>{
- const {railPreviewSpeed}=await import("../rpg/script/terminal-rail-preview.js");
- assert.equal(railPreviewSpeed({hostname:"localhost",search:"?railtest=1"}),10);
- assert.equal(railPreviewSpeed({hostname:"feat-test.project.pages.dev",search:"?railtest=1"}),10);
- assert.equal(railPreviewSpeed({hostname:"princesstg-creations.com",search:"?railtest=1"}),1);
- assert.equal(railPreviewSpeed({hostname:"localhost",search:""}),10);
- assert.equal(railPreviewSpeed({hostname:"feat-test.project.pages.dev",search:""}),10);
- assert.equal(railPreviewSpeed({hostname:"localhost",search:"?railtest=0"}),1);
- assert.equal(railPreviewSpeed({hostname:"princesstgcreations.pages.dev",search:"?railtest=1"}),1);
- assert.equal(TERMINAL_HEADWAY/10,1);assert.equal(STATION_DWELL_MINUTES*60/10,12);
+ const {railPreviewEnabled}=await import("../rpg/script/terminal-rail-preview.js");
+ assert.equal(railPreviewEnabled({hostname:"localhost",search:"?railtest=1"}),true);
+ assert.equal(railPreviewEnabled({hostname:"feat-test.project.pages.dev",search:"?railtest=1"}),true);
+ assert.equal(railPreviewEnabled({hostname:"princesstg-creations.com",search:"?railtest=1"}),false);
+ assert.equal(railPreviewEnabled({hostname:"localhost",search:""}),true);
+ assert.equal(railPreviewEnabled({hostname:"feat-test.project.pages.dev",search:""}),true);
+ assert.equal(railPreviewEnabled({hostname:"localhost",search:"?railtest=0"}),false);
+ assert.equal(railPreviewEnabled({hostname:"princesstgcreations.pages.dev",search:"?railtest=1"}),false);
+ assert.equal(TERMINAL_PREVIEW.headway,1);assert.equal(TERMINAL_PREVIEW.dwell*60,20);assert.equal(terminalFleetSize(TERMINAL_PREVIEW),22);
+ assert.deepEqual(validateTerminalOneSchedule(TERMINAL_PREVIEW),[]);
+ for(const [i,[a,b,f,d]] of TERMINAL_ONE.slots.entries())if(f!==d)assert.ok(Math.abs((b-a)-(TERMINAL_PREVIEW.slots[i][1]-TERMINAL_PREVIEW.slots[i][0]))<1e-8,"same travel speed on every leg");
 });
 
 test("three moving trains stay apart over a full circuit, with exact stop intervals",async()=>{
@@ -174,19 +177,19 @@ test("three moving trains stay apart over a full circuit, with exact stop interv
  }
  assert.ok(closest>=1,"coaches overlap: "+JSON.stringify(worst));
  for(const [i,station] of TERMINAL_ONE.stationIds.entries()){
-  const platform=i>0&&i<3?2:1;
+  const platform=i===1?2:1;
   for(const track of [1,platform]){
    const rows=terminalOneDepartures(station,125,5,TERMINAL_ONE,track);
    assert.equal(rows.length,5);
-   assert.ok(rows.slice(1).every((r,j)=>r.minute-rows[j].minute===TERMINAL_HEADWAY));
+   for(const direction of [-1,1]){const same=rows.filter(r=>r.direction===direction);assert.ok(same.slice(1).every((r,j)=>r.minute-same[j].minute===TERMINAL_HEADWAY));}
   }
   assert.ok(fleetNextArrival(station,1439)>1439&&fleetNextArrival(station,1439)<=1449);
  }
  for(const [a,b,f,to] of TERMINAL_ONE.slots)if(f===to){
   const at=125+a;
   assert.equal(terminalOnePose(world,at).waiting,true);
-  assert.equal(terminalOnePose(world,at+STATION_DWELL_MINUTES-.001).waiting,true);
-  assert.equal(terminalOnePose(world,at+STATION_DWELL_MINUTES).waiting,false);
+  assert.equal(terminalOnePose(world,at+(b-a)-.001).waiting,true);
+  assert.equal(terminalOnePose(world,at+(b-a)).waiting,false);
  }
  assert.ok(route.returnLine.length===route.line.length);
 });
@@ -306,7 +309,7 @@ test("every Route 1 platform has level rails and both end stations keep their fo
    assert.ok(Math.abs(a.y-station.railHeight)<1e-8,station.stationName+" outbound platform is level");
    assert.ok(Math.abs(b.y-station.returnHeight)<1e-8,station.stationName+" return platform is level");
    for(const p of [a,b])assert.ok(groundHeight(world,p.x,p.z)<p.y+.02,station.stationName+" railhead sits clear of terrain");
-   assert.ok(k===3?Math.hypot(a.x-b.x,a.z-b.z)<1e-9:Math.hypot(a.x-b.x,a.z-b.z)>(k===0?4.8:3.4),station.stationName+" platform uses the correct physical rails");
+   assert.ok(k===2||k===3?Math.hypot(a.x-b.x,a.z-b.z)<1e-9:Math.hypot(a.x-b.x,a.z-b.z)>(k===0?4.8:3.4),station.stationName+" platform uses the correct physical rails");
    assert.ok(station.rotation===1?Math.abs(a.z-station.y-.5)<1e-9:Math.abs(a.x-station.x-.5)<1e-9,station.stationName+" platform track is straight");
   }
  }
@@ -314,7 +317,11 @@ test("every Route 1 platform has level rails and both end stations keep their fo
  const switchPieces=[...world.railway.values()].flatMap(a=>a.turnoutPieces??[]).filter(a=>a[0].chain>=first-1&&a.at(-1).chain<=last+1&&a[0].x===route.returnLine[a[0].chain]?.x&&a[0].z===route.returnLine[a[0].chain]?.z&&a.at(-1).x===route.returnLine[a.at(-1).chain]?.x&&a.at(-1).z===route.returnLine[a.at(-1).chain]?.z).sort((a,b)=>a[0].chain-b[0].chain);
  assert.equal(switchPieces[0][0].chain,Math.max(0,first-1));
  assert.equal(switchPieces.at(-1).at(-1).chain,last+1);
- for(let i=1;i<switchPieces.length;i++)assert.deepEqual(switchPieces[i-1].at(-1),switchPieces[i][0],"return ribbon has no interrupted pieces");
+ for(let i=1;i<switchPieces.length;i++){
+  const a=switchPieces[i-1].at(-1),b=switchPieces[i][0];
+  if(a.chain!==b.chain)assert.ok(route.returnLine.slice(a.chain,b.chain+1).every(p=>p.shared),"only the shared Boardwalk track omits a second ribbon");
+  else assert.deepEqual(a,b,"return ribbon has no apparent seams");
+ }
 });
 
 test("That Was Pointless only unlocks for a continuous full circuit on the same train",async()=>{
@@ -365,7 +372,7 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
  for(let now=125.25;now<155;now+=.5){
   for(const train of terminalOneFleet(world,now)){
    if(!train.waiting||!train.station)continue;
-   const id=train.station.stationId,key=id+":"+train.schedule.track;
+   const id=train.station.stationId,key=id+":"+train.schedule.track+":"+train.schedule.direction;
    if(seen.has(key))continue;
    const d=terminalWalkDoors(world,train.x,train.z,now).find(a=>a.train.id===train.id&&a.car===1);
    if(!d)continue;
@@ -523,4 +530,41 @@ test("a Route 1 walk-on commits at the sill and retains an off-center approach",
  assert.equal(crossesTrainDoor(d,p.x,p.z,q.x,q.z),true);
  const entry=railVestibulePoint(d,q.x,q.z);
  assert.ok(Math.abs(entry.z-COACH.doorZ-offset)<1e-8,"no lateral recenter on handoff");
+});
+
+test("all normal-speed test trains clear one another, including Boardwalk's shared platform",async()=>{
+ const {world}=await makeWorld();
+ let lowest=Infinity,problem;
+ for(let i=0;i<TERMINAL_PREVIEW.cycle*120;i++){
+  const minute=125+i/120,fleet=terminalOneFleet(world,minute,TERMINAL_PREVIEW);
+  assert.equal(fleet.length,terminalFleetSize(TERMINAL_PREVIEW));
+  for(let a=0;a<fleet.length;a++)for(let b=a+1;b<fleet.length;b++){
+   const p=fleet[a],q=fleet[b];
+   if(Math.hypot(p.x-q.x,p.z-q.z)>EXPRESS_HALF_LENGTH*2+1)continue;
+   for(let c=0;c<3;c++)for(let d=0;d<3;d++){
+    const u=terminalExpressCarAt(p,c),v=terminalExpressCarAt(q,d);
+    if(Math.abs(u.y-v.y)>EXPRESS_CLEAR_HEIGHT||Math.hypot(u.x-v.x,u.z-v.z)>EXPRESS_CLEAR_LENGTH+1)continue;
+    const sep=(a,b)=>{const n=Math.hypot(a.dx,a.dz)||1,x=(b.x-a.x)*a.dx/n+(b.z-a.z)*a.dz/n,z=(b.z-a.z)*a.dx/n-(b.x-a.x)*a.dz/n;return Math.max(Math.abs(x)/EXPRESS_CLEAR_LENGTH,Math.abs(z)/EXPRESS_CLEAR_WIDTH);};
+    const value=Math.max(sep(u,v),sep(v,u));
+    if(value<lowest){lowest=value;problem={minute,p:{a:p.schedule.from,b:p.schedule.to,x:p.x,z:p.z,remaining:p.remaining},q:{a:q.schedule.from,b:q.schedule.to,x:q.x,z:q.z,remaining:q.remaining},u,v};}
+   }
+  }
+ }
+ assert.ok(lowest>=1,"test coaches overlap: "+JSON.stringify(problem));
+});
+
+test("Westwood's bridge joins the two platforms on foot, clear above moving train height",async()=>{
+ const {world,route}=await makeWorld(),{walkHeight}=await import("../rpg/script/landscape-3d.js"),{WESTWOOD_LINK:b}=await import("../rpg/script/terminal-public-layout.js");
+ const west=route.stops.get("terminal-one-intermediate"),t=world.tileSize,p=createPlayer(world),old=world.assetPlayer;
+ const u=()=>p.y/t-west.y-.5,v=()=>west.x+.5-p.x/t;
+ assert.ok(walkHeight(world,west.x+.5-b.end-.5,west.y+.5)>west.railHeight+EXPRESS_CLEAR_HEIGHT+.1);
+ try{
+  world.assetPlayer=p;Object.assign(p,{x:(west.x+.5-b.start)*t,y:(west.y+.5+b.near)*t,mapId:"outside"});p.stats.stamina=0;
+  for(let i=0;i<165&&v()<b.end+.43;i++)movePlayer(p,world,new Set(["a"]),.027);
+  assert.ok(v()>=b.end+.37,"walked up the near stairs");
+  for(let i=0;i<185&&u()>b.far+.07;i++)movePlayer(p,world,new Set(["w"]),.027);
+  assert.ok(Math.abs(u()-b.far)<.18,"crossed well above both rails");
+  for(let i=0;i<165&&v()>b.start+.04;i++)movePlayer(p,world,new Set(["d"]),.027);
+  assert.ok(v()<b.start+.15&&!p.jumpActive,"walked down to platform 2 without jumping (u="+u()+", v="+v()+", jump="+p.jumpActive+")");
+ }finally{world.assetPlayer=old;}
 });

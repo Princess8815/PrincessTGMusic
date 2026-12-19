@@ -1,5 +1,5 @@
 import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
-import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1";
 import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
@@ -48,6 +48,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   box(C.gold,track+side*.70,.026,0,.11,.021,len);
   for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+side*.76,.028,z,.057,.023,.045);
   for(let z=-half+1.7;z<=half-1;z+=3.6){
+   if(terminal.style==="terminal-one-intermediate"&&z>0)continue;
    sup(platform+side*.55,z);
    box(C.sleeper,platform+side*.37,.43,z+.40,.48,.12,1.30);
    box(C.sleeper,platform+side*.56,.67,z+.40,.11,.39,1.30);
@@ -65,7 +66,8 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  }
  // Enclosed station house: glazed brick walls, matching entry doors,
  // an actual public hall, and a deep roof that never projects over track 1.
- const brick=0xa16e56,mortar=0xcabd9f,stone=0x827b70,timber=0x57453e,roof=0x34434e;
+ const park=terminal.style==="starlight-boardwalk",bay=terminal.style==="terminal-one-coast",woods=terminal.style==="terminal-one-intermediate";
+ const brick=park?0x68a3a2:bay?0xc7c2ae:woods?0x80634c:0xa16e56,mortar=park?0xffe1ad:0xcabd9f,stone=bay?0x8c99a2:0x827b70,timber=woods?0x4f3a31:0x57453e,roof=park?0x33596b:bay?0x415c71:woods?0x36524a:0x34434e;
  box(C.sand,5.5,-.018,0,6.15,.19,11.35);
  box(stone,5.5,-.25,0,5.8,.46,11);
  for(const u of [2.98,8.02]){
@@ -94,6 +96,17 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   for(const a of [3.12,7.88])box(mortar,a,1.80,v,.32,3.11,.42);
  }
  for(const u of [2.92,8.08])box(stone,u,3.32,0,.23,.19,10.8);
+ if(park){
+  // Boardwalk: an amusement-park pavilion with a wide scalloped marquee.
+  box(roof,5.5,3.61,0,6.6,.23,11.35);box(0xe3ad7a,5.5,3.80,0,6.7,.17,11.46);
+  box(0x4b7786,5.5,4.08,0,4.9,.45,8.32);box(roof,5.5,4.36,0,5.23,.14,8.65);
+  box(C.teal,8.80,2.77,0,1.46,.17,3.6);for(let i=-4;i<=4;i++)box(C.lamp,9.48,2.69,i*.37,.045,.066,.20,0,0,0,"glow-box");
+ }else if(bay){
+  // Saltglass: a low seafront shed with blue standing seams and broad eaves.
+  box(roof,5.5,3.76,0,6.75,.23,11.60,0,.16);
+  for(let i=-5;i<=5;i++)box(0x748c9c,5.5,3.888,i*.91,6.70,.036,.055,0,.16);
+  for(const v of [-3.66,3.66])box(0x3e788a,8.20,1.45,v,.12,1.15,1.25);
+ }else{
  // Balanced pitched slate roof, with end pediments and raised ridge cap.
  for(const side of [-1,1]){
   box(roof,5.5+side*1.43,3.88,0,3.30,.20,11.42,0,-side*.32);
@@ -103,6 +116,8 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  for(const v of [-5.14,5.14])for(let i=0;i<5;i++){
   box(brick,5.5,3.33+i*.19,v,5.06-i*.94,.21,.29);
  }
+ }
+ if(woods)for(const v of [-4.7,-3.1,3.1,4.7])box(0x4f3a31,8.15,1.66,v,.13,3.28,.16);
  box(C.dark,8.23,2.88,0,.15,.46,3.64);
  label(terminal.name??"TERMINAL 1",8.37,2.88,0,3.45,.33,true);
  label("TICKETS · DEPARTURES",4.87,2.49,-4.72,2.2,.24,true);
@@ -123,7 +138,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   b(C.ruby,center,.016,mid,COACH.aisleHalf*2,.025,span);
   for(const i of [-1,1])b(C.gold,center+i*(COACH.aisleHalf-.02),.029,mid,.033,.012,span);
   b(C.cream,center,COACH.ceiling+.07,mid,width-1.74,.14,span);
-  for(const x of [COACH.wall,width-COACH.wall]){
+  if(!w.sharedBody)for(const x of [COACH.wall,width-COACH.wall]){
    const i=x<center?1:-1,entry=w.openVestibuleSide===-i,doorHalf=COACH.doorWidth/2,doorA=COACH.doorZ-doorHalf,doorB=COACH.doorZ+doorHalf;
    const strip=(color,a,d,bottom,top,thick=COACH.wallDepth)=>{if(d>a&&top>bottom)b(color,x,(bottom+top)/2,(a+d)/2,thick,top-bottom,d-a);};
    if(entry){strip(C.teal,1,doorA,0,COACH.windowLow);strip(C.teal,doorB,height-1,0,COACH.windowLow);}

@@ -1,4 +1,4 @@
-import {STATION_ROOMS,STATION_WALLS,STATION_APRON,RESTROOMS,RESTROOM_STALLS} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-vestibule-scale-1";
+import {STATION_ROOMS,STATION_WALLS,STATION_APRON,RESTROOMS,RESTROOM_STALLS} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-vestibule-scale-1-extra-trains-1";
 const brick=0xa47761,trim=0xe3d1ad,plinth=0x7e766f,beam=0x304757,roof=0x33505b,glass=0x9bc4d2,light=0xffe6b0;
 const colors={lobby:0xd8ba93,platforms:0xafb3ac,tickets:0xb9a08a,waiting:0xc4a47b,market:0xbd9773,restrooms:0xb8d0c9,downstairs:0xb0af9e};
 export function drawCentralConcourse(add,terminal,ground,sign,frame){

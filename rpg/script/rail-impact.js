@@ -1,8 +1,7 @@
-import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js?v=forecourt-1";
-import {EXPRESS_BASE,EXPRESS_CARS,EXPRESS_HULL,EXPRESS_WHEEL,EXPRESS_HALF_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1";
-import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
-import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
-import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1";
+import {EXPRESS_BASE,EXPRESS_CARS,EXPRESS_HULL,EXPRESS_WHEEL,EXPRESS_HALF_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
+import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {liveTrains,serviceState} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import {terminalOnePose,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 
 // Same offsets, body pieces and railhead height as the rendered consist.
 const SPACING=1.7,CARS=3,BASE=.06,PLAYER_HEIGHT=.85;
@@ -69,9 +68,9 @@ export function tickRailImpact(g,now){
  const seconds=(now-saved.now)/1000;
  if(!(seconds>0&&seconds<=.25))return false;
  for(const train of liveTrains(w,wall)){
-  if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?EXPRESS_HALF_LENGTH+.5:4.5)+seconds*36*(train.terminal?RAIL_PREVIEW_SPEED:1))continue;
+  if(train.waiting||Math.hypot(train.x-body.x,train.z-body.z)>(train.terminal?EXPRESS_HALF_LENGTH+.5:4.5)+seconds*36)continue;
   const start=train.terminal?saved.clock:saved.wall,end=train.terminal?clock:wall;
-  const rate=train.terminal?RAIL_PREVIEW_SPEED:1;
+  const rate=1;
   if(!speedValid(start,end,seconds,rate))continue;
   const poseAt=t=>train.terminal?terminalOnePose(w,t,train.fleetIndex):serviceState(train.service,t);
   if(!railSweepImpact(saved.body,body,u=>poseAt(mix(start,end,u)),seconds,rate))continue;

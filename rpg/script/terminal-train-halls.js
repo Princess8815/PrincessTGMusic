@@ -1,5 +1,5 @@
-import {PLATFORM_GATE,platformBarrierRuns} from "./terminal-platform-gates.js?v=fleet-1-full-size-1";
-import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-vestibule-scale-1";
+import {PLATFORM_GATE,platformBarrierRuns} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-extra-trains-1";
+import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-vestibule-scale-1-extra-trains-1";
 
 import {trackRibbonSections} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
 
@@ -48,8 +48,8 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribb
     slab(lo,hi,end-.13,end+.13,2.33,4.66,brick);
    }
    slab(u0,u1,end-.14,end+.14,4.45,.60,brick);
-   for(const side of [-1,1])box(stone,q+side*1.14,2.17,end,.15,4.34,.32);
-   box(stone,q,4.17,end,2.44,.17,.32);
+   for(const side of [-1,1])box(stone,q+side*(railGap+.11),2.17,end,.15,4.34,.32);
+   box(stone,q,4.17,end,(railGap+.07)*2,.17,.32);
    box(color,q,4.50,end+.17,1.83,.32,.14);
    plate("TRACK "+id,q,4.50,end+.257,1.66);
   }
@@ -70,7 +70,7 @@ export function drawCentralTrainHalls(add,terminal,ground,sign,frame,screen,ribb
    for(const end of [-7.75,18])box(brick,mid(2.82,u1),2.13,end,u1-2.82+.12,4.26,.23);
    box(brick,mid(2.82,u1),4.42,mid(-7.75,18),u1-2.82+.22,.34,25.75);
   }
-  const edge=q+.65;
+  const edge=q+(id===1?.82:.65);
   // Ballasted track well and maintenance ledge instead of a lawn indoors.
   slab(u0+.12,q-.54,v0,v1,-.13,.19,0x77756c);
   slab(q-.55,q+.63,v0,v1,-.17-railDrop,.15,0x5d6460);

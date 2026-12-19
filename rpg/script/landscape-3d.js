@@ -1,5 +1,5 @@
 import {deepStairSurface} from "./deep-mine-scenery.js";
-import {centralDeckAt,centralGroundGrade,regionalPlatformGround,regionalPlatformDeckAt,terminalTrackGround} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1";
+import {centralDeckAt,centralGroundGrade,regionalPlatformGround,regionalPlatformDeckAt,terminalTrackGround} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";

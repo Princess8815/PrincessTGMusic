@@ -1,11 +1,12 @@
-import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js?v=forecourt-1";
+import {WESTWOOD_LINK as L} from "./terminal-public-layout.js?v=extra-trains-1";
+import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
 import {formatTime} from "./calendar.js";
 import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
-import {TERMINAL_ONE,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
+import {TERMINAL_ONE,ACTIVE_TERMINAL,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1";
 const CENTRAL="willowfin-central";
-export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000*RAIL_PREVIEW_SPEED;
-export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute/RAIL_PREVIEW_SPEED*60000)%1440)+1440)%1440)+" CT";
-export const terminalRailTiming=RAIL_PREVIEW_SPEED===10?"Test mode: trains every 1 minute per direction; 12-second stops.":"Trains run every 10 minutes in each direction and stop for 2 minutes.";
+export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000;
+export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute*60000)%1440)+1440)%1440)+" CT";
+export const terminalRailTiming=RAIL_PREVIEW_ENABLED?"Test timetable: a train every minute at normal speed. Stops are shorter.":"Trains run every 10 minutes in each direction.";
 export function nextLocalArrivalTime(value,now){
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)||!Number.isFinite(now))return NaN;
  const [h,m]=value.split(":").map(Number),want=h*60+m;
@@ -68,10 +69,10 @@ export function buyTerminalSnack(g,id){
  if(success)void g.saves?.save?.();return success;
 }
 export function terminalBoardRows(w,stop,now,count=4,platform=null){
- const rail2=TERMINAL_ONE.stationIds.slice(1,3).includes(stop.stationId);
+ const rail2=stop.stationId==="terminal-one-intermediate";
  if(platform!=null&&platform!==1&&!(platform===2&&rail2))return [];
  const boarding=terminalFleetAt(now).filter(p=>p.from===stop.stationId&&p.to===stop.stationId&&p.turnback!=="turning");
- return terminalOneDepartures(stop.stationId,now,count,TERMINAL_ONE,platform).map(row=>({
+ return terminalOneDepartures(stop.stationId,now,count,ACTIVE_TERMINAL,platform).map(row=>({
   time:Number.isFinite(w.terminalOneNow)?terminalLocalTime(row.minute):formatTime(row.minuteOfDay),
   destination:stationName(w,row.destination),platform:row.track,
   status:boarding.some(p=>p.track===row.track&&p.direction===row.direction&&Math.abs(row.minute-(now+p.minutesRemaining))<.001)?"BOARDING":"ON TIME",
@@ -98,13 +99,25 @@ export function drawStationServices(add,world,station,sign,screen){
  label("RAIL DISPATCH",k.u-.385,2.045,k.v,1.22,.28);
  const entryFrame={r,toWorld:(x,z)=>at(x+k.u,k.v-.66+z)};
  sign?.("RAIL DISPATCH",0,base+2.06,0,1.18,.28,false,entryFrame,true);
+ if(station.stationId!==CENTRAL){
+  const heading=station.stationId==="terminal-one-intermediate"?"PLATFORM 1: BOARDWALK / BAY   ·   FOOTBRIDGE TO PLATFORM 2":station.stationId==="terminal-one-coast"?"PLATFORM 1: WILLOWFIN   ·   TRACK 2: SERVICE":"PLATFORM 1: WILLOWFIN / SALTGLASS BAY";
+  label(heading,8.34,2.77,0,4.05,.25);
+ }
  if(station.stationId==="terminal-one-intermediate"){
-  const lift=0; // Platform 2 stays level with Platform 1; only its rails are recessed.
-  box(0xa9aaa0,-4.82,lift-.06,0,1.7,.16,13);
-  box(0xd7ac56,-4.02,lift+.022,0,.08,.04,13);
-  for(const v of [-5,0,5])box(0x28666d,-5.3,lift+1.1,v,.16,2.2,.16);
-  box(0x325e66,-4.82,lift+2.23,0,1.72,.12,13);
-  label("PLATFORM 2", -5.32,lift+2.0,-5,1.25,.24);
+  const deck=0x8e998c,timber=0x435349,rail=0x355456,end=L.end+L.deckDepth/2,n=23,step=(L.end-L.start)/n;
+  box(deck,(L.near+L.far)/2,L.rise-.045,end,L.near-L.far+L.width,.13,L.deckDepth);
+  for(const v of [L.end+.04,L.end+L.deckDepth-.04]){box(rail,(L.near+L.far)/2,L.rise+.72,v,L.near-L.far+L.width,.075,.055);for(let u=L.far-.50;u<L.near+.56;u+=.62)box(rail,u,L.rise+.35,v,.057,.78,.056);}
+  for(const side of [L.near,L.far]){
+   for(let i=0;i<n;i++){
+    const v=L.start+step*(i+.5),h=L.rise*(i+.5)/n;
+    box(deck,side,h-.044,v,L.width,.124,step+.006);
+    box(0xbcaf83,side,h+.001,v-step*.41,L.width-.05,.012,step*.13);
+    if(i%3===0)for(const e of [-1,1])box(rail,side+e*(L.width/2-.045),h+.36,v,.052,.76,.058);
+    for(const e of [-1,1])box(rail,side+e*(L.width/2-.045),h+.72,v,.052,.055,step+.07);
+   }
+   for(const e of [-1,1])box(timber,side+e*(L.width/2-.09),L.rise/2,end,.13,L.rise,.15);
+  }
+  label("FOOTBRIDGE  ·  PLATFORM 2",L.near+.48,L.rise+.98,end,2.46,.24);
  }
  if(station.stationId!==CENTRAL)return;
  const wood=0x644634,cream=0xe7cda5,teal=0x356566,glass=0xa5d1d3,dark=0x23383d;

@@ -1,8 +1,8 @@
 import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
 
 import {FURNITURE} from "./construction.js";
-import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-boarding-solid-1-vestibule-scale-1";
-import {groundHeight,walkHeight} from "./landscape-3d.js?v=vestibule-scale-1";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
+import {groundHeight,walkHeight} from "./landscape-3d.js?v=vestibule-scale-1-extra-trains-1";
 const facingNames=["down","left","up","right"],yawFor={down:Math.PI,left:-Math.PI/2,up:0,right:Math.PI/2};
 const MAX_REACH=1.20;
 const layouts={

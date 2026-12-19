@@ -1,6 +1,6 @@
-import {STATION_DWELL_MINUTES,terminalFleetAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";
+import {terminalFleetAt} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1";
 
-export const PLATFORM_GATE=Object.freeze({edge:.69,halfOpening:1.70,slide:1.84,thickness:.10});
+export const PLATFORM_GATE=Object.freeze({edge:.94,halfOpening:1.70,slide:1.84,thickness:.10});
 const clamp=n=>Math.max(0,Math.min(1,n));
 const smooth=n=>{const q=clamp(n);return q*q*(3-2*q);};
 
@@ -10,7 +10,7 @@ export function terminalGateOpen(minute){
  const at=terminalFleetAt(minute).find(p=>p.from==="willowfin-central"&&p.turnback==="boarding");
  if(at?.from!=="willowfin-central"||at.phase!=="turnaround"||at.turnback==="turning")return 0;
  const elapsed=at.stopElapsed;
- return smooth(Math.min(elapsed/.055,(STATION_DWELL_MINUTES-elapsed)/.080));
+ return smooth(Math.min(elapsed/.055,at.minutesRemaining/.080));
 }
 export function platformGateLeaves(open){
  const {halfOpening,slide}=PLATFORM_GATE,offset=halfOpening/2+clamp(open)*slide;
