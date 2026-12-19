@@ -62,6 +62,13 @@ test("both listings link to Alpha 0.0.1; the Village has a hut and both new reso
   assert.doesNotMatch(launcher,/data-resource=|id="civ-save"/);
   assert.doesNotMatch(html,/data-server-options|data-server="multiplayer"/);
   assert.match(html,/href="axolotl-civilisation.html">Change server/);
+  const shop=read("pages/axolotl-civilisation-shop.html");
+  assert.ok(html.includes('href="axolotl-civilisation-shop.html?server=solo" aria-label="Item Shop"'));
+  assert.doesNotMatch(html,/id="shop-tab"|data-shop-items/);
+  assert.match(shop,/Speedups &amp; Boosts/);
+  assert.match(shop,/Resource Crates/);
+  assert.match(shop,/City Items/);
+  assert.doesNotMatch(shop,/data-gather=|data-server-options/);
   assert.match(html,/Alpha 0\.0\.1/);
   assert.equal((html.match(/data-gather=/g)||[]).length,4);
   assert.equal((html.match(/data-resource=/g)||[]).length,5);

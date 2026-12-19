@@ -148,3 +148,35 @@
   .civ-title-art img{height:auto;width:100%;position:absolute;top:clamp(4rem,12vh,8rem);object-fit:contain;mask-image:linear-gradient(180deg,transparent 0%,black 12%,black 83%,transparent 100%)}
   .civ-title-screen .civ-launch-panel{margin-top:clamp(8.5rem,24vh,15rem)}
 }
+
+.civ-city-heading{position:relative}
+.civ-city-shortcuts{display:flex;align-items:center;gap:.65rem}
+.civ-cart-link{box-sizing:border-box;display:grid;place-items:center;flex:none;width:3.45rem;height:3.45rem;border:1px solid #b899fa;border-radius:.9rem;background:#a881f4;color:#221830;line-height:1;text-decoration:none;box-shadow:0 4px 16px #100a2866}
+.civ-city-heading .civ-cart-link{color:#221830}
+.civ-cart-link svg{width:1.8rem;height:1.8rem}
+.civ-cart-link:hover,.civ-cart-link:focus-visible{color:#21152f;background:#d0abff}
+@media(min-width:64rem){
+  .civ-city-shortcuts{display:block}
+  .civ-cart-link{position:absolute;top:3.05rem;left:calc(-1 * clamp(5rem,(100vw - 52rem)/4 + 1rem,11rem));width:4.1rem;height:4.1rem}
+  .civ-cart-link svg{width:2.2rem;height:2.2rem}
+}
+.civ-storefront-heading h1{display:flex;align-items:center;gap:.55rem}
+.civ-storefront-heading h1 svg{width:1em;height:1em;color:var(--civ-accent)}
+.civ-shop-wallet{display:grid;grid-template-columns:1fr auto;align-items:start;gap:.4rem 1rem;margin-bottom:.9rem}
+.civ-shop-wallet small,.civ-shop-wallet strong{display:block}
+.civ-shop-wallet strong{font-size:1.18rem;color:var(--civ-accent);margin-top:.15rem}
+.civ-shop-wallet-actions{display:flex;justify-content:flex-end;align-items:center;gap:.55rem;flex-wrap:wrap}
+.civ-shop-wallet-actions a,.civ-shop-wallet-actions button,.civ-shop-wallet>button{padding:.42rem .63rem;border:1px solid var(--civ-border);border-radius:.45rem;background:#323e55;color:#f3edfb;text-decoration:none;font-size:.82rem}
+.civ-shop-wallet [data-shop-status],.civ-shop-wallet #civ-save-status{grid-column:1/-1;margin:0;font-size:.8rem;color:#d5d9e9}
+.civ-shop-wallet #civ-load-cloud{justify-self:start}
+.civ-shop-group{margin-bottom:.8rem}
+.civ-shop-group h2{margin:0 0 .25rem;font-size:1.11rem}
+.civ-shop-group .civ-shop-grid{margin-top:.6rem}
+.civ-shop-group .civ-shop-selection{color:var(--civ-accent)}
+.civ-shop-grid .civ-shop-item{display:flex;flex-direction:column;gap:.25rem;padding:.62rem}
+.civ-shop-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.4rem}
+.civ-shop-item-head h3{margin:0;font-size:.92rem}
+.civ-shop-item-head span{border-radius:.25rem;background:#403454;padding:.16rem .3rem;color:#f1d8ff;font-size:.72rem;white-space:nowrap}
+.civ-shop-item>p{flex:1;color:#d4d9e6}
+.civ-shop-item>button{margin-top:.2rem;font-size:.81rem}
+@media(max-width:480px){.civ-shop-wallet{grid-template-columns:1fr}.civ-shop-wallet-actions{justify-content:flex-start}}

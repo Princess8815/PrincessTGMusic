@@ -7,14 +7,17 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-server-screen-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=village-server-screen-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-shop-page-2">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-shop-page-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
 <main class="civ" id="civilisation">
-  <header class="civ-heading">
-    <a class="civ-back-server" href="axolotl-civilisation.html">Change server</a>
+  <header class="civ-heading civ-city-heading">
+    <nav class="civ-city-shortcuts" aria-label="City shortcuts">
+      <a class="civ-cart-link" href="axolotl-civilisation-shop.html?server=solo" aria-label="Item Shop" title="Item Shop" data-civ-nav><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h2.7l2.6 11.2h10.7l3-8.1H6.1M9.3 18.2h8.4"/><circle cx="9.8" cy="21" r="1.25"/><circle cx="18" cy="21" r="1.25"/></svg></a>
+      <a class="civ-back-server" href="axolotl-civilisation.html">Change server</a>
+    </nav>
     <h1>Axolotl Civilisation <span class="civ-version">Alpha 0.0.1</span></h1>
     <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span></p>
     <div class="civ-save-row">
@@ -47,7 +50,6 @@
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
     <button type="button" id="tech-tab" role="tab" aria-selected="false" aria-controls="tech-panel" tabindex="-1">Tech</button>
     <button type="button" id="military-tab" role="tab" aria-selected="false" aria-controls="military-panel" tabindex="-1">Military</button>
-    <button type="button" id="shop-tab" role="tab" aria-selected="false" aria-controls="shop-panel" tabindex="-1">Item Shop</button>
     <button type="button" id="management-tab" role="tab" aria-selected="false" aria-controls="management-panel" tabindex="-1">Management</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
@@ -124,22 +126,6 @@
     <p class="civ-military-note">Troop roster · Select a unit to inspect its base stats. Training and combat are not active yet.</p>
     <div class="civ-troops" data-troop-list role="group" aria-label="Troop types"></div>
     <article class="civ-troop-details" data-troop-detail aria-live="polite"></article>
-  </section>
-  <section id="shop-panel" class="civ-panel civ-shop" role="tabpanel" aria-labelledby="shop-tab" tabindex="0" hidden>
-    <p><strong data-shop-balance>Wallet unavailable</strong> · <a href="star-coin-store.html">Buy Star Coins</a></p>
-    <p>Pack prices for shop launch:</p>
-    <ul data-shop-packs class="civ-shop-packs" aria-label="Star Coin pack prices"></ul>
-    <p data-shop-status role="status"></p><p data-shop-boost></p>
-    <p>Choose a job for speedups. Each job can accept one and only skips time it has left.</p>
-    <div class="civ-shop-controls" role="group" aria-label="Speedup target">
-      <button type="button" data-shop-target="construction" aria-pressed="true">Construction</button>
-      <button type="button" data-shop-target="research" aria-pressed="false">Research</button>
-    </div>
-    <div class="civ-shop-controls" role="group" aria-label="Advanced Teleport tile">
-      <label for="civ-tp-x">City destination X <input type="number" min="0" max="31" step="1" id="civ-tp-x"></label>
-      <label for="civ-tp-y">Y <input type="number" min="0" max="31" step="1" id="civ-tp-y"></label>
-    </div>
-    <div data-shop-items class="civ-shop-grid" aria-label="Items"></div>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-tax">

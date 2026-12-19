@@ -96,18 +96,21 @@ export function mountController(root) {
     const tab = root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
     if (action === "back") {
       const panel = active?.closest(".civ-subpanel");
+      const back=root.querySelector("[data-shop-back]");
+      if(back&&!tab){focus(back);back.click();return;}
       focus((panel && root.querySelector("#" + panel.getAttribute("aria-labelledby"))) || tab);
       return;
     }
     if (action === "previousTab" || action === "nextTab") {
       const tabs = [...root.querySelectorAll('.civ-tabs [role="tab"]')];
+      if(!tabs.length)return;
       const index = tabs.indexOf(tab);
       const target = tabs[(index + (action === "nextTab" ? 1 : -1) + tabs.length) % tabs.length];
       target?.click();
       focus(target);
       return;
     }
-    const controls = [...root.querySelectorAll('button, input[type="range"], input[type="number"]')]
+    const controls = [...root.querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"]')]
       .filter(el => !el.disabled && el.getClientRects().length);
     if (!controls.includes(active)) {
       if (lastFocused && root.contains(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {

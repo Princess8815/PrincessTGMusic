@@ -1,10 +1,10 @@
-import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=server-screen-1";
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=shop-page-1";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
 import {mountResearchTree} from "./axolotl-civilisation-tree.mjs?v=1";
 import {TECH, TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=4";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=4";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=5";
 
 export const RESOURCE_CAP = 100;
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
@@ -377,7 +377,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   shop = mountShop(root,{now,state:()=>state,saves,grossRate:grossProductionRate});
   saveButton?.addEventListener("click", () => void saves.saveNow());
   loadButton?.addEventListener("click", () => void saves.loadCloud());
-  if (saveButton) {
+  if (saveButton || root.querySelector?.("[data-shop-items]")) {
     const cdn = "https://www.gstatic.com/firebasejs/13.2.0/";
     Promise.all([import("./firebase.js"), import(cdn + "firebase-auth.js"), import(cdn + "firebase-firestore.js")])
       .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
@@ -500,5 +500,7 @@ if (root && new URLSearchParams(globalThis.location.search).get("server") !== "s
   const tick = mountCivilisation(root);
   mountController(root);
   setInterval(tick, 200);
+  // Returning via browser Back must rehydrate the purchase or relocated city.
+  globalThis.addEventListener("pageshow", event => { if(event.persisted) globalThis.location.reload(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 }
