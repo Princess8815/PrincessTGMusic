@@ -49,3 +49,42 @@ test("vehicle, queue and local rider guests follow the real synchronized tile po
  assert.ok(park.children.some(g=>g.isGroup&&Math.abs(g.rotation.z-expected.angle)<1e-9));
  park.dispose();
 });
+
+test("midway stalls have ground-aligned physical props and no rebuild while playing",()=>{
+ const {scene,view}=fixture();
+ scene.objects=[
+  {id:"park-game-ring-toss",gameId:"ring-toss",type:"park-game",x:10,y:20},
+  {id:"park-game-water-race",gameId:"water-race",type:"park-game",x:15,y:20},
+  {id:"park-game-lanterns",gameId:"lanterns",type:"park-game",x:20,y:20}
+ ];
+ view.height=()=>.24;
+ const art=buildThemePark3D(view,scene),p={x:10*32,y:20*32};
+ const booth=(id)=>art.getObjectByName("midway:"+id);
+ const jet=booth("water-race"),ring=booth("ring-toss"),lights=booth("lanterns");
+ assert.deepEqual(ring.position.toArray(),[10.5,.24,20.5]);
+ const find=(g,name)=>g.getObjectByName(name);
+ assert.equal(find(jet,"water stream").visible,false);
+ const tick=(boothId,round,time=2,extra={})=>{
+  p.parkMidwayView=round?{boothId:"park-game-"+boothId,gameId:boothId,round,...extra}:null;
+  updateThemePark3D(view,scene,p,time,()=>true);
+ };
+ const before=find(jet,"player float").position.x;
+ tick("water-race",{progress:80,rival:40,aim:.61},2,{jetTarget:.6});
+ assert.ok(find(jet,"water stream").visible);
+ assert.ok(find(jet,"player float").position.x>find(jet,"rival float").position.x);
+ assert.ok(find(jet,"player float").position.x>before);
+ assert.ok(Math.abs(find(jet,"water jet target").position.x-.186)<1e-9);
+ tick("lanterns",{target:3,selected:1});
+ assert.equal(find(jet,"water stream").visible,false);
+ assert.equal(find(lights,"lantern 3").visible,false);
+ assert.equal(find(lights,"lantern 4").visible,true);
+ assert.equal(find(lights,"lantern selected").position.x,-.42);
+ const thrown={at:2000,aim:.66,power:.6,points:10};
+ tick("ring-toss",{lastThrow:thrown},2,{track:{aim:.3,aimTarget:.55,power:.72,powerTarget:.51}});
+ const mesh=find(ring,"thrown ring"),start=mesh.position.clone();
+ tick("ring-toss",{lastThrow:thrown},2.3);
+ assert.ok(mesh.visible&&mesh.position.z<start.z&&mesh.position.y>start.y);
+ assert.equal(find(lights,"lantern 4").visible,false);
+ assert.equal(buildThemePark3D(view,scene),art);
+ art.dispose();
+});

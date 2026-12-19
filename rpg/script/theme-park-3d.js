@@ -3,6 +3,8 @@ import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-
 // ride runtime, so the moving car and the rails don't drift apart.
 import {PARK_RIDES,parkRideDock,parkRideMechanism,parkRidePose,parkRideTrack} from "./theme-park-rides.js";
 
+import {buildMidwayBooth,updateMidwayBooth} from "./theme-park-midway-3d.js?v=1";
+
 const TAU=2*Math.PI,side=[-1,1],finite=(n,d=0)=>Number.isFinite(n)?n:d;
 const theme={
  "star-coaster":[0x5360c8,0xffa23d,0xffed9c],
@@ -213,7 +215,7 @@ function mechanism(view,s,a,parent,animated){
  }
  aa.flush();
 }
-function landscaping(a,scene){
+function landscaping(a,scene,addBooth){
  for(const item of scene.parkDecor??[]){
   const {kind,x,z}=item,y=finite(item.y),angle=finite(item.rotation??item.yaw);
   const c=item.color??0x389eaa;
@@ -261,6 +263,7 @@ function landscaping(a,scene){
    }
    continue;
   }
+  if(o.type==="park-game"&&addBooth(o))continue;
   if(!["park-game","city-bank"].includes(o.type))continue;
   const c=o.type==="city-bank"?0x576eaa:(o.color??0x388a9b);
   booth(a,x,0,z,c,o.label??o.name??(o.type==="city-bank"?"Boardwalk Bank":"Midway Game"));
@@ -291,7 +294,7 @@ export function buildThemePark3D(view,scene,x,z){
  const stations=park.parkStations??[];
  if(!scene.themePark&&!exterior&&!outdoorParkContains(scene,x,z,30))return null;
  if(parkState(view,scene))return parkState(view,scene).root;
- const T=view.T,root=new T.Group(),a=art(view,root),animated=new Map();
+ const T=view.T,root=new T.Group(),a=art(view,root),animated=new Map(),midway=new Map();
  root.name=exterior?"Starlight Boardwalk trail arch":"Starlight Boardwalk scenery";root.position.y=base;
  view.staticRoot.add(root);
  if(exterior){
@@ -306,7 +309,12 @@ export function buildThemePark3D(view,scene,x,z){
    else if(s.id==="willow-log-flume"||s.id==="rapids-rafts")waterRide(a,s);
    else mechanism(view,s,a,root,animated);
   }
-  landscaping(a,park);
+  landscaping(a,park,o=>{
+   const ground=finite(view.height?.(scene,o.x+.5,o.y+.5),base)-base;
+   const stand=buildMidwayBooth(view,root,a,o,ground);
+   if(stand)midway.set(o.id,stand);
+   return stand;
+  });
   if(park.width>2&&park.height>2){
    const W=park.width,H=park.height;
    for(const x of [.6,W-.6])fence(a,ox+x,oz+H/2,Math.PI/2,H-1.2,0,0x4b5667);
@@ -319,8 +327,8 @@ export function buildThemePark3D(view,scene,x,z){
  }
  a.flush();
  const cache=states.get(view)??new WeakMap();states.set(view,cache);
- const dispose=root.dispose;root.dispose=()=>{for(const v of animated.values())v.wheel.dispose?.();dispose();if(cache.get(scene)?.root===root)cache.delete(scene);};
- cache.set(scene,{root,animated});
+ const dispose=root.dispose;root.dispose=()=>{for(const v of animated.values())v.wheel.dispose?.();for(const stand of midway.values())stand.dispose();dispose();if(cache.get(scene)?.root===root)cache.delete(scene);};
+ cache.set(scene,{root,animated,midway});
  return root;
 }
 function vehicleArt(view,model,id,variant){
@@ -396,6 +404,8 @@ export function updateThemePark3D(view,scene,p,time,near){
  if(!scene.themePark&&!outdoorParkContains(scene,p.x/scene.tileSize,p.y/scene.tileSize,30))return;
  const visible=near??((x,z)=>Math.hypot(x-p.x/scene.tileSize,z-p.y/scene.tileSize)<28);
  const snapshot=p.parkRideView??scene.parkRideView??{},moving=snapshot.vehicles??[],state=parkState(view,scene);
+ const active=p.parkMidwayView;
+ for(const [key,stand] of state?.midway??[])updateMidwayBooth(stand,active?.boothId===key?active:null,time);
  const vehicle=(id,key,pose,variant)=>rideVehicle(view,id,key,pose?{...pose,y:pose.y+base}:pose,variant);
  for(const s of park.parkStations??[]){
   if(!PARK_RIDES[s.id]||!theme[s.id]||!(visible(s.x,s.z)||moving.some(v=>v.rideId===s.id&&safe(v.pose)&&visible(v.pose.x,v.pose.z))))continue;
