@@ -146,6 +146,11 @@ export class GamepadControls{
  activate(pad){this.active=true;this.ps=/dualshock|dualsense|playstation|sony|054c/i.test(pad.id);document.body.classList.add("rpg-controller-active");this.status.hidden=true;this.game.mobile?.setInput(this.ps?"playstation":"xbox");}
  labels(){return this.ps?{a:"Cross",b:"Circle",x:"Square",y:"Triangle",lb:"L1",rb:"R1",lt:"L2",rt:"R2"}:{a:"A",b:"B",x:"X",y:"Y",lb:"LB",rb:"RB",lt:"LT",rt:"RT"};}
  clearFocus(){this.calcAnchorFocus=null;this.calcAnchorX=undefined;this.focus?.classList.remove("rpg-pad-focus");this.focus=null;this.focusKey=null;this.contextKey=null;this.cursor=null;this.cursorEl.hidden=true;}
+ restoreGameplayFocus(doc=document){
+  this.clearFocus();this.scope=null;this.navKey="";this.nextNav=0;this.l3Since=null;
+  this.keys.clear();this.releaseFishing();this.help.hidden=true;
+  doc.body.append(this.help,this.cursorEl);
+ }
  primeMenu(root,id){
   if(!this.active||!root||root.hidden)return;
   this.l3Since=null;this.game.desktopMouse?.resumeController();this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;
@@ -179,7 +184,7 @@ export class GamepadControls{
   if(document.hidden||(!document.hasFocus()&&!tvFrameFocus)){if(!this.resumeInput)this.suspend();this.previous=down;return;}
   // An OS capture overlay can steal focus while a stick is held. On return
   // suppress held button edges, but let the sticks move immediately.
-  const used=down.some(Boolean)||x||y||cx||cy;if(used&&!this.game.idleLogout?.activity()){this.previous=down;this.keys.clear();return;}
+  const used=down.some(Boolean)||x||y||cx||cy;if(used&&this.game.idleLogout?.activity?.()===false){this.previous=down;this.keys.clear();return;}
   if(this.neutral){
    // Show prompts for the pad even when its first press is suppressed.
    if(used&&activeDialog()?.id==="willow-tutorial")this.activate(pad);

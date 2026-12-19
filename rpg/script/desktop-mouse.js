@@ -1,3 +1,24 @@
+export function restoreGameplayAfterMenu(game,doc=document){
+ if(!game.active||!game.world||!game.player||doc.hidden||!doc.hasFocus()||game.paused()||game.mobile?.menuOpen||game.developer?.active||game.developer?.busy)return false;
+ // Don't steal focus from a different, still-visible input such as chat.
+ const focused=doc.activeElement;
+ if(focused?.matches?.("input,select,textarea,[contenteditable=true]")&&focused.getClientRects?.().length&&!focused.closest?.("dialog:not([open])"))return false;
+ game.clearKeys();
+ game.gamepad?.restoreGameplayFocus?.();
+ game.canvas.focus({preventScroll:true});
+ game.desktopMouse?.syncCursor();
+ return true;
+}
+export function installMenuMovementResume(game,doc=document,frame=requestAnimationFrame){
+ let queued=false;
+ doc.addEventListener("close",event=>{
+  if(event.target?.tagName!=="DIALOG"||event.target.open||!game.active||queued)return;
+  queued=true;
+  // A close handler may immediately open the next menu. Respect that handoff.
+  frame(()=>{queued=false;restoreGameplayAfterMenu(game,doc);});
+ },true);
+}
+
 // Screenshots taken in a menu or modal should leave it and its focus intact.
 export function resumeScreenshotGameplay(g){
  if(!g.active||g.mobile?.menuOpen||g.paused()||g.developer?.active)return false;

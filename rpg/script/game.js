@@ -57,8 +57,8 @@ import {LodestoneHUD,nearLodestone} from "./lodestones.js?v=grove-visibility-1";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js?v=grove-visibility-1";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
 import {QuestLog} from "./quest-log.js?v=coralie-catch-scene";
-import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage";
-import {DesktopMouse,resumeScreenshotGameplay} from "./desktop-mouse.js";
+import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage-menu-return-1";
+import {DesktopMouse,resumeScreenshotGameplay,installMenuMovementResume} from "./desktop-mouse.js?v=menu-return-1";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
 import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js?v=central-1";
@@ -95,7 +95,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1";
-import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1";
+import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1";
 import { Inventory } from "./inventory.js";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
@@ -191,7 +191,7 @@ export class VillageGame {
     window.addEventListener("keyup",e=>{if(e.key==="PrintScreen")this.resumeAfterScreenshot();});
     window.addEventListener("blur",()=>this.clearKeys());
     document.addEventListener("visibilitychange",()=>this.clearKeys());
-    this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);this.idleLogout=installIdleLogout(this);this.tutorial=new WillowfinTutorial(this);
+    this.mobile=new MobileControls(this);this.desktopMouse=new DesktopMouse(this);this.renderer.editorMouse=()=>this.developer?.active&&!this.developer?.busy;this.guidesSeen=[];this.guides=new Guides(this);this.gamepad=new GamepadControls(this);this.idleLogout=installIdleLogout(this);installMenuMovementResume(this);this.tutorial=new WillowfinTutorial(this);
   }
   resumeAfterScreenshot(){resumeScreenshotGameplay(this);}
   clearKeys() { this.combat?.cancelBowDraw();this.keys.clear();this.heldKeys.clear();this.mobile?.stop();if(this.player)this.player.sprinting=false; }
