@@ -3,7 +3,7 @@ import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath} from "../rpg/script/theme-park-world.js";
+import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
 import {ExpeditionWindow,areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
 import {access} from "../rpg/script/world-atlas.js";
 import {slopeAt,groundHeight} from "../rpg/script/landscape-3d.js";
@@ -32,7 +32,7 @@ function walkable(w,start){
 }
 const near=(seen,x,z)=>[[0,-1],[1,0],[0,1],[-1,0]].some(([dx,dz])=>seen.has(tileKey(x+dx,z+dz)));
 
-test("the actual overworld streams the complete park and its dry walk-in rail approach",async()=>{
+test("the actual overworld streams a train-only mountain basin and a dry station-to-park path",async()=>{
  const fetch=globalThis.fetch,warn=console.warn;
  globalThis.fetch=async u=>new Response(await readFile(new URL(u)));console.warn=()=>{};
  try{
@@ -43,7 +43,17 @@ test("the actual overworld streams the complete park and its dry walk-in rail ap
   assert.ok(park&&addThemePark(w)===park);
   assert.equal(w.interiors[THEME_PARK],undefined);
   assert.ok(!w.portals.some(o=>o.target===THEME_PARK));
-  assert.ok(occupied(w,p.x/t,p.y/t),"station landing");
+  assert.equal(occupied(w,p.x/t,p.y/t),false,"no walking into the Boardwalk station from outside");
+  assert.equal(inBoardwalkBasin(p.x/t,p.y/t),true);
+  for(const [x,z] of [[BOARDWALK_BASIN.west+.5,p.y/t],[BOARDWALK_BASIN.east-.5,p.y/t],[p.x/t,BOARDWALK_BASIN.north+.5],[p.x/t,BOARDWALK_BASIN.south-.5]]){
+   assert.equal(canOccupy(w,x*t,z*t,p.radius,{terrainSlopes:true,allowWater:true}),false,"no bypass around the perimeter");
+  }
+  assert.ok(canOccupy(w,p.x,p.y,p.radius,{terrainSlopes:true,railArrival:true}),"the train may disembark here");
+  const arrival={x:p.x,y:p.y};
+  assert.equal(syncBoardwalkRailVisit({world:w,scene:w,player:p}),true);
+  assert.equal(inBoardwalkBasin(p.x/t,p.y/t),false,"an old shortcut cannot set you down inside");
+  Object.assign(p,arrival,{boardwalkRailVisit:true});
+  assert.ok(occupied(w,p.x/t,p.y/t),"authorized station landing");
   assert.equal(PARK_STATION_APPROACH.x,-885);assert.equal(PARK_STATION_APPROACH.y,-501);
   for(let z=PARK_OUTSIDE_GATE.y;z<=PARK_STATION_APPROACH.y;z++){
    assert.ok(occupied(w,PARK_OUTSIDE_GATE.x+.5,z+.5));

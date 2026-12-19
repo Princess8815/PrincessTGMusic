@@ -10,6 +10,44 @@ const PARK_RAW_LEVEL=PARK_LEVEL/.44;
 export const PARK_OUTSIDE_GATE={x:PARK_ORIGIN.x+43,y:PARK_ORIGIN.y+78};
 export const PARK_OUTSIDE_RETURN={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+2};
 export const PARK_STATION_APPROACH={x:PARK_OUTSIDE_GATE.x,y:PARK_OUTSIDE_GATE.y+13};
+export const BOARDWALK_RAIL_STATION=THEME_PARK;
+export const BOARDWALK_BASIN=Object.freeze({west:PARK_ORIGIN.x-13,east:PARK_ORIGIN.x+PARK_SIZE.width+15,north:PARK_ORIGIN.y-12,south:PARK_STATION_APPROACH.y+14});
+const basinEdge=(x,z)=>Math.max(BOARDWALK_BASIN.west-x,x-BOARDWALK_BASIN.east,BOARDWALK_BASIN.north-z,z-BOARDWALK_BASIN.south);
+export const inBoardwalkBasin=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&basinEdge(x,z)<0;
+const smooth01=x=>{const n=Math.max(0,Math.min(1,x));return n*n*(3-2*n);};
+export function boardwalkRangeWeight(x,z){
+ // Give the railway a long climb on both sides, without lifting the
+ // station platforms into the air as the rail grades are smoothed.
+ if(x<-1080||x>-570||z<-880||z>-170)return 0;
+ const south=smooth01(1-Math.abs(z+280+8*Math.sin((x+885)*.035))/82)*smooth01(1-Math.abs(x+885)/160);
+ const north=smooth01(1-Math.abs(z+715+10*Math.sin((x+755)*.036))/72)*smooth01(1-Math.abs(x+755)/138);
+ const foothills=.23*smooth01(1-Math.abs(basinEdge(x,z)-22)/39);
+ return Math.max(south,north,foothills);
+}
+export function boardwalkRangeElevation(x,z,raw){
+ const w=boardwalkRangeWeight(x,z);if(w===0)return raw;
+ const peaks=48+8*Math.sin(x*.053)+6*Math.cos(z*.063)+4*Math.cos((x+z)*.137);
+ return raw+w*peaks;
+}
+export function boardwalkRailAccess(w,p,x,z,arrival=false){
+ if(!w?.outdoorBoardwalk||!inBoardwalkBasin(x,z)||p?.devEditing===true||arrival)return true;
+ return p?.boardwalkRailVisit===true;
+}
+// A saved visit or the genuine train landing is allowed; a teleport shortcut is not.
+export function syncBoardwalkRailVisit(g){
+ const p=g.player,w=g.world;
+ if(!w?.outdoorBoardwalk||!p||p.mapId!=="outside")return false;
+ const t=w.tileSize;
+ if(!inBoardwalkBasin(p.x/t,p.y/t)){p.boardwalkRailVisit=false;return false;}
+ if(p.boardwalkRailVisit||p.devEditing)return false;
+ const station=w.terminalOne?.stops.get("willowfin-central"),spawn=w.spawn;
+ if(!station&&!spawn)return false;
+ const x=station?station.x+.5:spawn.x+.5,y=station?station.y+1.65:spawn.y+.5;
+ Object.assign(p,{x:x*t,y:y*t,mapId:"outside",facing:"down",elevation:0,moving:false,jumpHeight:0,jumpActive:false,mount:null,swimY:null,recoveryRoute:null,recoveryAnchor:null,jumpSafe:null});
+ g.combat?.stop?.();g.clearKeys?.();g.expedition?.update?.(g);
+ g.notify?.("Starlight Boardwalk is only accessible by train. Catch one at Willowfin Central.");
+ return true;
+}
 const TRAIL=[[PARK_OUTSIDE_GATE.x,PARK_OUTSIDE_GATE.y],[PARK_STATION_APPROACH.x,PARK_STATION_APPROACH.y],
  [PARK_STATION_APPROACH.x+8,PARK_STATION_APPROACH.y+3]];
 
@@ -142,7 +180,7 @@ export function createThemePark(w){
   ["north",38,31,"North Promenade · Coaster · Wheel · Carousel"],
   ["founder",73,66,"Tidemark Landing · The old private dock"],
   ["garden",19,69,"Law Garden · Please stay on the path."],
-  ["exit",47,76,"To Silverfin · Exit ↓"]
+  ["exit",47,76,"To Boardwalk Station · Train departures ↓"]
  ])objects.push({id:"park-sign-"+id,type:"sign",x,y,text});
  for(const z of [7,25,35,48,56,64,76])for(const x of [38.5,49.5])decor("lamp",x,z,{color:0xe8b46d});
  for(const x of [9,20,30,56,64,78])for(const z of [30,61.5])decor("planter",x,z,{color:(x+z)%2?0xd794c3:0xe9af68});
@@ -171,8 +209,7 @@ export function addThemePark(w){
  const absolute=o=>({...o,x:x+o.x,y:y+o.y});
  for(let z=0;z<height;z++)for(let i=0;i<width;i++){
   const k=key(x+i,y+z),tile=park.tiles[z][i],path=park.assetPaths.get(key(i,z));
-  // Reuse the park's ride closures, but leave one open walking gate instead
-  // of the former map-edge portal.
+  // The local gate opens onto the station path inside the isolated basin.
   const gate=z===height-1&&Math.abs(i-PARK_EXIT.x)<=2;
   if(!park.accessTile(i,z)&&!gate)blocked.add(k);
   terrain.set(k,["D","P"].includes(tile)||gate?"P":tile);

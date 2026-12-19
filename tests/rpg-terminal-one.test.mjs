@@ -47,7 +47,7 @@ test("one contiguous public track, paired rail joints, four accessible stops, an
   assert.ok(Math.abs(a.height-b.height)<.111);
   assert.equal(world.areaAt(b.x,b.y).memberOnly,false);
  }
- for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1:0)+.5)*t,11,{terrainSlopes:true}),s.stationName+" is walkable from its platform");
+ for(const s of stops.values())assert.ok(canOccupy(world,(s.x+(s.rotation?0:1)+.5)*t,(s.y+(s.rotation?1:0)+.5)*t,11,{terrainSlopes:true,railArrival:s.stationId==="starlight-boardwalk"}),s.stationName+" is walkable from its platform");
  const reserved=[...world.railway.values()].filter(x=>x.reserved);
  for(const offset of [-11,-22,-33]){
   assert.ok(reserved.some(x=>x.y===WILLOWFIN_CENTRAL.y+offset&&x.x<WILLOWFIN_CENTRAL.x-18),"its own reserved rail hall");
@@ -75,6 +75,7 @@ test("rail clock drives first-person boarding and arrival, with a real overworld
  const start=g.scene.railPosition;g.clock.minutes=176;tickRail(g,0);assert.notEqual(g.scene.railPosition.x,start.x);
  g.clock.minutes=187;tickRail(g,0);assert.equal(g.railRide.arrived,true);
  assert.equal(interactRail(g),true);assert.equal(g.scene,world);
+ assert.equal(player.boardwalkRailVisit,true);
  assert.ok(Math.hypot(player.x/t-(to.x+.5),player.y/t-(to.y+.5))<=2);
  assert.equal(g.renderer.railCameraLock,false);assert.equal(g.renderer.mode,"third");
  assert.equal(world.terminalOneClock,187);
@@ -178,7 +179,7 @@ test("all four kiosk access points are walkable and select the matching station"
   const x=(stop.x+.5+(stop.rotation===1?-v:u))*t,y=(stop.y+.5+(stop.rotation===1?u:v))*t;
   const g={world,scene:world,player:{x,y}};
   assert.equal(nearbyStation(g),stop);
-  assert.ok(canOccupy(world,x,y,11,{terrainSlopes:true}),stop.stationName+" kiosk is reachable");
+  assert.ok(canOccupy(world,x,y,11,{terrainSlopes:true,railArrival:stop.stationId==="starlight-boardwalk"}),stop.stationName+" kiosk is reachable");
   assert.equal(terminalServiceNear(g,stop)?.id,"dispatch");
   if(stop.stationId==="willowfin-central")for(let f=0;f<=1;f+=.05){const u=11.12+(12.73-11.12)*f,v=-7+(-3.75+7)*f;assert.ok(canOccupy(world,(stop.x+.5-v)*t,(stop.y+.5+u)*t,11,{terrainSlopes:true}),"clear line from main entrance to kiosk");}
  }
@@ -217,4 +218,19 @@ test("return boarding follows the selected consist and reports the matching plat
  g.now=165;tickRail(g);assert.equal(g.scene.railPosition.id,train.id);assert.equal(g.scene.railPosition.waiting,false);
  g.now=168;tickRail(g);assert.equal(g.scene.railPosition.id,train.id);assert.equal(g.railRide.arrived,true);
  assert.equal(interactRail(g),true);
+});
+
+test("both train tracks cross high ground above the Boardwalk approach without burying the rails",async()=>{
+ const {world,route}=await makeWorld();
+ const {BOARDWALK_BASIN,boardwalkRangeWeight}=await import("../rpg/script/theme-park-world.js");
+ const {groundHeight}=await import("../rpg/script/landscape-3d.js");
+ const station=route.stops.get("starlight-boardwalk");
+ for(const line of [route.line,route.returnLine]){
+  const section=line.filter(p=>p.z>BOARDWALK_BASIN.south+135&&p.z<BOARDWALK_BASIN.south+275&&Math.abs(p.x-station.x)<10);
+  assert.ok(section.length>50);
+  const crest=section.filter(p=>boardwalkRangeWeight(p.x,p.z)>.85);
+  assert.ok(crest.length>10);
+  assert.ok(Math.max(...crest.map(p=>p.y))>=station.height+12,"train crosses a real high ridge");
+  for(const p of crest)assert.ok(p.y+0.02>=groundHeight(world,p.x,p.z),"railhead stays above mountain surface");
+ }
 });

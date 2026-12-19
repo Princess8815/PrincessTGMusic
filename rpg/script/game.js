@@ -1,3 +1,4 @@
+import {syncBoardwalkRailVisit} from "./theme-park-world.js?v=rail-pass-1";
 import {installIdleLogout} from "./idle-logout.js?v=3";
 import {nearestTalkTarget} from "./interaction-reach.js";
 import {tickRailImpact} from "./rail-impact.js?v=fleet-1";
@@ -55,9 +56,9 @@ import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceT
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
 import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js?v=rat-cellar-clues-1-quest-complete-1";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js?v=grove-visibility-1";
-import {ExpeditionWindow,areaAtGlobal} from "./expedition.js?v=grove-visibility-1";
+import {ExpeditionWindow,areaAtGlobal} from "./expedition.js?v=grove-visibility-1-rail-pass-1";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
-import {QuestLog} from "./quest-log.js?v=coralie-catch-scene-quest-complete-1";
+import {QuestLog} from "./quest-log.js?v=coralie-catch-scene-quest-complete-1-rail-pass-1";
 import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage-menu-return-1";
 import {DesktopMouse,resumeScreenshotGameplay,installMenuMovementResume} from "./desktop-mouse.js?v=menu-return-1";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
@@ -90,9 +91,9 @@ import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1";
-import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=fleet-1";
+import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=fleet-1-rail-pass-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1";
@@ -114,7 +115,7 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
@@ -840,6 +841,7 @@ export class VillageGame {
     this.frame=null;
     if(!this.active||!this.world) return;
     if(!this.idleLogout.check())return;
+    syncBoardwalkRailVisit(this);
     if(this.televisionView&&!this.recorder.busy&&this.lastTVTick!=null&&now-this.lastTVTick<78){this.frame=requestAnimationFrame(time=>this.tick(time));return;}
     this.lastTVTick=this.televisionView?now:null;
     if(now>=this.nextClockSync){this.nextClockSync=now+60000;void syncCentralClock();}
