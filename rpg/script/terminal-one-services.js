@@ -1,3 +1,5 @@
+import {canCharacterFastTravel} from "./character-modes.js";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1";
 import {WESTWOOD_LINK as L,BOARDWALK_WALK} from "./terminal-public-layout.js?v=extra-trains-1-all-coach-doors-1-boardwalk-access-1";
 import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
 import {formatTime} from "./calendar.js";
@@ -37,6 +39,61 @@ export function terminalServiceNear(g,stop){
  if(Math.hypot(u-desk.useU,v-desk.useV)<1.10)return {...desk,id:"dispatch",name:"Train Dispatch Kiosk"};
  if(stop.stationId!==CENTRAL)return null;
  return TERMINAL_DESKS.find(d=>Math.hypot(u-d.useU,v-d.useV)<.95)??null;
+}
+const travelDesk=(g,stop)=>{
+ const desk=terminalServiceNear(g,stop);
+ return desk?.id==="tickets"||desk?.id==="dispatch"&&stop.stationId!==CENTRAL;
+};
+const stationTravelPending=new WeakSet();
+export function stationFastTravelDestinations(g,from){
+ const stops=g.world?.terminalOne?.stops;
+ if(!canCharacterFastTravel(g)||stops?.get(from?.stationId)!==from||!from||!travelDesk(g,from))return [];
+ return TERMINAL_ONE.stationIds.flatMap(id=>{
+  if(id===from.stationId)return [];
+  const stop=stops.get(id),area=stop&&g.world.areaAt?.(stop.x,stop.y);
+  return area&&(!area.memberOnly||g.player.paidMembership)?[stop]:[];
+ });
+}
+export function stationFastTravelArrival(g,to){
+ const w=g.world,p=g.player,t=w.tileSize;
+ const desk=to.stationId===CENTRAL?TERMINAL_DESKS.find(d=>d.id==="tickets"):kiosk(to);
+ for(const [du,dv] of [[0,0],[-.46,0],[0,.55],[0,-.55]]){
+  const u=desk.useU+du,v=desk.useV+dv,c=to.rotation===1;
+  // Each booth is in the station building, not on or beside the tracks.
+  const x=(to.x+.5+(c?-v:u))*t,y=(to.y+.5+(c?u:v))*t;
+  const area=w.areaAt?.(Math.floor(x/t),Math.floor(y/t));
+  if(area&&(!area.memberOnly||p.paidMembership)&&canOccupy(w,x,y,p.radius??11,{terrainSlopes:true,railArrival:to.stationId==="starlight-boardwalk"}))
+   return {x,y,mapId:"outside",facing:c?"up":"left",boardwalkRailVisit:to.stationId==="starlight-boardwalk"};
+ }
+ return null;
+}
+export async function fastTravelFromStation(g,from,to){
+ if(!canCharacterFastTravel(g))return "Traveler mode disables fast travel.";
+ const p=g.player,saves=g.saves;
+ if(!g.active||!p||p.mapId!=="outside"||g.scene!==g.world||blocked(g)||!saves?.flush||
+    g.railRide||g.railStationReturn||g.doorTravel||g.dying||g.sleeping||g.leaving||p.climb||p.jumpActive||
+    p.devEditing||g.developer?.active||stationTravelPending.has(g))
+  return "Fast travel is unavailable right now.";
+ if(!stationFastTravelDestinations(g,from).includes(to))return "Use a ticket booth to choose a different station.";
+ const arrival=stationFastTravelArrival(g,to);
+ if(!arrival)return "This station has no clear arrival point.";
+ const next={...arrival,moving:false,stationTunnel:false,elevation:0,jumpHeight:0,recoveryRoute:null,recoveryAnchor:null,
+  jumpSafe:null,motionX:arrival.x,motionY:arrival.y};
+ const previous=Object.fromEntries(Object.keys(next).map(key=>[key,p[key]]));
+ stationTravelPending.add(g);
+ try{
+  g.clearKeys?.();g.workQueue?.cancel?.("");g.combat?.stop?.();
+  Object.assign(p,next);g.expedition?.update?.(g);
+  let saved=false;
+  try{saved=await saves.flush();}catch{}
+  if(!saved){
+   Object.assign(p,previous);g.expedition?.update?.(g);
+   return "Fast travel could not be saved. You are still at "+from.stationName+".";
+  }
+  g.railImpactFrame=null;g.syncContextTools?.(g.world);
+  g.notify?.("Arrived at "+to.stationName+".");
+  return null;
+ }finally{stationTravelPending.delete(g);}
 }
 export function terminalPlatformNear(g,stop){
  if(stop?.stationId!==CENTRAL)return true;
@@ -201,7 +258,24 @@ export function interactStationService(g,stop){
    dialog.append(makeButton(item.name+" · "+price+" coins",()=>{status.textContent=buyTerminalSnack(g,id)?item.name+" added to your inventory.":"Not enough coins or inventory space.";}));
   }
  }
+ if(travelDesk(g,stop)){
+  const title=document.createElement("h3"),message=document.createElement("p");
+  title.textContent="Station Fast Travel";message.setAttribute("role","status");dialog.append(title,message);
+  if(!canCharacterFastTravel(g))message.textContent="Unavailable in Traveler mode. You can still ride the train.";
+  else{
+   message.textContent="Go directly to a Route 1 station. This does not use your ticket.";
+   for(const to of stationFastTravelDestinations(g,stop))dialog.append(makeButton("Fast travel to "+to.stationName,async()=>{
+    if(stationTravelPending.has(g))return;
+    const buttons=[...dialog.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);
+    message.textContent="Traveling to "+to.stationName+"...";
+    const error=await fastTravelFromStation(g,stop,to);
+    if(!error){dialog.close();return;}
+    message.textContent=error;buttons.forEach(b=>b.disabled=false);
+   }));
+  }
+ }
  dialog.append(makeButton("Close",()=>dialog.close()));
+ dialog.addEventListener("cancel",e=>{if(stationTravelPending.has(g))e.preventDefault();});
  dialog.addEventListener("close",()=>{dialog.remove();g.clearKeys();g.canvas?.focus?.();},{once:true});
  g.clearKeys();g.desktopMouse?.release();document.body.append(dialog);dialog.showModal();return true;
 }

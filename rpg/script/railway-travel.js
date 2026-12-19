@@ -6,7 +6,7 @@ import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1-boarding-s
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1";
 import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
-import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {terminalTicketSnapshot,consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime,terminalRailTiming} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1-persist-fare-1-east-loop-1-forecourt-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1";
 import {formatTime} from "./calendar.js";
 import {TERMINAL_ONE,TERMINAL_PREVIEW,ACTIVE_TERMINAL,terminalFleetSize,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1-extra-trains-1-all-coach-doors-1";
 import {terminalOnePose,terminalOneFleet,terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";

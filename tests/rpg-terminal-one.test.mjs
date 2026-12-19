@@ -720,3 +720,42 @@ test("a valid rail visit saved in a newly fenced Boardwalk tile recovers to the 
   assert.equal(safeBoardwalkSavePosition(world,p,0,0),null);
  }finally{world.assetPlayer=old;}
 });
+
+test("ticket booth fast travel reaches every other station, preserves ticket, and blocks Traveler mode at execution",async()=>{
+ const {world,route}=await makeWorld(),srv=await import("../rpg/script/terminal-one-services.js"),t=world.tileSize;
+ const origin=route.stops.get("willowfin-central"),desk=srv.TERMINAL_DESKS.find(d=>d.id==="tickets");
+ const px=(origin.x+.5-desk.useV)*t,py=(origin.y+.5+desk.useU)*t;
+ const player={x:px,y:py,mapId:"outside",radius:11},oldPlayer=world.assetPlayer;
+ const ticket={from:origin.stationId,route:"route-1"};
+ let saves=0,allowSave=true;
+ const game={world,scene:world,active:true,player,terminalOneTicket:ticket,featureState:{},
+  saves:{flush:async()=>{saves++;return allowSave;}}};
+ try{
+  world.assetPlayer=player;
+  assert.equal(srv.stationFastTravelDestinations(game,origin).length,3);
+  const boardwalk=route.stops.get("starlight-boardwalk");
+  game.featureState.characterMode={traveler:true};
+  assert.deepEqual(srv.stationFastTravelDestinations(game,origin),[]);
+  assert.match(await srv.fastTravelFromStation(game,origin,boardwalk),/Traveler/);
+  assert.equal(saves,0);
+  game.featureState.characterMode={traveler:false};
+  for(const to of srv.stationFastTravelDestinations(game,origin)){
+   Object.assign(player,{x:px,y:py,boardwalkRailVisit:false});
+   assert.equal(await srv.fastTravelFromStation(game,origin,to),null);
+   assert.equal(srv.terminalServiceNear(game,to)?.id,"dispatch","arrival beside the destination's dispatch kiosk");
+   assert.equal(player.boardwalkRailVisit,to===boardwalk);
+   assert.equal(game.terminalOneTicket,ticket,"does not consume the traveler's train ticket");
+   assert.equal(await srv.fastTravelFromStation(game,to,origin),null,"return from regional kiosk");
+   assert.equal(srv.terminalServiceNear(game,origin)?.id,"tickets");
+   assert.equal(player.boardwalkRailVisit,false);
+  }
+  assert.equal(saves,6);
+  allowSave=false;
+  const before={x:player.x,y:player.y,boardwalkRailVisit:player.boardwalkRailVisit};
+  assert.match(await srv.fastTravelFromStation(game,origin,boardwalk),/could not be saved/);
+  assert.deepEqual({x:player.x,y:player.y,boardwalkRailVisit:player.boardwalkRailVisit},before);
+  player.x+=20*t;
+  assert.match(await srv.fastTravelFromStation(game,origin,boardwalk),/ticket booth/);
+  assert.equal(saves,7);
+ }finally{world.assetPlayer=oldPlayer;}
+});

@@ -1,4 +1,4 @@
-import {captureRailTravel,restoreRailTravel} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {captureRailTravel,restoreRailTravel} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1";
 import {centralSavedTunnel,safeBoardwalkSavePosition} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-reload-1";
 import {legacyBoardwalkExit,inBoardwalkBasin} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1";
 import {captureGroveResources,restoreGroveResources} from "./secret-skilling.js";
