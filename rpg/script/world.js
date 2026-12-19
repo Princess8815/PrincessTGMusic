@@ -1,4 +1,4 @@
-import {ensureItemArt} from "./item-art.js?v=arcane-icons-1";
+import {ensureItemArt} from "./item-art.js?v=catalog-art-2";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
 import {registerRangeItems} from "./archery-range.js";
