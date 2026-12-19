@@ -1,4 +1,5 @@
-import {buildLawFountain,plantLawGarden} from "./law-garden-3d.js?v=law-garden-1";
+import {parkDistrictArt,parkClueArt} from "./theme-park-districts-3d.js?v=whole-park-1";
+import {buildLawFountain,plantLawGarden} from "./law-garden-3d.js?v=law-garden-1-whole-park-1";
 import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1";
 // Art is built from the same tile-space path and mechanism samples used by the
 // ride runtime, so the moving car and the rails don't drift apart.
@@ -221,7 +222,9 @@ function landscaping(a,scene,addBooth,addFountain){
   const {kind,x,z}=item,y=finite(item.y),angle=finite(item.rotation??item.yaw);
   const c=item.color??0x389eaa;
   if(![x,z].every(Number.isFinite))continue;
-  if(kind==="law-fountain"){
+  if(["district-directory","district-gateway","midway-festoon","booth-queue-art","park-pergola","park-map-cabinet","district-bin","park-curb","park-planter-ribbon"].includes(kind)){
+   parkDistrictArt(a,item,y);
+  }else if(kind==="law-fountain"){
    addFountain(item);
   }else if(kind==="law-flowers"||kind==="law-willow"||kind==="law-lantern"){
    plantLawGarden(a,item);
@@ -267,7 +270,7 @@ function landscaping(a,scene,addBooth,addFountain){
    }
   }else if(kind==="founder-dock"){
    const W=item.width??5,D=item.depth??3.8;
-   a.part("box",colors.wood,x,y+.11,z,W,.22,D);
+   a.part("box",colors.wood,x,y+.018,z,W,.038,D);
    for(const s of side)fence(a,x+s*W/2,z,Math.PI/2,D,y,c);
    a.label("Founder’s Overlook",p3(x,y+1.16,z-D/2),2.40,.54,c);
   }else if(kind==="founder-office"){
@@ -281,19 +284,7 @@ function landscaping(a,scene,addBooth,addFountain){
  for(const o of scene.objects??[]){
   if(o.collected)continue;
   const x=o.x+.5,z=o.y+.5;
-  if(o.type==="park-clue"){
-   if(o.id==="founders-signal"){
-    a.part("cylinder",colors.frame,x,.19,z,1.16,.38,1.16);
-    a.part("cylinder",0x537b88,x,.64,z,.28,.96,.28,0,0,"metal");
-    a.part("box",0x984d64,x,1.22,z,.53,.42,.46);
-    a.part("ball",0xefcd85,x,1.22,z+.26,.22,.23,.09,0,0,"emissive");
-   }else{
-    a.part("box",colors.wood,x,.36,z,.78,.72,.57);
-    a.part("box",o.id==="night-ledger"?0x613d62:colors.cream,x,.77,z,.43,.13,.32,.26,0,"cloth");
-    a.part("box",o.id==="sealed-letter"?0xb15461:0xe2b96e,x,.845,z,.21,.04,.075,.26);
-   }
-   continue;
-  }
+  if(o.type==="park-clue"){parkClueArt(a,o);continue;}
   if(o.type==="park-game"&&addBooth(o))continue;
   if(!["park-game","city-bank"].includes(o.type))continue;
   const c=o.type==="city-bank"?0x576eaa:(o.color??0x388a9b);

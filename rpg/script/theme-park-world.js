@@ -123,9 +123,9 @@ export const PARK_RIDE_PLOTS=[
  {id:"serpent-wheel-slide",name:"Serpent Wheel Slide",x:72,z:44,width:16,depth:18,theme:"serpent",path:"brick",color:0xc36bb6}
 ];
 export const PARK_MIDWAY_BOOTHS=[
- {id:"ring-toss",name:"Bottle Ring Toss",x:27,y:68,color:0xf0b455},
- {id:"water-race",name:"Water Jet Derby",x:34,y:68,color:0x61bfd4},
- {id:"lanterns",name:"Lantern Reflex",x:53,y:68,color:0xc484e5}
+ {id:"ring-toss",name:"Bottle Ring Toss",x:25,y:67,color:0xf0b455},
+ {id:"water-race",name:"Water Jet Derby",x:31,y:67,color:0x61bfd4},
+ {id:"lanterns",name:"Lantern Reflex",x:37,y:67,color:0xc484e5}
 ];
 export const LAW_GARDEN_TILE={x:13,y:68};
 export const LAW_FOUNTAIN=Object.freeze({x:8.5,z:67.35,radius:1.85});
@@ -178,18 +178,33 @@ export function createThemePark(w){
  const decor=(kind,x,z,other={})=>parkDecor.push({kind,x,z,...other});
  const barrier=(x0,z0,x1,z1)=>{for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)blocked.add(key(x,z));};
 
- // The spine is wide enough to pass crowds. Cross paths form two loops, so
- // rides and gardens don't become bottlenecks. Brown boardwalk, brick midway,
- // and stone plaza each help identify a destination at a glance.
- square(39,8,48,76,"wood");
- square(3,28,84,34,"cobble",1);
+ // A continuous boulevard from the station, two promenade loops and
+ // facing storefronts. Keep broad, consistent surfaces at every threshold.
+ square(40,28,47,76,"wood");
+ square(3,28,84,33,"cobble",1);
  square(3,57,84,61,"wood",1);
  square(4,74,83,76,"wood",1);
- square(3,28,5,75,"gravel");
+ square(3,29,5,75,"gravel");
  square(82,28,84,76,"gravel");
- square(22,62,70,74,"brick",1);
- oval(44,71,10,7,"cobble");
- oval(65.5,68.5,7.5,5,"sand");
+ // Northern overlook loop skirts the ride enclosures; the central walk
+ // fans out to the observation wheel without going through its footprint.
+ square(30,2,34,30,"gravel");square(54,2,58,30,"gravel");
+ square(30,1,58,4,"cobble",1);
+ square(28,15,35,21,"cobble");square(53,18,60,23,"cobble");
+ // Planting and shade pockets on the short ride-to-ride paths.
+ square(29,32,33,58,"gravel");
+ square(28,40,34,47,"cobble");
+ square(57,33,60,58,"gravel");
+ square(75,58,82,76,"gravel");
+ // One straight brick midway; all three counters face it. Its timber
+ // aprons join the red-brick walk flush, with no lawn between the two.
+ square(22,69,73,74,"brick",1);
+ square(23,65,39,69,"wood",1);
+ square(39,68,47,74,"cobble");
+ square(62,66,70,71,"cobble",1);
+ square(69,64,74,70,"gravel");
+ square(70,70,76,73,"wood",1);
+ square(76,64,81,73,"wood",1);
  // A curved fountain loop and two signed entrances meet at the existing Law Altar.
  for(let z=62;z<=74;z++)for(let x=3;x<=23;x++){
   const [south,east,loop]=LAW_WALKS.map(w=>distanceToWalk(x+.5,z+.5,w));
@@ -209,14 +224,15 @@ export function createThemePark(w){
 
  const parkStations=PARK_RIDE_PLOTS.map(plot=>{
   const {x,z,width,depth,path,color}=plot,halfW=width/2,halfD=depth/2,front=z+halfD;
-  oval(x,z,halfW+1.5,halfD+1.8,path);
-  square(Math.floor(x-halfW)-1,Math.floor(front-.8),Math.ceil(x+halfW)+1,Math.ceil(front+6),path,1);
-  square(Math.floor(x)-4,Math.floor(front),Math.floor(x)+4,z<30?30:60,path);
+  // Pave the public ride approach and queue, not the whole ride field.
+  // The main walk continues uninterrupted past each signed entrance.
+  square(Math.floor(x)-5,Math.floor(front)-3,Math.floor(x)+5,Math.ceil(front)+7,path,1);
+  square(Math.floor(x)-6,Math.ceil(front)+5,Math.floor(x)+6,z<30?29:60,"cobble",1);
   for(let j=Math.ceil(z-halfD);j<Math.floor(front);j++)for(let i=Math.ceil(x-halfW);i<Math.floor(x+halfW);i++){
    if(!(j>=Math.floor(front)-2&&i>=Math.floor(x)-2&&i<=Math.floor(x)+2))blocked.add(key(i,j));
   }
   const queueZ=front+5.1;
-  decor("banner",x-5,queueZ,{label:plot.name,color});
+  decor("district-bin",x+5.45,queueZ+1.1,{color:0x3d5c5d});
   decor("lamp",x+5,queueZ,{color});
   decor("planter",x-7.4,front+4,{color});
   decor("planter",x+7.4,front+4,{color});
@@ -226,9 +242,9 @@ export function createThemePark(w){
  // Keep both the caretaker and her story props out of ride entrances.
  const objects=[
   {id:"keeper-iris",type:"park-npc",name:"Iris Tidemark",label:"Iris Tidemark",role:"Caretaker",x:46,y:72,skin:"#a7d9c5",gills:"#774c90",facing:"down"},
-  {id:"brass-ticket",type:"park-clue",label:"Brass Admission Ticket",x:34,y:60},
-  {id:"night-ledger",type:"park-clue",label:"Night Attendant's Ledger",x:66,y:62},
-  {id:"sealed-letter",type:"park-clue",label:"Sealed Letter",x:77,y:69},
+  {id:"brass-ticket",type:"park-clue",label:"Brass Admission Ticket",x:23,y:68},
+  {id:"night-ledger",type:"park-clue",label:"Night Attendant's Ledger",x:71,y:65},
+  {id:"sealed-letter",type:"park-clue",label:"Sealed Letter",x:77,y:68},
   {id:"founders-signal",type:"park-clue",label:"Founder’s Signal",x:81,y:72},
   {id:"park-bank",type:"city-bank",name:"Boardwalk Bank",label:"Boardwalk Bank",x:65,y:68},
   ...PARK_MIDWAY_BOOTHS.map(game=>({id:"park-game-"+game.id,type:"park-game",gameId:game.id,label:game.name,name:game.name,color:game.color,x:game.x,y:game.y})),
@@ -242,9 +258,30 @@ export function createThemePark(w){
   ["garden",19,69,"Law Garden · Please stay on the path."],
   ["exit",47,76,"To Boardwalk Station · Train departures ↓"]
  ])objects.push({id:"park-sign-"+id,type:"sign",x,y,text});
- for(const z of [7,25,35,48,56,64,76])for(const x of [38.5,49.5])decor("lamp",x,z,{color:0xe8b46d});
- for(const x of [9,20,30,56,64,78])for(const z of [30,61.5])decor("planter",x,z,{color:(x+z)%2?0xd794c3:0xe9af68});
- for(const x of [6,19,24,61,71,82])decor("bench",x,74.1,{rotation:Math.PI});
+ for(const z of [31,36,45,54,61,68,76])for(const x of [39.62,47.85])decor("lamp",x,z,{color:0xe8b46d});
+ for(const booth of PARK_MIDWAY_BOOTHS)decor("booth-queue-art",booth.x+.5,booth.y+.5,{color:booth.color});
+ decor("midway-festoon",31.55,68.4,{width:17.35});
+ decor("district-gateway",43.85,74.85,{width:5.4,label:"STARLIGHT BOARDWALK",rear:"TO ROUTE 1  •  TRAIN STATION",color:0x2a5660});
+ decor("district-gateway",43.85,61.3,{width:6.6,label:"WATER RIDE WALK",rear:"STARLIGHT MIDWAY",color:0x2f6776});
+ decor("district-gateway",43.85,33.8,{width:6.6,label:"NORTH PROMENADE",rear:"WATER RIDE WALK",color:0x53548b});
+ decor("district-directory",47.8,72.8,{label:"You are at Starlight",rows:["←  MIDWAY & LAW GARDEN","↑  RIDES & NORTH WALK","→  BANK & TIDEMARK DOCK"]});
+ decor("district-directory",47.8,57.5,{label:"Water Ride Walk",rows:["←  WILLOW FALLS","↑  RAPIDS & NORTH WALK","→  SERPENT & LILY TERRACE"],rear:["→  WILLOW FALLS","↓  MIDWAY & STATION","←  SERPENT & LILY TERRACE"]});
+ decor("district-directory",47.95,31.4,{label:"North Promenade",rows:["←  STARLIGHT COMET","↑  MOONLIGHT WHEEL","→  LILY LANTERN CAROUSEL"]});
+ decor("district-directory",74.65,68.8,{label:"Tidemark Landing",rows:["↑  HARBOR RECORDS","→  OLD SIGNAL & OVERLOOK","←  BOARDWALK BANK"]});
+ decor("park-map-cabinet",39.70,74.50,{color:0x365d60});
+ decor("park-pergola",31.45,44.65,{width:3.15,label:"Willow Falls Lookout",color:0x4e7771});
+ decor("park-pergola",56.6,20.65,{width:2.9,label:"Moonlight Belvedere",color:0x595681,blossom:0xb9aae9});
+ decor("park-pergola",78.35,72.36,{width:4.0,label:"Tidemark Overlook",color:0x486577});
+ for(const x of [23.5,39.5,47.9,56.5,61.0,68.55,71.9])decor("district-bin",x,73.75,{color:0x3b6865});
+ for(const [x,z,c,r] of [
+  [26.5,64.78,0xecb990,0],[35.3,64.75,0xe69fbf,0],[45.2,65.8,0xe1bc74,0],[49.1,69.55,0xe6a0bf,Math.PI/2],
+  [56.6,68.75,0xc0afec,0],[63.2,65.8,0xf2c185,0],[67.45,65.45,0xd29fcd,0],
+  [10,56.8,0xd6b297,0],[22,60.86,0xe2b674,0],[34.8,56.7,0xbba8eb,0],[54.4,59.9,0xf3c57d,Math.PI/2],
+  [64,58.6,0xd892b8,0],[79,60.8,0xe8b47d,0],[11,28.6,0xc3a8e6,0],[25,32.8,0xdaa783,0],
+  [36.1,30.7,0xb6afd7,0],[54,32.8,0xdd9bb3,0],[64.5,29.8,0xf0bc87,0],[80,32.7,0xd09ae1,0]
+ ])decor("park-planter-ribbon",x,z,{color:c,rotation:r,length:2.64});
+ for(const [x,z,seed] of [[27.4,60.75,1],[36.0,54.7,3],[37.0,35.7,1],[61.8,33.6,3],[62.2,22.4,2],[52.1,8.5,1],[36.85,7.5,2],[80.0,63,3],[49.9,73.5,2],[55.6,65.1,1]])
+  if(!assetPaths.has(key(Math.floor(x),Math.floor(z))))decor("law-willow",x,z,{seed});
  decor("garden-arch",13.5,73.6,{color:0x527a6c,width:3.5,vines:true});
  decor("garden-arch",21.75,69,{color:0x527a6c,width:3.5,rotation:Math.PI/2,vines:true});
  decor("law-fountain",LAW_FOUNTAIN.x,LAW_FOUNTAIN.z,{radius:LAW_FOUNTAIN.radius});
@@ -269,15 +306,14 @@ export function createThemePark(w){
  // Low planting behind the Lily Terrace gates stays a separate garden.
  for(const [x,z,c] of [[56.45,41.2,0xe1addc],[61.55,42.8,0xf4ca86],[56.45,50.8,0xf1bd73],[61.55,52.0,0xdca8eb]])
   decor("flower-bed",x,z,{color:c});
- decor("banner",43.85,75.85,{color:0x527a6c,label:"Starlight Boardwalk",rotation:Math.PI,width:4.1});
- decor("founder-dock",78.5,69.5,{width:9,depth:6,color:0x957150});
+ decor("founder-dock",78.5,69.5,{width:7,depth:7,color:0x957150});
  decor("founder-office",69.5,63.5,{color:0x8f7d99});
  barrier(68,63,70,65);
  decor("plaza-medallion",43.5,73.2,{color:0xeab756});
 
  // The dry, retired dock is still walkable. No W/B tiles or fishing objects
  // are introduced; water inside the attractions is part of their set geometry.
- square(74,67,82,74,"wood");
+ // The approach already meets the wood at the overlook without a floor step.
  const walk=(x,z)=>x>0&&x<width-1&&z>0&&z<height&&
   (z===PARK_EXIT.y?x===PARK_EXIT.x:assetPaths.has(key(x,z)))&&!blocked.has(key(x,z));
  // Low hedges and stone edging keep paths readable without hiding the basin.
@@ -286,7 +322,7 @@ export function createThemePark(w){
   const point=i=>[rail.x+(axis?0:i-rail.length/2),rail.z+(axis?i-rail.length/2:0)];
   const type=i=>{
    const [x,z]=point(i+.5);
-   if(x<3||x>22||z<62||z>74)return "path-rail";
+   if(x<3||x>22||z<62||z>74)return "park-curb";
    return Math.hypot(x-LAW_FOUNTAIN.x,z-LAW_FOUNTAIN.z)<2.85?"basin-edge":"law-border";
   };
   for(let from=0;from<rail.length;){

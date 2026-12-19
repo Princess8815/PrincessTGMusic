@@ -133,7 +133,7 @@ test("generated railings require footpaths and keep both Law Garden gates open",
   assert.equal(occupied(w,b.x,b.z),false,"flower beds cannot be traversed");
   assert.equal(canOccupy(w,b.x*32,b.z*32,10,{allowWater:true,terrainSlopes:true}),false,"jump movement may not enter landscaping");
  }
- const rails=w.parkDecor.filter(o=>["path-rail","law-border","basin-edge"].includes(o.kind));
+ const rails=w.parkDecor.filter(o=>["park-curb","path-rail","law-border","basin-edge"].includes(o.kind));
  assert.ok(rails.length>25);
  for(const {x,z,length,rotation} of rails){
   const axis=rotation!==0,at=axis?z:x;
@@ -172,4 +172,26 @@ test("the fountain walk forms a full loop around a solid basin and keeps the Law
  assert.ok(w.parkDecor.filter(d=>d.kind==="law-lantern").length>=4);
  assert.ok(w.parkDecor.some(d=>d.kind==="basin-edge"));
  assert.ok(!w.parkDecor.some(d=>d.kind==="path-rail"&&Math.hypot(d.x-f.x,d.z-f.z)<2.85));
+});
+
+test("each midway game fronts the same uninterrupted public promenade with a level queue apron",()=>{
+ const park=createThemePark({tileSize:32}),seen=walkable(park,[PARK_ENTRY.x,PARK_ENTRY.y]);
+ const path=(x,z)=>park.assetPaths.get(tileKey(Math.floor(x),Math.floor(z)))?.id;
+ const booths=park.objects.filter(o=>o.type==="park-game");
+ assert.equal(new Set(booths.map(b=>b.y)).size,1);
+ for(const b of booths){
+  assert.equal(path(b.x+.5,b.y+.5),"wood");
+  for(const offset of [1.65,1.85,2.05]){
+   assert.ok(occupied(park,b.x+.5,b.y+.5+offset),b.name+" stand");
+   assert.equal(path(b.x+.5,b.y+.5+offset),"wood");
+  }
+  assert.ok(seen.has(tileKey(b.x,b.y+3)),b.name+" footpath");
+  assert.equal(path(b.x+.5,b.y+3.5),"brick");
+ }
+ for(let x=22;x<39;x++)assert.equal(path(x+.5,71.5),"brick","continuous promenade at "+x);
+ for(const [x,z] of [[43,75],[43,62],[43,57],[43,34],[43,31],[32,15],[56,15],[32,39],[59,45],[78,70]])assert.ok(seen.has(tileKey(x,z)),"connected district "+x+","+z);
+ const nonwalk=park.parkDecor.filter(o=>o.kind==="law-willow");
+ assert.ok(nonwalk.length>=8);
+ assert.equal(park.parkDecor.filter(o=>o.kind==="park-pergola").length,3);
+ for(const o of park.objects.filter(o=>o.type==="park-clue"))assert.ok(path(o.x+.5,o.y+.5),o.label+" is not in a meadow");
 });

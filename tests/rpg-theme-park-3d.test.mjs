@@ -92,7 +92,7 @@ test("midway stalls have ground-aligned physical props and no rebuild while play
 
 test("Boardwalk garden rails and planting are built at real tile-space boundaries",()=>{
  const {view}=fixture(),scene=createThemePark({tileSize:32}),root=buildThemePark3D(view,scene);
- const rail=scene.parkDecor.find(d=>d.kind==="path-rail"&&d.length>4);
+ const rail=scene.parkDecor.find(d=>d.kind==="park-curb"&&d.length>4);
  const bed=scene.parkDecor.find(d=>d.kind==="flower-bed");
  const fits=(x,y,z,w)=>{
   const mat=new T.Matrix4(),pos=new T.Vector3(),scale=new T.Vector3(),rot=new T.Quaternion();
@@ -105,7 +105,7 @@ test("Boardwalk garden rails and planting are built at real tile-space boundarie
    return false;
   });
  };
- assert.ok(fits(rail.x,.72,rail.z,rail.length));
+ assert.ok(fits(rail.x,.061,rail.z,rail.length));
  assert.ok(fits(bed.x,.07,bed.z,1.78));
  root.dispose();
 });

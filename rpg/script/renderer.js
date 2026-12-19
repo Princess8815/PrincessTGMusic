@@ -1,4 +1,4 @@
-import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1-law-garden-1";
+import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1-law-garden-1-whole-park-1";
 import {groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {drawFungus} from "./deep-mine-fungi.js";
@@ -61,9 +61,9 @@ export class WorldRenderer {
     }
     for(const item of (world.outdoorBoardwalk??world).parkDecor??[]){
       const x=item.x*t,y=item.z*t,n=item.length*t/2;
-      if(["path-rail","law-border","basin-edge"].includes(item.kind)&&visible(x,y,n+t)){
+      if(["path-rail","law-border","basin-edge","park-curb"].includes(item.kind)&&visible(x,y,n+t)){
         const a=item.rotation??0,dx=Math.cos(a)*n,dy=Math.sin(a)*n;
-        line(c,x-dx,y-dy,x+dx,y+dy,item.kind==="basin-edge"?"#cfc3a4":item.kind==="law-border"?"#4d7951":"#355d5c",Math.max(2,t*.13));
+        line(c,x-dx,y-dy,x+dx,y+dy,(item.kind==="basin-edge"||item.kind==="park-curb")?"#cfc3a4":item.kind==="law-border"?"#4d7951":"#355d5c",Math.max(2,t*.13));
       }else if(item.kind==="law-fountain"&&visible(x,y)){
         const R=item.radius*t;
         ellipse(c,x,y,R,R,"#dbd1b8");

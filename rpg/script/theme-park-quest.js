@@ -11,6 +11,22 @@ const reads=[
  ["The night ledger","The attendant signed the Serpent Wheel empty, but the machinery ran one more cycle. Someone scraped out the last entry. Whoever wrote EMPTY over it pressed so hard that the new letters went through the page. They don’t match the attendant’s hand. A note in Juniper’s hand says, ‘Try the private dock if the lights go out.’"],
  ["The unopened letter","The letter is addressed ‘To whoever keeps the lights on after me.’ The dock latch hangs open. Its screwheads are bright where a tool stripped away the rust, and there’s a thin stripe of machine oil on the boards. Inside is a sketch of the Founder’s Lantern wired to the old signal post, and a warning: ‘If the bell rings twice, look for the other key. Don’t follow the boat.’"]
 ];
+// The first look is visible even when Iris hasn't sent you to this clue.
+// Save deeper reads for the active step, preserving both the mystery and its recorded voice.
+const firstLooks={
+ "brass-ticket":{
+  heading:"Brass Admission Ticket",
+  body:"A rectangular brass pass rests on the midway counter. Its punched corner is worn smooth, and a tiny lantern is stamped into the metal."
+ },
+ "night-ledger":{
+  heading:"Night Attendant's Ledger",
+  body:"A green cloth ledger lies open to ruled columns for ride, time, and attendant. A red ribbon holds the place; a brass clip keeps the sea breeze from turning the pages."
+ },
+ "sealed-letter":{
+  heading:"Sealed Letter",
+  body:"An ivory envelope sits on a shelf beside the dock railing. Sea air has curled its corners, but the dark red wax seal is still whole."
+ }
+};
 const progress=[
  "Talk to Iris Tidemark inside the Starlight Boardwalk entrance.",
  "Look for Juniper’s brass ticket by the midway.",
@@ -55,18 +71,18 @@ export function parkQuestAction(g,id){
   return {heading:"Iris Tidemark",replay:q.stage===5,voice,body};
  }
  if(id==="founders-signal"){
-  if(q.stage<5)return {heading:"Old signal post",inspect:true,voice:"park-signal-dark",body:"The post is dark. Someone carved a little lantern into the housing where a tool would fit."};
+  if(q.stage<5)return {heading:"Old signal post",inspect:true,voice:"park-signal-dark",body:"The post is dark. Someone carved a little lantern into the housing where a tool would fit.",hint:"Salt has whitened the metal below the dark signal glass."};
   if(!q.signal){write(g,{...q,signal:true});achievementEvent(g,"parkSignal");}
   return {heading:"The Founder’s Lantern",inspect:true,voice:"park-signal-answer",body:"Two bells. Beneath Juniper’s ownership stamp is a second mark with the name scraped away. A blue light blinks across the water and goes out."};
  }
  if(index<0)return null;
- if(q.stage===0||q.stage<index+1)return {heading:"An odd detail",inspect:true,silent:true,body:q.stage===0?"Ask Iris at the entrance before moving anything.":progress[q.stage]};
+ if(q.stage<index+1)return {...firstLooks[id],inspect:true,silent:true,hint:progress[q.stage]};
  if(q.stage===index+1)write(g,{...q,stage:q.stage+1});
  return {heading:reads[index][0],inspect:true,voice:["park-clue-ticket","park-clue-ledger","park-clue-letter"][index],body:reads[index][1],hint:progress[Math.max(q.stage,index+2)]};
 }
 export function parkActionChoice(g,id){
  const q=parkProgress(g);
- return id==="founders-signal"&&q.stage===5&&!q.signal?{heading:"Old signal post",button:"Raise the lantern"}:null;
+ return id==="founders-signal"&&q.stage===5&&!q.signal?{heading:"Old signal post",body:"Below the dark glass, your lantern fits into the carved socket.",button:"Raise the lantern"}:null;
 }
 export function openParkStory(g,id){
  return showParkStory(g,id,true);
