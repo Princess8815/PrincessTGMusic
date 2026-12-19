@@ -15,7 +15,7 @@ import {initializeRocks} from "./rock-system.js";
 import {editedGrassTile,editedWaterTile,installTerrainWater} from "./terrain-brush.js";
 import {surfaceMineAt} from "./custom-mines.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
-import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
+import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js?v=grove-visibility-1";
 // An expedition is a terrain-only preview of new areas. Only its current 3x3
 // neighborhood is materialized. Existing Willowfin resources and saves stay intact.
 const TILES={w:"W",f:"G",d:"@",g:"G",s:"~",b:"%",m:"^",r:"@",p:"G",h:"G",i:"G",c:"G"};
