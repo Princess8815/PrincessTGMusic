@@ -58,7 +58,7 @@ export function installRpgWiki(game){
   game.clearKeys();if(game.active){game.mobile?.setMenu(false);game.desktopMouse?.release();}
   renderView(initial==="calculator"?"calculator":"catalogue");catalogue.textContent="Loading monster catalogue…";calculator.textContent="Loading combat formulas…";dialog.showModal();
   try{
-   const [sourceWorld,{mountMonsterWikiCatalog},{mountCombatWikiCalculator}]=await Promise.all([game.world??(pregame??=pregameCatalogue().catch(error=>{pregame=null;throw error;})),import("./monster-wiki-catalog.js"),import("./combat-wiki-calculator.js")]);
+   const [sourceWorld,{mountMonsterWikiCatalog},{mountCombatWikiCalculator}]=await Promise.all([game.world??(pregame??=pregameCatalogue().catch(error=>{pregame=null;throw error;})),import("./monster-wiki-catalog.js"),import("./combat-wiki-calculator.js?v=staff-strike-1")]);
    if(run!==visit||!dialog.open)return;
    const extended=extendDeepMineWiki(sourceWorld);
    world={...extended,wikiMonsters:{...extended.wikiMonsters},monsters:{...extended.monsters,...extended.wikiMonsters},lootTables:{...extended.lootTables,...extended.wikiLootTables}};

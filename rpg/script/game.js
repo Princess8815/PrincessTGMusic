@@ -8,7 +8,7 @@ import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
 import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
-import {CombatLoadouts} from "./combat-loadouts.js";
+import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
 import {openArcaneCrafting} from "./arcane-crafting.js";
 import {itemMembershipRestriction} from "./arcane-catalog.js";
@@ -32,7 +32,7 @@ import {WorldDeveloper} from "./world-developer.js";
 import {prepareWorldAssets,applyAssetEdit,readWorldLayout,ensureWillowfinTutorialSites} from "./world-assets.js?v=map-safe-1";
 import {requestJump,JUMP_COST,WATER_MESSAGE,resetJump} from "./player-motion.js";
 import {walkHeight,slopeAt} from "./landscape-3d.js";
-import {skillGuide} from "./skill-guide.js?v=smithing-item-art";
+import {skillGuide} from "./skill-guide.js?v=smithing-item-art-staff-strike-1";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
 import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1";
@@ -74,7 +74,7 @@ import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
 import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
-import {Combat,STYLES} from "./combat.js";
+import {Combat,STYLES} from "./combat.js?v=combat-input-2";
 import {WorkQueue} from "./work-queue.js?v=central-crops-1";
 import {ProductionHUD} from "./production-hud.js?v=central-crops-1";
 import {regenerateResources} from "./regeneration.js";
@@ -82,7 +82,7 @@ import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
 import {MapHUD} from "./maps.js?v=coralie-catch-scene";
-import {syncWeaponZone,weaponZone} from "./weapon-zones.js?v=map-safe-1";
+import {nearbyMonster,syncWeaponZone,weaponZone} from "./weapon-zones.js?v=map-safe-1-combat-input-2";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceActivityClock,recoverStamina,bedNear,CalendarHUD } from "./calendar.js?v=central-1";
 import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1";
@@ -631,7 +631,7 @@ export class VillageGame {
   toggleWeaponSheath(){if(weaponZone(this.scene,this.player,this.rangeRun)?.kind==="restricted"){this.notify("Weapons must remain sheathed inside the arcade.");return false;}if(this.hallBowling?.holding||this.rangeRun)return false;const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||p.sprinting||!p.equipment.item("sword"))return false;return p.weaponSheathed?this.unsheatheWeapon():this.sheatheWeapon();}
   unsheatheWeapon(automatic=false,reason="Attacked"){
     const zone=weaponZone(this.scene,this.player,this.rangeRun),p=this.player;
-    if(zone?.kind==="restricted"||automatic&&zone?.kind==="safe"||!p?.weaponSheathed||!p.equipment.item("sword")||p.sprinting||p.climb||p.swimY!=null)return false;
+    if(zone?.kind==="restricted"||automatic&&zone?.kind==="safe"&&!nearbyMonster(this.scene,p,this.canOccupy,3+(this.weaponZoneState?.key===zone.key&&this.weaponZoneState.threat?1:0))||!p?.weaponSheathed||!p.equipment.item("sword")||p.sprinting||p.climb||p.swimY!=null)return false;
     p.weaponSheathed=false;this.tools?.selectType("sword");this.combatLoadouts?.drawWeapon();this.flashHotbar(automatic?"Weapon unsheathed · "+reason:"Weapon unsheathed");void this.saves?.save();return true;
   }
   combatTeleportFarm({checkOnly=false}={}){
@@ -661,7 +661,7 @@ export class VillageGame {
     if(this.combatLoadouts?.active&&!this.paused()&&this.combatLoadouts.currentStyle()==="magic"){
       const row=this.combatLoadouts.settings("magic");
       if(!row.manualSpell&&row.manualFood&&this.combatLoadouts.eatManual())return;
-      if((row.manualSpell||this.combat.preferredTarget())&&this.combat.manualCast?.())return;
+      if(this.combat.manualCast?.())return;
     }
     this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
   interact(forcedPortal=null,doorReady=false) {
@@ -901,7 +901,7 @@ export class VillageGame {
     if(scene.dungeon){const mining=isEssenceMining(this),loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";const bagText=mining?essenceTrialObjective(this)+(this.essenceRun.startsAt==null?"":"\n"+s):scene.essenceTrial?essenceTrialObjective(this):s;if(bag.textContent!==bagText)bag.textContent=bagText;
       const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=mining?essenceTimeLabel(this.essenceRun):scene.essenceTrial?"Untimed":formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));const timerLabel=mining?"Mining · ":scene.essenceTrial?"Trials · ":"Time ";if(timer.previousSibling?.nodeValue!==timerLabel)timer.previousSibling.nodeValue=timerLabel;best.parentElement.hidden=!!scene.essenceTrial;if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
     this.vitals.render(this.player.stats);renderShardHUD(this,now);renderDeepClueHUD(this);renderDeepSupplies(this);this.calendarHUD.render(sharedMinute);this.renderFood();this.combatLoadouts?.render();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
-    const zone=this.weaponZoneState,zoneBadge=document.getElementById("rpg-weapon-zone");if(zoneBadge){const safe=zone?.kind==="safe"||zone?.kind==="restricted";zoneBadge.hidden=!safe;}
+    const zone=this.weaponZoneState,zoneBadge=document.getElementById("rpg-weapon-zone");if(zoneBadge){const safe=zone?.kind==="safe"&&!zone.threat||zone?.kind==="restricted";zoneBadge.hidden=!safe;}
     const region=scene.deepMineFloor?scene.name:regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;

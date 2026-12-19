@@ -57,3 +57,31 @@ test("D-pad Left opens the whole quick menu during and after Vey’s lesson",asy
   game.tutorial.stage="magicComplete";press();assert.deepEqual(opened,["wheel","wheel"]);
  }finally{globalThis.document=old;}
 });
+
+test("default quick-wheel access opens for a regular player and updates for staff", async()=>{
+ const {installQuickWheel}=await import("../rpg/script/quick-wheel.js");
+ class Element extends EventTarget{
+  children=[];dataset={};classList={toggle(){}};attributes={};
+  append(...nodes){this.children.push(...nodes);}
+  setAttribute(k,v){this.attributes[k]=v;}
+  querySelector(tag){return this.children.find(n=>n.tag===tag);}
+  focus(){this.onfocus?.();}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.dispatchEvent(new Event("close"));}
+ }
+ const dialog=new Element(),launcher=new Element(),ring=new Element(),caption=new Element(),hint=new Element();
+ dialog.querySelector=s=>({".quick-wheel-ring":ring,".quick-wheel-caption":caption,".quick-wheel-hint":hint})[s];
+ const previous=globalThis.document;
+ globalThis.document={createElement:tag=>Object.assign(new Element(),{tag}),getElementById:id=>id==="rpg-quick-wheel"?dialog:id==="open-rpg-quick-wheel"?launcher:null,querySelector:()=>null};
+ try{
+  let changeRole;
+  const game={active:true,paused:()=>false,clearKeys(){},canvas:new Element(),tutorial:{stage:"magicPractice"},combatLoadoutUI:{}};
+  const wheel=installQuickWheel(game,{watchRole:listener=>{changeRole=listener;listener(false);}});
+  assert.ok(wheel.open({leftHeld:true}));
+  assert.ok(dialog.open);
+  assert.equal(ring.children.filter(node=>!node.hidden).length,7);
+  dialog.close();changeRole(true);
+  assert.ok(wheel.open({leftHeld:true}));
+  assert.equal(ring.children.filter(node=>!node.hidden).length,8);
+ }finally{globalThis.document=previous;}
+});

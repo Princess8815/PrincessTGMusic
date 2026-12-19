@@ -55,14 +55,17 @@ test("safe-zone map overlay paints the authored bounds, but not a dungeon",()=>{
  calls.length=0;paintSafeZones(c,cave,r,(x,y)=>[x,y]);assert.deepEqual(calls,[]);
 });
 
-test("a nearby neutral slime draws outside town, but towns and livestock do not",()=>{
+test("a nearby neutral slime suspends town sheathing; walls and livestock do not",()=>{
  const events=[],p={...center(area(50,49)),weaponSheathed:true};
  const e={x:p.x+1.5*t,y:p.y,hp:5,def:{aggressive:false,appearance:"slime"}};
- const g={scene:{...outdoors,enemies:[e]},player:p,canOccupy:()=>true,unsheatheWeapon:(a,why)=>{events.push(why);p.weaponSheathed=false;}};
+ const g={scene:{...outdoors,enemies:[e]},player:p,canOccupy:()=>true,sheatheWeapon:()=>{events.push("sheathe");p.weaponSheathed=true;},unsheatheWeapon:(a,why)=>{events.push(why);p.weaponSheathed=false;}};
  syncWeaponZone(g);assert.deepEqual(events,["Monster nearby"]);
  Object.assign(p,center(area(49,49)),{weaponSheathed:true});
  Object.assign(e,{x:p.x+1.5*t,y:p.y});
- syncWeaponZone(g);assert.equal(events.length,1);assert.equal(p.weaponSheathed,true);
- Object.assign(p,center(area(50,49)));Object.assign(e,{x:p.x+t,y:p.y});e.def.appearance="cow";
- syncWeaponZone(g);assert.equal(events.length,1);
+ syncWeaponZone(g);assert.deepEqual(events,["Monster nearby","Monster nearby"]);assert.equal(p.weaponSheathed,false);
+ g.canOccupy=()=>false;syncWeaponZone(g);assert.equal(events.at(-1),"sheathe");assert.equal(p.weaponSheathed,true);
+ g.canOccupy=()=>true;Object.assign(e,{x:p.x+t,y:p.y});e.def.appearance="cow";
+ syncWeaponZone(g);assert.equal(g.weaponZoneState.threat,false);
+ g.scene={id:"arcade",arcade:true,tileSize:t,enemies:[{...e,def:{}}]};syncWeaponZone(g);
+ assert.equal(g.weaponZoneState.threat,false);assert.equal(p.weaponSheathed,true);
 });

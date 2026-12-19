@@ -59,6 +59,11 @@ export function combatProfile(player,style,tileSize=32,charge=1,chosenSpell=unde
  return {accuracy:Math.max(0,accuracy*(1+(player.mount?.attack??0)/100)),maxHit:maxHit?Math.max(1,Math.round(maxHit*(1+(player.mount?.attack??0)/100))):0,
   defense:defenseByType.crush,defenseByType,damageType,ranged,magic,cast,range:ranged?tileSize*(weapon.bowRange??10):tileSize*(cast?.range??(magic?BASIC_STAFF_SPELL.range:bladeLength(weapon))),cooldown:weaponCooldown(weapon)};
 }
+const STAFF_STRIKE_REACH=.65;
+export function staffStrikeProfile(player,tileSize=32){
+ const base=combatProfile(player,player.combatStyle,tileSize,1,null),level=player.skills?.attack?.level??1;
+ return {...base,accuracy:1+Math.min(8,Math.floor((level-1)/12)),maxHit:2,damageType:"crush",magic:false,cast:null,range:STAFF_STRIKE_REACH*tileSize};
+}
 export function damageTaken(profile,style,random=Math.random,monster=SLIME){
  const attacker=incomingAttackProfile(monster);
  if(attacker.attemptChance<1&&random()>attacker.attemptChance)return 0;
@@ -110,7 +115,7 @@ export class Combat{
  clearEncounter(){this.autoMagic=false;if(this.game.player)this.game.player.magicWard=null;this.projectiles=[];if(this.game.player)this.game.player.arrowProjectiles=[];if(this.game.player)this.game.player.specialStatus={};for(const scene of [this.game.world,...Object.values(this.game.world?.interiors??{})])for(const e of scene?.enemies??[]){e.alert=false;e.returning=true;e.jump=null;e.impact=null;e.nextJump=0;e.burrow=null;e.nextBurrow=0;e.boundUntil=0;clearSonic(scene,e);clearSpecials(scene,e);if(e.hp>0&&!e.dummy){e.hp=e.maxHp;e.regenCarry=0;}}this.stop();this.dummyHud.hidden=true;}
  targetable(e,style=null){const g=this.game,weapon=g.player?.equipment?.item?.("sword");return e?.hp>0&&!e.burrow&&practiceAllows(e,style??(isBow(weapon)?"ranged":isArcaneStaff(weapon)?"magic":"melee"))&&!(g.scene.id===MINE&&e.monsterId===KING&&g.scene.enemies.some(a=>a.mini&&a.hp>0));}
  inReach(e,profile){const g=this.game,p=g.player;return profile.ranged||profile.magic?distance(e,p)<=profile.range:playerCanReach(g.scene,p,e,meleeAim(g,p),profile.range/g.scene.tileSize);}
- nearest(range=null){const g=this.game,p=g.player;let best=null,d=range??Infinity;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&(range!=null||this.inReach(e,this.targetProfile()))&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
+ nearest(range=null,profile=this.targetProfile()){const g=this.game,p=g.player;let best=null,d=range??Infinity;for(const e of g.scene.enemies??[]){const dist=distance(e,p);if(this.targetable(e)&&dist<=d&&(range!=null||this.inReach(e,profile))&&attackPathClear(g.scene,p,e,g.canOccupy)){best=e;d=dist;}}return best;}
  cycleTarget(){
   const g=this.game,p=g.player;if(!p||isWeaponSheathed(p)||!p.equipment.item("sword"))return false;
   const candidates=(g.scene.enemies??[]).filter(e=>this.targetable(e)&&this.inReach(e,this.targetProfile())&&attackPathClear(g.scene,p,e,g.canOccupy)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
@@ -121,9 +126,10 @@ export class Combat{
  }
  targetProfile(channel=this.autoMagic?"auto":"manual"){
   const g=this.game,p=g.player,spell=this.selectedMagic(channel);
-  return combatProfile(p,p.combatStyle,g.scene.tileSize,1,spell&&targetSpell(spell)?spell:BASIC_STAFF_SPELL);
+  if(isArcaneStaff(p.equipment.item("sword"))&&(!spell||this.missingSpellRunes(spell)))return staffStrikeProfile(p,g.scene.tileSize);
+  return combatProfile(p,p.combatStyle,g.scene.tileSize,1,spell&&targetSpell(spell)?spell:null);
  }
- preferredTarget(){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&this.inReach(e,this.targetProfile())&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest();}
+ preferredTarget(profile=this.targetProfile()){const e=this.target,g=this.game,p=g.player;return this.targetable(e)&&this.inReach(e,profile)&&attackPathClear(g.scene,p,e,g.canOccupy)?e:this.nearest(null,profile);}
  focusEnemy(enemy){
   const g=this.game;
   this.target=enemy;this.hud.hidden=false;
@@ -133,6 +139,7 @@ export class Combat{
   const g=this.game,p=g.player;if(isWeaponSheathed(p))return false;
   if(!p.equipment.item("sword"))return false;
   if(isBow(p.equipment.item("sword")))return !!g.interactionSource&&this.beginBowDraw(g.interactionSource);
+  if(isArcaneStaff(p.equipment.item("sword")))return false;
   if(!this.targetable(enemy)||!this.inReach(enemy,combatProfile(p,p.combatStyle,g.scene.tileSize))||!attackPathClear(g.scene,p,enemy,g.canOccupy))return false;
   g.workQueue.cancel("");this.focusEnemy(enemy);
   if(this.manual&&!isArcaneStaff(p.equipment.item("sword")))this.swingMelee();
@@ -143,14 +150,18 @@ export class Combat{
   return !!w&&!isBow(w)&&!isArcaneStaff(w)&&!isWeaponSheathed(p)&&!p.climb&&p.swimY==null&&(!g.tools?.currentType||g.tools.currentType==="sword")&&!g.scene?.arcade&&!g.scene?.arcadeBar;
  }
  swingMelee(){
-  const g=this.game,p=g.player;if(!this.drawnMelee())return false;
+  if(!this.drawnMelee())return false;
+  return this.startMeleeSwing();
+ }
+ startMeleeSwing(staffStrike=false){
+  const g=this.game,p=g.player;
   if(this.time<this.nextAttack)return true;
-  const profile=combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:p.equipment.get("sword")?.id};
-  const aim=meleeAim(g,p),length=bladeLength(weapon),start=this.time;
+  const profile=staffStrike?staffStrikeProfile(p,g.scene.tileSize):combatProfile(p,p.combatStyle,g.scene.tileSize),weapon={...p.equipment.item("sword"),id:p.equipment.get("sword")?.id};
+  const aim=meleeAim(g,p),length=staffStrike?STAFF_STRIKE_REACH:bladeLength(weapon),start=this.time;
   this.lastCooldown=profile.cooldown+(this.manual?0:500);this.nextAttack=start+this.lastCooldown;
   g.workQueue.cancel("");
-  this.meleeSwing={scene:g.scene,profile,weapon,aim,length,start,previous:0,hit:new Set()};
-  this.meleeCooldown={name:weapon.name??"Weapon",ends:this.nextAttack,duration:this.lastCooldown,scene:g.scene};
+  this.meleeSwing={scene:g.scene,profile,weapon,aim,length,start,staffStrike,previous:0,hit:new Set()};
+  this.meleeCooldown={name:staffStrike?"Staff strike":weapon.name??"Weapon",ends:this.nextAttack,duration:this.lastCooldown,scene:g.scene};
   p.attackAnim={tool:weapon,start:performance.now()/1000,combatStart:start,angle:aim.angle,aim,length,ranged:false};
   g.audio.playEffect("miss");
   this.renderCombatHud(profile);
@@ -234,11 +245,12 @@ export class Combat{
  selectedMagic(channel="auto"){
   const g=this.game,settings=g.combatLoadouts?.settings?.("magic");
   const id=settings?settings[channel==="manual"?"manualSpell":"autoSpell"]:g.player?.magicSpell;
-  return magicSpell(id)??BASIC_STAFF_SPELL;
+  return magicSpell(id);
  }
  magicCastState(channel="auto"){
-  const spell=this.selectedMagic(channel),readyAt=Math.max(this.magicGlobalUntil??0,this.spellReady?.get(spell.id)??0);
-  return {spell,cooldownMs:Math.max(0,readyAt-this.time),cooldownTotal:spellCooldownMs(spell),enabled:channel==="auto"?this.autoMagic===true:true};
+  const spell=this.selectedMagic(channel),strike=!spell||this.missingSpellRunes(spell);
+  const readyAt=strike?this.nextAttack??0:Math.max(this.magicGlobalUntil??0,this.spellReady?.get(spell.id)??0);
+  return {spell,strike,cooldownMs:Math.max(0,readyAt-this.time),cooldownTotal:strike?this.lastCooldown||2400:spellCooldownMs(spell),enabled:channel==="auto"?this.autoMagic===true:true};
  }
  autoCastToggle(){
   const g=this.game,p=g.player;
@@ -246,6 +258,7 @@ export class Combat{
   if(g.combatLoadouts?.active===false||g.paused?.()||g.dying||g.doorTravel||g.dungeonVictoryPending||g.developer?.active)return true;
   if(this.autoMagic){this.autoMagic=false;g.notify("Auto-cast off.");return true;}
   const spell=this.selectedMagic("auto");
+  if(!spell){g.notify("Select an auto spell in the Spellbook first.",true);return true;}
   if(spell.kind==="teleport"){g.notify("Teleport is manual only.",true);return true;}
   this.autoMagic=true;
   this.nextMagicAttempt=this.time;
@@ -256,27 +269,37 @@ export class Combat{
  manualCast(){
   const g=this.game,p=g.player;
   if(!isArcaneStaff(p?.equipment.item("sword"))||isWeaponSheathed(p))return false;
+  if(!this.selectedMagic("manual")&&!this.staffStrikeTarget())return false;
   const reason=this.castSelected("manual");if(reason)g.notify(reason,true);
   return true;
+ }
+ missingSpellRunes(spell){
+  const g=this.game,p=g.player;
+  return Boolean(g.inventory&&/^Not enough .*runes/i.test(spellRestriction(spell,p.skills.magic?.level??1,g.inventory,p)));
+ }
+ staffStrikeTarget(explicitTarget=null,onlyAlert=false){
+  const {game:g}=this,p=g.player,profile=staffStrikeProfile(p,g.scene.tileSize);
+  const eligible=e=>this.targetable(e,"melee")&&(!onlyAlert||e.alert)&&this.inReach(e,profile)&&attackPathClear(g.scene,p,e,g.canOccupy);
+  const enemies=g.scene.enemies??[];
+  return explicitTarget?(enemies.includes(explicitTarget)&&eligible(explicitTarget)?explicitTarget:null):enemies.find(eligible)??null;
  }
  castSelected(channel="manual",explicitTarget=null){
   const g=this.game,p=g.player,scene=g.scene,weapon=p?.equipment.item("sword");
   if(!g.active||!scene||!isArcaneStaff(weapon)||isWeaponSheathed(p)||g.paused?.()||g.mobile?.menuOpen||g.dying||g.doorTravel||g.dungeonVictoryPending||g.developer?.active||g.combatLoadouts?.active===false||g.rangeRun||g.hallBowling?.holding||scene.arcade||scene.arcadeBar||p.climb||p.swimY!=null)
    return "Can't cast here right now.";
-  const chosen=this.selectedMagic(channel);
-  if(chosen.kind==="teleport"&&channel!=="manual")return "Teleport is manual only.";
+  const spell=this.selectedMagic(channel);
+  if(spell?.kind==="teleport"&&channel!=="manual")return "Teleport is manual only.";
   const level=p.skills.magic?.level??1;
-  let spell=chosen;
-  let restriction=spell===BASIC_STAFF_SPELL?"":spellRestriction(spell,level,g.inventory,p);
-  // A normal targeted spell can fall back to a free pulse when runes run out.
-  // Never silently replace a locked spell or an explicit self/teleport action.
-  if(restriction&&spell.kind==="damage"&&level>=spell.level&&/not enough.*rune/i.test(restriction)){
-   spell=BASIC_STAFF_SPELL;restriction="";
+  const restriction=spellRestriction(spell,level,g.inventory,p),missingRunes=/^Not enough .*runes/i.test(restriction);
+  if(!spell||missingRunes){
+   if(!spell&&channel==="auto")return "No auto spell selected.";
+   if(!this.staffStrikeTarget(explicitTarget,channel==="auto"))return missingRunes?restriction+" Move into melee reach to strike.":"No target in melee reach.";
+   this.startMeleeSwing(true);return "";
   }
   if(restriction)return restriction;
   if(this.time<Math.max(this.magicGlobalUntil,this.spellReady.get(spell.id)??0))return spell.name+" is cooling down.";
   const profile=combatProfile(p,p.combatStyle,scene.tileSize,1,spell);
-  const enemy=targetSpell(spell)?(explicitTarget??this.preferredTarget(profile.range)):null;
+  const enemy=targetSpell(spell)?(explicitTarget??this.preferredTarget(profile)):null;
   const learning=channel==="manual"&&g.tutorial?.canPracticeMagic?.(spell,weapon);
   const practice=learning&&!explicitTarget;
   if(targetSpell(spell)&&!practice){
@@ -296,7 +319,7 @@ export class Combat{
    if(typeof g.combatTeleportFarm!=="function")return "Farm teleport is unavailable here.";
    const reason=g.combatTeleportFarm({checkOnly:true});if(reason)return reason;
   }
-  if(spell!==BASIC_STAFF_SPELL){const reason=spendSpellRunes(spell,level,g.inventory,p);if(reason)return reason;}
+  const costError=spendSpellRunes(spell,level,g.inventory,p);if(costError)return costError;
   this.spellReady.set(spell.id,this.time+spellCooldownMs(spell));
   this.magicGlobalUntil=this.time+MAGIC_GLOBAL_COOLDOWN_MS;
   this.lastMagicCast={id:spell.id,name:spell.name,at:this.time,channel};
@@ -307,7 +330,6 @@ export class Combat{
    p.attackAnim={tool:weapon,start:performance.now()/1000,angle,magic:true,color:spell.color,fromX:p.x,fromY:p.y,scene,x:p.x+Math.cos(angle)*r,y:p.y+Math.sin(angle)*r};
    g.audio.playEffect("interact");return "";
   }
-  if(chosen!==spell&&channel==="manual")g.notify("Out of runes; used a free staff pulse.");
   if(spell.kind==="teleport")return g.combatTeleportFarm({checkOnly:false})??"";
   if(spell.kind==="ward"){
    p.magicWard={until:this.time+(spell.wardMs??6000),reduction:spell.wardReduction??.25};
@@ -326,6 +348,7 @@ export class Combat{
  }
  tickMagicAuto(){
   if(!this.autoMagic)return "";
+  if(!this.selectedMagic("auto")||!isArcaneStaff(this.game.player.equipment.item("sword"))){this.autoMagic=false;return "";}
   if(this.time>=this.nextMagicAttempt){
    this.nextMagicAttempt=this.time+MAGIC_AUTO_RETRY_MS;
    this.autoMagicReason=this.castSelected("auto");
@@ -334,7 +357,7 @@ export class Combat{
  }
  tryAttack(e){
   const g=this.game,p=g.player,profile=combatProfile(p,p.combatStyle,g.scene.tileSize);
-  if(profile.magic)return this.castSelected("manual",e);
+  if(isArcaneStaff(p.equipment.item("sword")))return this.castSelected("manual",e);
   if(!this.drawnMelee())return "Draw a melee weapon first.";
   if(!this.targetable(e)||!(g.scene.enemies??[]).includes(e))return "No target.";
   if(!this.inReach(e,profile))return "Target is out of melee reach.";
@@ -344,13 +367,13 @@ export class Combat{
  }
  resolveMelee(){
   const swing=this.meleeSwing;if(!swing)return;
-  const g=this.game,p=g.player,{scene,aim,weapon,profile,length,start,hit}=swing;
-  if(g.scene!==scene||g.dying||g.doorTravel||!this.drawnMelee()||p.equipment.get("sword")?.id!==weapon.id){this.meleeSwing=null;return;}
+  const g=this.game,p=g.player,{scene,aim,weapon,profile,length,start,hit,staffStrike}=swing;
+  if(g.scene!==scene||g.dying||g.doorTravel||(staffStrike?(!isArcaneStaff(p.equipment.item("sword"))||isWeaponSheathed(p)||p.climb||p.swimY!=null||scene.arcade||scene.arcadeBar||g.rangeRun):!this.drawnMelee())||p.equipment.get("sword")?.id!==weapon.id){this.meleeSwing=null;return;}
   const q=Math.max(0,Math.min(1,(this.time-start)/SWING_MS)),end=Math.min(CONTACT_END,q),from=Math.max(CONTACT_START,swing.previous);
   if(end>=from){
    const tile=scene.tileSize,base=ground(scene,p)+(p.jumpHeight??0),body=playerBody(p);
    const candidates=(scene.enemies??[]).flatMap(e=>{
-    if(hit.has(e)||e.jump||!this.targetable(e))return [];
+    if(hit.has(e)||e.jump||!this.targetable(e,"melee"))return [];
     const bounds=monsterBody(e);
     if(bodyGap(p,body,e,bounds,tile)>length+.04)return [];
     return [{e,bounds,bottom:ground(scene,e)}];
@@ -361,7 +384,7 @@ export class Combat{
     const blade=bladePose(p,base,tile,aim,length,from+(end-from)*n/steps);
     for(let k=candidates.length-1;k>=0;k--){
      const {e,bounds,bottom}=candidates[k];
-     if(!this.targetable(e))continue;
+     if(!this.targetable(e,"melee"))continue;
      const contact=weapon.weaponClass==="maul"?bladeContact({...blade,x:blade.tipX,y:blade.tipY,z:blade.tipZ},e,bounds,bottom,tile,.15):bladeContact(blade,e,bounds,bottom,tile);
      if(!contact||!attackPathClear(scene,p,contact,g.canOccupy,4)||!g.canOccupy(scene,contact.x,contact.y,1))continue;
      candidates.splice(k,1);hit.add(e);this.focusEnemy(e);
@@ -385,7 +408,7 @@ export class Combat{
   if(hit&&impact&&!projectile&&!profile.magic)e.meleeImpact={...impact,damage:hit,at:this.time};
   if(e.dummy){
    const location=impact?[impact.ring,impact.direction].filter(Boolean).join(" · "):"";
-   const spell=e.trainingStyle==="magic"?(profile.cast?.name??"Staff pulse"):"";
+   const spell=e.trainingStyle==="magic"?(profile.cast?.name??"Spell"):"";
    if(e.trainingStyle&&e.trainingStyle!=="melee")e.practiceImpact={x:impact?.dx??0,y:impact?.dy??0,at:now};
    this.dummyHud.textContent=location||spell?[e.def.name,location||spell,bound?"Bind landed":"Damage: "+hit,"Max: "+profile.maxHit].join(" · "):(hit?"Damage: "+hit:"Miss")+" · Max hit: "+profile.maxHit;
    this.dummyHud.hidden=false;this.dummyUntil=this.time+(e.trainingStyle?3200:1600);return "";
@@ -397,7 +420,7 @@ export class Combat{
   if(e.hp<=0){achievementEvent(g,"kills");if(e.boss)achievementEvent(g,"bossKills");clearSonic(g.scene,e);clearSpecials(g.scene,e);e.deathAnim={start:now};g.audio.playEffect("monster-death");g.audio.creatureSound(e,"death");e.respawn=enemyRespawnAt(g.scene,e,this.time);e.alert=false;e.jump=null;e.impact=null;questKill(g,e);g.tutorial?.defeatedEnemy?.(e,projectile);miningKill(g,e);dropDeepEnemyClue(g,e);rollShards(g,"monster",e);const drops=dropMonsterLoot(g,e,this.time);g.notify(e.def.name+" defeated!"+(drops.length?(g.scene.dungeon?" Loot collected: ":" Loot dropped: ")+drops.map(d=>g.world.items[d.id].name+" ×"+d.quantity).join(", "):""));if(e.boss&&g.scene.dungeon&&!g.scene.deepMineFloor&&(g.scene.devRoom?roomDungeonScenes(g.world,g.scene).every(f=>(f.enemies??[]).every(other=>!other.boss||other.hp<=0)):g.scene.enemies.every(other=>!other.boss||other.hp<=0))){const scene=g.scene;g.dungeonVictoryPending=true;g.dungeonVictoryAt=performance.now();g.player.moving=false;g.clearKeys();setTimeout(()=>{if(g.active&&g.scene===scene){if(scene.id===CELLAR)ratBossClear(g);else if(scene.id===MINE)miningVictory(g);else clearDungeon(g);}g.dungeonVictoryPending=false;g.dungeonVictoryAt=null;},1250);}if(this.target===e){this.target=null;p.combatTarget=null;this.renderCombatHud();}}return "";
  }
  tick(dt,canOccupy){
-  const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,profile=this.targetProfile();this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);this.updateBowDraw();this.tickArrows(dt,canOccupy);if(g.dying||g.dungeonVictoryPending)return;
+  const g=this.game,p=g.player,scene=g.scene,style=p.combatStyle,staff=isArcaneStaff(p.equipment.item("sword")),profile=this.targetProfile();this.time+=dt*1000;p.combatLevel=playerCombatLevel(p);this.updateBowDraw();this.tickArrows(dt,canOccupy);if(g.dying||g.dungeonVictoryPending)return;
   if(this.time>=this.dummyUntil)this.dummyHud.hidden=true;
   const sonicDamage=(hit,type)=>{const totals=combatTotals(p.equipment),defense=totals[type+"Defense"]??0;
   // Signed gear matters for these guaranteed special hits, without raising their existing ceiling.
@@ -434,14 +457,14 @@ export class Combat{
   this.resolveMelee();if(g.dying||g.dungeonVictoryPending){this.renderCombatHud(profile);return;}
   if(this.target&&!this.targetable(this.target))this.stop(true);
   if(this.drawnMelee()&&this.autoInitiate&&(!this.target||!this.inReach(this.target,profile))){const next=this.nearest();if(next&&next!==this.target&&!next.dummy&&p.equipment.item("sword"))this.engage(next);}
-  if(profile.magic){
+  if(staff){
    const reason=!isWeaponSheathed(p)?this.tickMagicAuto():"";
    if(g.scene!==scene||g.dying||g.dungeonVictoryPending)return;
-   const e=this.target;if(!e)return;
-   const state=this.magicCastState(),manual=this.magicCastState("manual");
-   this.label.textContent=e.def.name+" · "+(this.autoMagic?state.spell.name:manual.spell.name);
-   this.hint.textContent=isWeaponSheathed(p)?"Weapon sheathed":this.autoMagic?(reason||"Auto-cast on · Manual spells still available"):"Auto-cast off · Manual spell: "+manual.spell.name;
-   this.bar.value=clamp(1-(this.autoMagic?state.cooldownMs/state.cooldownTotal:manual.cooldownMs/manual.cooldownTotal),0,1);return;
+   const state=this.magicCastState(this.autoMagic?"auto":"manual");
+   if(!this.target||state.strike){this.renderCombatHud(profile,reason||(state.strike?"Staff strike · close range":""));return;}
+   this.label.textContent=this.target.def.name+" · "+state.spell.name;
+   this.hint.textContent=isWeaponSheathed(p)?"Weapon sheathed":this.autoMagic?(reason||"Auto-cast on · Manual spells still available"):"Auto-cast off · Manual spell: "+state.spell.name;
+   this.bar.value=clamp(1-state.cooldownMs/state.cooldownTotal,0,1);return;
   }
   const e=this.target;if(!e){this.renderCombatHud(profile);return;}
   if(g.dying||g.dungeonVictoryPending)return;

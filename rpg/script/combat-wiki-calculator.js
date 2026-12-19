@@ -1,6 +1,6 @@
 import {MAGIC_SPELLS,magicSpell} from "./magic.js";
 import {staffAttackStats,targetSpell} from "./spell-combat.js";
-import {combatProfile, hitChance, STYLES} from "./combat.js";
+import {combatProfile, staffStrikeProfile, hitChance, STYLES} from "./combat.js";
 import {isBow,BOW_MIN_COMBAT_DRAW} from "./archery.js";
 import {armorMatchup, bestMeleeType, defenseAgainst, isArcaneStaff, magicAttackProfile, MELEE_DAMAGE_TYPES} from "./combat-style-stats.js";
 import {combatTotals} from "./equipment-stats.js";
@@ -60,8 +60,8 @@ export function estimateCombat(input={}){
  const profile=magic&&!isArcaneStaff(gear?.sword)?(damageSpell?
   staffAttackStats({arcaneStaff:true,arcaneBaseDamage:1},{magicAttack:stats.magicAttack,magicDamage:stats.magicDamage},stats.magic,damageSpell):
   magicAttackProfile({level:stats.magic,magicAttack:stats.magicAttack,magicDamage:stats.magicDamage,spellBase:stats.spellBase}))
-  :combatProfile(player,style,32,stats.draw/100,damageSpell);
- const {maxHit}=profile,actualDamageType=magic?damageType:profile.damageType;
+  :magic&&!chosen?staffStrikeProfile(player):combatProfile(player,style,32,stats.draw/100,damageSpell);
+ const {maxHit}=profile,actualDamageType=profile.damageType??damageType;
  const armorBonus=input.targetGear?combatTotals({item:slot=>input.targetGear[slot]})[actualDamageType+"Defense"]:input.armorType==="none"?0:["melee","ranged","magic"].includes(input.armorType)?armorMatchup(input.armorType,stats.armorRating)[actualDamageType+"Defense"]:stats.armorBonus;
  const targetDefense=defenseAgainst(stats.defense,armorBonus)+equipmentBonus(stats,"equipmentDefense");
 
@@ -144,7 +144,7 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const [id,title] of options){const option=node("option",title);option.value=id;field.append(option);}
   field.setAttribute("aria-label",caption);label.append(field);host.append(label);return {label,field};
  };
- const spell=makeSelect("Staff spell",[["","Staff pulse / custom"],...Object.values(MAGIC_SPELLS).filter(s=>targetSpell(s)&&s.base>0).map(s=>[s.id,s.name+" · Magic "+s.level])]);
+ const spell=makeSelect("Staff spell",[["","No spell / custom"],...Object.values(MAGIC_SPELLS).filter(s=>targetSpell(s)&&s.base>0).map(s=>[s.id,s.name+" · Magic "+s.level])]);
  const melee=makeSelect("Melee damage type",[["stab","Stab"],["slash","Slash"],["crush","Crush"]]);
  const targetOptions=[["custom","Custom bonus (starts at 0)"],["none","No armor"],["melee","Melee armor"],["ranged","Ranged armor"],["magic","Magic armor (preview)"]];
  const targetArmor=makeSelect("Target armor",targetOptions,targetControls);
@@ -259,7 +259,7 @@ export function mountCombatWikiCalculator(container,game,world){
   for(const [id] of labels)values[id].textContent=id==="hitChance"?fmt(result[id]*100)+"%":fmt(result[id]);
   if(chartFold.open&&!chartFold.hidden)plot(chart,combatLevelSeries(input),result);
   formula.textContent=(magic
-   ?(input.magicSpell?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Rune spells get most of their damage from spell power, with small capped bonuses from skill and high-end gear.":"Magic accuracy = Magic level + magic attack bonus ÷ 4. Staff pulse gains damage from staff power, Magic level, and magic damage bonuses.")
+   ?(input.magicSpell?"Magic accuracy = Magic level + magic attack bonus ÷ 4. Rune spells get most of their damage from spell power, with small capped bonuses from skill and high-end gear.":"Magic accuracy = Magic level + magic attack bonus ÷ 4. An equipped staff without a spell strikes in melee for up to 2 crush damage. Without a staff preset, custom magic test values are used.")
    :ranged
    ?"Bow accuracy = 12 + 1.2 × Ranged level + 0.8 × ranged attack bonus. Full-draw damage adds 1 base, half the arrow damage, a quarter of bow power and ranged gear strength, plus 0.085 per Ranged level after level 1. The draw percentage scales the total before rounding. Combat shots need at least 25% draw; quick releases may have brief recovery."
    :"Melee accuracy = Attack level + selected melee attack bonus ÷ 4. Base max hit = 1 + (Strength level + melee strength bonus) ÷ 4, rounded down. Attack style adds 3 accuracy; Strength style adds 4 inside the damage brackets.")

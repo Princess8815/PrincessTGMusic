@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Combat,combatProfile} from "../rpg/script/combat.js";
+import {Combat,combatProfile,staffStrikeProfile} from "../rpg/script/combat.js";
 import {estimateCombat} from "../rpg/script/combat-wiki-calculator.js";
 import {listCalculatorGear} from "../rpg/script/combat-wiki-gear.js";
 import {magicSpell} from "../rpg/script/magic.js";
-import {BASIC_STAFF_SPELL,bindEnemy,canBindEnemy,healFromVampirism,isBoundEnemy,staffAttackStats,wardedHit} from "../rpg/script/spell-combat.js";
+import {bindEnemy,canBindEnemy,healFromVampirism,isBoundEnemy,staffAttackStats,wardedHit} from "../rpg/script/spell-combat.js";
 import {awardXp,createSkills,xpForLevel} from "../rpg/script/skills.js";
 import {playerCombatLevel} from "../rpg/script/monster-config.js";
 const staff={category:"Weapon",equipmentSlot:"sword",weaponClass:"staff",arcaneStaff:true,arcaneBaseDamage:7,magicAttack:16,magicDamage:50};
@@ -15,9 +15,10 @@ test("staff uses its own magic damage and never borrows melee Strength",()=>{
  assert.equal(hit.accuracy,5);
  assert.equal(hit.maxHit,10);
  assert.equal(hit.ranged,false);
- const calc=estimateCombat({style:"magic",magic:1,attackerGear:{sword:staff}});
- assert.equal(calc.maxHit,hit.maxHit);
- assert.equal(calc.accuracy,hit.accuracy);
+ const calc=estimateCombat({style:"magic",magic:1,attack:120,attackerGear:{sword:staff}});
+ assert.equal(calc.maxHit,2);
+ assert.equal(calc.damageType,"crush");
+ assert.equal(calc.accuracy,staffStrikeProfile(p).accuracy);
  assert.equal(listCalculatorGear({air_oak_staff:staff}).weapons[0].style,"magic");
 });
 
@@ -44,34 +45,61 @@ test("spell selection never changes a non-staff profile",()=>{
 });
 
 function castFixture({manual="air",auto="",level=1,quantity=1,enemyX=128,canOccupy=()=>true,hasRunes=true,paid=false}={}){
- const p={x:0,y:0,paidMembership:paid,stats:{health:4,maxHealth:12},skills:{...createSkills(),magic:{level}},equipment:{item:slot=>slot==="sword"?staff:null,get:()=>({id:"staff"})}};
+ const p={x:0,y:0,facing:"right",paidMembership:paid,stats:{health:4,maxHealth:12},skills:{...createSkills(),magic:{level}},equipment:{item:slot=>slot==="sword"?staff:null,get:()=>({id:"staff"})}};
  const e={x:enemyX,y:0,hp:100,def:{defense:0,cooldown:1500,name:"Beetle"}};
  const casts=[],costs=[],notices=[];
  const bag={count:()=>hasRunes?quantity:0,exchange:cost=>{costs.push(cost);return true;}};
  const c=Object.assign(Object.create(Combat.prototype),{game:{
-  active:true,player:p,canOccupy,scene:{tileSize:32,enemies:[e]},inventory:bag,paused:()=>false,
+  active:true,player:p,renderer:{},canOccupy,scene:{tileSize:32,enemies:[e]},inventory:bag,paused:()=>false,
   combatLoadouts:{active:true,settings:()=>({autoSpell:auto,manualSpell:manual})},workQueue:{cancel(){}},audio:{playEffect(){}},notify:m=>notices.push(m)
- },time:100,magicGlobalUntil:0,spellReady:new Map(),nextMagicAttempt:0,attackMode:"manual",hud:{hidden:true},
- applyHit:(_enemy,profile)=>{casts.push(profile);assert.equal(profile.damageType,"magic");return "";}});
+ },time:100,nextAttack:0,magicGlobalUntil:0,spellReady:new Map(),nextMagicAttempt:0,attackMode:"manual",hud:{hidden:true},label:{},hint:{},bar:{},
+ applyHit:(_enemy,profile)=>{casts.push(profile);return "";}});
  return {c,e,p,casts,costs,notices,quantity:n=>quantity=n};
 }
-test("a rune cast spends exact costs even on a miss; an elemental spell out of runes falls back to a pulse",()=>{
- const r=castFixture();
- assert.equal(r.c.tryAttack(r.e),"");
- assert.deepEqual(r.costs,[magicSpell("air").runes]);
- r.quantity(0);r.c.time+=6000;
- assert.equal(r.c.tryAttack(r.e),"");
- assert.equal(r.casts.at(-1).cast.id,BASIC_STAFF_SPELL.id);
- assert.equal(r.costs.length,1);
- assert.match(r.notices.at(-1),/free staff pulse/);
+test("configured Air Dust spends runes; an empty rune stack only permits a close crush hit",()=>{
+ const f=castFixture();
+ assert.equal(f.c.tryAttack(f.e),"");
+ assert.deepEqual(f.costs,[magicSpell("air").runes]);
+ f.quantity(0);f.c.time+=6000;
+ assert.match(f.c.tryAttack(f.e),/melee reach/);
+ assert.equal(f.casts.length,1);
+ f.e.x=32;
+ assert.equal(f.c.tryAttack(f.e),"");
+ assert.equal(f.p.attackAnim.magic,undefined);
+ assert.equal(f.c.meleeSwing.profile.damageType,"crush");
+ f.c.time+=215;f.c.resolveMelee();
+ const hit=f.casts.at(-1);
+ assert.equal(hit.damageType,"crush");assert.equal(hit.maxHit,2);assert.equal(hit.cast,null);
+ assert.equal(f.costs.length,1);
  assert.equal(magicSpell("constructor"),null);
+});
+test("no spell means no auto-cast, no ranged pulse, and an aimed manual strike",()=>{
+ const f=castFixture({manual:"",auto:"",quantity:0});
+ assert.equal(f.c.manualCast(),false);
+ assert.ok(f.c.autoCastToggle());assert.notEqual(f.c.autoMagic,true);
+ assert.match(f.notices.at(-1),/Select an auto spell/);
+ f.e.x=-32;assert.equal(f.c.manualCast(),false);
+ f.e.x=32;assert.equal(f.c.manualCast(),true);
+ assert.equal(f.c.lastMagicCast,undefined);
+ assert.equal(f.c.magicCastState("manual").strike,true);
+ f.c.time+=216;f.c.resolveMelee();assert.equal(f.casts[0].damageType,"crush");
+ assert.deepEqual(f.costs,[]);
+});
+test("empty auto runes only swing at a close alerted enemy, and clearing the spell disarms auto",()=>{
+ const f=castFixture({auto:"air",quantity:0,enemyX:32});
+ f.c.autoCastToggle();assert.match(f.c.tickMagicAuto(),/Not enough/);
+ assert.equal(f.c.meleeSwing,undefined);
+ f.e.alert=true;f.c.time+=2000;
+ assert.equal(f.c.tickMagicAuto(),"");assert.equal(f.c.meleeSwing.profile.damageType,"crush");
+ f.c.game.combatLoadouts.settings=()=>({autoSpell:null});
+ assert.equal(f.c.tickMagicAuto(),"");assert.equal(f.c.autoMagic,false);
 });
 test("invalid spell casts never consume runes",()=>{
  for(const [opts,error] of [[{manual:"water"},/Magic level 5/],[{enemyX:200},/out of range/],[{canOccupy:()=>false},/blocked/],[{manual:"vampirism",level:100},/Paid membership/]]){
   const r=castFixture(opts);assert.match(r.c.tryAttack(r.e),error);assert.equal(r.costs.length,0);
  }
- const pulse=castFixture({manual:"",quantity:0,enemyX:90});assert.equal(pulse.c.tryAttack(pulse.e),"");
- assert.equal(pulse.costs.length,0);
+ const f=castFixture({manual:"",quantity:0,enemyX:90});assert.match(f.c.tryAttack(f.e),/melee reach/);
+ assert.equal(f.costs.length,0);
 });
 test("auto-cast must be armed, and manual cast can use a different ready spell between auto attacks",()=>{
  const r=castFixture({manual:"fire",auto:"air",level:20});

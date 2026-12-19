@@ -56,7 +56,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
   add("recipe:"+id,name(id),r.level,r.skill==="smelting"?"Smelting recipes":"Recipes",{...r,memberOnly:items[id].memberOnly},station+" · Makes "+r.quantity+" · "+r.xp+" base XP · Materials: "+list(r.ingredients).map(i=>name(i.id)+" ×"+i.quantity).join(", ")+(list(r.requires).length?" · Tools: "+r.requires.map(name).join(", "):""),[],{icon:items[id].icon,iconAsset:items[id].iconAsset});
  }
  if(skill==="magic"){
-  add("spell:pulse","Staff pulse",1,"Spells",{},"Equip a staff. No runes needed.");
+  add("spell:pulse","Staff strike",1,"Spells",{},"Swing a drawn staff up close without a spell or when you run out of runes.");
   for(const spell of Object.values(MAGIC_SPELLS))add("spell:"+spell.id,spell.name,spell.level,"Spells",spell,spell.description+" Requires a staff · "+spell.runes.map(r=>name(r.id)+" ×"+r.quantity).join(" + ")+(spell.range?" · "+spell.range+" tiles of reach":""));
  }
  if(skill==="arcane_crafting")for(const r of Object.values(ARCANE_RUNES)){

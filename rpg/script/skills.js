@@ -1,5 +1,5 @@
 import {characterSkillUnlocked,unlockCharacterSkill,SKILL_UNLOCK_COST} from "./character-modes.js";
-import {SkillGuidePanel} from "./skill-guide.js";
+import {SkillGuidePanel} from "./skill-guide.js?v=staff-strike-1";
 // XP is cumulative. Each next-level cost grows by 10% from the level 1 base.
 export const BASE_XP=80;
 export const XP_GROWTH=1.1;

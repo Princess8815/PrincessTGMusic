@@ -109,8 +109,8 @@ export class CombatLoadouts {
   const keys=g.gamepad?.active?g.gamepad.labels():{lt:"Use",rt:"Interact"};
   const display=(state,fallback)=> (state?.spell?.name??fallback)+(state?.cooldownMs>0?" · "+(state.cooldownMs/1000).toFixed(1)+"s":"");
   const food=g.world.items[row.manualFood]?.name;
-  const rows=[style[0].toUpperCase()+style.slice(1),style==="magic"?keys.lt+" "+(g.combat.autoMagic?"Auto ON: ":"Auto: ")+display(auto,"Staff pulse"):keys.lt+" "+(food??"Use"),
-   style==="magic"?keys.rt+" "+(food&&!row.manualSpell?food:display(manual,"Staff pulse")):keys.rt+(style==="ranged"?" Draw / release":" Attack"),
+  const rows=[style[0].toUpperCase()+style.slice(1),style==="magic"?keys.lt+" "+(g.combat.autoMagic?"Auto ON: ":"Auto: ")+(auto?.spell&&auto.strike?"Staff strike (no runes)":display(auto,"Select auto spell")):keys.lt+" "+(food??"Use"),
+   style==="magic"?keys.rt+" "+(food&&!row.manualSpell?food:manual?.strike?"Staff strike":display(manual,"Staff strike")):keys.rt+(style==="ranged"?" Draw / release":" Attack"),
    row.autoEat?"Auto-eat ≤"+row.autoEatBelow+"%":"Auto-eat off","Spec · unavailable"];
   for(let i=0;i<rows.length;i++)if(el.children[i]?.textContent!==rows[i])el.children[i].textContent=rows[i];
  }

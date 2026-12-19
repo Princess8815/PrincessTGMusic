@@ -24,7 +24,7 @@ export function toggleRpgChatMode(doc=document){
  return chatCommand("ptg-rpg-chat-mode",doc);
 }
 
-export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,options)=>(await import('./game-admin.js')).openGameAdmin(g,options),openChat=()=>openRpgWheelChat(),watchRole=watchStaffRole,isStaff=()=>staffAllowed}={}){
+export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,options)=>(await import('./game-admin.js')).openGameAdmin(g,options),openChat=()=>openRpgWheelChat(),watchRole=watchStaffRole,isStaff}={}){
  let staffAllowed=false;
  watchRole(allowed=>{staffAllowed=allowed===true;});
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
@@ -62,7 +62,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,o
   button.onclick=()=>choose(id);button.onfocus=()=>select(id,{focus:false});ring.append(button);buttons.set(id,button);
  }
  function refreshAccess(){
-  staff=isStaff();buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
+  staff=(isStaff?.()??staffAllowed)===true;buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
   const chat=buttons.get("chat"),bubble=document.querySelector(".ptg-global-chat:not([hidden]) .gc-toggle");
   chat.dataset.chatAlert=bubble?.dataset.alert??"none";
   const panel=document.getElementById("ptg-global-chat-panel");

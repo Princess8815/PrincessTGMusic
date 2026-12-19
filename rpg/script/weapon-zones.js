@@ -45,10 +45,10 @@ export function syncWeaponZone(game){
  // Passive monsters count, but harmless livestock and training targets do not.
  // One extra tile of hysteresis avoids toggling at the edge of a group.
  const radius=zone?.kind==="dungeon"?4:3;
- const threat=(zone?.kind==="dungeon"||!zone&&(s?.id==="outside"||s?.id==="expedition"))&&nearbyMonster(s,p,game.canOccupy,radius+(wasThreat?1:0));
+ const threat=Boolean((zone?.kind==="safe"||zone?.kind==="dungeon"||!zone&&(s?.id==="outside"||s?.id==="expedition"))&&nearbyMonster(s,p,game.canOccupy,radius+(wasThreat?1:0)));
  const pending=threat&&(!wasThreat||old?.pending)&&!!(p.sprinting||p.climb||p.swimY!=null);
  game.weaponZoneState=key?{...zone,key,threat,pending}:null;
- if((zone?.kind==="safe"&&!same||zone?.kind==="restricted")&&!p.weaponSheathed)game.sheatheWeapon?.(zone.kind==="safe"?"Weapon sheathed · Safe zone":"");
+ if((zone?.kind==="safe"&&!threat&&(!same||wasThreat)||zone?.kind==="restricted")&&!p.weaponSheathed)game.sheatheWeapon?.(zone.kind==="safe"?"Weapon sheathed · Safe zone":"");
  if(threat&&(!wasThreat||old?.pending)&&!pending&&p.weaponSheathed)game.unsheatheWeapon?.(true,"Monster nearby");
  return game.weaponZoneState;
 }
