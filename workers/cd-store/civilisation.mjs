@@ -1,6 +1,6 @@
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
-import {advanceCivilisation,restoreCivilisation,grossProductionRate} from "../../script/axolotl-civilisation.mjs";
+import {advanceCivilisation,restoreCivilisation,grossProductionRate} from "../../script/axolotl-civilisation-core.mjs";
 import {applyItem,emptyShop,itemOffer,serverFor,ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
 
 const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
