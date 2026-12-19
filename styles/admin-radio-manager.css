@@ -9,7 +9,7 @@
 .radio-manager-line input[type="text"] { min-width:0; max-width:100%; }
 .radio-manager-line button,.radio-manager-editor button,.radio-manager-crud button { min-height:42px; }
 .radio-manager-songs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 19rem),1fr)); gap:.35rem; }
-.radio-manager label.radio-manager-row,.radio-manager-targets label,.radio-manager label.radio-manager-confirm {
+.radio-manager .radio-manager-row,.radio-manager-targets label,.radio-manager label.radio-manager-confirm {
  display:flex; gap:.55rem; align-items:center; min-height:42px; padding:.3rem .55rem; border-radius:.4rem;
  background:rgba(127,121,164,.12); overflow-wrap:anywhere;
 }
@@ -27,3 +27,5 @@
 .radio-store-rows { display:grid; gap:.65rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); margin:.75rem 0; }
 .radio-store-rows label { min-width:0; display:grid; gap:.25rem; }
 .radio-store-rows select { width:100%; min-width:0; }
+
+.radio-manager-scheduled { border-inline-start:2px solid #a595dc; }

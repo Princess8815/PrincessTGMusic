@@ -1,5 +1,5 @@
 
-import {planRadioChanges} from "./radio-station-manager-model.js";
+import {planRadioChanges} from "./radio-station-manager-model.js?v=show-counted-tracks-1";
 
 const element=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
 const button=(text,attrs={})=>element("button",{type:"button",textContent:text,...attrs});
@@ -46,8 +46,9 @@ export function mountRadioManager(root,{load,save,editStation}){
  root.replaceChildren(reload,status,manage,stationList,heading,label(search.id,"Find songs"),search,selectionInfo,nav,songs,editor);
  let catalog=null,view="",mode="add",limit=50,busy=false,everLoaded=false,failed=false;
  const selected=new Set(),targets=new Set();
- const visible=()=>catalog?.rows.filter(row=>
-  (!view||row.stations.includes(view))&&row.title.toLowerCase().includes(search.value.trim().toLowerCase()))??[];
+ const currentRows=()=>view?(catalog?.stations.find(s=>s.id===view)?.lineup??[]):catalog?.rows??[];
+ const visible=()=>currentRows().filter(row=>row.title.toLowerCase().includes(search.value.trim().toLowerCase()));
+ const shownRows=()=>visible().slice(0,view?Infinity:limit);
  function sync(){
   reload.disabled=busy;
   createName.disabled=custom.disabled=busy||!catalog||failed;
@@ -57,12 +58,12 @@ export function mountRadioManager(root,{load,save,editStation}){
   search.disabled=busy||!catalog;
   action.disabled=busy||!catalog;
   destinations.disabled=busy||!catalog||mode==="remove";
-  const shown=visible().slice(0,limit).filter(r=>r.editable);
+  const shown=shownRows().filter(r=>r.editable);
   selectPage.disabled=busy||!shown.some(r=>!selected.has(r.id))||selected.size>=50;
   clear.disabled=busy||!selected.size;
   more.disabled=busy;
   apply.disabled=busy||failed||!selected.size||(mode!=="remove"&&!targets.size);
-  selectionInfo.textContent=selected.size+" selected · up to 50 per save";
+  selectionInfo.textContent="Showing "+shownRows().length+" of "+currentRows().length+" songs · "+selected.size+" selected · up to 50 per save";
   details.textContent=mode==="move"?"Moves songs out of "+catalog?.choices.get(view)+" and into the checked stations. Other assignments are kept."
    :mode==="remove"?"Removes only this station. Songs stay in PrincessTG Mix."
    :"Adds songs to the checked stations without removing their current assignments.";
@@ -71,10 +72,15 @@ export function mountRadioManager(root,{load,save,editStation}){
   }
  }
  function renderSongs(){
-  const rows=visible(),chosen=rows.slice(0,limit),fragment=document.createDocumentFragment();
+  const rows=visible(),chosen=shownRows(),fragment=document.createDocumentFragment();
   more.hidden=chosen.length>=rows.length;
   if(!chosen.length)fragment.append(element("p",{textContent:"No songs found."}));
   for(const row of chosen){
+   if(row.special){
+    const line=element("div",{className:"radio-manager-row radio-manager-scheduled"}),info=element("span");
+    info.append(element("strong",{textContent:row.title}),element("small",{textContent:row.reason}));
+    line.append(info);fragment.append(line);continue;
+   }
    const checkbox=element("input",{type:"checkbox",className:"radio-manager-song",checked:selected.has(row.id)});
    checkbox.dataset.readonly=String(!row.editable);
    checkbox.onchange=()=>{if(checkbox.checked)selected.add(row.id);else selected.delete(row.id);sync();};
@@ -114,7 +120,7 @@ export function mountRadioManager(root,{load,save,editStation}){
    return tile;
   }));
   const station=catalog?.stations.find(s=>s.id===view);
-  heading.textContent=station?station.label+(station.special.length?" ("+station.special.length+" scheduled specials included in count)":""):"All songs";
+  heading.textContent=station?station.label+" · "+station.count+" "+(station.count===1?"song":"songs"):"All songs";
   const managed=custom.value;
   custom.replaceChildren(option("Choose a custom station",""),...(catalog?.stations??[]).filter(s=>s.id.startsWith("custom-")).map(s=>option(s.label,s.id)));
   if([...custom.options].some(o=>o.value===managed))custom.value=managed;
@@ -170,7 +176,7 @@ export function mountRadioManager(root,{load,save,editStation}){
  search.oninput=()=>{limit=50;renderSongs();};
  more.onclick=()=>{limit+=50;renderSongs();};
  clear.onclick=()=>{selected.clear();renderSongs();};
- selectPage.onclick=()=>{for(const row of visible().slice(0,limit))if(row.editable&&selected.size<50)selected.add(row.id);renderSongs();};
+ selectPage.onclick=()=>{for(const row of shownRows())if(row.editable&&selected.size<50)selected.add(row.id);renderSongs();};
  action.onchange=()=>{mode=action.value;if(mode==="move")targets.delete(view);renderAction();};
  apply.onclick=async()=>{
   if(busy||failed)return;

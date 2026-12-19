@@ -1,4 +1,5 @@
 import test from "node:test";
+import {buildManagerCatalog} from "../script/radio-station-manager-model.js";
 import assert from "node:assert/strict";
 import {readFileSync,statSync} from "node:fs";
 import {buildFixedRadioStations,applyRadioSongSettings,YEAR_ALBUM_PATHS} from "../rpg/script/radio-catalog.js";
@@ -62,3 +63,14 @@ test("Christmas and New Year change the recurring promo on every station, includ
  }
 });
 function timeFromStart(phase){return [Date.UTC(2026,11,20),Date.UTC(2026,11,26),Date.UTC(2027,0,2,7)][phase];}
+
+test("Holiday lists all 15 counted songs, including 12 scheduled recordings",()=>{
+ const today="2026-12-18";
+ const catalog=buildManagerCatalog({baseline:buildFixedRadioStations(manifest,{today}),all,streams:new Map(),songs:[],today});
+ const holiday=catalog.stations.find(s=>s.id==="holiday");
+ assert.equal(holiday.count,15);assert.equal(holiday.lineup.length,15);
+ assert.deepEqual(holiday.lineup.filter(r=>r.special).map(r=>r.path),YEAR_ALBUM_PATHS);
+ assert.ok(holiday.lineup.filter(r=>r.special).every(r=>!r.editable));
+ assert.equal(new Set(holiday.lineup.map(r=>r.path)).size,15);
+ assert.equal(holiday.lineup.filter(r=>!r.special).length,3);
+});

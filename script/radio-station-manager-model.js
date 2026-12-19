@@ -27,7 +27,7 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
  const choices=new Map([["mix","PrincessTG Mix"],...radioStationChoices(all,rows)]);
  const stations=[...choices].map(([id,label])=>{
   const station=byId.get(id),regular=station?.tracks??[],special=station?.yearAlbum??[];
-  return {id,label,regular,special,count:new Set([...regular,...special].map(t=>t.path)).size};
+  return {id,label,regular,special};
  }).sort((a,b)=>a.id==="mix"?-1:b.id==="mix"?1:a.label.localeCompare(b.label));
  const matches=new Map(),existing=new Map(),defaults=new Map();
  const membership=(map,path,id)=>{if(!map.has(path))map.set(path,[]);map.get(path).push(id);};
@@ -54,6 +54,18 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
   if(t)result.push({id:null,title:t.title,path,stations,editable:false,reason:"Save this recording in Edit Songs before assigning stations."});
  }
  result.sort((a,b)=>a.title.localeCompare(b.title)||a.path.localeCompare(b.path));
+ const catalogByPath=new Map(result.map(row=>[row.path,row]));
+ for(const station of stations){
+  const scheduled=new Set(station.special.map(track=>track.path));
+  const regular=station.regular.filter(track=>!scheduled.has(track.path)).sort((a,b)=>a.title.localeCompare(b.title));
+  const tracks=new Map([...regular,...station.special].map(track=>[track.path,track]));
+  station.lineup=[...tracks.values()].map(track=>scheduled.has(track.path)?{
+   id:null,title:track.title,path:track.path,special:true,editable:false,reason:"Scheduled album block (managed separately)"
+  }:catalogByPath.get(track.path)??{
+   id:null,title:track.title,path:track.path,stations:[station.id],editable:false,reason:"Save this recording in Edit Songs before assigning stations."
+  });
+  station.count=station.lineup.length;
+ }
  return {stations,choices,rows:result};
 }
 

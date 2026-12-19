@@ -5,8 +5,8 @@ import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,FieldPa
 import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=store-radio-1";
 import {stationWrite} from "./admin-song-radio.js?v=radio-manager-1";
 import {readRadioSetting} from "./radio-song-settings.js?v=radio-manager-1";
-import {buildManagerCatalog,buildManagerSetting,changeCustomStation} from "./radio-station-manager-model.js";
-import {mountRadioManager} from "./radio-station-manager-ui.js";
+import {buildManagerCatalog,buildManagerSetting,changeCustomStation} from "./radio-station-manager-model.js?v=show-counted-tracks-1";
+import {mountRadioManager} from "./radio-station-manager-ui.js?v=show-counted-tracks-1";
 import {mountStoreStations} from "./admin-store-radio-stations.js";
 import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";
 
