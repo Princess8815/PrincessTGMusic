@@ -852,7 +852,7 @@ export class WillowfinTutorial{
   return false;
  }
  tick(dt){
-  const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked)return;
+  const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked){this.hint.hidden=true;return;}
   if(this.needsSave&&!g.saves?.pending&&!g.saves?.bankPending&&!g.saves?.resetting&&performance.now()>=(this.saveRetryAt??0)){
    this.needsSave=false;const latest=this.state;
    void g.saves?.save()?.then(ok=>{if(!ok&&this.state===latest&&g.active){this.needsSave=true;this.saveRetryAt=performance.now()+5000;}});
@@ -884,10 +884,16 @@ export class WillowfinTutorial{
   const teacherId=TUTORIAL_MAGIC_STAGES.includes(stage)?VEY_LESSON_ID:teacher==="Coralie"||["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
     teacher==="Blacksmith"||["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
   const near=(o)=>Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t);
-  let actor;
-  if(stage==="introductions"){
-   let best=6*t;for(const o of scene.objects??[]){if(o.collected||o.type!=="npc"||o.id?.startsWith("tutorial-")||this.state.met.includes(o.id))continue;const d=near(o);if(d<best){best=d;actor=o;}}
-  }else actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
+  // A talk hint is a button prompt, not a marker for a far-off quest giver.
+  const vey=stage==="magicIntro"||stage==="magicReturn";
+  const talk=stage==="introductions"||vey||!!teacher||!!nextFarmLesson(this.state)||(stage==="marina"&&this.state?.coralieGreeted);
+  if(talk){
+   if(p.mount||p.climb||p.railSeated||g.doorTravel||g.combat?.hostile?.()||g.combat?.drawnMelee?.())return null;
+   const npc=g.talkTarget?.(scene);
+   if(!npc||(stage==="introductions"?(!isIntroduction(npc)||this.state.met.includes(npc.id)):vey?!["tutorial-vey","sorcerer-vey"].includes(npc.id):npc.id!==teacherId))return null;
+   return project((npc.x+.5)*t,(npc.y+.5)*t,1.32)??null;
+  }
+  const actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
   const teacherAnchor=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
   // First person has no visible local character; never substitute the crosshair.
   return teacherAnchor??(!g.renderer.firstPersonActive?project(p.x,p.y,1.32+(p.jumpHeight??0)):null);
