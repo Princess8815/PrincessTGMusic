@@ -1,5 +1,5 @@
 import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
-import {COACH,COACH_SIZE} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
+import {COACH,COACH_SIZE,coachNeighborIndex,coachBlocked} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
 import {crossesTrainDoor,terminalWalkDoors,stoppedTrainContact,railDoorDepth,railVestibulePoint,withinRailDoor,BOARD_EDGE} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1";
 import {walkHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1-boarding-solid-1-vestibule-scale-1";
@@ -28,13 +28,10 @@ export function nearbyStation(g){
 }
 function landing(g,a){const w=g.world,t=w.tileSize;for(let r=1;r<=3;r++)for(const [dx,dy] of [...(a.terminal?[a.rotation===1?[0,1]:[1,0]]:[]),[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const x=a.x+dx*r,y=a.y+dy*r;if(!allowed(g,{x,y}))continue;const px=(x+.5)*t,py=(y+.5)*t;if(canOccupy(w,px,py,g.player.radius,{terrainSlopes:true,railArrival:a.stationId===BOARDWALK_RAIL_STATION}))return {x:px,y:py,mapId:"outside",facing:"down"};}return null;}
 export function stationInterior(w,a){const n=a.stationSize??2,width=8+n*2,height=8+n*3;return {id:"rail-station-"+a.stationId,name:a.stationName,railStation:true,stationId:a.stationId,stationSize:n,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z===0||z===height-1||x===0||x===width-1?"#":x===3&&z>=2&&z<=3*n+1&&z%3===0?"#":".").join("")),spawn:{x:Math.floor(width/2),y:2},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:a.stationName,startY:0,endY:height}]};}
-function carriage(w,terminal=false){const {width,height}=COACH_SIZE;return {id:ID,name:"Starlight Passenger Express",railCar:true,terminalCar:terminal,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z<=0||z>=height-1||x===0||x===width-1?"#":".").join("")),spawn:{x:2,y:3},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:"Passenger Express",startY:0,endY:height}]};}
-export function railStationBanner(g){
- const ride=g.railRide,pos=g.scene?.railPosition;
- if(!ride?.terminal||!g.scene?.railCar||!pos)return "";
- const stop=pos.waiting?pos.station:g.world.terminalOne?.stops.get(pos.schedule?.to);
- return stop?(pos.waiting?"Now at ":"Next stop: ")+stop.stationName:"";
-}
+function carriage(w,terminal=false){const {width,height}=COACH_SIZE;return {id:ID,name:"Starlight Passenger Express",railCar:true,terminalCar:terminal,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z<=0||z>=height-1||x===0||x===width-1?"#":".").join("")),spawn:{x:2,y:3},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:"Passenger Express",startY:0,endY:height}],visualTile(x,z){
+ const end=z<=0?-1:z>=this.height-1?1:0;
+ return end&&Math.abs(x+.5-this.width/2)<1&&coachNeighborIndex(this,end)!==null?".":this.tiles[z]?.[x];
+}};}
 export function railSavePosition(g){return g.railRide?.origin??g.railStationReturn??null;}
  const facings=new Set(["up","down","left","right"]);
  export function captureRailRide(g){
@@ -137,8 +134,26 @@ function doorLanding(g,d){
   }
   return null;
  }
+ function tryWalkBetweenCoaches(g,oldY){
+  const room=g.scene,p=g.player,ride=g.railRide;
+  if(!ride?.terminal||p?.mapId!==ID||!room?.terminalCar||p.chairSeat||p.climb||p.mount||g.dying||g.doorTravel)return false;
+  const t=room.tileSize,z=p.y/t,oldZ=oldY/t;
+  const direction=z<=0&&z<oldZ?-1:z>=room.height&&z>oldZ?1:0;
+  if(!direction)return false;
+  const next=coachNeighborIndex(room,direction),radius=(p.radius??11)/t;
+  if(next===null||coachBlocked(room,p.x/t,z,radius))return false;
+  const delta=-direction*room.height*t;
+  room.railCarIndex=ride.carIndex=next;
+  // Translate only the local origin. Keep walking, facing and the exact
+  // fraction of a step across the joint, without a scene or camera reset.
+  p.y+=delta;p.motionY=p.y;
+  if(p.jumpActive)p.jumpSafe={x:p.x,y:p.y};
+  void g.saves?.save?.();
+  return true;
+ }
  export function tryWalkOnTrain(g,oldX,oldY){
   const w=g.world,p=g.player;
+  if(g.scene?.terminalCar)return tryWalkBetweenCoaches(g,oldY);
   if(!w?.terminalOne||!p||g.scene!==w||p.mapId!=="outside"||g.railRide||g.doorTravel||p.climb||p.swimY!=null||p.testFlight||p.devFlying||p.devEditing||g.dying||p.stationTunnel)return false;
   const t=w.tileSize,now=clock(g),x=p.x/t,z=p.y/t,r=(p.radius??11)/t,moved=p.x!==oldX||p.y!==oldY;
   if(moved&&!p.jumpActive&&!p.mount&&!g.paused?.()&&!g.combat.hostile()){

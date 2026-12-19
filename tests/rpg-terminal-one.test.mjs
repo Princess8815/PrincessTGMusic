@@ -568,3 +568,36 @@ test("Westwood's bridge joins the two platforms on foot, clear above moving trai
   assert.ok(v()<b.start+.15&&!p.jumpActive,"walked down to platform 2 without jumping (u="+u()+", v="+v()+", jump="+p.jumpActive+")");
  }finally{world.assetPlayer=old;}
 });
+
+test("walking through connected end doors keeps the same moving train, and resumes in the chosen car",async()=>{
+ const {world,route}=await makeWorld(),from=route.stops.get("willowfin-central"),to=route.stops.get("terminal-one-intermediate"),t=world.tileSize;
+ const player=Object.assign(createPlayer(world),{x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside",radius:11});
+ let saves=0;
+ const g={world,player,terminalOneTicket:{from:from.stationId,route:"route-1"},time:153,
+  terminalClockSource(){return this.time;},get scene(){return world.interiors[player.mapId]??world;},
+  renderer:{mode:"first",yaw:.24,pitch:.03,setMode(m){this.mode=m;}},location:{},notify(){},combat:{hostile:()=>false,stop(){}},
+  workQueue:{cancel(){}},clearKeys(){},saves:{save(){saves++;}}};
+ assert.ok(boardTerminal(g,from,to,()=>{}));
+ g.time=156;tickRail(g);
+ const room=g.scene,ride=g.railRide,center=room.width*.5*t,oldYaw=g.renderer.yaw,oldPitch=g.renderer.pitch;
+ assert.equal(room.railCarIndex,1);
+ const step=key=>{const {x,y}=player;movePlayer(player,room,new Set([key]),.05);return tryWalkOnTrain(g,x,y);};
+ const cross=(key,index)=>{for(let i=0;i<170&&room.railCarIndex!==index;i++)step(key);assert.equal(room.railCarIndex,index);assert.equal(g.railRide.carIndex,index);assert.equal(g.scene,room);assert.equal(g.railRide,ride);};
+ // Full-body clearance at the center, with end-wall collisions to either side.
+ assert.ok(canOccupy(room,center,.5*t,player.radius));
+ assert.ok(!canOccupy(room,center+.6*t,.5*t,player.radius));
+ Object.assign(player,{x:center,y:1.6*t});
+ cross("w",0);assert.ok(player.y/t>room.height-.3);
+ for(let i=0;i<170;i++)step("w");
+ assert.equal(room.railCarIndex,0);assert.ok(player.y/t>1);
+ cross("s",1);assert.ok(player.y/t<.3);
+ cross("s",2);assert.ok(player.y/t<.3);
+ for(let i=0;i<170;i++)step("s");
+ assert.equal(room.railCarIndex,2);assert.ok(player.y/t<room.height-1);
+ assert.equal(g.renderer.yaw,oldYaw);assert.equal(g.renderer.pitch,oldPitch);
+ assert.ok(!player.jumpActive&&saves>=4);
+ const snapshot=captureRailRide(g);
+ assert.equal(snapshot.carIndex,2);assert.equal(snapshot.fleetIndex,ride.fleetIndex);
+ assert.ok(restoreRailRide(g,snapshot));
+ assert.equal(g.scene.railCarIndex,2);assert.equal(g.railRide.carIndex,2);assert.equal(g.railRide.fleetIndex,ride.fleetIndex);
+});
