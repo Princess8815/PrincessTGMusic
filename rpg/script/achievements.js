@@ -31,6 +31,7 @@ export const ACHIEVEMENTS=[
  ["boardwalk_games","Three Bright Lights","Win at each of the three midway booths.","parkGameWins",3],
  ["boardwalk_mystery","Keeper of the Light","Complete The Last Lantern.","parkQuest",1],
  ["boardwalk_signal","Two Bells","Read the old signal post with the Founder’s Lantern.","parkSignal",1],
+ ["that_was_pointless","That Was Pointless","Ride a full Route 1 circuit without getting off.","routeOneCircuits",1],
  ["first_boss","Big Trouble, Small Axolotl","Defeat a boss.","bossKills",1]
 ];
 const counters=new Set(ACHIEVEMENTS.map(a=>a[3]).filter(k=>!k.startsWith("level:")&&k!=="fishSpecies"));

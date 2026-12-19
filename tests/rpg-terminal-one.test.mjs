@@ -295,3 +295,24 @@ test("every Route 1 platform has level rails and both end stations keep their fo
  assert.equal(switchPieces.at(-1).at(-1).chain,last+1);
  for(let i=1;i<switchPieces.length;i++)assert.deepEqual(switchPieces[i-1].at(-1),switchPieces[i][0],"return ribbon has no interrupted pieces");
 });
+
+test("That Was Pointless only unlocks for a continuous full circuit on the same train",async()=>{
+ const {world,route}=await makeWorld(),from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk"),t=world.tileSize;
+ const make=now=>{
+  const g={world,now,saved:0,player:{mapId:"outside",x:(from.x+.5)*t,y:(from.y+1.5)*t,radius:11},
+   terminalOneTicket:{route:"route-1",from:from.stationId},terminalClockSource(){return this.now;},get scene(){return world.interiors[this.player.mapId]??world;},
+   notify(){},location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){},saves:{save(){g.saved++;}}};
+  assert.ok(boardTerminal(g,from,to,()=>{}));return g;
+ };
+ const step=(g,minute)=>{g.now=minute;tickRail(g);};
+ const unlocked=g=>g.featureState?.achievements?.unlocked.includes("that_was_pointless")??false;
+ const quit=make(152);step(quit,153);quit.player.mapId="outside";step(quit,154);step(quit,183);assert.equal(unlocked(quit),false);
+ const jumped=make(152);step(jumped,182);assert.equal(unlocked(jumped),false);
+ const g=make(1432),train=g.railRide.fleetIndex,end=g.railRide.circuitAt;
+ for(let n=1432;n<end;n+=.25){step(g,n);assert.equal(unlocked(g),false);}
+ step(g,end);assert.equal(g.railRide.fleetIndex,train);assert.ok(unlocked(g),"an actual returning trip may cross midnight");
+ assert.equal(g.saved,2,"saved on boarding and when awarded");
+ for(let n=end+.5;n<=end+30;n+=.5)step(g,n);
+ assert.equal(g.featureState.achievements.counts.routeOneCircuits,1);
+ assert.equal(g.saved,2);
+});

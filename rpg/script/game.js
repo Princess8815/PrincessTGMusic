@@ -24,7 +24,7 @@ import {tickPusherWorld} from "./coin-pusher.js";
 import {bowlingCheckIn,bowlingRack,bowlingThrow,bowlingDrop,bowlingBar,tickHallBowling,endHallBowling} from "./bowling-hall.js";
 import {openArcade,arcadePrizes} from "./village-arcade.js";
 import {rangeMaster,depositChest,tickRange,endRange} from "./archery-range.js?v=early-tutorial-progress";
-import {achievementEvent,checkAchievements,renderAchievements} from "./achievements.js";
+import {achievementEvent,checkAchievements,renderAchievements} from "./achievements.js?v=route-circuit-1";
 import {StarlightRecorder} from "../../scripts/starlight-recorder.js";
 import {syncTestFlight,moveTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {roomDungeonScenes} from "./dev-rooms.js";
@@ -91,7 +91,7 @@ import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1";
-import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1";
+import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
