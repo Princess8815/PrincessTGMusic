@@ -27,15 +27,17 @@ function verifyRequest(input) {
   const server=serverFor(input?.server);
   if(!server||server.locked||!server.shop)fail("Server closed or shop unavailable.",403);
   if(input.action==="state")return;
-  if(input.action!=="buy"||!uuid.test(input.requestId||"")||!Number.isSafeInteger(input.revision)||input.revision<1
-    ||!Object.hasOwn(ITEMS,input.item))fail("Invalid shop purchase.",400);
+  if(!["buy","use"].includes(input.action)||!uuid.test(input.requestId||"")||!Number.isSafeInteger(input.revision)||input.revision<1
+    ||!Object.hasOwn(ITEMS,input.item))fail("Invalid item request.",400);
+  if(input.action==="use"&&(ITEMS[input.item].kind!=="speed"||!["construction","research"].includes(input.target)
+    ||typeof input.job!=="string"||input.job.length<1||input.job.length>100))fail("Invalid speedup target.",400);
 }
 export async function civilisationWithStorage({read,commit,root,uid,input,clock=Date.now,randomTile=(count)=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/2**32*count)}) {
   verifyRequest(input);
   const user="users/"+uid, slot=serverFor(input.server).saveId;
   const walletPath=user+"/wallets/starCoins", villagePath=user+"/civilisationSaves/"+slot;
   const shopPath=user+"/civilisationShop/"+slot;
-  const receiptPath=input.action==="buy"?user+"/civilisationShopReceipts/"+input.requestId:null;
+  const receiptPath=input.action!=="state"?user+"/civilisationShopReceipts/"+input.requestId:null;
   for(let attempt=0;attempt<4;attempt++){
     const [account,walletDoc,villageDoc,shopDoc,receipt]=await Promise.all([
       read(user),read(walletPath),read(villagePath),read(shopPath),receiptPath?read(receiptPath):null
@@ -45,11 +47,14 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
     const balance=Number(walletDoc?.fields?.balance?.integerValue||0);
     if(!Number.isSafeInteger(balance)||balance<0)fail("Wallet unavailable.",503);
     const meta=shopDoc?JSON.parse(shopDoc.fields.payload.stringValue):emptyShop();
+    meta.speedups ??= {};
     const village=villageDoc?{state:decode(villageDoc.fields.state),revision:decode(villageDoc.fields.revision)}:null;
     const now=clock();
     if(input.action==="state")return {balance,meta,serverNow:now};
     if(receipt){
-      if(receipt.fields.item.stringValue!==input.item||receipt.fields.server.stringValue!==input.server)
+      if(receipt.fields.item.stringValue!==input.item||receipt.fields.server.stringValue!==input.server||
+        (receipt.fields.action?.stringValue||"buy")!==input.action||
+        (input.action==="use"&&(receipt.fields.job?.stringValue!==input.job||receipt.fields.target?.stringValue!==input.target)))
         fail("Purchase reference already used.",409);
       return {balance,meta,village,serverNow:now,message:receipt.fields.message.stringValue};
     }
@@ -59,7 +64,7 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
     advanceCivilisation(state,now);
     const offer=itemOffer(state,meta,input,now,grossProductionRate);
     if(offer.error)fail(offer.error,409);
-    const price=offer.item.price;
+    const price=input.action==="buy"?offer.item.price:0;
     if(balance<price)fail("Not enough Star Coins.",409);
     const message=applyItem(state,meta,input,offer,now,randomTile);
     advanceCivilisation(state,now);
@@ -67,13 +72,13 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
     if(!Number.isSafeInteger(revision))fail("Village revision limit reached.",409);
     const writes=[
       {verify:root+"/"+user,currentDocument:pre(account)},
-      {update:{name:root+"/"+walletPath,fields:{currency:str("starCoins"),balance:integer(nextBalance)}},
-        updateMask:{fieldPaths:["balance","currency"]},currentDocument:pre(walletDoc)},
+      ...(price?[{update:{name:root+"/"+walletPath,fields:{currency:str("starCoins"),balance:integer(nextBalance)}},
+        updateMask:{fieldPaths:["balance","currency"]},currentDocument:pre(walletDoc)}]:[]),
       {update:{name:root+"/"+villagePath,fields:{state:encode(state),revision:integer(revision)}},
         updateMask:{fieldPaths:["state","revision"]},
         updateTransforms:[{fieldPath:"updatedAt",setToServerValue:"REQUEST_TIME"}],currentDocument:pre(villageDoc)},
       {update:{name:root+"/"+shopPath,fields:{payload:str(JSON.stringify(meta))}},currentDocument:pre(shopDoc)},
-      {update:{name:root+"/"+receiptPath,fields:{item:str(input.item),server:str(input.server),message:str(message),price:integer(price)}},
+      {update:{name:root+"/"+receiptPath,fields:{item:str(input.item),server:str(input.server),message:str(message),price:integer(price),action:str(input.action),...(input.action==="use"?{target:str(input.target),job:str(input.job)}:{})}},
         currentDocument:{exists:false}},
     ];
     if(await commit(writes))return {balance:nextBalance,meta,village:{state,revision},serverNow:now,message};

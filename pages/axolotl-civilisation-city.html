@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-cart-art-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-shop-page-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-speedups-radio-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-speedups-radio-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -41,6 +41,20 @@
   </g>
 </svg></a>
       <a class="civ-back-server" href="axolotl-civilisation.html">Change server</a>
+      <button type="button" class="civ-radio-link ptg-theme-exempt" data-civ-radio aria-label="Radio" title="Radio" aria-expanded="false" aria-controls="civ-radio-panel">
+        <svg viewBox="0 0 100 92" aria-hidden="true" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="radio-metal" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#aab8d5"/><stop offset=".35" stop-color="#546a91"/><stop offset="1" stop-color="#2d3f62"/></linearGradient><radialGradient id="radio-speaker"><stop stop-color="#425776"/><stop offset=".7" stop-color="#263650"/><stop offset="1" stop-color="#162235"/></radialGradient></defs>
+          <path d="M19 35 77 8" stroke="#e7ebff" stroke-width="3.5" stroke-linecap="round"/><circle cx="77" cy="8" r="3" fill="#f4c4df"/>
+          <path d="M35 37v-7q0-5 5-5h20q5 0 5 5v7" stroke="#a6b7d7" stroke-width="4"/>
+          <rect x="8" y="36" width="84" height="47" rx="8" fill="url(#radio-metal)" stroke="#c4cce4" stroke-width="2.6"/>
+          <rect x="14" y="41" width="72" height="36" rx="5" fill="#273953" stroke="#8295b6"/>
+          <circle cx="31" cy="59" r="13" fill="url(#radio-speaker)" stroke="#b3c2dc" stroke-width="1.4"/>
+          <circle cx="31" cy="59" r="9" stroke="#83a0bd" stroke-opacity=".55"/><circle cx="31" cy="59" r="4" fill="#23354e" stroke="#718aa9"/>
+          <rect x="50" y="48" width="27" height="9" rx="2" fill="#16253b" stroke="#90a5c3"/>
+          <path d="M54 52.5h18m-13-2v4m8-4v4" stroke="#f5b5dd" stroke-width="1.3" stroke-linecap="round"/>
+          <circle cx="57" cy="67" r="4" fill="#afbdd6" stroke="#172338"/><circle cx="72" cy="67" r="4" fill="#afbdd6" stroke="#172338"/>
+        </svg>
+      </button>
     </nav>
     <h1>Axolotl Civilisation <span class="civ-version">Alpha 0.0.1</span></h1>
     <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span></p>
@@ -48,8 +62,25 @@
       <button type="button" id="civ-save">Save Game</button>
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
       <span id="civ-save-status" role="status">Saves on this device until you sign in.</span>
+      <output data-speedup-total class="civ-speedup-total"></output>
     </div>
+    <section id="civ-radio-panel" class="civ-panel civ-radio-panel" hidden aria-label="City radio">
+      <label>Station <select data-radio-station aria-label="Radio station"></select></label>
+      <button type="button" data-radio-toggle disabled>Play</button>
+      <label>Volume <input data-radio-volume type="range" min="0" max="100" value="55"></label>
+      <output data-radio-status role="status">Choose a station.</output>
+      <audio data-radio-audio preload="none"></audio>
+    </section>
   </header>
+  <dialog data-speedup-dialog class="civ-panel civ-speedup-dialog" aria-labelledby="civ-speedup-title">
+    <h2 id="civ-speedup-title" data-speedup-title>Speed up job</h2>
+    <p data-speedup-time></p>
+    <p data-speedup-instructions></p>
+    <div data-speedup-choices></div>
+    <p data-speedup-status role="status"></p>
+    <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
+    <button type="button" data-speedup-close>Close</button>
+  </dialog>
   <section class="civ-resources" aria-labelledby="resource-heading">
     <div class="civ-gather" role="group" aria-label="Gather one resource">
       <button type="button" data-gather="food" aria-label="Gather 1 Food"><span aria-hidden="true">🍎</span>Food</button>

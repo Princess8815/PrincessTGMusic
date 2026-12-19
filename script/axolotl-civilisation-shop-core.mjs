@@ -26,10 +26,20 @@ export const ITEMS = Object.freeze(Object.fromEntries(Object.entries({
   randomTp:{name:"Random Teleport", price:500, kind:"randomTp", description:"Move your city to a different random tile."},
   advancedTp:{name:"Advanced Teleport", price:1250, kind:"advancedTp", description:"Move your city to the tile you choose."},
 }).map(([id,item])=>[id,Object.freeze(item)])));
-export const emptyShop = () => ({city:{x:16,y:16}, boostUntil:0, shieldUntil:0, shieldReadyAt:0, speeding:{}});
+export const emptyShop = () => ({city:{x:16,y:16}, boostUntil:0, shieldUntil:0, shieldReadyAt:0, speedups:{}});
 export const hasCityShield = (meta, now) => (meta?.shieldUntil ?? 0) > now;
 export const timedJobDuration = (meta, now, ms) => (meta?.boostUntil ?? 0) > now ? Math.ceil(ms/2) : ms;
-export const jobKey = job => job?.id + ":" + job?.finishesAt;
+export const SPEEDUPS = Object.freeze(Object.keys(ITEMS).filter(id=>ITEMS[id].kind==="speed"));
+export const jobKey = job => job ? String(job.jobId ?? (job.id + ":" + job.finishesAt)) : "";
+export const jobsFor = (state, type) => {
+  if(type!=="construction" && type!=="research")return [];
+  const jobs=state[type];
+  return Array.isArray(jobs) ? jobs : jobs ? [jobs] : [];
+};
+export const speedupCount = (meta,id) => {
+  const n=meta?.speedups?.[id];
+  return SPEEDUPS.includes(id)&&Number.isSafeInteger(n)&&n>0?n:0;
+};
 const validTile = x => Number.isInteger(x) && x >= 0 && x < CITY_SIZE;
 export function itemOffer(state, meta, request, now, grossRate = () => 0) {
   const server = serverFor(request.server);
@@ -38,11 +48,12 @@ export function itemOffer(state, meta, request, now, grossRate = () => 0) {
   if (!item) return {error:"Unknown shop item."};
   if (item.kind === "shield") return {error:"City Shields unlock when multiplayer opens."};
   if (item.kind === "speed") {
-    if (!["construction","research"].includes(request.target)) return {error:"Choose construction or research."};
-    const job = state[request.target];
-    if (!job || job.finishesAt <= now) return {error:"There is no active job of that type."};
-    if (meta.speeding[request.target] === jobKey(job)) return {error:"This job has already used a speedup."};
-    return {item, actualMs:Math.min(item.ms,job.finishesAt-now)};
+    const owned=speedupCount(meta,request.item);
+    if(request.action!=="use")return owned < 999 ? {item} : {error:"Your speedup inventory is full."};
+    const matches=jobsFor(state,request.target).filter(job=>jobKey(job)===request.job && job.finishesAt>now);
+    if(matches.length!==1)return {error:"That job has finished or changed. No speedup was used."};
+    if(!owned)return {error:"You don't own that speedup."};
+    return {item,job:matches[0],actualMs:Math.min(item.ms,matches[0].finishesAt-now)};
   }
   if (item.kind === "crate") {
     const amount = Math.round(Math.min(100-state.resources[item.resource],grossRate(state,item.resource)*3600)*100)/100;
@@ -61,10 +72,15 @@ export function applyItem(state, meta, request, offer, now, randomTile) {
   const item = offer.item;
   switch (item.kind) {
     case "speed": {
-      const job = state[request.target];
-      job.finishesAt -= offer.actualMs;
-      meta.speeding[request.target] = jobKey(job);
-      return "Speedup applied to " + request.target + ".";
+      meta.speedups ??= {};
+      const count=speedupCount(meta,request.item);
+      if(request.action==="use"){
+        offer.job.finishesAt -= offer.actualMs;
+        meta.speedups[request.item]=count-1;
+        return item.name+" applied to "+offer.job.id+".";
+      }
+      meta.speedups[request.item]=count+1;
+      return item.name+" added to your inventory.";
     }
     case "crate":
       state.resources[item.resource]=Math.round((state.resources[item.resource]+offer.amount)*100)/100;

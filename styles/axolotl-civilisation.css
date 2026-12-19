@@ -179,3 +179,20 @@
 .civ-shop-item>p{flex:1;color:#d4d9e6}
 .civ-shop-item>button{margin-top:.2rem;font-size:.81rem}
 @media(max-width:480px){.civ-shop-wallet{grid-template-columns:1fr}.civ-shop-wallet-actions{justify-content:flex-start}}
+
+.civ-radio-link{margin-left:auto;box-sizing:border-box;display:grid;place-items:center;flex:none;width:3.9rem;height:3.9rem;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.civ-radio-link svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 3px #090b21a0)}
+.civ-radio-link:hover svg{filter:brightness(1.14) drop-shadow(0 3px 3px #090b21a0)}
+@media(min-width:64rem){.civ-radio-link{position:absolute;top:2.55rem;right:calc(-1 * clamp(5.75rem,(100vw - 52rem)/4 + 1.55rem,11.65rem));width:5.35rem;height:5.35rem}}
+.civ-radio-panel:not([hidden]){display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-top:.65rem}
+.civ-radio-panel label{display:flex;align-items:center;gap:.35rem}
+.civ-radio-panel input{width:6rem}
+.civ-radio-panel select{max-width:min(15rem,55vw)}
+.civ-radio-panel output{flex-basis:100%;font-size:.85rem}
+.civ-speedup-total{font-size:.85rem;color:var(--civ-accent)}
+.civ-speedup-total:empty{display:none}
+.civ-speedup-dialog{color:inherit;width:min(24rem,calc(100% - 2rem));box-sizing:border-box}
+.civ-speedup-dialog::backdrop{background:#0a1025b0}
+.civ-speedup-dialog h2{margin-top:0}
+.civ-speedup-dialog [data-speedup-choices]{display:flex;flex-wrap:wrap;gap:.4rem}
+.civ-speedup-dialog a{color:var(--civ-accent);margin-right:.6rem}

@@ -62,8 +62,8 @@ export function mountResearchTree(root) {
     if (!pointer || pointer.id !== event.pointerId) return;
     if (event.type === "pointerup" && pointer.kind === "touch" && !pointer.dragging) {
       const node = nodeFor(event.target);
-      // First touch opens the details; touch the same node again to research.
-      if (node && focused !== node) {
+      // First touch previews a new tech, but an active job opens its speedups immediately.
+      if (node && node.dataset.inProgress !== "true" && focused !== node) {
         suppressed = true;
         node.focus({preventScroll:true});
         focused = node;

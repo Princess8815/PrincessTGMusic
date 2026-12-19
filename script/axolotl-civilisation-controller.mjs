@@ -93,8 +93,10 @@ export function mountController(root) {
     if (!action) return;
     if (!root.contains(active) && active?.matches("a, button, input, select, textarea, [contenteditable], [tabindex]")) return;
     root.dataset.controller = "";
+    const modal=root.querySelector("dialog[open]");
     const tab = root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
     if (action === "back") {
+      if(modal){modal.close();return;}
       const panel = active?.closest(".civ-subpanel");
       const back=root.querySelector("[data-shop-back]");
       if(back&&!tab){focus(back);back.click();return;}
@@ -102,6 +104,7 @@ export function mountController(root) {
       return;
     }
     if (action === "previousTab" || action === "nextTab") {
+      if(modal)return;
       const tabs = [...root.querySelectorAll('.civ-tabs [role="tab"]')];
       if(!tabs.length)return;
       const index = tabs.indexOf(tab);
@@ -110,16 +113,26 @@ export function mountController(root) {
       focus(target);
       return;
     }
-    const controls = [...root.querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"]')]
+    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select[data-radio-station]')]
       .filter(el => !el.disabled && el.getClientRects().length);
     if (!controls.includes(active)) {
       if (lastFocused && root.contains(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {
         const options = controls.map(el => [el, el.getBoundingClientRect()]);
         focus(directionalTarget(lastFocused.getBoundingClientRect(), options, action) ?? tab);
-      } else focus(tab ?? controls[0]);
+      } else focus((modal?null:tab) ?? controls[0]);
       return;
     }
     lastFocused = active;
+    if (active.matches("select[data-radio-station]") && (action === "left" || action === "right")) {
+      const options=[...active.options].filter(option=>!option.disabled);
+      const index=options.findIndex(option=>option.value===active.value);
+      const next=options[(index+(action==="right"?1:-1)+options.length)%options.length];
+      if(next&&next.value!==active.value){
+        active.value=next.value;
+        active.dispatchEvent(new Event("change",{bubbles:true}));
+      }
+      return;
+    }
     if ((active.type === "range" || active.type === "number") && (action === "left" || action === "right")) {
       const before = active.value;
       if (action === "left") active.stepDown();

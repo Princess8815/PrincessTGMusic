@@ -26,23 +26,34 @@ function fixture(balance=5000) {
  };
  return {docs,read,commit,count:()=>commits,call:input=>civilisationWithStorage({read,commit,root,uid,input,clock:()=>at,randomTile:()=>0})};
 }
-const speed={action:"buy",server:"solo",item:"speed15",target:"research",revision:1,requestId:one};
-test("wallet debit, completed research, and receipt commit together; retry never charges twice",async()=>{
+const speed={action:"buy",server:"solo",item:"speed15",revision:1,requestId:one};
+test("purchase adds an item without touching research; using it debits inventory, not coins",async()=>{
  const f=fixture();
  const [a,b]=await Promise.all([f.call(speed),f.call(speed)]);
  for(const result of [a,b]){
-  assert.equal(result.balance,4500);assert.equal(result.village.state.techLevels.agriculture,4);
-  assert.equal(result.village.state.research,null);assert.equal(result.village.revision,2);
+  assert.equal(result.balance,4500);assert.equal(result.meta.speedups.speed15,1);
+  assert.equal(result.village.state.techLevels.agriculture,3);
+  assert.equal(result.village.state.research.id,"agriculture");assert.equal(result.village.revision,2);
  }
  assert.equal(f.count(),1);
- assert.equal(f.docs.get(w).fields.balance.integerValue,"4500");
- await assert.rejects(f.call({...speed,requestId:two}),/latest village/);
  await assert.rejects(f.call({...speed,item:"randomTp"}),/reference already used/);
+ const use={...speed,action:"use",requestId:two,revision:2,target:"research",job:"agriculture:"+(at+900000)};
+ const [used,replayed]=await Promise.all([f.call(use),f.call(use)]);
+ for(const result of [used,replayed]){
+  assert.equal(result.balance,4500);assert.equal(result.meta.speedups.speed15,0);
+  assert.equal(result.village.state.techLevels.agriculture,4);
+  assert.equal(result.village.state.research,null);assert.equal(result.village.revision,3);
+ }
+ assert.equal(f.docs.get(w).updateTime,"2");
+ assert.equal(f.count(),2);
+ await assert.rejects(f.call({...use,job:"other"}),/reference already used/);
 });
-test("locked servers, insufficient balance, and inactive jobs do not charge",async()=>{
+test("locked servers, insufficient balance and inactive or stale targets do not change inventory or coins",async()=>{
  const f=fixture(300);
+ const use={...speed,action:"use",requestId:two,revision:1,target:"research",job:"agriculture:"+(at+900000)};
  await assert.rejects(f.call({...speed,server:"noStore"}),/closed/);
- await assert.rejects(f.call({...speed,target:"construction"}),/active job/);
+ await assert.rejects(f.call(use),/don't own/);
+ await assert.rejects(f.call({...use,job:"agriculture:"+(at+901000)}),/finished or changed/);
  await assert.rejects(f.call(speed),/Not enough/);
  assert.equal(f.count(),0);
  assert.equal((await f.call({action:"state",server:"solo"})).balance,300);

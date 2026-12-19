@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {restoreCivilisation,advanceCivilisation,grossProductionRate,startBuilding} from "../script/axolotl-civilisation.mjs";
 import {researchQuote,startResearch} from "../script/axolotl-civilisation-tech.mjs";
 import {cloudSavePath,localSaveKey} from "../script/axolotl-civilisation-saves.mjs";
-import {emptyShop,itemOffer,applyItem,activateCityShield,hasCityShield,timedJobDuration,SHIELD_COOLDOWN_MS} from "../script/axolotl-civilisation-shop-core.mjs";
+import {emptyShop,jobKey,speedupCount,itemOffer,applyItem,activateCityShield,hasCityShield,timedJobDuration,SHIELD_COOLDOWN_MS} from "../script/axolotl-civilisation-shop-core.mjs";
 const at=1_000_000;
 const request=(item,extras={})=>({server:"solo",item,...extras});
 
@@ -16,22 +16,45 @@ test("solo preserves the existing save; locked servers have isolated paths and c
   const s=restoreCivilisation({},at);
   for(const server of ["multiplayer","noStore","unknown"])assert.match(itemOffer(s,emptyShop(),{server,item:"advancedTp"},at).error,/locked/);
 });
-test("construction speedup completes a short job, and research applies the actual tier and only once",()=>{
+test("speedups stack in inventory and apply only to the exact selected job",()=>{
   const s=restoreCivilisation({wood:50,techPoints:5000000,techLevels:{agriculture:9}},at), meta=emptyShop();
+  for(const id of ["speed15","speed480","speed480"]){
+    const buy=request(id);
+    applyItem(s,meta,buy,itemOffer(s,meta,buy,at),at);
+  }
+  assert.equal(speedupCount(meta,"speed480"),2);
   assert.ok(startBuilding(s,"hut",at));
   assert.ok(startResearch(s,"agriculture",at));
-  const r=request("speed15",{target:"construction"}), offer=itemOffer(s,meta,r,at);
+  const r=request("speed15",{action:"use",target:"construction",job:jobKey(s.construction)});
+  const offer=itemOffer(s,meta,r,at);
   assert.equal(offer.actualMs,2000);
   applyItem(s,meta,r,offer,at);
   advanceCivilisation(s,at);
   assert.equal(s.huts,1);assert.equal(s.construction,null);
+  assert.equal(speedupCount(meta,"speed15"),0);
+  assert.match(itemOffer(s,meta,r,at).error,/finished or changed/);
   const pending=s.research.finishesAt;
-  const boost=request("speed480",{target:"research"});
+  const boost=request("speed480",{action:"use",target:"research",job:jobKey(s.research)});
   applyItem(s,meta,boost,itemOffer(s,meta,boost,at),at);
   assert.equal(s.research.finishesAt,pending-28800000);
-  assert.match(itemOffer(s,meta,boost,at).error,/already/);
+  assert.match(itemOffer(s,meta,boost,at).error,/finished or changed/);
+  const next={...boost,job:jobKey(s.research)};
+  applyItem(s,meta,next,itemOffer(s,meta,next,at),at);
+  assert.equal(s.research.finishesAt,pending-2*28800000);
+  assert.equal(speedupCount(meta,"speed480"),0);
   advanceCivilisation(s,s.research.finishesAt);
   assert.equal(s.techLevels.agriculture,10);
+});
+test("speedups select one specific building even with multiple jobs of the same type",()=>{
+  const left={id:"hut",jobId:"first",finishesAt:at+4000000},right={id:"hut",jobId:"second",finishesAt:at+4000000};
+  const other={id:"agriculture",finishesAt:at+4000000};
+  const state={construction:[left,right],research:[other]},meta={...emptyShop(),speedups:{speed15:1}};
+  const use=request("speed15",{action:"use",target:"construction",job:jobKey(right)});
+  applyItem(state,meta,use,itemOffer(state,meta,use,at),at);
+  assert.equal(left.finishesAt,at+4000000);
+  assert.equal(right.finishesAt,at+3100000);
+  assert.equal(other.finishesAt,at+4000000);
+  assert.match(itemOffer(state,meta,use,at).error,/don't own/);
 });
 test("crates use gross timed production, give no more than storage, reject full stock",()=>{
   const s=restoreCivilisation({huts:3,population:3,workers:{farm:1},buildings:{farm:1},resources:{food:93},economyVersion:5},at);
