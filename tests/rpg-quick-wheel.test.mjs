@@ -42,3 +42,18 @@ test("arrow and D-pad movement reaches every left-wheel combat tile",()=>{
  assert.equal(nextWheelChoice("admin",0,-1,true),"close");
  assert.equal(nextWheelChoice("wiki",1,0,false),"chat");
 });
+
+test("D-pad Left opens Spellbook while Vey is waiting for a practice cast",async()=>{
+ const {BUTTON,GamepadControls}=await import("../rpg/script/gamepad-controls.js");
+ const old=globalThis.document;
+ globalThis.document={querySelectorAll:()=>[]};
+ try{
+  const opened=[],game={active:true,world:{},player:{},mobile:{},paused:()=>false,tutorial:{stage:"magicPractice"},
+   renderer:{},combatLoadoutUI:{open(id){opened.push(id);return true;}},quickWheel:{open(o){assert.equal(o.leftHeld,true);opened.push("wheel");return true;}}};
+  const pad={game,clearFocus(){},help:{},status:{},labels(){return {};}};
+  const down=Array(16).fill(false);down[BUTTON.left]=true;
+  const press=()=>GamepadControls.prototype.update.call(pad,100,.016,i=>i===BUTTON.left,down,0,0,0,0);
+  press();assert.deepEqual(opened,["spellbook"]);
+  game.tutorial.stage="magicComplete";press();assert.deepEqual(opened,["spellbook","wheel"]);
+ }finally{globalThis.document=old;}
+});

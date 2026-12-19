@@ -36,3 +36,15 @@ test("nonmembers cannot open shop even when calling its entry point directly",()
  const g={active:true,player:{paidMembership:true,mapId:"outside",x:72.5*48,y:12.5*48},world:{tileSize:48,regions:[{id:"gilded-grove",startX:60,endX:84,startY:0,endY:22}]},servicesHUD:{open:()=>{opened=true;return false;}}};
  openGroveShop(g);assert.equal(opened,true);
 });
+
+test("Gilded Grove lodestone pedestal and arrival clear the merchant and doorway",async()=>{
+ const {LODESTONES}=await import("../rpg/script/world-atlas.js");
+ const {globalLodestone}=await import("../rpg/script/expedition.js");
+ const {groveShopBlocked}=await import("../rpg/script/grove-shop-site.js");
+ const merchant={id:"gilded-grove-merchant",x:72,y:12},w={id:"outside",objects:[merchant]};
+ const stone=LODESTONES.find(l=>l.id==="gilded-grove"),{x,y}=globalLodestone(stone);
+ assert.equal(groveShopBlocked(w,72.5,11.5,.55),true);
+ assert.equal(groveShopBlocked(w,x+.5,y+.5,.55),false);
+ assert.equal(groveShopBlocked(w,x+.5,y+1.5,.4),false);
+ assert.deepEqual([stone.x,stone.y],[50,48]);
+});

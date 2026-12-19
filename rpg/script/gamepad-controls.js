@@ -4,6 +4,11 @@ import {showConsoleKeyboard,showConsoleColor} from "./console-keyboard.js?v=chat
 import {rotateFurnitureHotbar} from "./construction.js";
 // Standard Gamepad API layout: Xbox and DualShock/DualSense share these indices.
 export const BUTTON=Object.freeze({a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,start:9,ls:10,rs:11,up:12,down:13,left:14,right:15});
+export function openLeftPadShortcut(game){
+ // Vey teaches a direct Spellbook shortcut. Outside the practice task, keep the full wheel.
+ if(game.tutorial?.stage==="magicPractice"&&!game.tutorial.replaying&&game.combatLoadoutUI?.open("spellbook"))return true;
+ return game.quickWheel?.open({leftHeld:true})??false;
+}
 const CHAT_DIALOG="ptg-global-chat-panel",CHAT_COMPOSE=".gc-form input",CHAT_SEND=".gc-form button[type=submit]";
 export function rpgChatPadAction(edge,{composer=false}={}){
  return edge(BUTTON.b)?"back":composer&&edge(BUTTON.up)?"settings":edge(BUTTON.x)||(composer&&edge(BUTTON.a))?"type":edge(BUTTON.y)?"send":null;
@@ -271,7 +276,7 @@ export class GamepadControls{
   if(edge(5))g.inventory.select((g.inventory.selected+1)%10);
   if(edge(BUTTON.x)){g.openProduction();return;}
   if(edge(BUTTON.y)&&!rotateFurnitureHotbar(g))g.tools.cycle();
-  if(edge(BUTTON.left)&&g.quickWheel?.open({leftHeld:true})){this.l3Since=null;return;}
+  if(edge(BUTTON.left)&&openLeftPadShortcut(g)){this.l3Since=null;return;}
   if(edge(BUTTON.up))g.cycleHotbar();if(edge(BUTTON.down))g.cycleCombatXP();if(edge(BUTTON.right)){if(!toggleRpgChatMode())g.quickEat();}
   const combo=down[BUTTON.ls]&&down[BUTTON.rs];
   if(edge(BUTTON.ls)&&combo)g.combat.cycleTarget();

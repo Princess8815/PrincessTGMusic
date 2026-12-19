@@ -51,7 +51,7 @@ export const LODESTONES=[
  {id:"pinecrest",name:"Pinecrest",x:30,y:15},
  {id:"amber-coast",name:"Amber Coast",x:85,y:55},
  {id:"silverfin",name:"Silverfin City",x:49,y:46,localX:42,localY:-36},
- {id:"gilded-grove",name:"Gilded Grove",x:50,y:48,localX:72,localY:11},
+ {id:"gilded-grove",name:"Gilded Grove",x:50,y:48,localX:70,localY:11},
  {id:"westbridge",name:"Westbridge Road",x:35,y:49},
  {id:"northcross",name:"Northcross",x:49,y:40},
  {id:"southcross",name:"Southcross",x:49,y:60},

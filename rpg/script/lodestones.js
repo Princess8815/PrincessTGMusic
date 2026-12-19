@@ -1,5 +1,5 @@
 import {canCharacterFastTravel} from "./character-modes.js";
-import {LODESTONES,areaInfo,access,regionInfo,areaColors} from "./world-atlas.js";
+import {LODESTONES,areaInfo,access,regionInfo,areaColors} from "./world-atlas.js?v=grove-visibility-1";
 export function restoreLodestones(raw){return Array.isArray(raw)?LODESTONES.filter(l=>raw.includes(l.id)).map(l=>l.id):[];}
 export function nearLodestone(game){
  const p=game.player,s=game.scene;

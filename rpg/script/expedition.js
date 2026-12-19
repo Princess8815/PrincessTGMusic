@@ -18,7 +18,7 @@ import {initializeRocks} from "./rock-system.js";
 import {editedGrassTile,editedWaterTile,installTerrainWater} from "./terrain-brush.js";
 import {surfaceMineAt} from "./custom-mines.js";
 import {woodlandSpecies,treeNoise} from "./woodland.js";
-import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js";
+import {areaInfo,access,neighborhood,CHUNK,legacyArea,LODESTONES} from "./world-atlas.js?v=grove-visibility-1";
 // Outdoor tiles are sampled on demand. Nearby lodestones have a separate
 // lightweight neighborhood; loading a lodestone never generates terrain.
 const TILES={w:"W",f:"G",d:"@",g:"G",s:"~",b:"%",m:"^",r:"@",p:"G",h:"G",i:"G",c:"G"};
