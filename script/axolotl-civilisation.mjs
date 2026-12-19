@@ -7,7 +7,7 @@ import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civ
 import {mountMilitary} from "./axolotl-civilisation-military.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=5";
 
-import {RESOURCE_CAP, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, setTaxRate} from "./axolotl-civilisation-core.mjs";
+import {RESOURCE_CAP, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate} from "./axolotl-civilisation-core.mjs";
 export * from "./axolotl-civilisation-core.mjs";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
