@@ -15,15 +15,29 @@ export function customStationId(name) {
   for (const ch of folded) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619);
   return "custom-" + (slug(folded).slice(0,48) || "station") + "-" + (hash >>> 0).toString(36);
 }
-export function readRadioSetting(value) {
-  if (value?.mode === "off" || value?.mode === "auto") return {mode:value.mode};
-  if (value?.mode !== "station" || !isRadioDuration(value.durationSeconds)) return null;
-  const {id} = value;
-  if (id === "custom") {
-    const name = stationName(value.name);
-    return name ? {mode:"station", id, name, durationSeconds:value.durationSeconds} : null;
+export function stationReference(value) {
+  const id=value?.id;
+  if(id==="custom") {
+    const name=stationName(value.name),key=value.key;
+    if(!name||(key!==undefined&&!isCustomRadioKey(key)))return null;
+    return {id,name,...(key&&key!==customStationId(name)?{key}:{})};
   }
-  return typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,69}$/.test(id) &&
-    !id.startsWith("custom-") && id !== "starlight-radio"
-    ? {mode:"station", id, durationSeconds:value.durationSeconds} : null;
+  return typeof id==="string" && /^[a-z0-9][a-z0-9-]{0,69}$/.test(id) && !id.startsWith("custom-") && id!=="starlight-radio"?{id}:null;
+}
+export const isCustomRadioKey = key => typeof key==="string"&&/^custom-[a-z0-9][a-z0-9-]{0,62}$/.test(key);
+export const radioStationKey = ref => ref.id==="custom"?(ref.key??customStationId(ref.name)):ref.id;
+export function radioStationRefs(setting) {
+  if(setting?.mode!=="station")return [];
+  const refs=new Map();
+  for(const entry of [setting,...(Array.isArray(setting.additionalStations)?setting.additionalStations.slice(0,99):[])]) {
+    const ref=stationReference(entry);
+    if(ref&&!refs.has(radioStationKey(ref)))refs.set(radioStationKey(ref),ref);
+  }
+  return [...refs.values()];
+}
+export function readRadioSetting(value) {
+  if(value?.mode==="off"||value?.mode==="auto")return {mode:value.mode};
+  if(value?.mode!=="station"||!isRadioDuration(value.durationSeconds)||!stationReference(value))return null;
+  const [primary,...extra]=radioStationRefs(value);
+  return {mode:"station",...primary,durationSeconds:value.durationSeconds,...(extra.length?{additionalStations:extra}:{})};
 }

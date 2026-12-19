@@ -12,10 +12,12 @@
   <link rel="stylesheet" href="../styles/auth.css">
   <link rel="stylesheet" href="../styles/admin-newsletter.css">
   <link rel="stylesheet" href="../styles/admin-inbox.css">
+  <link rel="stylesheet" href="../styles/admin-radio-manager.css?v=1">
+  <script type="module" src="../script/admin-radio-manager.js?v=1"></script>
 
   <script type="module" src="../script/auth.js"></script>
   <script src="../script/genres.js" defer></script>
-  <script type="module" src="../script/admin-songs.js?v=radio-year-album-1"></script>
+  <script type="module" src="../script/admin-songs.js?v=radio-manager-1"></script>
   <script type="module" src="../script/admin-albums.js"></script>
   <script type="module" src="../script/admin-store.js"></script>
   <script type="module" src="../script/admin-cd-burning-link.js"></script>
@@ -28,7 +30,7 @@
   <link rel="stylesheet" href="../styles/store.css">
   <script type="module" src="../script/admin-genres.js"></script>
   <script type="module" src="../script/admin-bulk-genres.js"></script>
-  <script type="module" src="../script/admin-edit-songs.js?v=radio-year-album-1"></script>
+  <script type="module" src="../script/admin-edit-songs.js?v=radio-manager-1"></script>
   <script type="module" src="../script/admin-delete-songs.js"></script>
   <script type="module" src="../script/admin-accounts.js"></script>
   <script type="module" src="../script/admin-self-membership.js"></script>
@@ -268,7 +270,18 @@
                   aria-controls="admin-main-panel-edit" aria-selected="false">Edit</button>
           <button type="button" id="admin-main-tab-delete" data-admin-subtab="music:delete"
                   aria-controls="admin-main-panel-delete" aria-selected="false">Delete</button>
+          <button type="button" id="admin-main-tab-radio" data-admin-subtab="music:radio"
+                  aria-controls="admin-main-panel-radio" aria-selected="false">Radio Stations</button>
         </nav>
+        <section id="admin-main-panel-radio" class="admin-main-panel" role="tabpanel"
+                 aria-labelledby="admin-main-tab-radio" hidden>
+          <section class="admin-card radio-manager">
+            <h2>Radio Stations</h2>
+            <p class="helper">Pick a station to see its songs, or select songs from your catalog and add them to several stations at once.</p>
+            <div id="radio-manager-app"></div>
+            <p class="helper">PrincessTG Mix automatically includes every on-air song. Starlight Radio has its own show schedule.</p>
+          </section>
+        </section>
 
       <!-- ADD SONG TAB -->
       <section id="admin-main-panel-add"

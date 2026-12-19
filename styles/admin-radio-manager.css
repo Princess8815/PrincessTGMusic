@@ -1,0 +1,26 @@
+
+.radio-manager #radio-manager-app { display:grid; gap:.75rem; min-width:0; }
+.radio-manager h3,.radio-manager p { margin:.1rem 0; }
+.radio-manager #radio-manager-search { width:100%; max-width:40rem; box-sizing:border-box; }
+.radio-manager-stations { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap:.5rem; }
+.radio-manager-stations button { min-height:44px; text-align:left; overflow-wrap:anywhere; }
+.radio-manager-stations button[aria-pressed="true"] { outline:2px solid #baacff; outline-offset:1px; }
+.radio-manager-line { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.radio-manager-line input[type="text"] { min-width:0; max-width:100%; }
+.radio-manager-line button,.radio-manager-editor button,.radio-manager-crud button { min-height:42px; }
+.radio-manager-songs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 19rem),1fr)); gap:.35rem; }
+.radio-manager label.radio-manager-row,.radio-manager-targets label,.radio-manager label.radio-manager-confirm {
+ display:flex; gap:.55rem; align-items:center; min-height:42px; padding:.3rem .55rem; border-radius:.4rem;
+ background:rgba(127,121,164,.12); overflow-wrap:anywhere;
+}
+.radio-manager-row span { min-width:0; display:grid; gap:.1rem; }
+.radio-manager-row small { opacity:.82; }
+.radio-manager input[type="checkbox"] { width:1.1rem; height:1.1rem; flex:none; }
+.radio-manager-editor,.radio-manager-crud {
+ display:grid; gap:.6rem; border:1px solid rgba(160,148,203,.45); border-radius:.65rem; padding:.75rem; min-width:0;
+}
+.radio-manager-crud > summary { cursor:pointer; }
+.radio-manager-crud[open] > summary { margin-bottom:.7rem; }
+.radio-manager-crud .radio-manager-line + .radio-manager-line { margin-top:.55rem; }
+.radio-manager-targets { min-width:0; margin:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 11rem),1fr)); gap:.35rem; }
+.radio-manager-targets[hidden],.radio-manager [hidden] { display:none !important; }

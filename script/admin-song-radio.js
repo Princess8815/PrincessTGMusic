@@ -1,5 +1,5 @@
-import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js?v=radio-year-album-1";
-import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL} from "./radio-song-settings.js";
+import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js?v=radio-manager-1";
+import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL,radioStationRefs,radioStationKey} from "./radio-song-settings.js?v=radio-manager-1";
 
 const elem=(tag,props={})=>Object.assign(document.createElement(tag),props);
 const norm=v=>String(v??"").normalize("NFKC").trim().toLowerCase();
@@ -10,9 +10,9 @@ const pathFor=v=>{const p=String(v??"").replace(/^\.\.\//,"");return /^audio\/[^
 export function stationWrite(id,radio,FieldPath){
  const data={songs:{[id]:radio}};
  const fields=[new FieldPath("songs",id)];
- if(radio.mode==="station"&&radio.id==="custom"){
-  const key=customStationId(radio.name);
-  data.names={[key]:radio.name};fields.push(new FieldPath("names",key));
+ for(const ref of radioStationRefs(radio))if(ref.id==="custom"){
+  const key=radioStationKey(ref);
+  (data.names??={})[key]=ref.name;fields.push(new FieldPath("names",key));
  }
  return [data,{mergeFields:fields}];
 }
@@ -25,10 +25,10 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
  const nameLabel=label("New station name",name),status=elem("p",{className:"helper",role:"status"});
  const refresh=elem("button",{type:"button",textContent:"Refresh stations"});
  panel.append(elem("legend",{textContent:"RPG radio"}),label("Station",select),nameLabel,refresh,
-  elem("p",{className:"helper",textContent:"Choose a station or start one with this song. Assigned songs also play on PrincessTG Mix. The radio needs public audio. A future release date delays airplay; TBD does not."}),status);
+  elem("p",{className:"helper",textContent:"Choose a station or start one with this song. For multiple stations, use Music → Radio Stations. Assigned songs also play on PrincessTG Mix. The radio needs public audio. A future release date delays airplay; TBD does not."}),status);
  (anchor.closest(".form-field")||anchor.parentElement).after(panel);
  let baseline=[],choices=new Map(),settings=new Map(),current=null,previous=null,loaded=false,touched=false;
- const saved=()=>previous?.mode==="off"?"off":previous?.mode==="station"?(previous.id==="custom"?customStationId(previous.name):previous.id):"auto";
+ const saved=()=>previous?.mode==="off"?"off":previous?.mode==="station"?(radioStationKey(previous)):"auto";
  function render(value=saved()){
   select.replaceChildren(new Option("Automatic (by genre)","auto"),new Option("Do not play on radio","off"));
   const options=new Map(choices);
@@ -48,25 +48,34 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
   finally{refresh.disabled=false;}
  }
  refresh.onclick=()=>void reload(true);
+ document.addEventListener("rpg-radio-registry-changed",()=>void reload(true));
  select.onchange=()=>{touched=true;render(select.value);if(!nameLabel.hidden)name.focus();};
  function reset(song=null){
   current=song;previous=readRadioSetting(settings.get(song?.pageId));touched=false;name.value="";render();
  }
  form.addEventListener("reset",()=>queueMicrotask(()=>reset()));
  reset();void reload();
- function intent(genre){
+ function intent(genre,{audioChanged=false}={}){
   const pick=select.value;
+  if(!touched&&!audioChanged){
+   if(radioStationRefs(previous).some(ref=>ref.id==="faith")&&!christianGenre(genre))throw radioError("Remove PTG Christian Radio in Music → Radio Stations before changing this genre.");
+   return null;
+  }
   if(!touched&&!previous)return null;
   if(pick==="auto"||pick==="off")return {mode:pick};
+  const keepExtras=primary=>{
+   const old=radioStationRefs(previous).slice(1).filter(ref=>radioStationKey(ref)!==radioStationKey(primary));
+   if((primary.id==="faith"||old.some(ref=>ref.id==="faith"))&&!christianGenre(genre))throw radioError("PTG Christian Radio only plays songs with Christian in the genre. Remove that station in Music → Radio Stations first.");
+   return {mode:"station",...primary,...(old.length?{additionalStations:old}:{})};
+  };
   if(pick==="new"){
    const title=stationName(name.value);
    if(!title)throw radioError("Enter a valid radio station name (up to 60 characters).");
    if([...choices.values(),"Starlight Radio"].some(s=>norm(s)===norm(title)))throw radioError("That station already exists. Choose it from the list.");
-   return {mode:"station",id:"custom",name:title};
+   return keepExtras({id:"custom",name:title});
   }
-  if(pick==="faith"&&!christianGenre(genre))throw radioError("PTG Christian Radio only plays songs with Christian in the genre.");
-  if(pick.startsWith("custom-"))return {mode:"station",id:"custom",name:choices.get(pick)??previous?.name};
-  return {mode:"station",id:pick};
+  if(pick.startsWith("custom-"))return keepExtras({id:"custom",key:pick,name:choices.get(pick)??previous?.name});
+  return keepExtras({id:pick});
  }
  async function prepare(setting,audioFields,songAudio,title){
   if(!setting)return {};
@@ -83,8 +92,8 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
  }
  document.addEventListener("rpg-radio-setting-saved",({detail:{id,radio}})=>{
   settings.set(id,radio);
-  if(radio.mode==="station"&&radio.id==="custom"){
-   choices.set(customStationId(radio.name),radio.name);
+  if(radioStationRefs(radio).some(ref=>ref.id==="custom")){
+   for(const ref of radioStationRefs(radio))if(ref.id==="custom")choices.set(radioStationKey(ref),ref.name);
    render(touched?select.value:saved());
   }
  });

@@ -1,5 +1,5 @@
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay} from "./radio-catalog.js?v=radio-year-album-1";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay} from "./radio-catalog.js?v=radio-manager-1";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=radio-year-album-1";

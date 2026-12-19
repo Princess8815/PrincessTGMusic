@@ -1,11 +1,11 @@
-import {customStationId,readRadioSetting,christianGenre,isRadioDuration} from "../../script/radio-song-settings.js";
+import {isCustomRadioKey,readRadioSetting,christianGenre,isRadioDuration,radioStationRefs,radioStationKey} from "../../script/radio-song-settings.js?v=radio-manager-1";
 // Furniture receives only the public website's track keys, never member/private music.
 const lineupUrl=new URL("../json/radio-lineup.json",import.meta.url);
-const validPath=p=>typeof p==="string"&&/^audio\/[^/\\\p{Cc}]+\.mp3$/iu.test(p)&&!p.includes("..");
+export const validRadioPath=p=>typeof p==="string"&&/^audio\/[^/\\\p{Cc}]+\.mp3$/iu.test(p)&&!p.includes("..");
 const clean=v=>typeof v==="string"?v.trim():"";
 const tagged=(r,...keys)=>keys.flatMap(k=>Array.isArray(r[k])?r[k]:[r[k]]).flatMap(v=>clean(v).split(/\s*[,;|]\s*/)).filter(Boolean);
 const slug=s=>s.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-const restricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").trim().toLowerCase())
+export const radioTrackRestricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").trim().toLowerCase())
  || s.public===false||s.published===false||s.approved===false||s.hidden===true||s.private===true||s.memberOnly===true||s.membersOnly===true||s.localOnly===true||s.restricted===true
  || (typeof s.releaseDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.releaseDate)&&s.releaseDate>today);
 export const YEAR_ALBUM_PATHS=Object.freeze(["January","Febuary","March","April","May","June","July","August","September","October","November","December"].map(month=>"audio/"+month+".mp3"));
@@ -29,16 +29,16 @@ export function buildRadioStations(paths,details,{today=new Date().toISOString()
  for(const row of Array.isArray(details)?details:[]){
   if(!row||typeof row!=="object")continue;
   const key=clean(row.file??row.path).replace(/^\.\.\//,""),title=clean(row.title).toLowerCase();
-  if(validPath(key))byPath.set(key,row);
+  if(validRadioPath(key))byPath.set(key,row);
   // A title-only legacy record can describe a file; a record naming a
   // different file must not leak its metadata or access level into this one.
   if(title&&!key)byTitle.set(title,row);
  }
  const tracks=[];
  for(const path of new Set(Array.isArray(paths)?paths:[])){
-  if(!validPath(path))continue;
+  if(!validRadioPath(path))continue;
   const filename=path.slice(6,-4),s=byPath.get(path)??byTitle.get(filename.toLowerCase());
-  if(s&&restricted(s,today))continue;
+  if(s&&radioTrackRestricted(s,today))continue;
   const genres=[...new Set(s?tagged(s,"genre","genres","primaryGenre","secondaryGenre","thirdGenre"):[])];
   tracks.push({path,title:clean(s?.title)||filename,genres,...(Number.isFinite(s?.durationSeconds)?{durationSeconds:s.durationSeconds}:{})});
  }
@@ -67,7 +67,7 @@ export function buildFixedRadioStations(snapshot,{today=radioReleaseDay()}={}){
  if(snapshot?.version!==1||!Array.isArray(snapshot.tracks)||!snapshot.tracks.length)throw Error("Radio lineup unavailable.");
  const paths=new Set();
  for(const t of snapshot.tracks){
-  if(!validPath(t?.path)||paths.has(t.path)||!clean(t.title)||!Array.isArray(t.genres)||t.genres.some(g=>!clean(g))||
+  if(!validRadioPath(t?.path)||paths.has(t.path)||!clean(t.title)||!Array.isArray(t.genres)||t.genres.some(g=>!clean(g))||
      !Number.isFinite(t.durationSeconds)||t.durationSeconds<2||t.durationSeconds>3600)throw Error("Radio lineup unavailable.");
   paths.add(t.path);
  }
@@ -79,35 +79,36 @@ export function radioStationChoices(baseline, songs) {
  const choices=new Map([[LOBSTER_STATION.id,LOBSTER_STATION.label],...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
  for(const song of songs){
   const radio=readRadioSetting(song.radio);
-  if(radio?.mode==="station"&&radio.id==="custom")choices.set(customStationId(radio.name),radio.name);
+  for(const ref of radioStationRefs(radio))if(ref.id==="custom")choices.set(radioStationKey(ref),ref.name);
  }
  return [...choices].filter(([id])=>id!=="starlight-radio").sort((a,b)=>a[1].localeCompare(b[1]));
 }
 export function applyRadioSongSettings(baseline, songs, streams, today=radioReleaseDay(),scheduled=null,albumSource=baseline){
  const fixed=new Map(baseline.find(s=>s.id==="mix")?.tracks.map(t=>[t.path,t])??[]);
  const stations=new Map(baseline.map(s=>[s.id,{...s,tracks:s.tracks.slice()}]));
- const choices=new Map(radioStationChoices(baseline,songs));
+ const choices=new Map(radioStationChoices(albumSource,songs));
  const remove=path=>{for(const s of stations.values())s.tracks=s.tracks.filter(t=>t.path!==path);};
  const insert=(id,track)=>{if(!choices.has(id))return;const s=stations.get(id)??{id,label:choices.get(id),tracks:[]};s.tracks.push(track);stations.set(id,s);};
- const blocked=new Set(songs.filter(s=>validPath(s.file)&&restricted(s,today)).map(s=>s.file));
+ const blocked=new Set(songs.filter(s=>validRadioPath(s.file)&&radioTrackRestricted(s,today)).map(s=>s.file));
  for(const path of blocked)remove(path);
  const processed=new Set();
  for(const song of songs){
   const path=song.file,setting=readRadioSetting(song.radio);
-  if(!validPath(path)||blocked.has(path)||!setting||setting.mode==="auto"||processed.has(path))continue;
+  if(!validRadioPath(path)||blocked.has(path)||!setting||setting.mode==="auto"||processed.has(path))continue;
   processed.add(path);
   if(setting.mode==="off"){remove(path);continue;}
-  const id=setting.id==="custom"?customStationId(setting.name):setting.id;
-  if(!choices.has(id)||(id==="faith"&&!christianGenre(tagged(song,"genre","genres").join(" "))))continue;
+  const ids=radioStationRefs(setting).map(radioStationKey).filter(id=>choices.has(id)&&
+   (id!=="faith"||christianGenre(tagged(song,"genre","genres").join(" "))));
+  if(!ids.length)continue;
   // Explicit station edits cannot bypass the schedule embedded in the lineup.
   if(scheduled?.has(path)||(!fixed.has(path)&&!streams.has(path)))continue;
   if(!isRadioDuration(setting.durationSeconds)||!clean(song.title))continue;
   const track={path,title:clean(song.title),genres:tagged(song,"genre","genres"),durationSeconds:setting.durationSeconds};
-  remove(path);insert("mix",track);if(id!=="mix")insert(id,track);
+  remove(path);insert("mix",track);for(const id of ids)if(id!=="mix")insert(id,track);
  }
  // Only Holiday gets an advance airing. The published release date still
  // applies to the Mix and every other station. Private and Off always win.
- const albumBlocked=new Set(songs.filter(s=>validPath(s.file)&&(restricted(s,"9999-12-31")||
+ const albumBlocked=new Set(songs.filter(s=>validRadioPath(s.file)&&(radioTrackRestricted(s,"9999-12-31")||
   readRadioSetting(s.radio)?.mode==="off")).map(s=>s.file));
  const albumTracks=new Map(albumSource.find(s=>s.id==="mix")?.tracks.map(track=>[track.path,track]));
  const yearAlbum=YEAR_ALBUM_PATHS.map(path=>albumBlocked.has(path)?null:albumTracks.get(path));
@@ -139,7 +140,7 @@ export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
   const data=config.ok?decodeFields((await config.json()).fields):{};
   const settings=data.songs??{};
   // Name-only records keep empty stations selectable by staff but not on air.
-  const names=Object.entries(data.names??{}).filter(([id,name])=>typeof name==="string"&&customStationId(name)===id).map(([id,name])=>({id,radio:{mode:"station",id:"custom",name,durationSeconds:2}}));
+  const names=Object.entries(data.names??{}).filter(([id,name])=>typeof name==="string"&&isCustomRadioKey(id)).map(([id,name])=>({id,radio:{mode:"station",id:"custom",key:id,name,durationSeconds:2}}));
   const rows=[];
   const projectPath=new URL(songIndex).pathname.slice("/v1/".length);
   const ids=Object.keys(settings).filter(id=>/^[a-z0-9-]{1,220}$/.test(id)&&["off","station"].includes(readRadioSetting(settings[id])?.mode)).sort();
@@ -167,7 +168,7 @@ export function radioPublicLinks(docs){
  const out=new Map();
  for(const d of Array.isArray(docs)?docs:[]){
   const key=d?.fields?.path?.stringValue,url=d?.fields?.url?.stringValue;
-  if(!validPath(key)||typeof url!=="string"||!url.startsWith(bucket))continue;
+  if(!validRadioPath(key)||typeof url!=="string"||!url.startsWith(bucket))continue;
   try{const parsed=new URL(url);if(parsed.searchParams.get("alt")==="media")out.set(key,parsed.href);}catch{}
  }
  return out;

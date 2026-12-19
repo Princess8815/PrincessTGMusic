@@ -1,4 +1,4 @@
-import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-year-album-1";
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-manager-1";
 import {invalidateSongCatalog} from "./song-data.js";
 import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
@@ -921,7 +921,7 @@ translationCollapsedInput.checked =
       // FIELDS THAT THE EDITOR MAY CHANGE
       // ====================================
 
-const radioIntent=songRadio.intent(genre);
+const radioIntent=songRadio.intent(genre,{audioChanged:songAudio.hasNewUpload()});
 const audioFields=await songAudio.prepare(title,id);
 const {radio,...radioFields}=await songRadio.prepare(radioIntent,audioFields,songAudio,title);
 const desiredNewsletterQueue = newsletterQueue.checked;

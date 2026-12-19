@@ -1,4 +1,4 @@
-import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-year-album-1";
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-manager-1";
 import {
   compareRecentPlaylists, ensurePlaylists, getPlaylists, getAudioIndex, keyForSong,
   stageSongAtPlaylistTop
