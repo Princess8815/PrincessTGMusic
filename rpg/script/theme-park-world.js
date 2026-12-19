@@ -70,6 +70,37 @@ export function legacyBoardwalkExit(w,pos){
 }
 const grass=(x,z)=>((Math.imul(x,23)^Math.imul(z,67))>>>0)%13===3?"L":"G";
 const key=(x,y)=>x+","+y;
+// Align the physical railings with the same tile edges that stop movement.
+function pathRailings(walk,width,height){
+ const rails=[];
+ const run=(limit,line,axis,edge)=>{
+  for(let start=0;start<limit;){
+   if(!edge(start)){start++;continue;}
+   let end=start+1;
+   while(end<limit&&edge(end))end++;
+   const mid=(start+end)/2;
+   rails.push({kind:"path-rail",x:axis?line:mid,z:axis?mid:line,rotation:axis?Math.PI/2:0,length:end-start,color:0x365f60});
+   start=end;
+  }
+ };
+ // Use the outdoor footprint, so the ends of the garden and terminal walk do not get phantom rails.
+ for(let z=0;z<height;z++)run(width,z,false,x=>walk(x,z-1)!==walk(x,z));
+ for(let x=0;x<=width;x++)run(height,x,true,z=>walk(x-1,z)!==walk(x,z));
+ return rails;
+}
+export function nearestBoardwalkPath(w,p,x,y,walkable){
+ const t=w.tileSize,park=w.outdoorBoardwalk;
+ if(!park||p?.boardwalkRailVisit!==true||!outdoorParkContains(w,x/t,y/t))return null;
+ let best=null,dist=Infinity;
+ const a=Math.floor(x/t),b=Math.floor(y/t);
+ for(let z=b-15;z<=b+15;z++)for(let i=a-15;i<=a+15;i++){
+  const k=key(i,z);
+  if(!park.paths.has(k)||park.blocked.has(k))continue;
+  const px=(i+.5)*t,py=(z+.5)*t,d=(px-x)**2+(py-y)**2;
+  if(d<dist&&walkable(px,py)){dist=d;best={x:px,y:py,mapId:"outside"};}
+ }
+ return best;
+}
 const centers=(function(){
  const tiles=[];
  for(let i=1;i<TRAIL.length;i++){
@@ -135,17 +166,24 @@ export function createThemePark(w){
  // The spine is wide enough to pass crowds. Cross paths form two loops, so
  // rides and gardens don't become bottlenecks. Brown boardwalk, brick midway,
  // and stone plaza each help identify a destination at a glance.
- square(39,2,48,78,"wood");
+ square(39,8,48,76,"wood");
  square(3,28,84,34,"cobble",1);
  square(3,57,84,61,"wood",1);
- square(4,75,83,77,"wood",1);
- square(3,28,5,62,"gravel");
+ square(4,74,83,76,"wood",1);
+ square(3,28,5,75,"gravel");
  square(82,28,84,76,"gravel");
  square(22,62,70,74,"brick",1);
  oval(44,71,10,7,"cobble");
  oval(65.5,68.5,7.5,5,"sand");
- oval(13.5,68.5,9.5,6.5,"gravel");
- square(42,74,44,78,"wood");
+ // Two open garden gateways connect to a stone crosswalk around the Law altar.
+ // These strips leave real planted beds between the walks, not a grass shortcut.
+ square(12,66,14,75,"gravel");
+ square(8,67,23,70,"gravel",1);
+ square(8,68,9,75,"gravel");
+ // A narrower east-side garden path connects the two main park loops.
+ square(57,34,60,58,"cobble");
+ square(55,46,61,49,"cobble");
+ square(41,75,45,78,"wood");
  rows[PARK_EXIT.y][PARK_EXIT.x]="D";
 
  const parkStations=PARK_RIDE_PLOTS.map(plot=>{
@@ -186,7 +224,16 @@ export function createThemePark(w){
  for(const z of [7,25,35,48,56,64,76])for(const x of [38.5,49.5])decor("lamp",x,z,{color:0xe8b46d});
  for(const x of [9,20,30,56,64,78])for(const z of [30,61.5])decor("planter",x,z,{color:(x+z)%2?0xd794c3:0xe9af68});
  for(const x of [6,19,24,61,71,82])decor("bench",x,74.1,{rotation:Math.PI});
- decor("garden-arch",13.5,72.5,{color:0x8fa883});
+ decor("garden-arch",13.5,73.6,{color:0x527a6c,width:3.5});
+ decor("garden-arch",21.75,69,{color:0x527a6c,width:4.35,rotation:Math.PI/2});
+ decor("garden-arch",59,36.5,{color:0x766998,width:4.4,label:"Lily Terrace"});
+ decor("garden-arch",59,55.35,{color:0x766998,width:4.4,label:"Lily Terrace",rotation:Math.PI});
+ decor("bench",55.85,47.4,{rotation:Math.PI/2});
+ // Garden beds sit behind the path railings. Offset flower clusters avoid a grid of identical bushes.
+ for(const [x,z,c] of [[10.4,66.2,0xdca8eb],[10.6,72.6,0xe7988d],[16.1,65.9,0xf1bd73],[17.9,65.6,0xab9aef],[16.9,72.4,0xdf82ac],[19.3,72.7,0xf4ca86],[20.4,65.2,0xe1addc],[56.45,41.2,0xe1addc],[61.55,42.8,0xf4ca86],[56.45,50.8,0xf1bd73],[61.55,52.0,0xdca8eb]]){
+  decor("flower-bed",x,z,{color:c});
+ }
+ decor("banner",43.85,75.85,{color:0x527a6c,label:"Starlight Boardwalk",rotation:Math.PI,width:4.1});
  decor("founder-dock",78.5,69.5,{width:9,depth:6,color:0x957150});
  decor("founder-office",69.5,63.5,{color:0x8f7d99});
  barrier(68,63,70,65);
@@ -194,11 +241,14 @@ export function createThemePark(w){
 
  // The dry, retired dock is still walkable. No W/B tiles or fishing objects
  // are introduced; water inside the attractions is part of their set geometry.
- square(74,67,82,73,"wood");
+ square(74,67,82,74,"wood");
+ const walk=(x,z)=>x>0&&x<width-1&&z>0&&z<height&&
+  (z===PARK_EXIT.y?x===PARK_EXIT.x:assetPaths.has(key(x,z)))&&!blocked.has(key(x,z));
+ parkDecor.push(...pathRailings(walk,width,PARK_OUTDOOR_HEIGHT));
  return {id:THEME_PARK,name:"Starlight Boardwalk",themePark:true,width,height,tileSize:w.tileSize,
   tiles:rows.map(row=>row.join("")),parkStations,parkDecor,assetPaths,
   spawn:{...PARK_ENTRY},portals:[{...PARK_EXIT,target:"outside",label:"Exit to Silverfin",themeParkGate:true}],
-  accessTile:(x,z)=>x>0&&x<width-1&&z>0&&(z<height-1||(x===PARK_EXIT.x&&z===PARK_EXIT.y))&&!blocked.has(key(x,z)),
+  accessTile:walk,
   objects,enemySpawns:[],enemies:[],buildings:[],furniture:[],treeByTile:{},rockByTile:{},trees:new Map(),rocks:new Map(),
   regions:[{id:"boardwalk-north",name:"North Promenade",startX:0,endX:width,startY:0,endY:35},{id:"boardwalk-water",name:"Water Ride Walk",startX:0,endX:width,startY:35,endY:62},
    {id:"boardwalk-garden",name:"Law Garden",startX:0,endX:22,startY:62,endY:height},{id:"boardwalk-midway",name:"Starlight Midway",startX:22,endX:72,startY:62,endY:height},{id:"boardwalk-dock",name:"Tidemark Landing",startX:72,endX:width,startY:62,endY:height}]};

@@ -1,3 +1,4 @@
+import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1";
 import {groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {drawFungus} from "./deep-mine-fungi.js";
@@ -52,11 +53,24 @@ export class WorldRenderer {
     const visible=(x,y,pad=t*3)=>x>=cameraX-pad&&x<=cameraX+w+pad&&y>=cameraY-pad&&y<=cameraY+h+pad;
     const visibleRect=o=>o.x*t<=cameraX+w+3*t&&(o.x+(o.width??1))*t>=cameraX-3*t&&o.y*t<=cameraY+h+3*t&&(o.y+(o.height??1))*t>=cameraY-3*t;
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const decor=world.sharedLandscape?.get(x+","+y);if(decor)foreground.push({y:(y+.5)*t,draw:()=>this.drawSharedLandscape(c,world,decor,t,player)});const path=world.assetPaths?.get(x+","+y)??batTrailPath(world,x,y)??regionalCityPath(world,x,y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);      const tree=world.treeByTile?.[tile];
+      const tile=world.visualTile?.(x,y)??world.tiles[y]?.[x]; const groundTile=world.id==="outside"&&world.rockByTile?.[tile]?world.streamGroundTile?.(x,y)??"G":tile;this.cachedGround(c,world,x,y,t,groundTile,time);const decor=world.sharedLandscape?.get(x+","+y);if(decor)foreground.push({y:(y+.5)*t,draw:()=>this.drawSharedLandscape(c,world,decor,t,player)});const path=world.assetPaths?.get(x+","+y)??themeParkTrailPath(world,x,y)??batTrailPath(world,x,y)??regionalCityPath(world,x,y);if(path){const colors={dirt:"#a28054",gravel:"#aaa69b",cobble:"#777e80",brick:"#a66b50",sand:"#d5b78a",wood:"#98734d"};c.fillStyle=colors[path.id]??colors.dirt;c.fillRect(x*t,y*t,t,t);}drawFarmTile(c,world,x,y,t);      const tree=world.treeByTile?.[tile];
       const rock=world.rockByTile?.[tile];
       if(rock)foreground.push({y:(y+.8)*t,draw:()=>this.drawRock(c,rock,x*t,y*t,t,x,y)});
       else if(tree)foreground.push({y:(y+.8)*t,draw:()=>this.drawTree(c,tree,x*t,y*t,t,x,y)});
       else if (["H","R","S"].includes(tile)) foreground.push({y:(y+.8)*t,draw:()=>this.drawObstacle(c,x*t,y*t,t,tile,x,y)});
+    }
+    for(const item of (world.outdoorBoardwalk??world).parkDecor??[]){
+      const x=item.x*t,y=item.z*t,n=item.length*t/2;
+      if(item.kind==="path-rail"&&visible(x,y,n+t)){
+        const a=item.rotation??0,dx=Math.cos(a)*n,dy=Math.sin(a)*n;
+        line(c,x-dx,y-dy,x+dx,y+dy,"#355d5c",Math.max(2,t*.13));
+      }else if(item.kind==="flower-bed"&&visible(x,y)){
+        ellipse(c,x,y,t*.88,t*.54,"#655442");
+        for(let j=0;j<7;j++)ellipse(c,x+Math.sin(j*2.399)*t*.55,y+Math.cos(j*2.399)*t*.36,t*.095,t*.09,"#"+item.color.toString(16).padStart(6,"0"));
+      }else if(item.kind==="garden-arch"&&visible(x,y)){
+        const a=item.rotation??0;
+        for(const sign of [-1,1])ellipse(c,x+sign*Math.cos(a)*t*item.width/2,y+sign*Math.sin(a)*t*item.width/2,t*.22,t*.22,"#486c5e");
+      }
     }
     if(["hoe","seed_bag","watering_can"].includes(player.tool?.toolType)){c.save();c.strokeStyle="#77f48b";c.fillStyle="#79ec8a25";c.lineWidth=2;for(const p of farmTargets(world,player)){c.fillRect(p.x*t+2,p.y*t+2,t-4,t-4);c.strokeRect(p.x*t+2,p.y*t+2,t-4,t-4);}c.restore();}
     const poster=starlightPosterPose(world);if(poster&&visible(poster.x*t,poster.z*t)){if(!this.starlightPosterCanvas){this.starlightPosterCanvas=paintStarlightPoster(document.createElement("canvas"));loadStarlightPosterLogo(this.starlightPosterCanvas);}c.save();c.translate(poster.x*t,poster.z*t);c.rotate(-poster.yaw);c.drawImage(this.starlightPosterCanvas,-t*.34,-t*.24,t*.68,t*.48);c.restore();}

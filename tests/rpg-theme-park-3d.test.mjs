@@ -1,3 +1,4 @@
+import {createThemePark} from "../rpg/script/theme-park-world.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../rpg/vendor/three/three.module.min.js";
@@ -87,4 +88,24 @@ test("midway stalls have ground-aligned physical props and no rebuild while play
  assert.equal(find(lights,"lantern 4").visible,false);
  assert.equal(buildThemePark3D(view,scene),art);
  art.dispose();
+});
+
+test("Boardwalk garden rails and planting are built at real tile-space boundaries",()=>{
+ const {view}=fixture(),scene=createThemePark({tileSize:32}),root=buildThemePark3D(view,scene);
+ const rail=scene.parkDecor.find(d=>d.kind==="path-rail"&&d.length>4);
+ const bed=scene.parkDecor.find(d=>d.kind==="flower-bed");
+ const fits=(x,y,z,w)=>{
+  const mat=new T.Matrix4(),pos=new T.Vector3(),scale=new T.Vector3(),rot=new T.Quaternion();
+  return root.children.some(mesh=>{
+   if(!mesh.isInstancedMesh)return false;
+   for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,mat);mat.decompose(pos,rot,scale);
+    if(pos.distanceTo(new T.Vector3(x,y,z))<.001&&Math.abs(scale.x-w)<.001)return true;
+   }
+   return false;
+  });
+ };
+ assert.ok(fits(rail.x,.72,rail.z,rail.length));
+ assert.ok(fits(bed.x,.07,bed.z,1.78));
+ root.dispose();
 });

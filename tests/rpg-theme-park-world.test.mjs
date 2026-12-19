@@ -3,7 +3,7 @@ import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
+import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath,nearestBoardwalkPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
 import {ExpeditionWindow,areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
 import {access} from "../rpg/script/world-atlas.js";
 import {slopeAt,groundHeight} from "../rpg/script/landscape-3d.js";
@@ -119,4 +119,41 @@ test("three distinct carnival booths, the ordinary bank, Law Garden and full mys
  assert.ok(seen.has(tileKey(PARK_EXIT.x,PARK_EXIT.y)));
  assert.ok(park.parkDecor.find(o=>o.kind==="founder-dock"));
  assert.ok(!park.objects.some(o=>/fishing|pool/.test(o.type)));
+});
+
+test("generated railings require footpaths and keep both Law Garden gates open",()=>{
+ const w=createThemePark({tileSize:32}),seen=walkable(w,[PARK_ENTRY.x,PARK_ENTRY.y]);
+ for(const [x,z] of [[43.5,77.5],[13.5,73.6],[21.75,69],[13.5,68.5],[59,36.5],[59,55.35],[43.5,31.5]]){
+  assert.ok(occupied(w,x,z),"open walkway at "+x+","+z);
+  assert.ok(seen.has(tileKey(Math.floor(x),Math.floor(z))));
+ }
+ const beds=w.parkDecor.filter(o=>o.kind==="flower-bed");
+ assert.ok(beds.length>=7);
+ for(const b of beds){
+  assert.equal(occupied(w,b.x,b.z),false,"flower beds cannot be traversed");
+  assert.equal(canOccupy(w,b.x*32,b.z*32,10,{allowWater:true,terrainSlopes:true}),false,"jump movement may not enter landscaping");
+ }
+ const rails=w.parkDecor.filter(o=>o.kind==="path-rail");
+ assert.ok(rails.length>25);
+ for(const {x,z,length,rotation} of rails){
+  const axis=rotation!==0,at=axis?z:x;
+  for(let p=at-length/2+.5;p<at+length/2;p++){
+   const [a,b]=axis?[[x-1,Math.floor(p)],[x,Math.floor(p)]]:[[Math.floor(p),z-1],[Math.floor(p),z]];
+   assert.notEqual(w.accessTile(...a),w.accessTile(...b),"rail matches a collision edge "+a+" / "+b);
+  }
+ }
+ for(const [x,z] of [[13.5,73.6],[21.75,69],[43.5,77.5]])assert.ok(rails.every(r=>r.rotation===0?Math.abs(z-r.z)>.33||Math.abs(x-r.x)>r.length/2:Math.abs(x-r.x)>.33||Math.abs(z-r.z)>r.length/2),"gate does not have a rail across it");
+});
+test("a valid Boardwalk save in new landscaping moves to the nearest path in the park",()=>{
+ const w={id:"outside",tileSize:32,objects:[],regions:[]};
+ const park=addThemePark(w),t=w.tileSize;
+ const bed=park.parkDecor.find(o=>o.kind==="flower-bed");
+ const near=(x,y)=>park.paths.has(tileKey(Math.floor(x/t),Math.floor(y/t)))&&!park.blocked.has(tileKey(Math.floor(x/t),Math.floor(y/t)));
+ const x=bed.x*t,y=bed.z*t,visit={boardwalkRailVisit:true};
+ assert.ok(!near(x,y));
+ const point=nearestBoardwalkPath(w,visit,x,y,near);
+ assert.ok(point&&near(point.x,point.y));
+ assert.ok(Math.hypot(point.x-x,point.y-y)<t*3);
+ assert.equal(nearestBoardwalkPath(w,{boardwalkRailVisit:false},x,y,near),null);
+ assert.equal(nearestBoardwalkPath(w,visit,0,0,near),null);
 });

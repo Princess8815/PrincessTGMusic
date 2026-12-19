@@ -220,7 +220,17 @@ function landscaping(a,scene,addBooth){
   const {kind,x,z}=item,y=finite(item.y),angle=finite(item.rotation??item.yaw);
   const c=item.color??0x389eaa;
   if(![x,z].every(Number.isFinite))continue;
-  if(kind==="lamp"){
+  if(kind==="path-rail"){
+   fence(a,x,z,angle,item.length,y,c);
+  }else if(kind==="flower-bed"){
+   a.part("cylinder",0x766250,x,y+.07,z,1.78,.14,1.12);
+   a.part("cylinder",0x504033,x,y+.15,z,1.63,.07,1.00);
+   for(let j=0;j<7;j++){
+    const q=j*2.399,dx=Math.sin(q)*(.22+.065*j),dz=Math.cos(q)*(.16+.046*j),h=.26+.045*(j%4);
+    a.part("leaf",0x598545,x+dx,y+.18+h*.5,z+dz,.20,h,.16,q,0,"skin",0,false);
+    a.part("ball",j%3?c:0xffe5ad,x+dx,y+.18+h,z+dz,.16,.10,.16,0,0,"skin",0,false);
+   }
+  }else if(kind==="lamp"){
    a.part("cylinder",colors.frame,x,y+.94,z,.11,1.88,.11,0,0,"metal");
    a.part("cylinder",c,x,y+1.87,z,.30,.13,.30,0,0,"metal");
    a.part("ball",0xffdd91,x,y+2.02,z,.22,.32,.22,0,0,"emissive");
@@ -233,7 +243,7 @@ function landscaping(a,scene,addBooth){
    for(const sign of side)a.part("box",colors.frame,x+Math.cos(angle)*sign*.47,y+.205,z-Math.sin(angle)*sign*.47,.15,.42,.35,angle);
    a.part("box",colors.wood,x-Math.sin(angle)*.17,y+.69,z-Math.cos(angle)*.17,1.25,.29,.09,angle);
   }else if(kind==="banner"||kind==="garden-arch"){
-   gate(a,x,y,z,c,item.label??(kind==="garden-arch"?"Law Garden":"Starlight Boardwalk"),angle,kind==="banner"?1.7:2.3);
+   gate(a,x,y,z,c,item.label??(kind==="garden-arch"?"Law Garden":"Starlight Boardwalk"),angle,item.width??(kind==="banner"?1.7:2.3));
   }else if(kind==="founder-dock"){
    const W=item.width??5,D=item.depth??3.8;
    a.part("box",colors.wood,x,y+.11,z,W,.22,D);
