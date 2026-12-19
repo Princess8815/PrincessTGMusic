@@ -128,6 +128,21 @@ export const PARK_MIDWAY_BOOTHS=[
  {id:"lanterns",name:"Lantern Reflex",x:53,y:68,color:0xc484e5}
 ];
 export const LAW_GARDEN_TILE={x:13,y:68};
+export const LAW_FOUNTAIN=Object.freeze({x:8.5,z:67.35,radius:1.85});
+const LAW_WALKS=[
+ [[13.5,75.5],[13.5,73.5],[13.12,71.65],[13.5,69.05]],
+ [[13.5,69.05],[15.6,70.48],[18.0,70.35],[20.15,69.07],[22.8,69]],
+ [[13.5,69.05],[11.3,70.6],[8.39,71.55],[6.15,70.65],[5.13,68.25],[5.47,65.57],[7.18,63.95],[9.53,63.55],[11.63,64.65],[12.74,66.40],[13.5,69.05]]
+];
+function distanceToWalk(x,z,walk){
+ let best=Infinity;
+ for(let j=1;j<walk.length;j++){
+  const [a,b]=walk[j-1],[c,d]=walk[j],u=c-a,v=d-b;
+  const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v)));
+  best=Math.min(best,Math.hypot(x-a-u*t,z-b-v*t));
+ }
+ return best;
+}
 
 function approachTiles(w){
  w.combatTerrain??=new Map();
@@ -175,11 +190,17 @@ export function createThemePark(w){
  square(22,62,70,74,"brick",1);
  oval(44,71,10,7,"cobble");
  oval(65.5,68.5,7.5,5,"sand");
- // Two open garden gateways connect to a stone crosswalk around the Law altar.
- // These strips leave real planted beds between the walks, not a grass shortcut.
- square(12,66,14,75,"gravel");
- square(8,67,23,70,"gravel",1);
- square(8,68,9,75,"gravel");
+ // A curved fountain loop and two signed entrances meet at the existing Law Altar.
+ for(let z=62;z<=74;z++)for(let x=3;x<=23;x++){
+  const [south,east,loop]=LAW_WALKS.map(w=>distanceToWalk(x+.5,z+.5,w));
+  if(Math.min(south,east,loop)<=1.48)pave(x,z,loop<1.48?"cobble":"gravel");
+ }
+ oval(13.5,68.5,2.3,2.55,"cobble");
+ // Reserve the basin's full footprint; no pool or physics change elsewhere.
+ for(let z=64;z<=70;z++)for(let x=6;x<=10;x++)
+  if(Math.hypot(x+.5-LAW_FOUNTAIN.x,z+.5-LAW_FOUNTAIN.z)<LAW_FOUNTAIN.radius+.32){
+   blocked.add(key(x,z));assetPaths.delete(key(x,z));rows[z][x]="G";
+  }
  // A narrower east-side garden path connects the two main park loops.
  square(57,34,60,58,"cobble");
  square(55,46,61,49,"cobble");
@@ -224,15 +245,30 @@ export function createThemePark(w){
  for(const z of [7,25,35,48,56,64,76])for(const x of [38.5,49.5])decor("lamp",x,z,{color:0xe8b46d});
  for(const x of [9,20,30,56,64,78])for(const z of [30,61.5])decor("planter",x,z,{color:(x+z)%2?0xd794c3:0xe9af68});
  for(const x of [6,19,24,61,71,82])decor("bench",x,74.1,{rotation:Math.PI});
- decor("garden-arch",13.5,73.6,{color:0x527a6c,width:3.5});
- decor("garden-arch",21.75,69,{color:0x527a6c,width:4.35,rotation:Math.PI/2});
+ decor("garden-arch",13.5,73.6,{color:0x527a6c,width:3.5,vines:true});
+ decor("garden-arch",21.75,69,{color:0x527a6c,width:3.5,rotation:Math.PI/2,vines:true});
+ decor("law-fountain",LAW_FOUNTAIN.x,LAW_FOUNTAIN.z,{radius:LAW_FOUNTAIN.radius});
+ const lawBed=(x,z,margin=0)=>{
+  if(Math.hypot(x-LAW_FOUNTAIN.x,z-LAW_FOUNTAIN.z)<LAW_FOUNTAIN.radius+margin)return false;
+  return [[0,0],[-margin,0],[margin,0],[0,-margin],[0,margin]].every(([a,b])=>!assetPaths.has(key(Math.floor(x+a),Math.floor(z+b))));
+ };
+ for(let j=0;j<20;j++)for(let i=0;i<27;i++){
+  const x=3.6+i*.666+.19*Math.sin(i*j+2),z=62.65+j*.542+.16*Math.cos(i*2+j*3);
+  if(!lawBed(x,z,.32)||Math.sin(i*3.15+j*7.53)<-.44||(i+j)%2===0)continue;
+  decor("law-flowers",x,z,{radius:.37+.28*((i*7+j*11)%5)/4,seed:(i*5+j*7)%24});
+ }
+ for(const [x,z,i] of [[2.25,65.95,0],[7.2,73.15,1],[17.7,63.92,2],[20.3,72.78,3]])
+  if(lawBed(x,z,.14))decor("law-willow",x,z,{seed:i});
+ for(const [x,z] of [[11.55,68.55],[15.52,68.56],[10.7,72.35],[16.32,72.06],[18.25,68.44],[6.05,63.71],[5.95,71.36],[20.35,67.52],[6.65,62.45],[2.9,68.8],[15.78,66.7]])
+  if(lawBed(x,z))decor("law-lantern",x,z);
+ decor("bench",8.55,71.9,{rotation:Math.PI});
+ decor("bench",18.0,71.25,{rotation:Math.PI});
  decor("garden-arch",59,36.5,{color:0x766998,width:4.4,label:"Lily Terrace"});
  decor("garden-arch",59,55.35,{color:0x766998,width:4.4,label:"Lily Terrace",rotation:Math.PI});
  decor("bench",55.85,47.4,{rotation:Math.PI/2});
- // Garden beds sit behind the path railings. Offset flower clusters avoid a grid of identical bushes.
- for(const [x,z,c] of [[10.4,66.2,0xdca8eb],[10.6,72.6,0xe7988d],[16.1,65.9,0xf1bd73],[17.9,65.6,0xab9aef],[16.9,72.4,0xdf82ac],[19.3,72.7,0xf4ca86],[20.4,65.2,0xe1addc],[56.45,41.2,0xe1addc],[61.55,42.8,0xf4ca86],[56.45,50.8,0xf1bd73],[61.55,52.0,0xdca8eb]]){
+ // Low planting behind the Lily Terrace gates stays a separate garden.
+ for(const [x,z,c] of [[56.45,41.2,0xe1addc],[61.55,42.8,0xf4ca86],[56.45,50.8,0xf1bd73],[61.55,52.0,0xdca8eb]])
   decor("flower-bed",x,z,{color:c});
- }
  decor("banner",43.85,75.85,{color:0x527a6c,label:"Starlight Boardwalk",rotation:Math.PI,width:4.1});
  decor("founder-dock",78.5,69.5,{width:9,depth:6,color:0x957150});
  decor("founder-office",69.5,63.5,{color:0x8f7d99});
@@ -244,7 +280,22 @@ export function createThemePark(w){
  square(74,67,82,74,"wood");
  const walk=(x,z)=>x>0&&x<width-1&&z>0&&z<height&&
   (z===PARK_EXIT.y?x===PARK_EXIT.x:assetPaths.has(key(x,z)))&&!blocked.has(key(x,z));
- parkDecor.push(...pathRailings(walk,width,PARK_OUTDOOR_HEIGHT));
+ // Low hedges and stone edging keep paths readable without hiding the basin.
+ for(const rail of pathRailings(walk,width,PARK_OUTDOOR_HEIGHT)){
+  const axis=rail.rotation!==0;
+  const point=i=>[rail.x+(axis?0:i-rail.length/2),rail.z+(axis?i-rail.length/2:0)];
+  const type=i=>{
+   const [x,z]=point(i+.5);
+   if(x<3||x>22||z<62||z>74)return "path-rail";
+   return Math.hypot(x-LAW_FOUNTAIN.x,z-LAW_FOUNTAIN.z)<2.85?"basin-edge":"law-border";
+  };
+  for(let from=0;from<rail.length;){
+   const kind=type(from);let end=from+1;
+   while(end<rail.length&&type(end)===kind)end++;
+   const [x,z]=point((from+end)/2);
+   parkDecor.push({...rail,x,z,length:end-from,kind});from=end;
+  }
+ }
  return {id:THEME_PARK,name:"Starlight Boardwalk",themePark:true,width,height,tileSize:w.tileSize,
   tiles:rows.map(row=>row.join("")),parkStations,parkDecor,assetPaths,
   spawn:{...PARK_ENTRY},portals:[{...PARK_EXIT,target:"outside",label:"Exit to Silverfin",themeParkGate:true}],

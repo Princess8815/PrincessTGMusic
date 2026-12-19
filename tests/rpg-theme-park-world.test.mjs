@@ -3,7 +3,7 @@ import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath,nearestBoardwalkPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
+import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,LAW_FOUNTAIN,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath,nearestBoardwalkPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
 import {ExpeditionWindow,areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
 import {access} from "../rpg/script/world-atlas.js";
 import {slopeAt,groundHeight} from "../rpg/script/landscape-3d.js";
@@ -127,13 +127,13 @@ test("generated railings require footpaths and keep both Law Garden gates open",
   assert.ok(occupied(w,x,z),"open walkway at "+x+","+z);
   assert.ok(seen.has(tileKey(Math.floor(x),Math.floor(z))));
  }
- const beds=w.parkDecor.filter(o=>o.kind==="flower-bed");
+ const beds=w.parkDecor.filter(o=>o.kind==="flower-bed"||o.kind==="law-flowers");
  assert.ok(beds.length>=7);
  for(const b of beds){
   assert.equal(occupied(w,b.x,b.z),false,"flower beds cannot be traversed");
   assert.equal(canOccupy(w,b.x*32,b.z*32,10,{allowWater:true,terrainSlopes:true}),false,"jump movement may not enter landscaping");
  }
- const rails=w.parkDecor.filter(o=>o.kind==="path-rail");
+ const rails=w.parkDecor.filter(o=>["path-rail","law-border","basin-edge"].includes(o.kind));
  assert.ok(rails.length>25);
  for(const {x,z,length,rotation} of rails){
   const axis=rotation!==0,at=axis?z:x;
@@ -156,4 +156,20 @@ test("a valid Boardwalk save in new landscaping moves to the nearest path in the
  assert.ok(Math.hypot(point.x-x,point.y-y)<t*3);
  assert.equal(nearestBoardwalkPath(w,{boardwalkRailVisit:false},x,y,near),null);
  assert.equal(nearestBoardwalkPath(w,visit,0,0,near),null);
+});
+
+test("the fountain walk forms a full loop around a solid basin and keeps the Law Altar usable",()=>{
+ const w=createThemePark({tileSize:32}),seen=walkable(w,[PARK_ENTRY.x,PARK_ENTRY.y]),f=LAW_FOUNTAIN;
+ for(const [x,z] of [[5,66],[5,68],[6,64],[8,64],[10,64],[11,66],[11,69],[10,71],[8,71],[6,70],[12,69],[13,68],[13,69]]){
+  assert.ok(seen.has(tileKey(x,z)),"connected path at "+x+","+z);
+ }
+ for(const rr of [0,.6,1.2,1.6])for(let j=0;j<16;j++){
+  const a=j/16*Math.PI*2;
+  assert.equal(occupied(w,f.x+Math.cos(a)*rr,f.z+Math.sin(a)*rr),false);
+ }
+ assert.ok(w.parkDecor.filter(d=>d.kind==="law-flowers").length>=20);
+ assert.ok(w.parkDecor.filter(d=>d.kind==="law-willow").length>=3);
+ assert.ok(w.parkDecor.filter(d=>d.kind==="law-lantern").length>=4);
+ assert.ok(w.parkDecor.some(d=>d.kind==="basin-edge"));
+ assert.ok(!w.parkDecor.some(d=>d.kind==="path-rail"&&Math.hypot(d.x-f.x,d.z-f.z)<2.85));
 });

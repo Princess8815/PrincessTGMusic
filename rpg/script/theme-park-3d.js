@@ -1,3 +1,4 @@
+import {buildLawFountain,plantLawGarden} from "./law-garden-3d.js?v=law-garden-1";
 import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1";
 // Art is built from the same tile-space path and mechanism samples used by the
 // ride runtime, so the moving car and the rails don't drift apart.
@@ -215,12 +216,23 @@ function mechanism(view,s,a,parent,animated){
  }
  aa.flush();
 }
-function landscaping(a,scene,addBooth){
+function landscaping(a,scene,addBooth,addFountain){
  for(const item of scene.parkDecor??[]){
   const {kind,x,z}=item,y=finite(item.y),angle=finite(item.rotation??item.yaw);
   const c=item.color??0x389eaa;
   if(![x,z].every(Number.isFinite))continue;
-  if(kind==="path-rail"){
+  if(kind==="law-fountain"){
+   addFountain(item);
+  }else if(kind==="law-flowers"||kind==="law-willow"||kind==="law-lantern"){
+   plantLawGarden(a,item);
+  }else if(kind==="law-border"||kind==="basin-edge"){
+   const n=item.length,dx=Math.cos(angle),dz=-Math.sin(angle),bank=kind==="basin-edge";
+   a.part("box",bank?0xcfc3a4:0xc3b599,x,.095,z,n,.19,.135,angle,0,"skin",0,false);
+   if(!bank)for(let j=0;j<Math.ceil(n*2);j++){
+    const q=((j+.5)/Math.ceil(n*2)-.5)*n;
+    a.part("leaf",j%3===0?0x4d7951:0x33664b,x+dx*q,.23+(j%3)*.025,z+dz*q,.62,.34,.32,angle,j*.12,"skin",0,false);
+   }
+  }else if(kind==="path-rail"){
    fence(a,x,z,angle,item.length,y,c);
   }else if(kind==="flower-bed"){
    a.part("cylinder",0x766250,x,y+.07,z,1.78,.14,1.12);
@@ -243,7 +255,16 @@ function landscaping(a,scene,addBooth){
    for(const sign of side)a.part("box",colors.frame,x+Math.cos(angle)*sign*.47,y+.205,z-Math.sin(angle)*sign*.47,.15,.42,.35,angle);
    a.part("box",colors.wood,x-Math.sin(angle)*.17,y+.69,z-Math.cos(angle)*.17,1.25,.29,.09,angle);
   }else if(kind==="banner"||kind==="garden-arch"){
-   gate(a,x,y,z,c,item.label??(kind==="garden-arch"?"Law Garden":"Starlight Boardwalk"),angle,item.width??(kind==="banner"?1.7:2.3));
+   const width=item.width??(kind==="banner"?1.7:2.3);
+   gate(a,x,y,z,c,item.label??(kind==="garden-arch"?"Law Garden":"Starlight Boardwalk"),angle,width);
+   if(item.vines){
+    for(let i=0;i<=12;i++){
+     const r=i/12*Math.PI,t=Math.cos(r)*width*.55,h=2.15+.93*Math.sin(r);
+     const X=x+Math.cos(angle)*t,Z=z-Math.sin(angle)*t;
+     a.part("leaf",i%3===0?0x5d945a:0x366f59,X,h,Z,.49,.28,.55,r,0,"skin",0,false);
+     if(i%2===0)a.part("ball",i%4?0xe8aad2:0xc6b7ee,X,h+.11,Z+.18,.21,.14,.16,0,0,"skin",0,false);
+    }
+   }
   }else if(kind==="founder-dock"){
    const W=item.width??5,D=item.depth??3.8;
    a.part("box",colors.wood,x,y+.11,z,W,.22,D);
@@ -305,6 +326,7 @@ export function buildThemePark3D(view,scene,x,z){
  if(!scene.themePark&&!exterior&&!outdoorParkContains(scene,x,z,30))return null;
  if(parkState(view,scene))return parkState(view,scene).root;
  const T=view.T,root=new T.Group(),a=art(view,root),animated=new Map(),midway=new Map();
+ let garden=null;
  root.name=exterior?"Starlight Boardwalk trail arch":"Starlight Boardwalk scenery";root.position.y=base;
  view.staticRoot.add(root);
  if(exterior){
@@ -324,7 +346,7 @@ export function buildThemePark3D(view,scene,x,z){
    const stand=buildMidwayBooth(view,root,a,o,ground);
    if(stand)midway.set(o.id,stand);
    return stand;
-  });
+  },item=>{garden=buildLawFountain(view,root,a,item);});
   if(park.width>2&&park.height>2){
    const W=park.width,H=park.height;
    for(const x of [.6,W-.6])fence(a,ox+x,oz+H/2,Math.PI/2,H-1.2,0,0x4b5667);
@@ -337,8 +359,8 @@ export function buildThemePark3D(view,scene,x,z){
  }
  a.flush();
  const cache=states.get(view)??new WeakMap();states.set(view,cache);
- const dispose=root.dispose;root.dispose=()=>{for(const v of animated.values())v.wheel.dispose?.();for(const stand of midway.values())stand.dispose();dispose();if(cache.get(scene)?.root===root)cache.delete(scene);};
- cache.set(scene,{root,animated,midway});
+ const dispose=root.dispose;root.dispose=()=>{for(const v of animated.values())v.wheel.dispose?.();for(const stand of midway.values())stand.dispose();garden?.dispose();dispose();if(cache.get(scene)?.root===root)cache.delete(scene);};
+ cache.set(scene,{root,animated,midway,garden});
  return root;
 }
 function vehicleArt(view,model,id,variant){
@@ -414,6 +436,7 @@ export function updateThemePark3D(view,scene,p,time,near){
  if(!scene.themePark&&!outdoorParkContains(scene,p.x/scene.tileSize,p.y/scene.tileSize,30))return;
  const visible=near??((x,z)=>Math.hypot(x-p.x/scene.tileSize,z-p.y/scene.tileSize)<28);
  const snapshot=p.parkRideView??scene.parkRideView??{},moving=snapshot.vehicles??[],state=parkState(view,scene);
+ state?.garden?.update(time,(x,z)=>Math.hypot(x-p.x/scene.tileSize,z-p.y/scene.tileSize)<27);
  const active=p.parkMidwayView;
  for(const [key,stand] of state?.midway??[])updateMidwayBooth(stand,active?.boothId===key?active:null,time);
  const vehicle=(id,key,pose,variant)=>rideVehicle(view,id,key,pose?{...pose,y:pose.y+base}:pose,variant);

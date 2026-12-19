@@ -1,5 +1,5 @@
 import {canCharacterFastTravel} from "./character-modes.js";
-import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1";
 import {WESTWOOD_LINK as L,BOARDWALK_WALK} from "./terminal-public-layout.js?v=extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
 import {RAIL_PREVIEW_ENABLED} from "./terminal-rail-preview.js?v=forecourt-1-extra-trains-1";
 import {formatTime} from "./calendar.js";

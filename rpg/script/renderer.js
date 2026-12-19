@@ -1,4 +1,4 @@
-import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1";
+import {themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-gardens-1-law-garden-1";
 import {groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {drawFungus} from "./deep-mine-fungi.js";
@@ -61,9 +61,39 @@ export class WorldRenderer {
     }
     for(const item of (world.outdoorBoardwalk??world).parkDecor??[]){
       const x=item.x*t,y=item.z*t,n=item.length*t/2;
-      if(item.kind==="path-rail"&&visible(x,y,n+t)){
+      if(["path-rail","law-border","basin-edge"].includes(item.kind)&&visible(x,y,n+t)){
         const a=item.rotation??0,dx=Math.cos(a)*n,dy=Math.sin(a)*n;
-        line(c,x-dx,y-dy,x+dx,y+dy,"#355d5c",Math.max(2,t*.13));
+        line(c,x-dx,y-dy,x+dx,y+dy,item.kind==="basin-edge"?"#cfc3a4":item.kind==="law-border"?"#4d7951":"#355d5c",Math.max(2,t*.13));
+      }else if(item.kind==="law-fountain"&&visible(x,y)){
+        const R=item.radius*t;
+        ellipse(c,x,y,R,R,"#dbd1b8");
+        ellipse(c,x,y,R*.91,R*.91,"#428b86");
+        for(let i=0;i<3;i++){
+          const wave=(time*.45+i/3)%1;
+          c.beginPath();c.arc(x,y,R*(.35+wave*.51),0,Math.PI*2);c.strokeStyle="rgba(197,242,231,"+(1-wave)*.6+")";c.lineWidth=1.2;c.stroke();
+        }
+        ellipse(c,x,y,t*.48,t*.48,"#e8dac2");
+        ellipse(c,x,y,t*.36,t*.36,"#78bfb4");
+        for(let i=0;i<4;i++){
+          const a=time*.8+i*1.61,rr=R*(.49+i*.068);
+          ellipse(c,x+Math.cos(a)*rr,y+Math.sin(a)*rr,t*.052,t*.10,i%2?"#f3cf8a":"#d87b60");
+        }
+      }else if(item.kind==="law-willow"&&visible(x,y)){
+        foreground.push({y:y+t*.28,draw:()=>{
+          ellipse(c,x,y,t*.30,t*.39,"#695343");
+          ellipse(c,x,y-t*.66,t*1.36,t*1.06,"#285c48");
+          ellipse(c,x+t*.26,y-t*.93,t*.92,t*.62,"#63945e");
+        }});
+      }else if(item.kind==="law-flowers"&&visible(x,y)){
+        ellipse(c,x,y,t*item.radius,t*item.radius*.76,"#4a754e");
+        const colors=["#eea6c8","#c9aff7","#f3c484","#bfebe0"];
+        for(let i=0;i<5;i++){
+          const a=i*2.4+item.seed,d=t*item.radius*.72;
+          ellipse(c,x+Math.cos(a)*d,y+Math.sin(a)*d*.79,t*.073,t*.064,colors[item.seed%4]);
+        }
+      }else if(item.kind==="law-lantern"&&visible(x,y)){
+        ellipse(c,x,y,t*.13,t*.13,"#596c60");
+        ellipse(c,x,y-t*.20,t*.11,t*.13,"#ffe4a3");
       }else if(item.kind==="flower-bed"&&visible(x,y)){
         ellipse(c,x,y,t*.88,t*.54,"#655442");
         for(let j=0;j<7;j++)ellipse(c,x+Math.sin(j*2.399)*t*.55,y+Math.cos(j*2.399)*t*.36,t*.095,t*.09,"#"+item.color.toString(16).padStart(6,"0"));

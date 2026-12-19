@@ -1,8 +1,8 @@
 import {outdoorParkContains} from "./theme-park-world.js";
 import {PARK_RIDES,createParkRideRuntime,tickParkRides,parkRideInteract,parkRidePrompt,parkRideGuests,parkRideVehicles} from "./theme-park-rides.js";
 import {creditParkGame,creditParkRide,openParkStory} from "./theme-park-quest.js";
-import {openThemeParkGame} from "./theme-park-games.js?v=midway-in-world-1-boardwalk-gardens-1";
-import {canOccupy} from "./world.js?v=boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1";
+import {openThemeParkGame} from "./theme-park-games.js?v=midway-in-world-1-boardwalk-gardens-1-law-garden-1";
+import {canOccupy} from "./world.js?v=boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1";
 
 export const parkRideLocked=g=>["boarding","riding","unloading"].includes(g.parkRideFrame?.phase);
 const tilePoint=g=>({x:g.player.x/g.scene.tileSize,z:g.player.y/g.scene.tileSize});

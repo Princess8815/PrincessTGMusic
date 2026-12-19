@@ -109,3 +109,19 @@ test("Boardwalk garden rails and planting are built at real tile-space boundarie
  assert.ok(fits(bed.x,.07,bed.z,1.78));
  root.dispose();
 });
+
+test("the Law Garden fountain animates real water, koi and winged wildlife without rebuilding the scene",()=>{
+ const {view}=fixture(),scene=createThemePark({tileSize:32}),root=buildThemePark3D(view,scene);
+ const koi=root.getObjectByName("garden koi 1"),butterfly=root.getObjectByName("garden butterfly 1");
+ const bird=root.getObjectByName("garden songbird 1"),spray=root.getObjectByName("falling fountain spray");
+ assert.ok(bird&&spray.isInstancedMesh&&spray.count>=90);
+ const before={fish:koi.position.clone(),wings:butterfly.children[1].rotation.z,water:spray.instanceMatrix.array.slice()};
+ updateThemePark3D(view,scene,{x:10*32,y:68*32},1.87,()=>true);
+ assert.ok(before.fish.distanceTo(koi.position)>.05);
+ assert.notEqual(butterfly.children[1].rotation.z,before.wings);
+ assert.notDeepEqual(spray.instanceMatrix.array,before.water);
+ assert.equal(buildThemePark3D(view,scene),root);
+ updateThemePark3D(view,scene,{x:75*32,y:15*32},12,()=>true);
+ assert.equal(butterfly.visible,false);
+ root.dispose();
+});
