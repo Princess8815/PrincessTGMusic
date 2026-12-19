@@ -50,14 +50,14 @@ import {deepRockClue,renderDeepClueHUD} from "./deep-mine-clues.js";
 import {isDeepFloor,interactDeepPortal,interactDeepObject,tickDeepMine,tickDeepBoss,tickDeepGateSequence,resetDeepMine,leaveDeepMine,walkDeepExit,nearbyDeepObject,deepObjectPrompt} from "./deep-mine.js";
 import {isEssenceMining,clearEssenceRun,abandonEssenceMine,updateEssenceMine,checkEssenceLanding,essenceTimeLabel,essenceTarget,interactEssenceMine,strikePermanentRuneOre} from "./essence-mine.js";
 import {libraryShelfNear,openLibraryBook} from "./willowfin-library-books.js";
-import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus,resetEssenceQuestAfterDefeat} from "./essence-quest.js";
+import {awakenEssenceRock,openEssenceQuest,isEssenceQuestObject,syncRuneFocus,resetEssenceQuestAfterDefeat} from "./essence-quest.js?v=one-point-1";
 import {enterEssenceTrials,leaveEssenceTrials,exitDefeatedEssence,travelEssenceTrial,interactEssenceTrial,essenceTrialTarget,essenceTrialObjective,tickEssenceTrialPuzzles,tickLoomFairy,completeTrialAsAdmin} from "./essence-trials.js";
 import {MINE,openMiningEntrance,resetMiningDungeon,miningRockNear,mineShieldRock} from "./mining-dungeon.js";
-import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js?v=rat-cellar-clues-1";
+import {CELLAR,HALL,ratTalk,resetRatCellar,openCellarEntrance,ratObjectNear,interactRatObject,openCombatLamp,LAMP} from "./mayor-quest.js?v=rat-cellar-clues-1-quest-complete-1";
 import {LodestoneHUD,nearLodestone} from "./lodestones.js?v=grove-visibility-1";
 import {ExpeditionWindow,areaAtGlobal} from "./expedition.js?v=grove-visibility-1";
 import {Wardrobe,restoreCharacter,wardrobeNear} from "./character.js?v=character-slots-modes";
-import {QuestLog} from "./quest-log.js?v=coralie-catch-scene";
+import {QuestLog} from "./quest-log.js?v=coralie-catch-scene-quest-complete-1";
 import {MobileControls} from "./mobile-controls.js?v=coralie-cabbage-menu-return-1";
 import {DesktopMouse,resumeScreenshotGameplay,installMenuMovementResume} from "./desktop-mouse.js?v=menu-return-1";
 import {actionPresentation,updateActionIndicator} from "./action-indicator.js";
@@ -65,7 +65,7 @@ import {wateringCanSource} from "./watering-can-art.js";
 import {Guides} from "./guides.js?v=central-1";
 import {fullyRested,restTransition} from "./day-transition.js?v=central-1";
 import {slimeBurrowPrompt} from "./dungeon-approach.js";
-import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
+import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js?v=one-point-1";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js?v=central-1";
 import {nearbyWater} from "./geography.js";
 import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=central-crops-1-reward-art-1";
@@ -121,7 +121,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1-full-wheel-1-spell-grid-1-bottom-combat-1-ten-bar-slots-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1-full-wheel-1-spell-grid-1-bottom-combat-1-ten-bar-slots-1-quest-complete-1";
 
 export class VillageGame {
   constructor(audio) {

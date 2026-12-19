@@ -4,7 +4,7 @@ import {bindQuestVoiceToggle} from "./quest-voice.js";
 import {questResetInfo,resetQuest,canReplayOldFinHandIn,replayOldFinHandIn} from "./quest-reset.js";
 import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
 import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
-import {tutorialJournal} from "./willowfin-tutorial.js?v=coralie-catch-scene";
+import {tutorialJournal} from "./willowfin-tutorial.js?v=coralie-catch-scene-quest-complete-1";
 import {ratJournal} from "./mayor-quest.js";
 import {trackingSelection} from "./quest-tracking.js";
 // Quest descriptions reveal only events the player has reached.
@@ -79,6 +79,9 @@ export function minimapQuestMarkers(game,scene,px,py,yaw=0,size=6,center=72){
 export function drawQuestIcon(c,q,r=7){
  c.save();c.beginPath();c.arc(q.x,q.y,r,0,Math.PI*2);c.fillStyle="#102b30";c.fill();c.lineWidth=1.5;c.strokeStyle=QUEST_COLORS[q.status];c.stroke();c.fillStyle=QUEST_COLORS[q.status];c.font="bold "+Math.round(r*1.65)+"px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("!",q.x,q.y+.5);c.restore();
 }
+export function countQuestPoints(quests){
+ return new Set(quests.filter(q=>q.status==="completed"&&q.id!=="abyssal_king_collectible").map(q=>q.id)).size;
+}
 export class QuestLog{
  constructor(game){
   this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");
@@ -128,7 +131,7 @@ export class QuestLog{
  close(){if(this.dialog.open&&!this.game.questResetPending)this.dialog.close();}
  render(){
   if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);
-  document.getElementById("quest-points").textContent=quests.reduce((total,q)=>total+(q.status==="completed"&&q.id!=="abyssal_king_collectible"?(q.questPoints??1):0),0)+" Quest Points";
+  document.getElementById("quest-points").textContent=countQuestPoints(quests)+" Quest Points";
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
   if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.clearReset();this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;

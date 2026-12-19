@@ -1,7 +1,7 @@
 import {RUNE_SCRIPT} from "./rune-dialogue-v3.js";
 import {openQuestConversation} from "./quest-conversations.js";
 import {ARCANE_RUNES,isStaffLog} from "./arcane-catalog.js";
-import {showQuestCelebration} from "./quest-celebration.js";
+import {showQuestCelebration} from "./quest-celebration.js?v=one-point-1";
 import {ESSENCE_ENTRY_LIMIT,restoreEssenceEntryBank,essenceEntryStatus,spendEssenceEntry} from "./essence-entry-bank.js";
 import {enterEssenceMine,essenceEntryAllowed,isEssenceMining,ESSENCE_ITEM} from "./essence-mine.js";
 import {LIBRARY,LIBRARIAN,RUNE_RUINS_NAME} from "./missing-rune-world.js";
@@ -104,7 +104,7 @@ export function essenceJournal(g){
  }
  return {id:ESSENCE_QUEST,name:title,status:stage===S.DONE?"completed":stage===S.NEW?"unstarted":"started",startNpc:TABLET,
   start:starter,target,...(target===LIBRARY?{interiorTarget:LIBRARIAN,interiorScene:LIBRARY}:{}),
-  objective,questPoints:2,spoiler:stage===S.NEW?"Highest combat encounter: Rune Guardian (level 5).":"",
+  objective,questPoints:1,spoiler:stage===S.NEW?"Highest combat encounter: Rune Guardian (level 5).":"",
   notes:stage===S.TABLET&&!readyToShowSpindle(g)?["The tablet describes a ball maze. I should look around."]:history.slice(0,stage)};
 }
 export function awakenEssenceRock(g){
@@ -310,6 +310,6 @@ export function openEssenceQuest(g,id,options){
  const info=essenceQuestAction(g,id,options);
  if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
- const onFinish=info.complete?()=>essenceQuestStage(g)===S.DONE&&showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"20 Rune Essence entries"},{icon:"★",label:"2 Quest Points"}]}):null;
+ const onFinish=info.complete?()=>essenceQuestStage(g)===S.DONE&&showQuestCelebration(g,{name:title,description:"Vey accepted the Air Rune. The locator is yours to keep.",rewards:[{icon:"✦",label:"Arcane Crafting"},{icon:"🧭",label:"Air Altar Locator"},{icon:"◈",label:"20 Rune Essence entries"}]}):null;
  return openQuestConversation(g,info,{id:"essence-quest-dialog",onFinish});
 }

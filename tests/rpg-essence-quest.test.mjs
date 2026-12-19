@@ -103,7 +103,7 @@ test("tablet to library to spindle, then scroll, trials, essence, and Air Rune",
  assert.equal(craftAltarRunes(g,"air",1,()=>true).ok,true);assert.equal(essenceQuestStage(g),S.RUNE);
  const done=npc();assert.ok(done.complete);done.onContinue();assert.equal(g.inventory.count(air.rune),0);assert.equal(arcaneCraftingUnlocked(g),true);
  assert.equal(g.featureState.runeEssenceEntries.entries,20);
- assert.equal(essenceJournal(g).questPoints,2);
+ assert.equal(essenceJournal(g).questPoints,1);
  assert.deepEqual(g.player.completedQuests,["the_missing_rune"]);
  const restored=fixture();restored.featureState=structuredClone(g.featureState);
  assert.equal(essenceJournal(restored).status,"completed");essenceQuestAction(restored,SORCERER).action();

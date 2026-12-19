@@ -1,9 +1,12 @@
 import {itemArtUrl} from "./item-art.js";
 // Shared presentation for completed quests; reward grants happen in quest logic.
-export function showQuestCelebration(game,{name,description,rewards}){
+export function showQuestCelebration(game,{name,description,rewards=[]}){
+ if(typeof document==="undefined")return false;
  const dialog=document.getElementById("quest-celebration"),title=document.getElementById("quest-celebration-name"),summary=document.getElementById("quest-celebration-summary"),list=document.getElementById("quest-celebration-rewards"),done=document.getElementById("quest-celebration-continue"),sparkles=document.getElementById("quest-celebration-sparkles");
+ if(!dialog||dialog.open)return false;
  title.textContent=name;summary.textContent=description;
- list.replaceChildren(...rewards.map(reward=>{
+ const entries=[{icon:"★",label:"+1 Quest Point",detail:"Added to your quest log"},...rewards];
+ list.replaceChildren(...entries.map(reward=>{
   const row=document.createElement("li"),icon=document.createElement("span"),body=document.createElement("div"),label=document.createElement("strong"),detail=document.createElement("small");
   row.className="quest-reward-row";icon.className="quest-reward-icon";icon.setAttribute("aria-hidden","true");icon.textContent=reward.icon??"✦";
   const item=reward.item&&game.world.items[reward.item];
@@ -15,4 +18,5 @@ export function showQuestCelebration(game,{name,description,rewards}){
  dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();},{once:true});
  game.clearKeys();dialog.showModal();done.focus({preventScroll:true});
  game.audio.playEffect("quest-complete");
+ return true;
 }

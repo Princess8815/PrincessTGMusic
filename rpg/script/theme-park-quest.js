@@ -1,7 +1,7 @@
 import {openQuestConversation} from "./quest-conversations.js";
 import {achievementEvent} from "./achievements.js";
 import {openBoardwalkStinger} from "./boardwalk-stinger.js";
-import {showQuestCelebration} from "./quest-celebration.js";
+import {showQuestCelebration} from "./quest-celebration.js?v=one-point-1";
 
 export const BOARDWALK_CHAPTER="boardwalk_last_lantern";
 const title="The Last Lantern";
@@ -79,7 +79,7 @@ function showParkStory(g,id,promptAction){
  const info=prompt?{...prompt,silent:true,action:()=>showParkStory(g,id,false)}:parkQuestAction(g,id);if(!info)return false;
  g.clearKeys();g.mobile?.setMenu(false);g.desktopMouse?.release();
  const onFinish=info.complete?()=>{
-  showQuestCelebration(g,{name:title,description:"Iris gave you the Founder’s Lantern.",rewards:[{icon:"✦",label:"Founder’s Lantern",detail:"Unlocks the hidden signal at the old post."},{icon:"★",label:"1 Quest Point",detail:"Chapter 1 of the Starlight Boardwalk ownership series"}]});
+  showQuestCelebration(g,{name:title,description:"Iris gave you the Founder’s Lantern.",rewards:[{icon:"✦",label:"Founder’s Lantern",detail:"Unlocks the hidden signal at the old post."}]});
   document.getElementById("quest-celebration").addEventListener("close",()=>openBoardwalkStinger(g),{once:true});
  }:null;
  return openQuestConversation(g,info,{id:"boardwalk-story",onFinish,onReplay:info.replay?()=>openBoardwalkStinger(g):null});

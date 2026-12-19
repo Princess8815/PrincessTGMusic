@@ -1,3 +1,4 @@
+import {showQuestCelebration} from "./quest-celebration.js?v=one-point-1";
 import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-voice-guide-1";
 import {openingSkipHold} from "./opening-skip-hold.js";
 import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
@@ -321,12 +322,14 @@ export class WillowfinTutorial{
    [VEY_NAME,"I’m not really sure. Maybe you’ll be the one to figure it out."]
   ],()=>{
    if(!stillHere())return;
-   if(!s.magicPrize){
-    const deliveries=TUTORIAL_RUNES.map(id=>deliverInventoryReward(g,id,100));
-    s.magicPrize=true;
-    g.notify("Tutorial complete: 1 Quest Point and 100 of each starter rune."+rewardOverflowHint(deliveries));
-   }
+   const deliveries=s.magicPrize?[]:TUTORIAL_RUNES.map(id=>deliverInventoryReward(g,id,100));
+   s.magicPrize=true;
    this.setStage(TUTORIAL_DONE);
+   showQuestCelebration(g,{
+    name:"First Roots in Willowfin",
+    description:"You finished Vey’s magic lesson and your Willowfin training."+rewardOverflowHint(deliveries),
+    rewards:deliveries.length?TUTORIAL_RUNES.map(id=>({item:id,label:(g.world.items[id]?.name??id)+" ×100"})):[],
+   });
   });
  }
  magicPracticeHint(game){

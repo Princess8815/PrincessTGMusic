@@ -7,7 +7,7 @@ import {isQuestItem} from "./item-stacking.js";
 import {recordDungeonReward,showDungeonResults} from "./dungeon-results.js?v=dungeon-checkpoint-1";
 import {moveThroughPortal} from "./house.js";
 import {cancelDungeonRun,finishDungeonRun} from "./dungeon-timing.js";
-import {showQuestCelebration} from "./quest-celebration.js";
+import {showQuestCelebration} from "./quest-celebration.js?v=one-point-1";
 import {abandonDungeon,devRoomExit} from "./dungeon-exit.js";
 export const QUEST_ID="fishermens_lost_rod",DUNGEON_ID="slime-dungeon";
 export const STAGES=["Talk to Old Fin by the village river.","Defeat five slimes in Slime Meadow.","Return to Old Fin.","Find the suspected underground slime nest in Slime Meadow and search for the missing rod.","Bring the broken rod to Old Fin.","Repair the broken rod at the blacksmith's anvil.","Return the repaired rod to Old Fin.","Quest complete: Fishing unlocked."];
@@ -121,7 +121,6 @@ export function completeFisherQuest(g){
  g.tools.refresh("fishing_rod");g.equipmentHUD.render();g.renderQuest();
  g.notify("Quest complete: Fishermen's Lost Rod! +1 Quest Point. Fishing unlocked.");
  showQuestCelebration(g,{name:"Fishermen's Lost Rod",description:"You braved the Slime Burrow, recovered Old Fin's lost rod, and repaired it. Willowfin has a new fisher!",rewards:[
- {icon:"✦",label:"+1 Quest Point",detail:"Added to your quest log"},
  ...(replay?[]:[{item:"fishing_rod",label:"Fishing Rod ×1",detail:alreadyEquipped?"Added to your inventory":"Equipped in your fishing tool slot"}]),
  {icon:"🎣",label:"Fishing unlocked",detail:"You can now fish in suitable waters."},{icon:"🔓",label:"Medium Slime Burrow unlocked"}
  ]});

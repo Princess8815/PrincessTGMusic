@@ -7,7 +7,7 @@ import {openPipeLock} from "./pipe-lock.js";
 import {createEnemies} from "./combat.js";
 import {collectDungeonLoot,clearDungeon} from "./fisher-quest.js";
 import {cancelDungeonRun} from "./dungeon-timing.js";
-import {showQuestCelebration} from "./quest-celebration.js";
+import {showQuestCelebration} from "./quest-celebration.js?v=one-point-1";
 import {SKILLS,awardXp} from "./skills.js";
 export const RAT_QUEST="mayors_rat_problem",CELLAR="rat-cellar",HALL="townhall",LAMP="combat_xp_lamp";
 export const MAYOR={id:"mayor-maribel",type:"npc",name:"Mayor Maribel",role:"Mayor of Willowfin",x:5,y:3,skin:"#b7a6dd",gills:"#8055ac",head:"Bow",facing:"down"};
@@ -116,7 +116,7 @@ export function ratBossClear(g,now=Date.now()){
 export function completeRatQuest(g){
  if(g.ratQuest.stage!==2||g.player.completedQuests?.includes(RAT_QUEST))return false;
  g.player.completedQuests??=[];g.player.completedQuests.push(RAT_QUEST);g.ratQuest.stage=3;g.ratQuest.highestClear=Math.max(g.ratQuest.highestClear??0,g.featureState?.questResetArchive?.[RAT_QUEST]?.best??0);g.renderQuest();
- showQuestCelebration(g,{name:"Mayor's Rat Problem",description:"Mayor Maribel's cellar is clear.",rewards:[{icon:"✦",label:"+1 Quest Point"},{icon:"🔓",label:"Medium cellar unlocked"}]});return true;
+ showQuestCelebration(g,{name:"Mayor's Rat Problem",description:"Mayor Maribel's cellar is clear.",rewards:[{icon:"🔓",label:"Medium cellar unlocked"}]});return true;
 }
 export function ratJournal(g){const s=g.ratQuest?.stage??0;return {id:RAT_QUEST,name:"Mayor's Rat Problem",status:s===3?"completed":s?"started":"unstarted",startNpc:"townhall-marker",start:"Mayor Maribel, inside Willowfin Town Hall.",notes:s===0?["Speak to the mayor."]:s===1?["Clear the rats and defeat the Rat King in the cellar."]:s===2?["The Rat King is defeated. Return to Mayor Maribel."]:["Cellar cleared. Earned 1 Quest Point. Medium cellar unlocked."]};}
 export function openCombatLamp(g,index){
