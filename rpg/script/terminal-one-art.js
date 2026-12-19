@@ -1,7 +1,7 @@
 import {COACH,coachLayout,COACH_GANGWAY,coachNeighborIndex} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
-import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1";
-import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1-all-coach-doors-1";
-import {BOARDWALK_WALK,boardwalkBridgeProfile,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=all-coach-doors-1-boardwalk-access-1";
+import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-guards-1";
+import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1-all-coach-doors-1-boardwalk-guards-1";
+import {BOARDWALK_WALK,boardwalkBridgeProfile,boardwalkGuardRuns,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
  basalt:0x575b66,steel:0xb6c4c9,sleeper:0x6d4e3c,cream:0xf0e2c2,ruby:0xa04e57,dot:0x355d71,lamp:0xffe4ac};
@@ -47,10 +47,10 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
    }
   }
   // Seamless elevated paving, yellow tactile edge, ribbed canopy and benches.
-  const lo=track+.645,hi=B.platformEdge;
-  box(C.concrete,park?(lo+hi)/2:platform,-.060,0,park?hi-lo:1.75,.16,len);
-  box(C.gold,track+side*.70,.026,0,.11,.021,len);
-  for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+side*.76,.028,z,.057,.023,.045);
+  const lo=B.platformLip,hi=B.platformEdge,n=park?B.platformNorth:-half,s=park?B.platformSouth:half;
+  box(C.concrete,park?(lo+hi)/2:platform,-.060,(n+s)/2,park?hi-lo:1.75,.16,s-n);
+  box(C.gold,park?lo+.11:track+side*.70,.026,(n+s)/2,.11,.021,s-n);
+  for(let z=n+.20;z<s-.15;z+=.36)box(C.cream,park?lo+.17:track+side*.76,.028,z,.057,.023,.045);
   for(let z=-half+1.7;z<=half-1;z+=3.6){
    if(park||terminal.style==="terminal-one-intermediate"&&z>0)continue;
    sup(platform+side*.55,z);
@@ -75,9 +75,11 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  if(park){
   const floor=ROUTE_PLATFORM_TOP,pts=boardwalkBridgeProfile(y+floor);
   rawBox(C.sand,(10.42+B.u+B.half)/2,floor-.08,(1.68+B.south)/2,B.u+B.half-10.42,.16,1.68-B.south);
-  for(const v of [-6.93,6.93]){
-   rawBox(C.teal,(.66+B.platformEdge)/2,.90,v,B.platformEdge-.66,.09,.08);
-   for(let u=.75;u<B.platformEdge;u+=.63)rawBox(C.teal,u,.46,v,.08,.92,.085);
+  for(const [x,a,z,b] of boardwalkGuardRuns()){
+   const dx=z-x,dz=b-a,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+   for(const h of [.36,.91])rawBox(C.teal,(x+z)/2,h,(a+b)/2,.084,.084,len+.04,yaw);
+   const n=Math.max(1,Math.ceil(len/.62));
+   for(let i=0;i<=n;i++)rawBox(C.dark,x+dx*i/n,.48,a+dz*i/n,.088,.97,.088);
   }
   for(const v of [-4.6,4.6]){
    rawBox(C.dark,3.55,1.34,v,.09,2.68,.09);

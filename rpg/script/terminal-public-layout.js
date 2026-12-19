@@ -92,7 +92,7 @@ export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.42;
  }
  // The near edge of each usable platform is exactly the same elevation the
  // boarding bridge and the player use. The terrain below remains a track well.
- export const BOARDWALK_WALK=Object.freeze({u:11.8,half:1.45,south:-1.2,crestSouth:-8,crestNorth:-16.4,north:-33.2,rise:1.95,houseShift:2,platformEdge:4.78,piers:Object.freeze([-4.1,-16.75,-23.4,-28.7])});
+ export const BOARDWALK_WALK=Object.freeze({u:11.8,half:1.45,south:-1.2,crestSouth:-8,crestNorth:-16.4,north:-33.2,rise:1.95,houseShift:2,platformEdge:4.78,platformLip:1.06,platformNorth:-5.55,platformSouth:7,piers:Object.freeze([-4.1,-16.75,-23.4,-28.7])});
  export const boardwalkBridgeProfile=base=>[[BOARDWALK_WALK.south,base],[BOARDWALK_WALK.crestSouth,base+BOARDWALK_WALK.rise],[BOARDWALK_WALK.crestNorth,base+BOARDWALK_WALK.rise],[BOARDWALK_WALK.north,PARK_LEVEL]];
  export function boardwalkBridgeHeight(base,v){
   const points=boardwalkBridgeProfile(base);
@@ -107,11 +107,26 @@ export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.42;
   const s=w.terminalOne?.stops.get("starlight-boardwalk"),b=BOARDWALK_WALK;
   return !!s&&Math.abs(x-s.x-b.u)<b.half+.60&&z-s.y<=b.south+.5&&z-s.y>=b.north-.5;
  }
+ export function boardwalkGuardRuns(){
+  const b=BOARDWALK_WALK,u=b.platformEdge-.055,n=b.platformNorth+.045,s=b.platformSouth-.065,e=b.u+b.half;
+  return [[b.platformLip+.065,n,u,n],[u,n,u,n+.75],
+   [b.platformLip+.065,s,u,s],[u,s,u,s-1.26],
+   [10.56,1.64,e,1.64],[e,1.64,e,b.south-.16]];
+ }
+ export function boardwalkRetiredPlatform(w,x,z){
+  const s=w.terminalOne?.stops.get("starlight-boardwalk");if(!s)return false;
+  const u=x-s.x-.5,v=z-s.y-.5;
+  return u>.60&&u<4.9&&v>=-7.12&&v<BOARDWALK_WALK.platformNorth+.19;
+ }
  export function boardwalkFootbridgeBlocked(w,x,z,r){
   const stop=w.terminalOne?.stops.get("starlight-boardwalk");if(!stop)return false;
   const u=x-stop.x-.5,v=z-stop.y-.5,b=BOARDWALK_WALK;
   if(v<b.south-.12&&v>b.north+.45&&Math.abs(Math.abs(u-b.u)-b.half)<r+.035)return true;
-  return Math.abs(Math.abs(v)-6.93)<r+.045&&u>.66-r&&u<b.platformEdge+r;
+  for(const [a,z0,c,z1] of boardwalkGuardRuns()){
+   const dx=c-a,dz=z1-z0,t=clamp(((u-a)*dx+(v-z0)*dz)/(dx*dx+dz*dz));
+   if(Math.hypot(u-a-t*dx,v-z0-t*dz)<r+.045)return true;
+  }
+  return false;
  }
  export function regionalPlatformDeckAt(w,x,z){
   const tracks=w.terminalOne?.platforms;if(!tracks)return null;
@@ -120,9 +135,10 @@ export const TERMINAL_RAIL_PORTAL_HALF_WIDTH=1.42;
    if(s.stationId==="starlight-boardwalk"){
     const b=BOARDWALK_WALK,base=s.height+ROUTE_PLATFORM_TOP;
     if(Math.abs(u-b.u)<=b.half){const h=boardwalkBridgeHeight(base,v);if(h!==null)return h;}
-    if(u>=.645&&u<=b.platformEdge&&Math.abs(v)<=7||
+    if(u>=b.platformLip&&u<=b.platformEdge&&v>=b.platformNorth&&v<=b.platformSouth||
        u>=4.42&&u<=10.57&&Math.abs(v)<=5.65||
        u>=10.40&&u<=b.u+b.half&&v>=b.south-.035&&v<=1.68)return base;
+    continue;
    }
    if(s.stationId==="terminal-one-intermediate"){const link=westwoodFootbridge(u,v);if(link!==null)return s.height+ROUTE_PLATFORM_TOP+link;}
    if(Math.abs(v)<=7&&u>=.645&&u<=2.395||

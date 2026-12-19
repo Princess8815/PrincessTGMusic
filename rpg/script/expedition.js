@@ -7,7 +7,7 @@ import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
 import {willowfinCrossingWater} from "./willowfin-crossing.js";
 import {createWaterField} from "./water-system-3d.js";
 import {createMoonmereReservoir,moonmereNativeWater} from "./moonmere-reservoir.js";
-import {visualElevation,groundHeight} from "./landscape-3d.js?v=boardwalk-access-1";
+import {visualElevation,groundHeight} from "./landscape-3d.js?v=boardwalk-access-1-boardwalk-guards-1";
 import {treePlacementAllowed,pruneUnsafeTrees} from "./tree-placement.js";
 import {mountainHeight,flatEstateHeight,waterfallTile,waterSurfaceRaw,riverContains,riverBedRaw,summitRoadHeight,riverProfile} from "./mountain-terrain.js";
 import {heightField,boundaryTerrain,outdoorElevation} from "./elevation.js";

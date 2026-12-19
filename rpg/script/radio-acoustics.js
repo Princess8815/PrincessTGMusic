@@ -1,4 +1,4 @@
-import {centralLocal,centralDeckAt,stationRoomAt,TRAIN_HALLS,regionalPlatformDeckAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {centralLocal,centralDeckAt,stationRoomAt,TRAIN_HALLS,regionalPlatformDeckAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
 import {travelDoorFrame} from "./house.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 

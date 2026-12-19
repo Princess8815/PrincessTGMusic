@@ -1,5 +1,5 @@
 import {coachBlocked} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1-all-coach-doors-1";
-import {centralBlocked,boardwalkFootbridgeBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import {centralBlocked,boardwalkFootbridgeBlocked} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
 import {installPracticeYard,practiceBlocked} from "./willowfin-practice-yard.js";
 import {installMissingRuneWorld} from "./missing-rune-world.js";
 import {installSecretSkilling} from "./secret-skilling.js";
@@ -44,7 +44,7 @@ import {installEssenceTrials} from "./essence-trials.js";
 import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js?v=rat-cellar-clues-1";
-import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js?v=boardwalk-access-1";
+import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js?v=boardwalk-access-1-boardwalk-guards-1";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";

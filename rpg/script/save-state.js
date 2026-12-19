@@ -1,5 +1,5 @@
-import {captureRailTravel,restoreRailTravel} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1";
-import {centralSavedTunnel,safeBoardwalkSavePosition} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-reload-1";
+import {captureRailTravel,restoreRailTravel} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-station-fast-travel-1-boardwalk-guards-1";
+import {centralSavedTunnel,safeBoardwalkSavePosition,boardwalkRetiredPlatform} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-reload-1-boardwalk-guards-1";
 import {legacyBoardwalkExit,inBoardwalkBasin} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1";
 import {captureGroveResources,restoreGroveResources} from "./secret-skilling.js";
 import {restoreCombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1-ten-bar-slots-1";
@@ -22,10 +22,10 @@ import {removeRock} from "./rock-system.js";
 import { validGameTime } from "./calendar.js";
 import { levelForXp,parseXp,encodeXp } from "./skills.js";
 import { sceneFor,validMapId } from "./house.js";
-import { canOccupy } from "./world.js?v=boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1";
+import { canOccupy } from "./world.js?v=boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1";
 import {ejectFromPaidArea,areaAccess} from "./expansion-areas.js";
 import {reservoirShore} from "./moonmere-reservoir.js";
-import {walkHeight,slopeAt} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-boardwalk-access-1";
+import {walkHeight,slopeAt} from "./landscape-3d.js?v=station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-boardwalk-access-1-boardwalk-guards-1";
 import {captureFarmPlots,restoreFarm} from "./farming.js?v=central-crops-farm-assets-1";
 import {initConstruction,retireLegacyExpansions} from "./construction.js";
 import {restoreLand} from "./farm-land.js";
@@ -132,7 +132,7 @@ export function restoreSave(game,state){
    // the tunnel from the surface so neither location reloads into the other.
    p.stationTunnel=mapId==="outside"&&centralSavedTunnel(w,x/w.tileSize,pos.y/w.tileSize,pos.stationTunnel);
    const oldX=p.x,oldY=p.y;p.x=x;p.y=pos.y;
-   walkableSave=canOccupy(scene,x,pos.y,p.radius,{terrainSlopes:p.stationTunnel||visit&&p.boardwalkRailVisit});
+   walkableSave=!(visit&&p.boardwalkRailVisit&&boardwalkRetiredPlatform(w,x/w.tileSize,pos.y/w.tileSize))&&canOccupy(scene,x,pos.y,p.radius,{terrainSlopes:p.stationTunnel||visit&&p.boardwalkRailVisit});
    if(walkableSave)p.mapId=mapId;
    else{p.x=oldX;p.y=oldY;p.stationTunnel=false;}
   }

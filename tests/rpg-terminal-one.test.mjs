@@ -707,7 +707,7 @@ test("Boardwalk arrivals have a wide step-free route over the rails and into the
 test("a valid rail visit saved in a newly fenced Boardwalk tile recovers to the platform, not Willowfin",async()=>{
  const {world,route}=await makeWorld(),{safeBoardwalkSavePosition}=await import("../rpg/script/terminal-public-layout.js");
  const s=route.stops.get("starlight-boardwalk"),tile=world.tileSize,p=createPlayer(world);
- const x=(s.x+.5+1.35)*tile,y=(s.y+.5-6.93)*tile;
+ const x=(s.x+.5+1.35)*tile,y=(s.y+.5-5.51)*tile;
  const walker=(a,b)=>canOccupy(world,a,b,p.radius,{terrainSlopes:true,railArrival:true});
  assert.equal(safeBoardwalkSavePosition(world,p,x,y,walker),null,"no shortcut without an earned visit");
  const old=world.assetPlayer;
@@ -758,4 +758,24 @@ test("ticket booth fast travel reaches every other station, preserves ticket, an
   assert.match(await srv.fastTravelFromStation(game,origin,boardwalk),/ticket booth/);
   assert.equal(saves,7);
  }finally{world.assetPlayer=oldPlayer;}
+});
+
+test("Boardwalk's revised platform and guardrails clear the full train sweep",async()=>{
+ const {world,route}=await makeWorld(),s=route.stops.get("starlight-boardwalk"),
+  {BOARDWALK_WALK:b,boardwalkGuardRuns,boardwalkFootbridgeBlocked,boardwalkRetiredPlatform}=await import("../rpg/script/terminal-public-layout.js"),
+  x=s.x+.5,z=s.y+.5;
+ const guards=[];
+ for(const [u,a,v,c] of boardwalkGuardRuns())for(let q=0;q<=1.01;q+=.125){
+  const along=u+(v-u)*q,across=a+(c-a)*q;
+  assert.ok(boardwalkFootbridgeBlocked(world,x+along,z+across,.18));
+  guards.push({x:x+along,z:z+across,y:s.height-.11,radius:.055});
+ }
+ const edge=Array.from({length:51},(_,i)=>({x:x+b.platformLip,z:z+b.platformNorth+i*(b.platformSouth-b.platformNorth)/50,y:s.height-.12,radius:.04}));
+ for(const timetable of [TERMINAL_ONE,TERMINAL_PREVIEW])for(const [a,c,f,d] of timetable.slots)if(f===2||d===2)for(let u=a;u<c;u+=.006){
+  const p=terminalOnePose(world,125+u,0,timetable);
+  if(!p||Math.hypot(p.x-x,p.z-z)>24)continue;
+  for(const q of [...edge,...guards])assert.ok(!railBodyOverlap(q,{...p,waiting:false}),"train clear at "+(q.x-x)+","+(q.z-z));
+ }
+ assert.ok(boardwalkRetiredPlatform(world,x+2,z-6.55));
+ assert.equal(boardwalkFootbridgeBlocked(world,x+b.u,z,.20),false,"bridge route stays open");
 });
