@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createPadReader, directionalTarget} from "../script/axolotl-civilisation-controller.mjs";
 import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation, restoreCivilisation, populationLimit, hutQuote, startHut, advanceCivilisation, JOB_IDS, buildingQuote, startBuilding, setTaxRate, effectivePopulationLimit, workerLimit, freePopulation, assignWorker, resourceRates} from "../script/axolotl-civilisation.mjs";
 
 test("only food, wood, stone and iron gather one at a time and cap at 100", () => {
@@ -262,4 +263,37 @@ test("offline growth and construction match live play, including a fractional co
   assert.equal(offline.huts,2);
   assert.equal(offline.land,98);
   assert.equal(offline.construction,null);
+});
+
+test("gamepad readers handle deadzones, discrete actions and directional repeats", () => {
+  const read=createPadReader(), pad={axes:[.2,0],buttons:[]};
+  assert.equal(read(pad,0),null);
+  pad.axes=[0,-.85];
+  assert.equal(read(pad,10),"up");
+  assert.equal(read(pad,349),null);
+  assert.equal(read(pad,350),"up");
+  assert.equal(read(pad,460),null);
+  assert.equal(read(pad,470),"up");
+  pad.buttons[15]={pressed:true};
+  assert.equal(read(pad,480),"right");
+  pad.axes=[0,0];
+  pad.buttons[15].pressed=false;
+  for (const [index,action] of [[0,"activate"],[1,"back"],[4,"previousTab"],[5,"nextTab"]]) {
+    pad.buttons[index]={pressed:true};
+    assert.equal(read(pad,500),action);
+    assert.equal(read(pad,850),null);
+    pad.buttons[index].pressed=false;
+    assert.equal(read(pad,900),null);
+  }
+  assert.equal(read(null,1000),null);
+});
+
+test("directional focus prefers aligned controls and ignores controls behind it", () => {
+  const rect=(left,top)=>({left,top,width:20,height:20});
+  const origin=rect(50,50);
+  const targets=[["left",rect(10,50)],["right",rect(90,50)],["diagonal",rect(74,87)],["next row",rect(50,100)]];
+  assert.equal(directionalTarget(origin,targets,"right"),"right");
+  assert.equal(directionalTarget(origin,targets,"left"),"left");
+  assert.equal(directionalTarget(origin,targets,"down"),"next row");
+  assert.equal(directionalTarget(origin,targets,"up"),null);
 });

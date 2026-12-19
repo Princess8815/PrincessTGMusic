@@ -1,3 +1,5 @@
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=1";
+
 export const RESOURCE_CAP = 100;
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
@@ -329,6 +331,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
 const root = globalThis.document?.getElementById("civilisation");
 if (root) {
   const tick = mountCivilisation(root);
+  mountController(root);
   setInterval(tick, 200);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 }
