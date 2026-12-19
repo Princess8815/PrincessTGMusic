@@ -1,5 +1,5 @@
 import {installIdleLogout} from "./idle-logout.js?v=2";
-import {handleRpgChatSlash} from "./quick-wheel.js?v=chat-slash-1";
+import {handleRpgChatSlash} from "./quick-wheel.js?v=relative-wheel-1";
 import {normalizeCharacterMode,characterMode,modeXpMultiplier,canUsePurchasedStarCoins,characterSkillUnlocked,skillUnlockMessage,initializeAdventurousCharacter} from "./character-modes.js";
 import {setSelectedSlot} from "./character-slots.js";
 import {attachEasyDeathEscrow} from "./easy-death-client.js";
@@ -74,7 +74,7 @@ import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=farm-targets-1-fps-1-render-relief-1-grove-visibility-1-loot-art-1";
-import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1-idle-1-grove-visibility-1-full-wheel-1-menu-return-1";
+import {GamepadControls} from "./gamepad-controls.js?v=opening-hold-1-idle-1-grove-visibility-1-full-wheel-1-menu-return-1-relative-wheel-1";
 import { Inventory } from "./inventory.js?v=smithing-item-art";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";

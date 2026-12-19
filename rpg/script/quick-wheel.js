@@ -1,4 +1,4 @@
-import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
+import {nextWheelChoice,wheelStickStep} from "./quick-wheel-input.js?v=relative-wheel-1";
 
 const sections=[
  ["spellbook","📜","Spellbook","Browse spells and assign auto and manual casts."],
@@ -38,7 +38,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
  const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
  const buttons=new Map();
- let staff=false,leftOpening=false,choice="wiki",replacing=false,dpadNavigating=false;
+ let staff=false,leftOpening=false,choice="wiki",replacing=false,stickHeld=false;
  function select(id,{focus=true}={}){
   const button=buttons.get(id);if(!button||button.hidden)return;
   choice=id;
@@ -82,7 +82,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
  }
  function open({leftHeld=false}={}){
   if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;
-  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;dpadNavigating=false;
+  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;stickHeld=false;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
   refreshAccess();element.showModal();select(game.tutorial?.stage==="magicPractice"&&game.combatLoadoutUI?"spellbook":"wiki");return true;
@@ -101,11 +101,11 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
  return {element,open,controller({x,y,edge,leftHeld}){
   if(edge(1)||edge(9)){element.close();return;}
   if(leftOpening&&!leftHeld)leftOpening=false;
+  const stick=wheelStickStep(x,y,stickHeld);stickHeld=stick.held;
   if(!leftOpening){
    const dx=Number(edge(15))-Number(edge(14)),dy=Number(edge(13))-Number(edge(12));
-   if(dx||dy){dpadNavigating=true;select(nextWheelChoice(choice,dx,dy,staff));}
-   else if(Math.hypot(x,y)<.38)dpadNavigating=false;
-   else if(!dpadNavigating){const id=wheelChoice(x,y,staff);if(id&&choice!==id)select(id);}
+   if(dx||dy)select(nextWheelChoice(choice,dx,dy,staff));
+   else if(stick.dx||stick.dy)select(nextWheelChoice(choice,stick.dx,stick.dy,staff));
   }
   if(edge(0))choose(choice);
  }};

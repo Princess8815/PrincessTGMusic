@@ -129,7 +129,7 @@ export class GamepadControls{
  }
  update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.developer?.active||!g.active||!!d;const l=this.labels();
   if(d?.id!==CHAT_DIALOG&&d!==this.chatKeyboard?.dialog)this.chatComposerPanel=null;
-  if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
+  if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x:stickX,y:stickY,edge,leftHeld:down[BUTTON.left]});return;}
   if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
    this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;
   }

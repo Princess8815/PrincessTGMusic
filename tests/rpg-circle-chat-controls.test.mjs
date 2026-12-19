@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {GamepadControls,rpgChatPadAction,BUTTON} from "../rpg/script/gamepad-controls.js";
 import {openRpgWheelChat,toggleRpgChatMode} from "../rpg/script/quick-wheel.js";
-import {WHEEL_POSITIONS,nextWheelChoice,wheelChoice} from "../rpg/script/quick-wheel-input.js";
+import {WHEEL_POSITIONS,nextWheelChoice,wheelStickStep} from "../rpg/script/quick-wheel-input.js";
 
 test("the original upper-right Chat slot stays in place and opens the existing RPG dialog",()=>{
  assert.deepEqual(WHEEL_POSITIONS.chat,[2,0]);
  assert.equal(nextWheelChoice("wiki",1,0,false),"chat");
- assert.equal(wheelChoice(1,-1,false),"chat");
+ assert.equal(nextWheelChoice("wiki",0,1,false),"close");
+ assert.equal(nextWheelChoice("wiki",0,1,true),"close");
+ const step=wheelStickStep(1,-.2,false);
+ assert.equal(nextWheelChoice("wiki",step.dx,step.dy,true),"chat");
+ assert.deepEqual(wheelStickStep(1,-.2,step.held),{held:true,dx:0,dy:0});
+ assert.deepEqual(wheelStickStep(.3,0,step.held),{held:false,dx:0,dy:0});
+ const down=wheelStickStep(0,1,false);
+ assert.equal(nextWheelChoice("wiki",down.dx,down.dy,true),"close");
  const panel=new EventTarget(),doc={querySelector:s=>s==="#ptg-global-chat-panel"?panel:null};
  let shown=false,typing=false;
  panel.addEventListener("ptg-rpg-chat-visibility",e=>{shown=!shown;e.preventDefault();});
