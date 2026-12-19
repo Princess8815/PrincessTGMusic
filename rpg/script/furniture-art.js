@@ -10,6 +10,12 @@ export function drawFurniture(c,d,x,y,t,rotation=0){
  const line=(x,y,X,Y,color,width=2)=>{c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=width;c.stroke();};
  if(n.includes("rug")){const blue=n.includes("blue"),base=blue?"#477fa5":"#a94e62",rim=blue?"#b7d9e4":"#f4c291";box(4,7,92,86,4,base);box(9,12,82,76,3,rim);box(13,16,74,68,3,base);for(let j=0;j<3;j++)for(let i=0;i<3;i++){c.save();c.translate(28+i*22,28+j*22);c.rotate(Math.PI/4);box(-5,-5,10,10,1,rim);c.restore();}for(let i=10;i<95;i+=7){line(i,2,i,7,rim);line(i,93,i,98,rim);}c.restore();return;}
  oval(50,83,42,12,"#32281d35");
+ if(n==="willowfin desktop"){
+  box(8,59,84,25,6,"#826856",dark);box(14,18,52,45,6,"#e0dfc8",dark);box(19,22,42,33,4,"#246b73");
+  line(25,31,50,31,"#87d8c2",3);line(25,39,40,39,"#87d8c2",2);
+  box(70,23,17,42,4,"#324850",dark);line(74,32,82,32,"#8beec4",2);
+  box(20,63,40,10,3,"#c9d0bd",dark);oval(67,70,5,5,"#d9dbc7");c.restore();return;
+ }
  if(n.endsWith(" radio")){
   const retro=n.startsWith("tabletop"),console=n.includes("console"),body=retro?"#b17341":console?"#73503d":"#348d87",front=retro?"#f0c682":console?"#d39c5c":"#8edaad",y=console?21:37,h=console?57:41;
   if(console){for(const i of [18,72])box(i,68,10,20,2,dark);box(5,15,90,9,3,light);}

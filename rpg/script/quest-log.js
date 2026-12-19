@@ -1,4 +1,9 @@
-import {canReplayOldFinHandIn,replayOldFinHandIn,canResetQuest,resetQuest} from "./quest-reset.js";
+import {regionAt} from "./world.js";
+import {RUNE_RUINS_NAME} from "./missing-rune-world.js";
+import {bindQuestVoiceToggle} from "./quest-voice.js";
+import {questResetInfo,resetQuest,canReplayOldFinHandIn,replayOldFinHandIn} from "./quest-reset.js";
+import {ESSENCE_QUEST,essenceJournal} from "./essence-quest.js";
+import {BOARDWALK_CHAPTER,parkJournal} from "./theme-park-quest.js";
 import {tutorialJournal} from "./willowfin-tutorial.js?v=coralie-catch-scene";
 import {ratJournal} from "./mayor-quest.js";
 import {trackingSelection} from "./quest-tracking.js";
@@ -16,14 +21,35 @@ export function fisherJournal(q,hasBrokenRod=false){
  if(completed)notes.push("Old Fin decided he was getting too old to fish and let me keep the rod. I can now fish! I earned 1 Quest Point.");
  return {id:"fishermens_lost_rod",name:"Fishermen's Lost Rod",status,startNpc:"old-fin",start:"Old Fin, on the west bank of the river in Willowfin Village, just north of the bridge.",notes};
 }
-export function questEntries(game){const entries=[tutorialJournal(game),fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game)];if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});return entries;}
+const startSites={
+ fishermens_lost_rod:{fallback:"Willowfin Village",object:"old-fin"},
+ mayors_rat_problem:{fallback:"Willowfin Town Hall",interior:"townhall"},
+ [BOARDWALK_CHAPTER]:{fallback:"Starlight Boardwalk",interior:"starlight-boardwalk"},
+ [ESSENCE_QUEST]:{fallback:RUNE_RUINS_NAME,object:"vey-wind-tablet"},
+ abyssal_king_collectible:{fallback:"Abyssal Mines"}
+};
+export function questStartArea(world,id){
+ const site=startSites[id];if(!site)return "";
+ const room=world?.interiors?.[site.interior];
+ if(room?.name)return room.name;
+ const object=world?.objects?.find(o=>o.id===site.object&&!o.collected);
+ if(object&&world?.tileSize&&Array.isArray(world.regions)){
+  const t=world.tileSize;return regionAt(world,(object.y+.5)*t,(object.x+.5)*t)??site.fallback;
+ }
+ return site.fallback;
+}
+export function questEntries(game){
+ const entries=[tutorialJournal(game),fisherJournal(game.fisherQuest,Boolean(game.inventory?.count("broken_fishing_rod"))),ratJournal(game),parkJournal(game),essenceJournal(game)];
+ if(game.player?.completedQuests?.includes("abyssal_king_collectible"))entries.push({id:"abyssal_king_collectible",name:"Collection: Abyssal King Trophy",status:"completed",start:"Abyssal Mines",notes:["Redeemed the Abyssal King Collectible. This trophy belongs to your RPG character."]});
+ return entries.map(q=>({...q,startArea:questStartArea(game.world,q.id)}));
+}
 // Markers follow live NPC positions and current objectives. Never mark a completed quest.
 export function questLocations(game,scene){
  const out=[],w=game.world??scene,outside=scene===w||scene.id==="outside",entries=questEntries(game),completed=new Set(game.player?.completedQuests??[]);
  const put=(q,o,label)=>{if(!o||o.collected||!Number.isFinite(o.x)||!Number.isFinite(o.y))return;const x=o.x+.5,y=o.y+.5;const old=out.find(m=>Math.abs(m.x-x)<.01&&Math.abs(m.y-y)<.01);if(old){if(q.status==="started"&&old.status!=="started")Object.assign(old,{...q,x,y,label});return;}out.push({...q,x,y,label});};
  const object=id=>(scene.objects??[]).find(o=>o.id===id&&!o.collected),portal=id=>(scene.portals??[]).find(p=>p.target===id),boss=id=>{const live=(scene.enemies??[]).find(e=>e.id===id||e.spawnId===id);if(live&&live.hp<=0)return null;if(live&&Number.isFinite(live.x)&&Number.isFinite(live.y)&&scene.tileSize)return {x:live.x/scene.tileSize-.5,y:live.y/scene.tileSize-.5};return (scene.enemySpawns??[]).find(e=>e.id===id);};
  for(const q of entries){
-  if(["completed","checkpoint"].includes(q.status)||completed.has(q.id))continue;
+  if(["completed","checkpoint"].includes(q.status)||completed.has(q.id)||q.id===ESSENCE_QUEST&&q.target==="arcane-altar-air")continue;
   if(q.id==="fishermens_lost_rod"){
    const stage=game.fisherQuest?.stage??0,hasRod=Boolean(game.inventory?.count("broken_fishing_rod")||game.inventory?.count("repaired_fishing_rod")||game.dungeonRewards?.broken_fishing_rod||game.fisherQuest?.highestClear);
    if(outside)put(q,object("old-fin"),"Old Fin");
@@ -36,7 +62,10 @@ export function questLocations(game,scene){
    if(outside)put(q,portal("townhall")??object("townhall-marker"),"Town Hall");
    if(scene.id==="townhall"){put(q,object("mayor-maribel"),"Mayor Maribel");if(stage===1)put(q,portal("rat-cellar")??object("cellar-stairs"),"Mayor's Cellar");}
    if(stage===1&&scene.id==="rat-cellar")put(q,boss("rat-king"),"Rat King");
-  }else put(q,object(q.startNpc),q.start);
+  }else if(q.id===BOARDWALK_CHAPTER){
+   if(outside)put(q,object(q.parkTarget)??object("keeper-iris")??portal("starlight-boardwalk"),"Starlight Boardwalk");
+   else if(scene.themePark)put(q,object(q.parkTarget),"The Last Lantern");
+  }else if(q.id===ESSENCE_QUEST){if(outside){const target=object(q.target)??portal(q.target)??object(q.startNpc);put(q,target,target?.name??target?.label??q.start);}else if(scene.id===q.interiorScene)put(q,object(q.interiorTarget),"Librarian Elowen");}else put(q,object(q.startNpc),q.start);
  }
  return out;
 }
@@ -52,43 +81,72 @@ export function drawQuestIcon(c,q,r=7){
 }
 export class QuestLog{
  constructor(game){
-  this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");this.tracker=document.getElementById("quest-tracking-select");this.activeQuestIds=null;
-  this.tracker.onchange=()=>{this.setTracking(this.tracker.value||null);this.render();};
-  document.getElementById("quest-open").onclick=()=>{if(!game.active||!game.world||document.querySelector("dialog[open]"))return;game.clearKeys();this.selected=null;this.render();this.dialog.showModal();};
+  this.game=game;this.selected=null;this.dialog=document.getElementById("quest-dialog");this.list=document.getElementById("quest-list");this.detail=document.getElementById("quest-detail");this.legend=document.getElementById("quest-legend");this.back=document.getElementById("quest-back");
+  const voiceToggle=document.createElement("button");voiceToggle.type="button";voiceToggle.id="quest-voice-toggle";voiceToggle.className="menu-button";bindQuestVoiceToggle(voiceToggle);document.getElementById("quest-points").after(voiceToggle);
+  this.objective=document.createElement("p");this.objective.className="quest-started";this.objective.hidden=true;
+  this.spoiler=document.createElement("details");this.spoiler.hidden=true;
+  const reveal=document.createElement("summary");reveal.textContent="Combat information (spoiler)";reveal.tabIndex=0;
+  this.spoilerText=document.createElement("p");this.spoiler.append(reveal,this.spoilerText);
+  this.startArea=document.createElement("p");this.startArea.className="quest-started";
+  document.getElementById("quest-detail-name").after(this.startArea);
+  document.getElementById("quest-start").after(this.objective,this.spoiler);
+  this.resetPanel=document.createElement("div");this.resetPanel.hidden=true;this.resetPanel.className="inventory-help";
+  this.resetButton=document.createElement("button");this.resetButton.type="button";this.resetButton.id="quest-reset";this.resetButton.textContent="Reset Quest";
+  this.resetHint=document.createElement("p");
+  this.confirmPanel=document.createElement("div");this.confirmPanel.id="quest-reset-confirmation";this.confirmPanel.hidden=true;
+  this.confirmText=document.createElement("p");
+  this.cancelReset=document.createElement("button");this.cancelReset.type="button";this.cancelReset.textContent="Keep Progress";
+  this.confirmReset=document.createElement("button");this.confirmReset.type="button";this.confirmReset.id="quest-reset-confirm";this.confirmReset.textContent="Reset Progress";
+  this.confirmPanel.append(this.confirmText,this.cancelReset,this.confirmReset);
+  this.resetMessage=document.createElement("p");this.resetMessage.setAttribute("role","status");
+  this.findQuest=document.createElement("button");this.findQuest.type="button";this.findQuest.textContent="Show Objective on Map";this.findQuest.id="quest-show-objective";
+  this.findQuest.onclick=()=>{const id=this.selected;if(!id||game.questResetPending)return;this.close();game.mapHUD?.openQuestObjective(id);};
+  this.detail.append(this.findQuest);
+  this.resetPanel.append(this.resetButton,this.resetHint,this.confirmPanel,this.resetMessage);
+  this.detail.append(this.resetPanel);
+  this.resetButton.onclick=()=>{const info=questResetInfo(game,this.selected);if(!info.available){this.render();return;}this.confirmText.textContent="Start this quest over from the beginning? "+info.detail;this.confirmPanel.hidden=false;this.resetButton.hidden=true;this.resetMessage.textContent="";this.cancelReset.focus();};
+  this.cancelReset.onclick=()=>this.hideResetConfirmation(true);
+  this.confirmReset.onclick=async()=>{
+   if(game.questResetPending)return;
+   this.confirmReset.disabled=this.cancelReset.disabled=this.back.disabled=true;
+   const result=await resetQuest(game,this.selected);
+   this.confirmReset.disabled=this.cancelReset.disabled=this.back.disabled=false;
+   this.hideResetConfirmation();this.render();this.resetPanel.hidden=false;
+   this.resetMessage.textContent=result.message;this.back.focus();
+  };
+  this.dialog.addEventListener("cancel",e=>{
+   if(game.questResetPending){e.preventDefault();return;}
+   if(!this.confirmPanel.hidden){e.preventDefault();this.hideResetConfirmation(true);}
+  });
+  document.getElementById("quest-open").onclick=()=>{if(!game.active||!game.world||document.querySelector("dialog[open]"))return;game.clearKeys();this.selected=null;this.clearReset();this.render();this.dialog.showModal();};
   document.getElementById("quest-close").onclick=()=>this.close();
-  this.back.onclick=()=>{const previous=this.selected;this.selected=null;this.render();[...this.list.children].find(b=>b.dataset.questId===previous)?.focus();};
+  this.back.onclick=()=>{const previous=this.selected;this.selected=null;this.clearReset();this.render();[...this.list.children].find(b=>b.dataset.questId===previous)?.focus();};
   this.dialog.addEventListener("close",()=>{game.clearKeys();if(game.active)game.canvas.focus();});
  }
- close(){if(this.dialog.open)this.dialog.close();}
- setTracking(id){
-  this.tracked=id;
-  try{localStorage.setItem(this.trackingKey,JSON.stringify(id));}catch{}
- }
- syncTracking(quests){
-  const saves=this.game.saves,key="axolotl-rpg:quest-tracking:v1:"+(saves?.testMode?"test:":"")+(saves?.uid??"guest");
-  if(key!==this.trackingKey){
-   this.trackingKey=key;this.activeQuestIds=null;this.tracked=undefined;
-   try{const raw=localStorage.getItem(key);if(raw!==null){const stored=JSON.parse(raw);if(stored===null||typeof stored==="string")this.tracked=stored;}}catch{}
-  }
-  const active=quests.filter(q=>q.status==="started"&&!this.game.player?.completedQuests?.includes(q.id));
-  const ids=active.map(q=>q.id),next=trackingSelection(this.activeQuestIds,ids,this.tracked);
-  if(next!==this.tracked)this.setTracking(next);
-  if(this.activeQuestIds?.join(",")!==ids.join(",")){
-   const option=(value,title)=>{const o=this.tracker.ownerDocument.createElement("option");o.value=value;o.textContent=title;return o;};
-   this.tracker.replaceChildren(option("","Tracking off"),...active.map(q=>option(q.id,q.name)));
-  }
-  this.activeQuestIds=ids;
-  this.tracker.value=this.tracked??"";
- }
+ hideResetConfirmation(focus=false){this.confirmPanel.hidden=true;this.resetButton.hidden=false;if(focus)this.resetButton.focus();}
+ clearReset(){this.hideResetConfirmation();this.resetMessage.textContent="";}
+ close(){if(this.dialog.open&&!this.game.questResetPending)this.dialog.close();}
  render(){
-  if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);this.syncTracking(quests);
-  document.getElementById("quest-points").textContent=quests.filter(q=>q.status==="completed"&&q.id!=="abyssal_king_collectible").length+" Quest Points";
+  if(!this.game.fisherQuest)return;const quests=questEntries(this.game),q=quests.find(q=>q.id===this.selected);
+  document.getElementById("quest-points").textContent=quests.reduce((total,q)=>total+(q.status==="completed"&&q.id!=="abyssal_king_collectible"?(q.questPoints??1):0),0)+" Quest Points";
   this.list.hidden=Boolean(q);this.legend.hidden=Boolean(q);this.detail.hidden=!q;
-  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;const tracked=entry.id===this.tracked;b.textContent=entry.name+(tracked?" (Tracking)":entry.status==="checkpoint"?" (Checkpoint)":"");b.setAttribute("aria-label",entry.name+", "+entry.status+(tracked?", tracking":""));b.onclick=()=>{this.selected=entry.id;this.render();this.back.focus();};return b;}));return;}
+  if(!q){this.list.replaceChildren(...quests.map(entry=>{const b=document.createElement("button");b.type="button";b.className="quest-name quest-"+entry.status;b.dataset.questId=entry.id;b.textContent=entry.name;b.setAttribute("aria-label",entry.name+", "+entry.status);b.onclick=()=>{this.selected=entry.id;this.clearReset();this.render();this.back.focus();};return b;}));return;}
   const title=document.getElementById("quest-detail-name");title.textContent=q.name;title.className="quest-"+q.status;
+  this.startArea.hidden=!q.startArea;
+  this.startArea.textContent=q.startArea?"Start area: "+q.startArea:"";
   document.getElementById("quest-start").textContent=q.start;
+  this.spoiler.hidden=!q.spoiler;
+  if(this.spoiler.dataset.quest!==q.id||!q.spoiler)this.spoiler.open=false;
+  this.spoiler.dataset.quest=q.id;this.spoilerText.textContent=q.spoiler??"";
+  this.objective.hidden=!q.objective||q.status==="unstarted";
+  this.objective.textContent=q.objective?"Current objective: "+q.objective:"";
+  this.findQuest.hidden=!q.objective||!this.game.world||this.game.scene?.essenceTrial||this.game.scene?.airSanctuary||!questLocations(this.game,this.game.world).some(target=>target.id===q.id);
+  const reset=questResetInfo(this.game,q.id);
+  this.resetPanel.hidden=q.status==="unstarted"&&!this.resetMessage.textContent;
+  this.resetButton.disabled=!reset.available;
+  this.resetHint.textContent=reset.reason;
   document.getElementById("quest-progress").replaceChildren(...q.notes.map((note,i)=>{const p=document.createElement("p");p.textContent=note;if(i<q.notes.length-1)p.className="quest-past-note";return p;}));
-  this.detail.querySelector(".quest-reset-actions")?.remove();
+  this.detail.querySelector?.(".quest-reset-actions")?.remove();
   if(q.id==="fishermens_lost_rod"&&canReplayOldFinHandIn(this.game)){
    const actions=document.createElement("div");actions.className="quest-reset-actions";
    const button=document.createElement("button");button.type="button";button.textContent="Replay Old Fin’s final hand-in";
@@ -99,14 +157,6 @@ export class QuestLog{
     this.game.notify(ok?"Return the repaired rod to Old Fin. The rest of your tutorial is unchanged.":"Couldn’t restore the hand-in. Free an inventory slot and wait for your save to finish.");
    };
    actions.append(button);this.detail.append(actions);
-  }else if(q.status!=="unstarted"&&canResetQuest(this.game,q.id)){
-   const actions=document.createElement("div");actions.className="quest-reset-actions";
-   const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;actions.append(b);return b;};
-   const ask=()=>{actions.replaceChildren();const prompt=document.createElement("p");prompt.textContent="Restart "+q.name+" on your current save? Items already earned stay yours.";actions.append(prompt);
-    btn("Cancel",()=>{actions.replaceChildren();btn("Reset quest",ask).focus();}).focus();
-    btn("Confirm reset",async()=>{this.close();const ok=await resetQuest(this.game,q.id);this.game.notify(ok?q.name+" reset.":"Quest wasn't reset. Leave combat or any dungeon and try after saving.");});
-   };
-   btn("Reset quest",ask);this.detail.append(actions);
   }
  }
 }

@@ -1,3 +1,5 @@
+import {ARCANE_SKILL,itemMembershipRestriction} from "./arcane-catalog.js";
+import {itemRequirement} from "./item-requirements.js";
 import {itemArtUrl} from "./item-art.js";
 import {isBow} from "./archery.js";
 import {COMBAT_GROUPS,STAT_SHORT,combatTotals,appendStatSection} from "./equipment-stats.js";
@@ -18,7 +20,9 @@ export const FISHING_SLOTS=[["fishing_bait","Bait / fly feathers"],["fishing_hoo
 export function persistedActiveTool(type){return type==="seed_bag"?"hoe":type??"sword";}
 export const isStackedEquipment=slot=>slot==="ammo"||slot==="fishing_bait";
 export class Equipment {
-  constructor(items){
+  constructor(items,currentSkills=null,currentPlayer=null){
+    this.currentPlayer=currentPlayer;
+    this.currentSkills=currentSkills;
     this.items=items;this.extraSlots={seed_bag:null,cape:null};
     this.slots=Object.fromEntries([...ARMOR_SLOTS,...TOOL_SLOTS,...FISHING_SLOTS].filter(([id])=>!EXTRA_SLOTS.includes(id)).map(([id])=>[id,null]));
     for(const type of TOOL_TYPES){
@@ -27,7 +31,7 @@ export class Equipment {
     }
   }
   get(slot){return EXTRA_SLOTS.includes(slot)?this.extraSlots[slot]??(slot==="seed_bag"?SEED_BAG_ENTRY:null):Object.hasOwn(this.slots,slot)?this.slots[slot]:null;}
-  item(slot){const entry=this.get(slot);return entry===SEED_BAG_ENTRY?STARTER_SEED_BAG:entry?this.items[entry.id]:null;}
+  item(slot){const entry=this.get(slot),item=entry===SEED_BAG_ENTRY?STARTER_SEED_BAG:entry?this.items[entry.id]:null,skills=this.currentSkills?.();return item&&(itemMembershipRestriction(item,this.currentPlayer?.())||skills&&((item.arcaneLevel>(skills[ARCANE_SKILL]?.level??1))||itemRequirement(item,skills,"equip")||itemRequirement(item,skills,"use")))?null:item;}
   set(slot,value){if(EXTRA_SLOTS.includes(slot))this.extraSlots[slot]=value;else this.slots[slot]=value;}
   restoreExtra(raw){for(const slot of EXTRA_SLOTS){const id=raw?.[slot];this.extraSlots[slot]=this.accepts(slot,id)?{id,quantity:1}:null;}}
   extraSnapshot(){return Object.fromEntries(EXTRA_SLOTS.map(slot=>[slot,this.extraSlots[slot]?.id??null]));}
@@ -40,13 +44,15 @@ export class Equipment {
     return item.equipmentSlot===slot&&quantity<=(isStackedEquipment(slot)?(item.maxStack??99):1);
   }
 }
-export function equipRestriction(item,skills){
+export function equipRestriction(item,skills,player){
+ const member=itemMembershipRestriction(item,player);if(member)return member;
+ if(item.arcaneLevel>(skills?.[ARCANE_SKILL]?.level??1))return "Arcane Crafting level "+item.arcaneLevel+" required.";
  if((item.fishingLevel??1)>(skills.fishing?.level??1))return "Fishing level "+item.fishingLevel+" required.";
  if((item.rangedLevel??1)>(skills.ranged?.level??1))return "Ranged level "+item.rangedLevel+" required.";
  if(!isBow(item)&&(item.attackLevel??1)>(skills.attack?.level??1))return "Attack level "+item.attackLevel+" required.";
  if((item.strengthLevel??1)>(skills.strength?.level??1))return "Strength level "+item.strengthLevel+" required.";
  if((item.defenseLevel??1)>(skills.defense?.level??1))return "Defense level "+item.defenseLevel+" required.";
- return "";
+ return itemRequirement(item,skills,"equip");
 }
 // Enforce handedness by weapon class as well as the catalogue flag.
 export const isTwoHanded=item=>Boolean(item&&(item.twoHanded===true||isBow(item)||["maul","two_handed_sword"].includes(item.weaponClass)));
@@ -54,8 +60,8 @@ export const isTwoHanded=item=>Boolean(item&&(item.twoHanded===true||isBow(item)
 export function equipFromInventory(equipment,inventory,index,skills){
  const entry=inventory.slots[index],item=entry&&equipment.items[entry.id],slot=item?.equipmentSlot;
  if(!inventory.isUnlocked(index)||!slot||!equipment.accepts(slot,entry.id,1))return {ok:false,reason:"Select an equippable item."};
- const denied=equipRestriction(item,skills);if(denied)return {ok:false,reason:denied};
- const displacedWeapon=slot==="offhand"&&isTwoHanded(equipment.item("sword"))?equipment.get("sword"):null;
+ const denied=equipRestriction(item,skills,equipment.currentPlayer?.());if(denied)return {ok:false,reason:denied};
+ const displacedWeapon=slot==="offhand"&&isTwoHanded(equipment.items[equipment.get("sword")?.id])?equipment.get("sword"):null;
  const offhand=slot==="sword"&&isTwoHanded(item)?equipment.get("offhand"):null;
  const previous=equipment.get(slot);
  const sameAmmo=isStackedEquipment(slot)&&previous?.id===entry.id;
@@ -82,9 +88,9 @@ export class EquipmentHUD {
     this.render();
   }
   makeSlot(type,label,isTool){
-    const item=this.equipment.item(type),entry=this.equipment.get(type);
+    const activeItem=this.equipment.item(type),entry=this.equipment.get(type),item=entry===SEED_BAG_ENTRY?STARTER_SEED_BAG:entry?this.equipment.items[entry.id]:null;
     const button=document.createElement("button");button.type="button";button.className="gear-slot";button.dataset.controllerKey="gear:"+type;
-    const active=isTool&&this.tools.currentType===type;
+    const active=Boolean(activeItem&&isTool&&this.tools.currentType===type);
     button.classList.toggle("gear-selected",this.selectedSlot===type);button.classList.toggle("gear-active",active);button.classList.toggle("gear-empty",!item);
     button.setAttribute("aria-pressed",String(active));
     button.setAttribute("aria-label",label+": "+(item?item.name:"Empty")+(active?", active tool":""));
@@ -97,14 +103,20 @@ export class EquipmentHUD {
       image.textContent=item?.icon||"—";image.setAttribute("aria-hidden","true");
     }
     const title=document.createElement("span");title.className="gear-label";title.textContent=label;
-    const name=document.createElement("span");name.className="gear-name";name.textContent=item?item.name+(isStackedEquipment(type)?" ×"+entry.quantity:""):"Empty";
+    const name=document.createElement("span");name.className="gear-name";name.textContent=item?item.name+(isStackedEquipment(type)?" ×"+entry.quantity:"")+(!activeItem?" · Locked":""):"Empty";
     button.append(image,title,name);
     if(active){const mark=document.createElement("span");mark.className="gear-current";mark.textContent="Active";button.append(mark);}
     this.tooltip?.bind(button,item,entry?.quantity??1);
-    if(item&&entry!==SEED_BAG_ENTRY)this.contextMenu?.bind(button,"Unequip "+item.name,()=>{if(this.equipment.get(type)?.id===entry.id)this.onUnequip(type);});
+    if(item&&entry!==SEED_BAG_ENTRY){
+      button.dataset.controllerSlot="";
+      const remove=()=>{if(this.equipment.get(type)?.id===entry.id)this.onUnequip(type);};
+      this.contextMenu?.bind(button,"Unequip "+item.name,remove);
+      button.addEventListener("keydown",e=>{if(e.key==="Delete"){e.preventDefault();remove();}});
+      button.title="Right-click or press Delete to unequip "+item.name;
+    }
     button.addEventListener("click",()=>{
       this.selectedSlot=type;
-      if(isTool&&item)this.tools.selectType(type);else this.render();
+      if(!isTool||!activeItem||!this.tools.selectType(type))this.render();
     });
     return button;
   }
@@ -123,8 +135,8 @@ export class EquipmentHUD {
     this.toolGrid.replaceChildren(...TOOL_SLOTS.map(([type,label])=>this.makeSlot(type,label,true)));
     this.fishing.replaceChildren(...FISHING_SLOTS.map(([type,label])=>this.makeSlot(type,label,false)));
     this.renderPicker();
-    const selected=this.equipment.item(this.selectedSlot);
-    this.unequip.disabled=!selected||this.equipment.get(this.selectedSlot)===SEED_BAG_ENTRY;this.unequip.textContent=selected?"Unequip "+selected.name:"Unequip selected gear";
+    const entry=this.equipment.get(this.selectedSlot),selected=entry===SEED_BAG_ENTRY?STARTER_SEED_BAG:entry?this.equipment.items[entry.id]:null;
+    this.unequip.disabled=!selected||entry===SEED_BAG_ENTRY;this.unequip.textContent=selected?"Unequip "+selected.name:"Unequip selected gear";
     this.detail.textContent=selected?"Selected: "+selected.name:"Active tool: "+(this.tools.current?.name||"None");
     const totals=combatTotals(this.equipment);this.totals.replaceChildren();
     for(const [name,keys] of COMBAT_GROUPS)appendStatSection(this.totals,name,keys.map(k=>[k,STAT_SHORT[k],totals[k]]));

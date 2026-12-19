@@ -163,5 +163,16 @@
     "dropItem": "axolotlite_ore",
     "iconAsset": "images/rocks/axolotlite.svg",
     "color": "#dd75a5"
+  },
+  "rune_ore": {
+    "name": "Rune Ore Boulder",
+    "tile": "Z",
+    "hardness": 1,
+    "requiredLevel": 1,
+    "miningXp": 0,
+    "paidRequired": false,
+    "dropItem": "rune_essence",
+    "iconAsset": "images/rocks/rune-ore.svg",
+    "color": "#70c0c3"
   }
 }

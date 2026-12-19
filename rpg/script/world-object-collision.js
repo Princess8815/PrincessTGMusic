@@ -1,9 +1,10 @@
+import {trialSlideObstacles} from "./essence-trial-puzzles.js";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 // Match solid world props to the rendered footprint, in tile coordinates.
 export function objectFootprint(o){
- if(!o||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
+ if(!o||o.type==="sign"||o.collected||o.monsterLoot||o.campfireAsh||o.item)return null;
  const type=o.type??"";
- if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","rat-key","cellar-sconce","cellar-clue"].includes(type)||/cave/.test(type))return null;
+ if(/flower|bush|mushroom/.test(type)||["pickup","service","quest-marker","dirt","fire","mine-entrance","collectible-shop","rat-key","cellar-sconce","cellar-clue","deep-plate","deep-lava","deep-void","deep-floor-key","deep-clue-note","deep-clue-wall","deep-fishing","deep-treasure","deep-healing-well"].includes(type)||/cave/.test(type))return null;
  let w,d;
  if(type==="bowling-hall")return null;
  if(type==="bowling-cashier"){w=.73;d=1.60;}
@@ -20,7 +21,7 @@ export function objectFootprint(o){
  else if(type==="mine-cart"||type==="mine-ore-cart"){w=.66;d=.84;}
  else if(type==="mine-lantern"){w=d=.14;}
  else if(type==="mine-support"){return null;}
- else if(type==="sign"){w=.20;d=.20;}
+
  else if(/chest/.test(type)){w=.65;d=.62;}
  else if(/barrel/.test(type)){w=d=.55;}
  else if(/crate/.test(type)){w=.55;d=.62;}
@@ -44,6 +45,11 @@ function escapes(b,x,y,r,fx,fy){
  return ex<=ey?(ox===0||Math.sign(ox)===Math.sign(dx))&&Math.abs(dx)>Math.abs(ox)+1e-6:(oy===0||Math.sign(oy)===Math.sign(dy))&&Math.abs(dy)>Math.abs(oy)+1e-6;
 }
 export function objectBlocked(world,x,y,r,fromX,fromY){
+ for(const b of trialSlideObstacles(world,x,y))if(overlap(b,x,y,r)&&!escapes(b,x,y,r,fromX,fromY))return true;
+ const ruins=world.runeRuinBounds;
+ if(ruins&&x>=ruins.startX-r&&x<ruins.endX+r&&y>=ruins.startY-r&&y<ruins.endY+r){
+  for(const b of world.runeRuinWalls)if(overlap(b,x,y,r)&&!escapes(b,x,y,r,fromX,fromY))return true;
+ }
  for(const o of world.objects??[]){
   if(o.type!=="arcade-station"&&(Math.abs(o.x+.5-x)>2.5+r||Math.abs(o.y+.5-y)>2.5+r))continue;
   const b=objectFootprint(o);

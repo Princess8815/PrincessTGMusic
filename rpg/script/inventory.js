@@ -151,7 +151,7 @@ export class Inventory {
   open() {
     this.inspected=this.selected;this.page=0;this.setTab("items");
     this.render();
-    if(!this.dialog.open)this.dialog.showModal();
+    if(!this.dialog.open){this.dialog.showModal();this.onOpen?.();}
   }
   setFarmContext(active){active=!!active;if(this.farmContext===active)return;this.farmContext=active;this.element.classList.toggle("hide-farm-items",!active);this.render();}
   makeSlot(index,expanded=false) {
@@ -180,9 +180,11 @@ export class Inventory {
     if(expanded&&slot){
       const item=this.items[slot.id],actions=[];
       if(item.equipmentSlot&&!isEdibleFood(item)){const equip=()=>{if(this.slots[index]?.id!==slot.id)return;this.inspect(index);this.equipButton.click();};button.addEventListener("dblclick",equip);actions.push({label:"Equip "+item.name,action:equip});}
+      if(item.arcaneLocator)actions.push({label:"Use "+item.name,action:()=>this.onUse?.(index)});
       if(slot.id==="bucket")actions.push({label:"Use bucket (seawater / owned cow)",action:()=>this.onUse?.(index)});
       if(slot.id==="combat_xp_lamp")actions.push({label:"Use Combat XP Lamp",action:()=>this.onUse?.(index)});
       if(item.heal||item.restoreStamina||item.deepConsumable||item.consumableCollectible)actions.push({label:"Consume "+item.name,action:()=>{if(this.slots[index]?.id===slot.id)this.onEat?.(index);}});
+      actions.push(...(this.onCombatItemActions?.(index,item,slot.id)??[]));
       actions.push({label:index<HOTBAR_SLOTS?"Move out of hotbar":"Move to hotbar",action:()=>this.moveHotbar(index)});
       this.contextMenu.bind(button,actions);
     }
@@ -220,5 +222,6 @@ export class Inventory {
     this.detail.textContent="Slot "+(this.inspected+1)+": "+this.describe(this.inspected)+(item?" · "+(this.stackLimit(inspected.id)>1?"Stackable (max "+this.stackLimit(inspected.id)+")":"Not stackable"):"");
     this.sortButton.disabled=!!this.isBusy?.();this.equipButton.disabled=!item?.equipmentSlot||isEdibleFood(item);this.equipButton.textContent=item?.equipmentSlot&&!isEdibleFood(item)?"Equip "+item.name:"Equip selected item";
     this.stats.replaceChildren();if(item)for(const section of statSections(item))appendStatSection(this.stats,section.name,section.fields);
+    this.onInspection?.(this.inspected);
   }
 }

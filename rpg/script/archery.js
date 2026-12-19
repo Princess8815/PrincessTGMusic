@@ -1,3 +1,5 @@
+import {practiceArrowImpact} from "./willowfin-practice-yard.js";
+
 // Archery materials and two-stage bow production. Existing finished bow and
 // arrow IDs stay intact so current inventories and equipment remain valid.
 export const LEGACY_BOW_TIERS={
@@ -80,12 +82,25 @@ export function arrowDrift(aim,level,bowAccuracy,charge,rng=Math.random){
  const p=aimPrecision(level,bowAccuracy,charge),amount=rng()<p.straightChance?0:(rng()*2-1)*p.drift*Math.abs(Math.cos(aim.pitch));
  return {driftX:-Math.sin(aim.angle)*amount,driftY:Math.cos(aim.angle)*amount};
 }
-export function rangedAccuracy(level,bow){return 12+Math.max(1,Number(level)||1)*1.2+Math.max(0,Number(bow?.rangedAttack)||0)*.8;}
-export function rangedMaxHit(bow,arrow,charge=1,level=1){
+export function rangedAccuracy(level,bow){return 12+Math.max(1,Number(level)||1)*1.2+(Number(bow?.rangedAttack)||0)*.8;}
+// Preserve bow accuracy and reach, but do not let inventory and skill bonuses
+// multiply one another. Draw scales the summed damage instead of adding free damage to taps.
+export const BOW_MIN_COMBAT_DRAW=.25;
+const BOW_MIN_CYCLE=.60;
+export function bowReleaseRecovery(drawDuration,drawnMs){
+ return Math.max(0,Math.ceil(drawDuration*BOW_MIN_CYCLE)-Math.max(0,drawnMs));
+}
+export function rangedFullDrawDamage(bow,arrow,level=1,gearStrength=0){
  if(!arrow)return 0;
- const damage=Math.max(1,Number(arrow.rangedStrength)||1),power=Math.max(0,Number(bow?.rangedStrength)||0),q=Math.max(0,Math.min(1,charge));
- const skill=Math.max(1,Number(level)||1);
- return Math.max(1,Math.floor(damage*(1+power/25)*(.25+.75*q)*(1+(skill-1)/100)));
+ const arrowDamage=Math.max(1,Number(arrow.rangedStrength)||1),
+  bowAndGear=(Number(bow?.rangedStrength)||0)+(Number(gearStrength)||0),
+  skill=Math.max(1,Number(level)||1);
+ return Math.max(1,1+.5*arrowDamage+.25*bowAndGear+.085*(skill-1));
+}
+export function rangedMaxHit(bow,arrow,charge=1,level=1,gearStrength=0){
+ const q=Math.max(0,Math.min(1,Number(charge)||0));
+ if(!arrow||q<BOW_MIN_COMBAT_DRAW)return 0;
+ return Math.max(1,Math.round(rangedFullDrawDamage(bow,arrow,level,gearStrength)*q));
 }
 export function launchVelocity(rangeTiles,charge,aim,height=1.05){
  const r=Math.max(.01,rangeTiles*Math.max(0,Math.min(1,charge))),v=Math.sqrt(ARROW_GRAVITY*r*r/(2*height));
@@ -93,10 +108,10 @@ export function launchVelocity(rangeTiles,charge,aim,height=1.05){
 }
 export function arrowSurvives(reason,rng=Math.random){return rng()<({ground:.75,enemy:.55,self:.55,blocked:.30}[reason]??0);}
 export function ballisticArrowStep(shot,dt,scene,canOccupy,enemies,targetable,heightAt,player=null){
- const t=scene.tileSize,ground=(x,y)=>heightAt(x,y),count=Math.max(1,Math.ceil(dt*Math.max(120,Math.hypot(shot.vx,shot.vy,shot.vz)*t)/3)),step=dt/count;
+ const t=scene.tileSize,ground=(x,y)=>heightAt(x,y),boards=scene.practiceYard?enemies.filter(e=>e.trainingStyle==="ranged"):[],count=Math.max(1,Math.ceil(dt*Math.max(120,Math.hypot(shot.vx,shot.vy,shot.vz)*t)/3)),step=dt/count;
  for(let i=0;i<count;i++){
   const ax=shot.driftX??0,ay=shot.driftY??0,x=shot.x+(shot.vx*step+ax*step*step/2)*t,y=shot.y+(shot.vy*step+ay*step*step/2)*t,h=shot.height+shot.vz*step-ARROW_GRAVITY*step*step/2;
-  const previousHeight=shot.height;shot.age+=step;shot.vx+=ax*step;shot.vy+=ay*step;shot.vz-=ARROW_GRAVITY*step;shot.peakHeight=Math.max(shot.peakHeight??previousHeight,previousHeight,h);
+  const from=boards.length?{x:shot.x,z:shot.y,h:shot.height}:null,previousHeight=shot.height;shot.age+=step;shot.vx+=ax*step;shot.vy+=ay*step;shot.vz-=ARROW_GRAVITY*step;shot.peakHeight=Math.max(shot.peakHeight??previousHeight,previousHeight,h);
   if(!canOccupy(scene,x,y,1))return {done:true,reason:"blocked"};
   shot.x=x;shot.y=y;shot.height=h;shot.pitch=Math.atan2(shot.vz,Math.hypot(shot.vx,shot.vy));if(Math.hypot(shot.vx,shot.vy)>1e-8)shot.angle=Math.atan2(shot.vy,shot.vx);
   if(h<=ground(x,y)+.035){shot.height=ground(x,y)+.035;return {done:true,reason:"ground"};}
@@ -107,7 +122,16 @@ export function ballisticArrowStep(shot,dt,scene,canOccupy,enemies,targetable,he
    if(shot.peakHeight>=head+.15&&previousHeight>head&&h<=head)return {done:true,reason:"self"};
   }
   if(scene.id!=="outside"&&h>ground(x,y)+3.2)return {done:true,reason:"blocked"};
-  const hit=enemies.find(e=>{if(!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>(e.hitRadius??shot.hitRadius))return false;const base=ground(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;return e.rangeTarget?Math.abs(h-(base+.9))<=e.hitRadius/t:h>=base&&h<=base+body;});
+  // Practice boards are flat faces. Test the swept segment, so a fast
+  // arrow hits the exact ring instead of skipping through or rounding off.
+  let board=null,impact=null;
+  for(const e of boards){
+   if(!targetable(e)||Math.abs(e.x-x)>t)continue;
+   const q=practiceArrowImpact(e,t,ground(e.x,e.y),from,{x,z:y,h});
+   if(q&&(!impact||q.u<impact.u)){board=e;impact=q;}
+  }
+  if(board){shot.x=impact.x;shot.y=impact.z;shot.height=impact.h;return {done:true,reason:"enemy",enemy:board,practiceImpact:impact};}
+  const hit=enemies.find(e=>{if(e.trainingStyle==="ranged"||!targetable(e)||e.jump||Math.hypot(e.x-x,e.y-y)>(e.hitRadius??shot.hitRadius))return false;const base=ground(e.x,e.y),body=e.boss?2.05:/chicken|rat|slime|mole/i.test(e.def?.appearance??e.def?.name??"")?.85:1.25;return e.rangeTarget?Math.abs(h-(base+.9))<=e.hitRadius/t:h>=base&&h<=base+body;});
   if(hit)return {done:true,reason:"enemy",enemy:hit};
   if(shot.age>20)return {done:true,reason:"expired"};
  }

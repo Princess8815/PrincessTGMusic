@@ -7567,5 +7567,247 @@
     "weaponClass": "maul",
     "strengthLevel": 99,
     "twoHanded": true
+  },
+  "bat_wing": {
+    "name": "Bat Wing",
+    "icon": "🦇",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "rat_tail": {
+    "name": "Rat Tail",
+    "icon": "🐀",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "cave_chitin": {
+    "name": "Cave Chitin",
+    "icon": "🪲",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "bronze_scrap": {
+    "name": "Bronze Scrap",
+    "icon": "⚙️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "spider_silk": {
+    "name": "Spider Silk",
+    "icon": "🕸️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "iron_scrap": {
+    "name": "Iron Scrap",
+    "icon": "⚙️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "wisp_dust": {
+    "name": "Wisp Dust",
+    "icon": "✨",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "mole_claw": {
+    "name": "Mole Claw",
+    "icon": "🐾",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "sentinel_shard": {
+    "name": "Sentinel Shard",
+    "icon": "💎",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "frost_essence": {
+    "name": "Frost Essence",
+    "icon": "❄️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "abyssal_essence": {
+    "name": "Abyssal Essence",
+    "icon": "🔮",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "hydra_scale": {
+    "name": "Hydra Scale",
+    "icon": "🐉",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "dungeon_wood": {
+    "name": "Cavewood",
+    "icon": "🪵",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "dungeon_fish": {
+    "name": "Dungeon Fish",
+    "icon": "🐟",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "The Deep Mine",
+    "status": "Available"
+  },
+  "deep_sword_tip": {
+    "name": "Dungeon Sword · Blade Tip",
+    "icon": "🗡️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_edge": {
+    "name": "Dungeon Sword · Blade Edge",
+    "icon": "🗡️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_spine": {
+    "name": "Dungeon Sword · Blade Spine",
+    "icon": "🗡️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_core": {
+    "name": "Dungeon Sword · Core",
+    "icon": "💎",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Rare Deep Mine treasure",
+    "status": "Available"
+  },
+  "deep_sword_hilt": {
+    "name": "Dungeon Sword · Hilt",
+    "icon": "⚔️",
+    "category": "Material",
+    "maxStack": 99,
+    "source": "Reserved final boss reward",
+    "status": "Reserved"
+  },
+  "matriarch_hood": {
+    "name": "Matriarch Hood",
+    "category": "Armor",
+    "icon": "🦇",
+    "source": "Bat Matriarch · The Deep Mine, Floor 5",
+    "status": "Available",
+    "equipmentSlot": "head",
+    "maxStack": 1,
+    "rangedLevel": 20,
+    "rangedAttack": 3,
+    "rangedStrength": 0,
+    "stabDefense": -1,
+    "slashDefense": -1,
+    "crushDefense": -1,
+    "rangedDefense": 0,
+    "magicDefense": 0,
+    "iconAsset": "images/items/matriarch_hood.svg"
+  },
+  "matriarch_vest": {
+    "name": "Matriarch Vest",
+    "category": "Armor",
+    "icon": "🦇",
+    "source": "Bat Matriarch · The Deep Mine, Floor 5",
+    "status": "Available",
+    "equipmentSlot": "chest",
+    "maxStack": 1,
+    "rangedLevel": 20,
+    "rangedAttack": 6,
+    "rangedStrength": 2,
+    "stabDefense": -2,
+    "slashDefense": -2,
+    "crushDefense": -2,
+    "rangedDefense": 0,
+    "magicDefense": 0,
+    "iconAsset": "images/items/matriarch_vest.svg"
+  },
+  "matriarch_leggings": {
+    "name": "Matriarch Leggings",
+    "category": "Armor",
+    "icon": "🦇",
+    "source": "Bat Matriarch · The Deep Mine, Floor 5",
+    "status": "Available",
+    "equipmentSlot": "legs",
+    "maxStack": 1,
+    "rangedLevel": 20,
+    "rangedAttack": 4,
+    "rangedStrength": 1,
+    "stabDefense": -1,
+    "slashDefense": -1,
+    "crushDefense": -1,
+    "rangedDefense": 0,
+    "magicDefense": 0,
+    "iconAsset": "images/items/matriarch_leggings.svg"
+  },
+  "matriarch_gloves": {
+    "name": "Matriarch Gloves",
+    "category": "Armor",
+    "icon": "🦇",
+    "source": "Bat Matriarch · The Deep Mine, Floor 5",
+    "status": "Available",
+    "equipmentSlot": "gloves",
+    "maxStack": 1,
+    "rangedLevel": 20,
+    "rangedAttack": 2,
+    "rangedStrength": 1,
+    "stabDefense": -1,
+    "slashDefense": -1,
+    "crushDefense": -1,
+    "rangedDefense": 0,
+    "magicDefense": 0,
+    "iconAsset": "images/items/matriarch_gloves.svg"
+  },
+  "matriarch_boots": {
+    "name": "Matriarch Boots",
+    "category": "Armor",
+    "icon": "🦇",
+    "source": "Bat Matriarch · The Deep Mine, Floor 5",
+    "status": "Available",
+    "equipmentSlot": "boots",
+    "maxStack": 1,
+    "rangedLevel": 20,
+    "rangedAttack": 2,
+    "rangedStrength": 0,
+    "stabDefense": -1,
+    "slashDefense": -1,
+    "crushDefense": -1,
+    "rangedDefense": 0,
+    "magicDefense": 0,
+    "iconAsset": "images/items/matriarch_boots.svg"
   }
 }

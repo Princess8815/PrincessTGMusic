@@ -2,6 +2,7 @@ import {consoleConfirm} from "./console-keyboard.js?v=willowfin-replay-start-1";
 import {renderDevStats} from "./dev-stats.js";
 import {setTestStamina,startTestFlight,stopTestFlight} from "./admin-test-flight.js";
 import {canOccupy} from "./world.js";
+import {openDeepMineAdmin} from "./deep-mine.js";
 import {verifyStaff,watchStaffRole} from "../../script/staff-auth.js";
 import {SKILLS,xpForLevel,levelForXp} from "./skills.js";
 import {TEST_MODE_KEY,TEST_REENTER_KEY} from "./save-manager.js";
@@ -21,6 +22,7 @@ export class AdminTestMode{
     this.skill=$("rpg-test-skill");this.level=$("rpg-test-level");this.apply=$("rpg-test-apply");
     this.itemForm=$("rpg-test-items");this.itemSearch=$("rpg-test-item-search");this.item=$("rpg-test-item");this.quantity=$("rpg-test-quantity");this.give=$("rpg-test-give");
     this.itemSearch.addEventListener("input",()=>this.listItems());this.itemForm.addEventListener("submit",e=>{e.preventDefault();void this.giveItem();});
+    this.deepMineButton=document.createElement("button");this.deepMineButton.type="button";this.deepMineButton.textContent="Deep Mine · test floors / puzzles";this.deepMineButton.hidden=true;this.controls.append(this.deepMineButton);this.deepMineButton.onclick=async()=>{if(!this.allowed||!this.game.saves?.testMode||!await verifyStaff())return;const current=document.querySelector("dialog[open]");if(current)current.close();openDeepMineAdmin(this.game);};
     this.staminaPanel=$("rpg-test-stamina-controls");this.staminaMax=$("rpg-test-stamina-max");this.refill=$("rpg-test-stamina-refill");this.setStamina=$("rpg-test-stamina-set");this.flightButton=$("rpg-test-flight");this.staminaAdd=$("rpg-test-stamina-add");this.staminaReset=$("rpg-test-stamina-reset");this.staminaAdd.onclick=()=>void this.changeStamina(true,Math.min(1000050,this.game.player.stats.maxStamina+100));this.staminaReset.onclick=()=>void this.changeStamina(true,50);this.refill.onclick=()=>void this.changeStamina(false);this.setStamina.onclick=()=>void this.changeStamina(true);this.flightButton.onclick=()=>void this.toggleFlight();
     this.heal=$("rpg-test-heal");this.status=$("rpg-test-status");this.banner=$("rpg-test-banner");
     for(const def of SKILLS){const option=document.createElement("option");option.value=def.id;option.textContent=def.name;this.skill.append(option);}
@@ -73,6 +75,7 @@ export class AdminTestMode{
     this.replay.hidden=!statsAllowed;this.replay.disabled=this.busy||!statsAllowed;
     this.itemForm.hidden=!this.allowed||!test;for(const el of [this.itemSearch,this.item,this.quantity,this.give])el.disabled=this.busy||!test||!this.allowed;
     if(test&&this.catalog!==g.world?.items){this.catalog=g.world?.items;this.listItems();}
+    this.deepMineButton.hidden=!this.allowed||!test;this.deepMineButton.disabled=this.busy||!g.world||!g.player||g.scene?.dungeon===true&&!g.deepRun?.testing;
     this.heal.hidden=!this.allowed||!test;this.heal.disabled=this.busy;this.staminaPanel.hidden=!this.allowed||!test;for(const el of [this.staminaMax,this.refill,this.setStamina,this.flightButton,this.staminaAdd,this.staminaReset])el.disabled=this.busy||!test||!this.allowed;this.staminaMax.value=String(g.player?.stats?.maxStamina??50);this.flightButton.textContent=g.player?.testFlight?"Disable flight / land":"Enable test flight";
     this.toggle.textContent=test?"Disable test mode / return to live character":"Enable admin test mode";
     this.toggle.disabled=this.busy;this.apply.disabled=this.busy;this.skill.disabled=this.busy;this.level.disabled=this.busy;

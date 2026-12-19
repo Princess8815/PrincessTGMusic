@@ -1,0 +1,32 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {extendDeepMineWiki} from "../rpg/script/deep-mine-wiki.js";
+import {deepMonsterDefinition,deepWikiMonsterId,removeDeepRun} from "../rpg/script/deep-mine.js";
+import {buildMonsterWikiCatalog} from "../rpg/script/monster-wiki-catalog.js";
+import {dropMonsterLoot} from "../rpg/script/loot-tables.js";
+const json=file=>JSON.parse(readFileSync(new URL("../rpg/json/"+file+".json",import.meta.url)));
+const world=()=>({monsters:json("monsters"),items:json("items"),lootTables:json("loot-tables"),interiors:{},returnPoints:{}});
+test("Deep Mine wiki has each of the 20 boss floors, uses real stats, and lists Matriarch armor separately",()=>{
+ const w=world(),view=extendDeepMineWiki(w),wiki=buildMonsterWikiCatalog(view);
+ assert.ok(Object.keys(view.wikiMonsters).length>=250);
+ for(let f=5;f<=100;f+=5)assert.ok(wiki.monsters.some(m=>m.definition.wikiProcedural&&m.definition.wikiDescription.startsWith("Deep Mine · Floor "+f+" ")&&m.definition.wikiDescription.includes("Boss")));
+ const bat=wiki.monsters.find(m=>m.id===deepWikiMonsterId("bat_matriarch",5));
+ assert.equal(bat.definition.wikiEditable,true);assert.equal(bat.definition.maxHealth,250);
+ assert.equal(bat.rewards.filter(r=>r.name.startsWith("Matriarch ")).length,5);
+ assert.equal(w.monsters[bat.id],undefined,"display never injects into live runtime");
+});
+test("staff edits affect only the exact configured floor and retain safe baseline loot",()=>{
+ const w=world(),key=deepWikiMonsterId("bat_matriarch",5);
+ w.monsters[key]={attack:44,lootTable:"example_bonus"};
+ const def=deepMonsterDefinition(w,5,"bat_matriarch",true);
+ assert.equal(def.attack,44);assert.equal(def.lootTable,"deep_bat_matriarch");assert.equal(def.deepBonusLootTable,"example_bonus");
+ assert.notEqual(deepMonsterDefinition(w,10,"rat_king",true).attack,44);
+ w.lootTables.example_bonus={name:"Test",rolls:0,entries:["coin","deep_sword_hilt","kings_letter"].map(item=>({item,min:2,max:2,weight:1,guaranteed:true,conditions:[]}))};
+ const game={world:w,scene:{dungeon:true,deepMineFloor:5},player:{},notify(){}};
+ const enemy={boss:true,modelId:"bat_matriarch",def};
+ const loot=dropMonsterLoot(game,enemy,0,()=>0);
+ assert.ok(loot.some(x=>x.id==="matriarch_hood"));assert.ok(loot.some(x=>x.id==="coin"&&x.quantity===2));
+ assert.ok(!loot.some(x=>["deep_sword_hilt","kings_letter"].includes(x.id)));
+ game.deepRun={};removeDeepRun(game);assert.ok(w.monsters[key],"leaving cannot delete staff templates");
+});

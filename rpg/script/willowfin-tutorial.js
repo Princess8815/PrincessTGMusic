@@ -1,3 +1,4 @@
+import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-voice-guide-1";
 import {openingSkipHold} from "./opening-skip-hold.js";
 import {paintCharacterHeads} from "./character-preview-3d.js?v=model-head-2";
 import {equippedVisuals} from "./world-art-3d.js";
@@ -5,10 +6,10 @@ import {DEFAULT_KEYS,keyLabel} from "./controls.js";
 import {moveThroughPortal} from "./house.js";
 import {canOccupy} from "./world.js";
 import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
-import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
+import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieVillageHome,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
-import {isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
+import {MAGIC_INTRO,MAGIC_PRACTICE,MAGIC_RETURN,TUTORIAL_DONE,TUTORIAL_MAGIC_STAGES,TUTORIAL_AIR_WAND,NOVICE_WIZARD_GEAR,TUTORIAL_RUNES,awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward, deliverInventoryReward, rewardOverflowHint} from "./willowfin-onboarding.js?v=coralie-catch-scene-reward-safety-1";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -33,7 +34,9 @@ function nextFarmLesson(s){
 }
 const BLUE_AFTER=new Set(["logsIntro","logs","tinderbox","fire","cookIntro","cook","cookDone","ranged","rangeLog","shaftsIntro","shafts","arrowsIntro","arrows","rangedEquipment","rangedEquip","arcadeIntro","arcade","arcadeDone",CHECKPOINT]);
 export {TALK as WILLOWFIN_TALK};
+const VEY_LESSON_ID="tutorial-vey",VEY_NAME="Sorcerer Vey";
 const PEOPLE={
+ [VEY_NAME]:{role:"Willowfin magic mentor",skin:"#c7b5f0",belly:"#e7dcfc",gills:"#6e51a4",eyeColor:"#554079",head:"None"},
  Coralie:{role:"Willowfin grower and Puddleton’s sister",bodyModel:"coralie",skin:"#ff947d",belly:"#ffe0c4",gills:"#ec6153",eyeColor:"#812a43",head:"None",neck:"None",gillStyle:"Feathery",pattern:"Freckles",eyes:"Sparkle",blush:true},
  Puddleton:{role:"Willowfin trail scout and Coralie’s sister",bodyModel:"puddleton",skin:"#52c6f7",belly:"#e7faff",gills:"#ffdb46",eyeColor:"#174e8d",head:"None",neck:"None",gillStyle:"Long",pattern:"Spots",eyes:"Round",tail:"Fan",blush:true}
 };
@@ -80,9 +83,13 @@ export function tutorialJournal(g){
  else if(stage==="plant")objective+=" ("+Math.min(STARTER_SEEDS,s.planted.length)+"/4)";
  else if(stage==="water")objective+=" ("+s.watered.length+"/4)";
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
+ if(stage===MAGIC_PRACTICE){
+  if(g.dungeonRewards?.[TUTORIAL_AIR_WAND]>0)objective="Make room and collect your Air Wand from the Home Reward Chest at your farm. "+objective;
+  else if(g.bank?.stacks?.[TUTORIAL_AIR_WAND]>0&&!g.inventory?.count?.(TUTORIAL_AIR_WAND)&&g.player?.equipment?.get?.("sword")?.id!==TUTORIAL_AIR_WAND)objective="Collect your Air Wand from the bank. "+objective;
+ }
  if(stage==="mine")objective+=" ("+s.mined.length+"/2 ores mined)";
- return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",
-  startNpc:FARM_STAGES.includes(stage)||["villageIntro","villageDone","oldFinDone","fishIntro","fishDone"].includes(stage)?"tutorial-marina":BLUE_AFTER.has(stage)?"tutorial-aqualily":null,
+ return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:stage===TUTORIAL_DONE?"completed":stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",questPoints:1,
+  startNpc:TUTORIAL_MAGIC_STAGES.includes(stage)?VEY_LESSON_ID:FARM_STAGES.includes(stage)||["villageIntro","villageDone","oldFinDone","fishIntro","fishDone"].includes(stage)?"tutorial-marina":BLUE_AFTER.has(stage)?"tutorial-aqualily":null,
   start:"Your farm at Willowfin.",notes:[objective]};
 }
 import {WILLOWFIN_CUES} from "./willowfin-opening-cues.mjs?v=willowfin-family-1";
@@ -163,6 +170,7 @@ export class WillowfinTutorial{
  }
  setup(){
   const g=this.game,raw=g.featureState[TUTORIAL_ID],s=g.featureState[TUTORIAL_ID]=restoreTutorial(raw);
+  if(s.stage===CHECKPOINT&&g.world.items[TUTORIAL_AIR_WAND])s.stage=MAGIC_INTRO;
   this.pending=null;this.demo=null;this.banterShown=false;this.greeted=false;this.lastMelee=undefined;this.npcs=[];this.needsSave=Boolean(raw&&raw.farmActionCredit!==true&&s.stage==="till");this.replayState=null;this.saveRetryAt=0;this.coralieRiverHome=null;this.coralieRoute=null;this.coralieRouteRetry=0;
   g.needsBasicGuide=false;
   const w=g.world,t=w.tileSize;
@@ -175,14 +183,11 @@ export class WillowfinTutorial{
   const add=npc=>{w.objects.push(npc);this.npcs.push(npc);};
   const found=spots.find(([dx,dy])=>canOccupy(w,(x+dx+.5)*t,(y+dy+.5)*t,g.player.radius,{terrainSlopes:true})&&
    Math.hypot(dx,dy)>1.6&&!w.farmPlots?.[(x+dx)+","+(y+dy)]&&!w.portals.some(p=>Math.hypot(p.x-x-dx,p.y-y-dy)<1.4));
-  if(found){
-   const farmHome={x:x+found[0],y:y+found[1]};
+  if(found||WILLOWFIN_CORALIE_STAGES.has(this.stage)){
+   const farmHome={x:x+(found?.[0]??0),y:y+(found?.[1]??0)};
    const coralie={...PEOPLE.Coralie,...farmHome,farmHome,id:"tutorial-marina",name:"Coralie",type:"npc",npcMotion:"scripted",facing:"down"};
    add(coralie);
-   if(WILLOWFIN_CORALIE_STAGES.has(this.stage)){
-    const home=coralieRiverSpots(w,coralie,canOccupy)[0];
-    if(home){this.coralieRiverHome=home;Object.assign(coralie,{x:home.x,y:home.y,facing:home.facing,homeX:home.x,homeY:home.y});}
-   }
+   this.ensureCoralieVillage(coralie);
   }
   const puddleton={...PEOPLE.Puddleton,id:"tutorial-aqualily",name:"Puddleton",type:"npc",npcMotion:"scripted",facing:"down"};
   const riverSpots=coralieRiverSpots(w,puddleton,canOccupy),coralieHome=this.coralieRiverHome??riverSpots[0];
@@ -228,7 +233,7 @@ export class WillowfinTutorial{
   const g=this.game,s=g.saves,p=g.player,features=g.featureState;
   if(!g.adminTest?.allowed||!g.active||!p?.character?.name||!features||!s?.uid||s.auth?.currentUser?.uid!==s.uid||
      s.blocked||s.resetting||s.bankPending||s.deathPending||s.pending||this.replaying||this.demo||g.developer?.active||!g.loading.hidden)return false;
-  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro",claims:previous?.claims?.filter(id=>id!=="seeds"),recovery:previous?.recovery});
+  const previous=features[TUTORIAL_ID],next=restoreTutorial({stage:"intro",claims:previous?.claims?.filter(id=>id!=="seeds"),recovery:previous?.recovery,coinClaims:previous?.coinClaims,magicKit:previous?.magicKit,magicPrize:previous?.magicPrize});
   const spot=Object.fromEntries(["mapId","x","y","facing","elevation","moving","recoveryRoute","recoveryAnchor","needsRecovery","jumpHeight"].map(k=>[k,p[k]]));
   if(!moveToTutorialHouse(g.world,p,next))return false;
   features[TUTORIAL_ID]=next;
@@ -255,14 +260,94 @@ export class WillowfinTutorial{
   n.collected=false;n.npcMoving=false;
   if(spot)faceNpcMotion(n,anchor.x-n.x,anchor.y-n.y,true);
  }
+ ensureCoralieVillage(n){
+  if(!WILLOWFIN_CORALIE_STAGES.has(this.stage))return true;
+  const w=this.game.world;
+  // Placement runs on stage changes and reload, not on every render frame.
+  if(!w?.tileSize||!w.regions)return true;
+  if(this.coralieRiverHome&&insideWillowfinVillage(w,n.x,n.y))return true;
+  const home=this.coralieRiverHome??coralieVillageHome(w,n,canOccupy);
+  if(!home)return false; // Never send her back to the farm as a fallback.
+  this.coralieRiverHome=home;this.coralieRoute=null;this.coralieRouteKey=null;
+  Object.assign(n,{...home,homeX:home.x,homeY:home.y,npcMoving:false});
+  return true;
+ }
  syncPeople(){
   for(const n of this.npcs){
+   if(n.id==="tutorial-marina"){n.collected=this.stage==="intro"||!this.ensureCoralieVillage(n);continue;}
    const blue=n.name==="Puddleton",visible=blue?BLUE_AFTER.has(this.stage):this.stage!=="intro";
-   n.collected=!visible;
+   n.collected=n.id===VEY_LESSON_ID?!TUTORIAL_MAGIC_STAGES.includes(this.stage):!visible;
   }
+  if(TUTORIAL_MAGIC_STAGES.includes(this.stage))this.placeVey();
+ }
+ placeVey(){
+  const w=this.game.world,n=this.npcs.find(o=>o.id==="tutorial-aqualily");
+  if(!w?.objects||!n||this.npcs.some(o=>o.id===VEY_LESSON_ID))return;
+  const t=w.tileSize,spot=[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].map(([dx,dy])=>({x:Math.round(n.x)+dx,y:Math.round(n.y)+dy})).find(({x,y})=>Math.hypot(x-n.x,y-n.y)>=.85&&canOccupy(w,(x+.5)*t,(y+.5)*t,.2*t,{terrainSlopes:true}));
+  if(!spot)return;
+  const actor={...PEOPLE[VEY_NAME],...spot,id:VEY_LESSON_ID,name:VEY_NAME,type:"npc",npcMotion:"scripted",facing:"down"};
+  this.npcs.push(actor);w.objects.push(actor);w.assetRevision=(w.assetRevision??0)+1;
+ }
+ magicLesson(){
+  const g=this.game,s=this.state,stage=this.stage;
+  const stillHere=()=>this.state===s&&this.stage===stage;
+  if(stage===MAGIC_INTRO)return this.show([
+   [VEY_NAME,"Hey, newcomer. Those two combat styles may be cool, but magic is where it’s at."],
+   [VEY_NAME,"Take this Air Wand and a full set of novice wizard’s robes. The wand supplies Air Runes for free while it’s equipped."],
+   [VEY_NAME,game=>{const k=game.mobile?.inputKind;const menu=k==="xbox"||k==="playstation"?"D-pad Left → Quick Menu → Spellbook":"Menu → Combat → Spellbook";return "Equip the wand and robes from Inventory. Open "+menu+", select Air Dust, then assign it to Bar 1 with LT or the Assign button.";}],
+   [VEY_NAME,"You can switch between three bars with D-pad Up and Down. RT sets the auto spell your attacks cast, but for this lesson just put Air Dust on your bar."],
+   [VEY_NAME,game=>this.magicPracticeHint(game)]
+  ],()=>{
+   if(!stillHere())return;
+   if(!s.magicKit){
+    const deliveries=[TUTORIAL_AIR_WAND,...NOVICE_WIZARD_GEAR.map(row=>row[0])].map(id=>deliverInventoryReward(g,id,1));
+    s.magicKit=true;g.notify("Vey gave you the Air Wand and novice robes."+rewardOverflowHint(deliveries));
+   }
+   this.setStage(MAGIC_PRACTICE);
+  });
+  if(stage===MAGIC_PRACTICE){
+   if(!this.owns(TUTORIAL_AIR_WAND)&&!s.recovery.includes("air_wand")){
+    return this.show([[VEY_NAME,"Lost your wand? Here’s a spare. Check your bank or reward chest if your pack’s full."]],()=>{
+     if(!stillHere()||this.owns(TUTORIAL_AIR_WAND)||s.recovery.includes("air_wand"))return;
+     safeTutorialReward(g,TUTORIAL_AIR_WAND,1);s.recovery.push("air_wand");this.dirty();
+    });
+   }
+   return this.show([[VEY_NAME,game=>this.magicPracticeHint(game)]]);
+  }
+  if(stage!==MAGIC_RETURN)return false;
+  return this.show([
+   [VEY_NAME,"Congratulations! I think you’ll do really well here. Take a hundred each of Air, Fire, Earth, Water, and Mind Runes. You’ll need them for better spells."],
+   ["You","Where do the runes come from?"],
+   [VEY_NAME,"I’m not really sure. Maybe you’ll be the one to figure it out."]
+  ],()=>{
+   if(!stillHere())return;
+   if(!s.magicPrize){
+    const deliveries=TUTORIAL_RUNES.map(id=>deliverInventoryReward(g,id,100));
+    s.magicPrize=true;
+    g.notify("Tutorial complete: 1 Quest Point and 100 of each starter rune."+rewardOverflowHint(deliveries));
+   }
+   this.setStage(TUTORIAL_DONE);
+  });
+ }
+ magicPracticeHint(game){
+  const kind=game.mobile?.inputKind??"keyboard";
+  const act=kind==="xbox"?"press LT":kind==="playstation"?"press L2":kind==="touch"?"tap Use":"press "+keyLabel(game.controls?.keys?.use??DEFAULT_KEYS.use);
+  const draw=kind==="xbox"||kind==="playstation"?"press L3":kind==="touch"?"tap the weapon button":"press "+keyLabel(game.controls?.keys?.sheath??DEFAULT_KEYS.sheath);
+  return "Draw your wand ("+draw+"), select the slot with Air Dust, then "+act+" to cast Air Dust. Right here is fine. You don’t need a target. Tell me how it went.";
+ }
+ canPracticeMagic(spell,weapon){
+  return this.stage===MAGIC_PRACTICE&&!this.replaying&&spell?.id==="air_dust"&&weapon?.freeRune==="rune_air";
+ }
+ finishMagicPractice(){
+  if(this.stage!==MAGIC_PRACTICE||this.replaying)return false;
+  awardTutorialCoins(this.game,this.state,MAGIC_PRACTICE);this.setStage(MAGIC_RETURN);return true;
  }
  dirty(){this.needsSave=true;this.game.renderQuest();}
- setStage(stage){const s=this.state;if(!s||s.stage===stage)return;s.stage=stage;s.felled=false;this.syncPeople();this.dirty();}
+ setStage(stage){
+  const s=this.state;if(!s||s.stage===stage)return;
+  if(!this.replaying&&COIN_TASKS[s.stage]?.includes(stage))awardTutorialCoins(this.game,s,s.stage);
+  s.stage=stage;s.felled=false;this.syncPeople();this.dirty();
+ }
  event(id){
   const s=this.state;if(!s||this.replaying)return;
   if(["till","plant","water"].includes(s.stage)&&["till","plant","water"].includes(id))this.checkFarm();
@@ -322,7 +407,7 @@ export class WillowfinTutorial{
    s[flag]=true;this.dirty();this.checkFarm();
   });
  }
- tracksEarlyActions(){const s=this.state;return Boolean(s&&!this.replaying&&s.stage!==CHECKPOINT&&(s.coralieBriefed||Object.hasOwn(REVAMP,s.stage)));}
+ tracksEarlyActions(){const s=this.state;return Boolean(s&&!this.replaying&&s.stage!==CHECKPOINT&&s.stage!==TUTORIAL_DONE&&!TUTORIAL_MAGIC_STAGES.includes(s.stage)&&(s.coralieBriefed||Object.hasOwn(REVAMP,s.stage)));}
  recordEarly(key){const s=this.state;if(!this.tracksEarlyActions()||s.early[key])return;s.early[key]=true;this.dirty();this.checkEarly();}
  meetEarly(npc){
   const s=this.state;
@@ -535,8 +620,11 @@ export class WillowfinTutorial{
   const options=document.createElement("div");options.className="willow-control-options";options.setAttribute("role","group");options.setAttribute("aria-label","Input device");
   const rows=document.createElement("dl");rows.className="willow-control-rows";
   const next=document.createElement("button");next.type="button";next.textContent="Continue";next.dataset.willowContinue="";
+  const guideHost=document.createElement("div");
+  let voiceGuide, selectedDevice;
   const buttons={};
   const paint=device=>{
+   selectedDevice=device;voiceGuide?.setInputMode(device);
    for(const [id,button] of Object.entries(buttons))button.setAttribute("aria-pressed",String(id===device));
    rows.replaceChildren(...movementHelpRows(device,g.controls?.keys).map(({name,input,note})=>{
     const row=document.createElement("div"),action=document.createElement("dt"),binding=document.createElement("dd"),key=document.createElement("kbd");
@@ -555,7 +643,8 @@ export class WillowfinTutorial{
    if(this.replayState){this.replayState=null;g.notify("Opening replay finished. Your tutorial progress is unchanged.");return;}
    this.setStage("marina");
   };
-  this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,next);if(!d.open)d.showModal();next.focus();
+  this.advance=finish;next.onclick=finish;d.replaceChildren(title,copy,options,rows,guideHost,next);if(!d.open)d.showModal();
+  voiceGuide=mountWillowfinVoiceGuide(guideHost,g,{inputMode:selectedDevice,chapter:"controls",isOpen:()=>d.open});next.focus();
  }
  refreshInputPrompt(){this.refreshDialogueCopy?.();}
  show(lines,done=()=>{}){
@@ -641,9 +730,11 @@ export class WillowfinTutorial{
   if(stage==="villageIntro")lines.push(["Coralie",game=>marinaTalkHint(game,true)]);
   if(plan[1]==="equip"&&!this.hasEarlyWork("equip"))lines.push([name,daggerEquipHint]);
   if(stage==="rangedEquipment"&&!this.hasEarlyWork("rangedEquip"))lines.push([name,"Open Inventory and equip the shortbow, arrows, and leather pieces. Equipping a two-handed bow puts your shield away; keep a slot free for it."]);
-  return this.show(lines,()=>{if(this.state!==s||this.stage!==stage)return;this.supplies(plan[3]);this.setStage(plan[2]);this.checkEarly();});
+  return this.show(lines,()=>{if(this.state!==s||this.stage!==stage)return;this.supplies(plan[3]);if(stage==="oreReturn"&&plan!==TALK.oreReturn){awardTutorialCoins(g,s,"smelt");if(plan[1]==="equip")awardTutorialCoins(g,s,"smith");}if(stage==="barReturn"&&plan!==TALK.barReturn)awardTutorialCoins(g,s,"smith");if(stage==="arcadeDone"&&g.world.items[TUTORIAL_AIR_WAND]){this.setStage(MAGIC_INTRO);this.magicLesson();return;}this.setStage(plan[2]);this.checkEarly();});
  }
  talk(npc){
+  if(this.replaying||this.stage===TUTORIAL_DONE)return false;
+  if(npc?.id===VEY_LESSON_ID||npc?.id==="sorcerer-vey")return this.magicLesson();
   const name=npc?.id==="blacksmith-worker"?"Blacksmith":npc?.id?.startsWith("tutorial-")?npc.name:null;
   if(!name)return false;
   if(this.replaying)return false;
@@ -758,7 +849,7 @@ export class WillowfinTutorial{
   return false;
  }
  tick(dt){
-  const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked)return;
+  const g=this.game,s=this.stage;if(!s||!g.loading.hidden||g.developer?.active||g.saves?.blocked){this.hint.hidden=true;return;}
   if(this.needsSave&&!g.saves?.pending&&!g.saves?.bankPending&&!g.saves?.resetting&&performance.now()>=(this.saveRetryAt??0)){
    this.needsSave=false;const latest=this.state;
    void g.saves?.save()?.then(ok=>{if(!ok&&this.state===latest&&g.active){this.needsSave=true;this.saveRetryAt=performance.now()+5000;}});
@@ -787,13 +878,19 @@ export class WillowfinTutorial{
    return sx>3&&sx<97&&sy>5&&sy<95?{x:sx,y:sy}:null;
   };
   const teacher=TALK[stage]?.[0];
-  const teacherId=teacher==="Coralie"||["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
+  const teacherId=TUTORIAL_MAGIC_STAGES.includes(stage)?VEY_LESSON_ID:teacher==="Coralie"||["marina","till","plant","water","fish"].includes(stage)?"tutorial-marina":
     teacher==="Blacksmith"||["mine","smelt","smith","equip","slime"].includes(stage)?"blacksmith-worker":"tutorial-aqualily";
   const near=(o)=>Math.hypot(p.x-(o.x+.5)*t,p.y-(o.y+.5)*t);
-  let actor;
-  if(stage==="introductions"){
-   let best=6*t;for(const o of scene.objects??[]){if(o.collected||o.type!=="npc"||o.id?.startsWith("tutorial-")||this.state.met.includes(o.id))continue;const d=near(o);if(d<best){best=d;actor=o;}}
-  }else actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
+  // A talk hint is a button prompt, not a marker for a far-off quest giver.
+  const vey=stage==="magicIntro"||stage==="magicReturn";
+  const talk=stage==="introductions"||vey||!!teacher||!!nextFarmLesson(this.state)||(stage==="marina"&&this.state?.coralieGreeted);
+  if(talk){
+   if(p.mount||p.climb||p.railSeated||g.doorTravel||g.combat?.hostile?.()||g.combat?.drawnMelee?.())return null;
+   const npc=g.talkTarget?.(scene);
+   if(!npc||(stage==="introductions"?(!isIntroduction(npc)||this.state.met.includes(npc.id)):vey?!["tutorial-vey","sorcerer-vey"].includes(npc.id):npc.id!==teacherId))return null;
+   return project((npc.x+.5)*t,(npc.y+.5)*t,1.32)??null;
+  }
+  const actor=scene.objects?.find(o=>o.id===teacherId&&!o.collected);
   const teacherAnchor=actor&&near(actor)<7*t?project((actor.x+.5)*t,(actor.y+.5)*t,1.32):null;
   // First person has no visible local character; never substitute the crosshair.
   return teacherAnchor??(!g.renderer.firstPersonActive?project(p.x,p.y,1.32+(p.jumpHeight??0)):null);
@@ -820,6 +917,8 @@ export class WillowfinTutorial{
    fire:"Select a log in hotbar  |  "+(xbox?"LT":ps?"L2":touch?"Use":keyLabel(k.use))+" · Light",
    cook:interact+" · Cook at campfire",shafts:craft+" · Fletching → Arrow shafts",arrows:craft+" · Fletching → Bronze arrows",
    rangedEquip:inventory+" · Equip bow, ammo, and leather",
+   [MAGIC_INTRO]:interact+" · Talk to Vey", [MAGIC_RETURN]:interact+" · Return to Vey",
+   [MAGIC_PRACTICE]:"Assign Air Dust, draw the Air Wand, and cast",
    arcade:interact+" · Range Master / hold and release to shoot"
   }[stage];
   const anchor=hint&&p&&!g.developer?.active&&!g.paused()&&!g.mobile.menuOpen?this.lessonAnchor(stage):null;

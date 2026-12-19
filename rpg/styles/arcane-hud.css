@@ -1,0 +1,25 @@
+#rpg-arcane-locator{
+ position:absolute;z-index:31;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ display:block;box-sizing:border-box;width:max-content;min-width:min(10rem,72vw);max-width:min(32rem,84vw);
+ padding:.35rem clamp(.75rem,2vw,1.75rem);border:1px solid #c6a3f5;border-radius:.7rem;
+ background:linear-gradient(160deg,#402953fa,#241934fa);color:#fff1ff;box-shadow:0 4px 15px #0009;
+ text-align:center;font:800 clamp(1.05rem,3vw,1.8rem)/1.2 system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;pointer-events:none;
+}
+#rpg-arcane-locator[hidden],.boss-cinematic #rpg-arcane-locator,.deep-gate-sequence #rpg-arcane-locator{display:none!important}
+#game-screen:has(#rpg-arcane-locator:not([hidden])) #rpg-boss-hud{top:calc(max(8px,env(safe-area-inset-top)) + 3.4rem)}
+#game-screen:has(#rpg-arcane-locator:not([hidden])) #rpg-resume-camera{top:calc(clamp(54px,8vh,78px) + 1.2rem)}
+#game-screen:has(#rpg-arcane-locator:not([hidden])) #boardwalk-ride-hud{top:calc(10% + 2.4rem)}
+@media(max-width:800px){
+ #game-screen:has(#rpg-arcane-locator:not([hidden])) :is(.game-hud,.rpg-map-rail){top:calc(max(8px,env(safe-area-inset-top)) + 2.65rem)}
+}
+.boardwalk-ride-hud{position:absolute;z-index:9;top:10%;left:50%;transform:translateX(-50%);margin:0;padding:.55rem .8rem;border:1px solid #f2ca75;border-radius:.5rem;text-align:center;pointer-events:none;background:#102832ec;color:#fff0cd;font-weight:650;max-width:min(85vw,33rem)}
+.boardwalk-ride-hud[hidden]{display:none}
+.boardwalk-story{width:min(90vw,34rem);line-height:1.5}
+.boardwalk-story .boardwalk-story-hint{color:#f2d68c;border-left:3px solid #ce9e59;padding-left:.7rem}
+
+
+.game-bottom #rpg-combat-loadout-bar[hidden],.game-bottom #selected-combat-item[hidden],.game-bottom #inventory-bar[hidden],.game-bottom #selected-item[hidden]{display:none!important}
+.game-bottom #rpg-combat-loadout-bar .combat-slot-unavailable{opacity:.46;filter:saturate(.3)}
+.game-bottom #rpg-combat-loadout-bar .combat-slot-unavailable.selected{opacity:.75}
+.game-bottom #rpg-combat-loadout-bar .combat-slot-rune{display:inline-block;font-size:1.03em;color:#d1f6ff;text-shadow:0 0 .4em #75aef9}

@@ -1,0 +1,128 @@
+import {buildSitcomBackdrop,buildSitcomDirector} from "./tv-comedy-director.js?v=acted-scenes-1";
+import {COMEDY_EPISODES} from "./tv-comedy-lineup.js";
+
+const svgNS="http://www.w3.org/2000/svg";
+function node(type,value){
+ const item=document.createElement(type);if(value)item.textContent=value;return item;
+}
+function svg(type,attrs={},parent){
+ const element=document.createElementNS(svgNS,type);
+ for(const [k,v] of Object.entries(attrs))element.setAttribute(k,String(v));
+ parent?.append(element);return element;
+}
+const actors={
+ Marina:{x:172,body:"#ffb9cb",gill:"#f46d9d",mark:"#e96788",eyes:"#472138"},
+ Aqualily:{x:352,body:"#8de8f7",gill:"#ffd872",mark:"#3cbdd7",eyes:"#173f67"},
+ "Old Fin":{x:523,body:"#91c6ab",gill:"#467f6d",mark:"#5b997f",eyes:"#273934"}
+};
+const sets={
+ permit:{label:"WILLOWFIN • THE FRONT YARD",sky:"#70cbd6",world:"#52875a",ground:"#a1c974",wall:"#f5c77a",roof:"#b6655c"},
+ keyboard:{label:"WILLOWFIN • BYTE SHOP",sky:"#323e66",world:"#2e5464",ground:"#a17d63",wall:"#e2a776",roof:"#8b5170"},
+ hotel:{label:"WILLOWFIN • GRAND BUCKET HOTEL",sky:"#a29ae7",world:"#5d648f",ground:"#8db6a4",wall:"#f7d297",roof:"#c2697f"}
+};
+function drawActor(art,name,data){
+ const {x,body,gill,mark,eyes}=data,paint="gg-"+name.replace(/ /g,"-"),gloss=svg("radialGradient",{id:paint,cx:".33",cy:".23",r:".85"},art.querySelector("defs"));
+ svg("stop",{offset:0,"stop-color":"#fff6e1"},gloss);svg("stop",{offset:".43","stop-color":body},gloss);svg("stop",{offset:1,"stop-color":mark},gloss);
+ const skin="url(#"+paint+")",wrap=svg("g",{transform:"translate("+x+" 165)"},art),g=svg("g",{class:"tv-comedy-actor"},wrap);
+ svg("ellipse",{cx:0,cy:109,rx:72,ry:11,fill:"#18384f",opacity:.26},wrap);
+ wrap.insertBefore(wrap.lastChild,g);
+ const tail=svg("path",{d:"M24 95 C90 104 101 72 67 62 C92 63 101 85 72 100 C50 116 35 109 24 95",fill:mark},g);
+ svg("ellipse",{cx:0,cy:63,rx:57,ry:49,fill:skin,stroke:mark,"stroke-width":2},g);
+ svg("ellipse",{cx:0,cy:72,rx:29,ry:28,fill:"#fff1d8",opacity:.54},g);
+ const limbs=svg("g",{"stroke-linecap":"round","stroke-linejoin":"round"},g);
+ const arms=[-1,1].map(side=>{
+  const group=svg("g",{"data-arm":side<0?"left":"right"},limbs);
+  const outline=svg("path",{fill:"none",stroke:mark,"stroke-width":19},group);
+  const arm=svg("path",{fill:"none",stroke:body,"stroke-width":14},group);
+  const hand=svg("ellipse",{rx:10,ry:7,fill:skin,stroke:mark,"stroke-width":1.5},group);
+  return {side,outline,arm,hand};
+ });
+ const feet=[svg("ellipse",{cx:-30,cy:102,rx:21,ry:9,fill:skin,stroke:mark,"stroke-width":2},g),svg("ellipse",{cx:31,cy:102,rx:21,ry:9,fill:skin,stroke:mark,"stroke-width":2},g)];
+ for(const side of [-1,1]){
+  const branch=svg("g",{transform:"scale("+side+" 1)"},g);
+  for(const [i,dy] of [-34,-13,11].entries()){
+   svg("path",{d:"M41 "+(dy+10)+" Q"+(77+i*4)+" "+(dy+15)+" 80 "+(dy-21),fill:"none",stroke:gill,"stroke-width":11,"stroke-linecap":"round"},branch);
+   svg("path",{d:"M68 "+(dy-4)+" l-4 -9 m10 3 l7 -10",fill:"none",stroke:gill,"stroke-width":5,"stroke-linecap":"round"},branch);
+  }
+ }
+ svg("ellipse",{cx:0,cy:11,rx:63,ry:47,fill:skin,stroke:mark,"stroke-width":2.5},g);
+ const pupils=[];
+ for(const side of [-1,1]){
+  const pair=svg("g",{class:"tv-comedy-eyes"},g);pupils.push(pair);
+  svg("ellipse",{cx:side*25,cy:6,rx:9,ry:12,fill:eyes},pair);svg("circle",{cx:side*25-2,cy:2,r:3.2,fill:"#fff"},pair);
+  svg("ellipse",{cx:side*41,cy:22,rx:10,ry:5,fill:mark,opacity:.66},g);
+ }
+ for(const i of [-1,1])for(let p=0;p<4;p++)svg("circle",{cx:i*(33+p*5),cy:20+(p%2)*5,r:1.25,fill:mark,opacity:.74},g);
+ if(name==="Aqualily")svg("path",{d:"M-22 54L0 63L22 53L16 76L0 67L-17 76Z",fill:"#ffe1a0",stroke:"#da9d64","stroke-width":2},g);
+ const mouth=svg("path",{d:"M-9 26 q9 8 18 0",stroke:eyes,"stroke-width":3.4,fill:"none","stroke-linecap":"round"},g);
+ let plush=null;
+ if(name==="Old Fin"){
+  svg("path",{d:"M-39 -27 Q-31 -70 0 -54 Q33 -64 40 -27 Z",fill:"#b78c4b"},g);
+  svg("ellipse",{cx:0,cy:-28,rx:66,ry:9,fill:"#d4ad69",stroke:"#8b6339","stroke-width":3},g);
+ }else if(name==="Marina"){
+  // PrincessTG reference: mismatched blue/pink bunches and shoes, glasses, red floral dress.
+  plush=svg("g",{transform:"translate(47 71) rotate(11)","aria-label":"PrincessTG plushie"},g);
+  svg("rect",{x:-10,y:24,width:8,height:15,rx:3,fill:"#98cbf0"},plush);
+  svg("rect",{x:2,y:24,width:8,height:15,rx:3,fill:"#f7a9c9"},plush);
+  svg("ellipse",{cx:-7,cy:39,rx:7,ry:4,fill:"#2e83d4"},plush);
+  svg("ellipse",{cx:7,cy:39,rx:7,ry:4,fill:"#eb6aa6"},plush);
+  svg("path",{d:"M-11 4 Q0 0 11 4 L18 28 Q0 36 -18 28 Z",fill:"#b92f44",stroke:"#802238","stroke-width":1.6},plush);
+  for(const [x,y] of [[-9,19],[7,16],[0,24],[10,27],[-9,28]])svg("circle",{cx:x,cy:y,r:2,fill:"#ffd1a2"},plush);
+  svg("path",{d:"M-13 -16 Q-29 -22 -24 -6 Q-30 9 -13 15 L-9 -3Z",fill:"#389fe5"},plush);
+  svg("path",{d:"M13 -16 Q29 -22 24 -6 Q30 9 13 15 L9 -3Z",fill:"#f779ae"},plush);
+  svg("circle",{cy:-6,r:15,fill:"#ffd2bb",stroke:"#a86567","stroke-width":1.5},plush);
+  svg("path",{d:"M-15 -7 Q-16 -24 0 -23 Q17 -24 15 -9 Q7 -13 4 -19 Q-2 -11 -15 -7Z",fill:"#edc28b"},plush);
+  for(const x of [-6,6]){svg("circle",{cx:x,cy:-5,r:1.5,fill:"#542246"},plush);svg("rect",{x:x-4.5,y:-8,width:9,height:6,rx:2,fill:"none",stroke:"#542246","stroke-width":1},plush);}
+  svg("path",{d:"M-2 -5h4 m-5 6q3 3 6 0",fill:"none",stroke:"#542246","stroke-width":1.1},plush);
+ }
+ limbs.parentNode.append(limbs);
+ return {wrap,g,mouth,eyes,feet,arms,tail,pupils,plush};
+}
+export function comedyCueAt(cues,time){
+ let lo=0,hi=cues.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(cues[mid].start<=time)lo=mid+1;else hi=mid;}
+ const cue=cues[lo-1];return cue&&time<cue.end?cue:null;
+}
+export function mountComedy(stage,episode,elapsed,{captions=false,ambient=false}={}){
+ const card=node("section");card.className="tv-comedy";
+ const art=svg("svg",{viewBox:"0 0 700 420",preserveAspectRatio:"xMidYMid slice","aria-hidden":"true"},card);
+ const atmosphere=buildSitcomBackdrop(art,episode.set);
+ const sprites=Object.fromEntries(Object.entries(actors).map(([name,data])=>[name,drawActor(art,name,data)]));
+ const direct=buildSitcomDirector(art,episode.set,sprites,atmosphere);
+ const top=node("div"),brand=node("strong","GILLS & GRIEVANCES"),location=node("span",sets[episode.set].label);
+ top.className="tv-comedy-brand";top.append(brand,location);
+ const intro=node("div"),episodeLabel=node("small","WILLOWFIN ORIGINAL • EPISODE "+episode.number),title=node("strong",episode.shortTitle);intro.className="tv-comedy-title";intro.append(episodeLabel,title);
+ const line=node("p");line.className="tv-comedy-caption";line.hidden=true;
+ const audio=node("audio"),sound=node("button","Enable sound");sound.type="button";sound.className="tv-comedy-sound";sound.hidden=true;
+ const started=performance.now(),current=()=>elapsed+(performance.now()-started)/1000;
+ audio.preload=ambient?"none":"metadata";if(!ambient)audio.src=new URL("../assets/comedy/"+episode.audio,import.meta.url).href;
+ card.append(top,intro,line,audio,sound);stage.append(card);
+ let running=true,frame,last,lastMouth="",lastSpeaking;
+ function listen(){if(!running||ambient)return;if(audio.readyState>=1&&Math.abs(audio.currentTime-current())>.7)audio.currentTime=Math.min(audio.duration-.01,current());void audio.play().then(()=>sound.hidden=true,()=>{if(running)sound.hidden=false;});}
+ sound.onclick=listen;audio.addEventListener("loadedmetadata",listen,{once:true});audio.addEventListener("error",()=>{sound.hidden=false;sound.textContent="Sound unavailable";sound.disabled=true;},{once:true});
+ function animate(){
+  const now=performance.now();
+  if(!running)return;
+  // Off-camera sets can be heard nearby without painting a hidden scene.
+  if(stage.hidden||document.hidden){frame=setTimeout(animate,150);return;}
+  const time=audio.paused?current():audio.currentTime;
+  const cue=comedyCueAt(episode.cues,time);
+  direct(time,cue);
+  const showIntro=time<=6,showLine=captions&&!!cue&&time>=6;
+  if(intro.hidden===showIntro)intro.hidden=!showIntro;if(line.hidden===showLine)line.hidden=!showLine;
+  if(cue!==last){line.textContent=cue?(cue.name?cue.name+": ":"")+cue.text:"";last=cue;}
+  const speaking=cue?.name??"",mouth=speaking&&Math.floor(now/110)%3?speaking:"";
+  if(speaking!==lastSpeaking||mouth!==lastMouth){
+   for(const [name,sprite] of Object.entries(sprites)){
+    sprite.g.classList.toggle("is-speaking",name===speaking);
+    sprite.mouth.setAttribute("d",mouth===name?"M-8 25 q8 -5 16 0 q-8 13 -16 0Z":"M-9 26 q9 8 18 0");sprite.mouth.setAttribute("fill",mouth===name?sprite.eyes:"none");
+   }
+   lastMouth=mouth;lastSpeaking=speaking;
+  }
+  frame=setTimeout(animate,50);
+ }
+ animate();
+ function dispose(){running=false;clearTimeout(frame);if(!ambient){audio.pause();audio.removeAttribute("src");audio.load();}}
+ dispose.resumeSound=listen;dispose.setCaptions=on=>{captions=on;if(!on)line.hidden=true;};return dispose;
+}
+export {COMEDY_EPISODES};

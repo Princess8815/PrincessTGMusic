@@ -2,9 +2,11 @@ import {itemArtUrl} from "./item-art.js";
 import {renderBuildBench,renderFurnitureShop} from "./construction.js";
 import {renderBank} from "./bank.js?v=item-art";
 import {renderSawmill} from "./sawmill.js";
-import {renderGeneralStore} from "./general-store.js?v=item-art";
-import {workDuration,workRestriction} from "./work-queue.js?v=portable-work-queue";
-import {productionSkill} from "./recipes.js?v=bar-only-smithing";
+import {renderGeneralStore} from "./general-store.js";
+import {workDuration,workRestriction} from "./work-queue.js";
+import {essenceQuestStage,RUNE_STAGE} from "./essence-quest.js";
+import {FOCUS_SPINDLE} from "./rune-quest-items.js";
+import {productionSkill} from "./recipes.js";
 export function shopDay(minutes){return Math.floor((minutes-360)/1440);}
 export function stockLeft(game,id){const s=game.world.shopStock[id],p=game.shopPurchases;return Math.max(0,s.stock-(p?.day===shopDay(game.clock.minutes)&&Number.isInteger(p[id])?Math.max(0,p[id]):0));}
 export function buyItem(game,id){
@@ -64,7 +66,7 @@ export class ProductionHUD{
  }
  stationCatalogue(content,station,material=null,focusRecipe=null){
   const g=this.game,portable=station==="portable",kind=portable?this.filter:station==="forge"?"smelting":"smithing";
-  const entries=Object.entries(g.world.recipes).filter(([id,r])=>r.skill===kind&&(station!=="forge"||g.world.items[id].category==="Bar")).sort((a,b)=>a[1].level-b[1].level||g.world.items[a[0]].name.localeCompare(g.world.items[b[0]].name));
+  const entries=Object.entries(g.world.recipes).filter(([id,r])=>r.skill===kind&&(id!==FOCUS_SPINDLE||essenceQuestStage(g)===RUNE_STAGE.FLETCH)&&(station!=="forge"||g.world.items[id].category==="Bar")).sort((a,b)=>(a[0]===FOCUS_SPINDLE?-1:b[0]===FOCUS_SPINDLE?1:0)||a[1].level-b[1].level||g.world.items[a[0]].name.localeCompare(g.world.items[b[0]].name));
   content.replaceChildren();content.classList.add("production-content","station-catalogue");
   if(portable)this.recipeTabs(content);
   const group=station==="blacksmith"?smithingMaterials(g.world.items,entries):null;
@@ -92,7 +94,7 @@ export class ProductionHUD{
   if(portable)this.recipeTabs(content);
   const back=document.createElement("button");back.type="button";back.textContent=portable?"Back to recipes":"‹ Back to items";back.className="station-back";if(portable)back.dataset.productionBack="";back.onclick=()=>this.stationCatalogue(content,station,material,portable?id:null);content.append(back);
   const title=document.createElement("h3");title.className="station-recipe-title";title.append(stationIcon(item),document.createTextNode(item.name));content.append(title);
-  const meta=document.createElement("p");const skill=productionSkill(r.skill);meta.textContent=skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" · "+r.xp+" base XP per batch · "+(workDuration(r)/1000)+" sec per batch";content.append(meta);
+  const meta=document.createElement("p");const skill=productionSkill(r.skill);meta.textContent=skill[0].toUpperCase()+skill.slice(1)+" level "+r.level+" · "+r.xp+" base XP per batch · "+(workDuration(r,station)/1000)+" sec per batch";content.append(meta);
   const label=document.createElement("label"),quantity=document.createElement("input");quantity.type="number";quantity.min="1";quantity.max="999";quantity.step="1";quantity.value="1";if(portable){quantity.dataset.productionFocus="";quantity.dataset.controllerKey="production-quantity";}label.className="station-quantity";label.append("Quantity (batches)",quantity);content.append(label);
   const presets=document.createElement("div");presets.className="production-tabs";
   for(const n of [1,5,10]){const b=document.createElement("button");b.type="button";b.textContent=String(n);b.onclick=()=>{quantity.value=n;paint();};presets.append(b);}
@@ -103,7 +105,7 @@ export class ProductionHUD{
    const n=quantity.valueAsNumber,valid=Number.isInteger(n)&&n>=1&&n<=999;costs.replaceChildren();
    for(const i of r.ingredients){const line=document.createElement("p"),needed=valid?i.quantity*n:i.quantity,have=g.inventory.count(i.id);line.textContent=g.world.items[i.id].name+" · "+have+" / "+needed;line.className=have>=needed?"cost-ready":"cost-short";costs.append(line);}
    if(r.requires.length){const tools=document.createElement("p");tools.textContent="Reusable: "+r.requires.map(id=>g.world.items[id].name).join(", ");costs.append(tools);}
-   summary.textContent=valid?"Output: "+n*r.quantity+" · Total time: "+n*workDuration(r)/1000+" seconds":"Enter 1–999 batches.";
+   summary.textContent=valid?"Output: "+n*r.quantity+" · Total time: "+n*workDuration(r,station)/1000+" seconds":"Enter 1–999 batches.";
    const reason=workRestriction(g,id,station);feedback.textContent=reason||"Moving, running out of materials, or filling your inventory stops production.";make.disabled=!valid||!!reason;
   }
   quantity.addEventListener("input",paint);make.onclick=()=>{const error=g.workQueue.start(id,station,quantity.valueAsNumber);if(error){feedback.textContent=error;return;}g.servicesHUD.close();g.clearKeys();g.canvas.focus();};paint();if(portable)quantity.focus({preventScroll:true});

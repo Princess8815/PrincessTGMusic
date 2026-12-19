@@ -6,6 +6,7 @@ export const ROTATING_TOOLS=["sword","hoe","seed_bag","watering_can"];
 export function heldType(item){
  const k=String(item?.id??item?.name??"").toLowerCase(),cat=item?.category;
  if(item?.furnitureKind)return "furniture";
+ if(["computer_case","computer_board","computer_memory","computer_display_kit"].includes(k))return "computer_part";
  if(item?.fishingMethod==="net"||/fishing_net/.test(k))return "fishing_net";
  if(item?.fishingMethod==="harpoon"||/harpoon/.test(k))return "harpoon";
  if(k==="bow_string")return "material";
@@ -28,14 +29,14 @@ export function heldType(item){
  if(/bones|claws/.test(k))return "bone";if(k==="thread")return "thread";if(k==="leather")return "leather";
  if(k==="feather")return "feather";if(k==="tinderbox")return "tinderbox";if(/lamp/.test(k))return "lamp";
  if(/letter/.test(k))return "letter";if(/token|collectible/.test(k))return "token";
- if(k==="sprinkler")return "sprinkler";return "item";
+ if(k==="sprinkler")return "sprinkler";if(cat==="Material")return "material";return "item";
 }
 const extraMetals={silver:[0xb6c1c8,0xf0f5f6,0x7b8992],electrum:[0xd6c58d,0xf6e9b4,0x94814e]};
 export function heldPalette(id){const k=String(id??"");return /^rusty/.test(k)?[0x81624b,0xad8b6a,0x594239]:extraMetals[k.split("_")[0]]??gearPalette(k);}
 const woods={wood:0x815b3a,oak:0x875b38,birch:0xd9c9a5,willow:0xa38b52,maple:0xb47d4b,dark_oak:0x473328,blood:0x873a43,magic:0x73549b,axolotl:0xc577a6,pine:0xbba06d,crystal:0x66a5bc,golden:0xc6a34a,cherry:0xad7262,frost:0xa1c6d6,ancient:0x625d44};
 export function itemHash(id){let n=2166136261;for(const c of String(id))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;}
 function tint(c,n){return [16,8,0].reduce((s,b)=>s+(Math.max(0,Math.min(255,((c>>b)&255)+n))<<b),0);}
-export function supplyLabelNeeded(item){return ["seed","crop","item"].includes(heldType(item));}
+export function supplyLabelNeeded(item){return ["seed","crop","material","item"].includes(heldType(item));}
 export const BOW_TIP_X=-.22,BOW_TIP_Y=.44;
 export function bowDimensions(item){const id=String(item?.id??item?.name??"").toLowerCase().replaceAll(" ","_");return {size:item?.bowKind==="long"||/long_?bow/.test(id)?1.35:1,strung:!id.endsWith("_u")&&!id.endsWith("_(u)")};}
 export function bowLimbMesh(){
@@ -61,6 +62,14 @@ export function heldModel(add,item,dynamicBow=false){
  const id=String(item?.id??item?.name??"").toLowerCase().replaceAll(" ","_"),type=heldType(item),[metal,edge,dark]=heldPalette(id),wood=woods[Object.keys(woods).sort((a,b)=>b.length-a.length).find(k=>id===k||id.startsWith(k+"_"))]??woods.wood,hash=itemHash(id),variation=(hash%997)/997;
  const p=(k,c,x,y,z,w,h,d,ry=0,rz=0,finish="skin")=>add(k,c,x,y,z,w,h,d,ry,rz,finish);
  const shaft=(h=.52)=>{p("cylinder",wood,0,h*.23,0,.052,h,.052);p("cylinder",0x513b2d,0,-.03,0,.065,.16,.065,0,0,"leather");for(let i=0;i<4;i++)p("cylinder",0x8d7155,0,-.09+i*.038,0,.068,.009,.068);};
+ if(type==="computer_part"){
+  if(id==="computer_case"){p("box",0x36545d,0,.07,0,.25,.36,.24);p("box",0x222e35,0,.08,.127,.21,.31,.025);p("ball",0x81e6b1,0,.18,.15,.032,.032,.018);}
+  if(id==="computer_board"){p("box",0x427d5b,0,.08,0,.31,.26,.045);p("box",0xa5ab9c,-.02,.11,.03,.11,.10,.025);for(let i=0;i<4;i++)p("box",0xa79a4c,-.095+i*.064,0,.03,.04,.031,.024);}
+  if(id==="computer_memory"){p("box",0x4f7d55,0,.056,0,.30,.13,.046);for(let i=0;i<4;i++)p("box",0x253038,-.10+i*.069,.066,.031,.058,.065,.026);p("box",0xb9a55b,0,.01,.01,.27,.023,.045);}
+  if(id==="computer_display_kit"){p("box",0xd0d1bb,0,.16,0,.31,.23,.11);p("box",0x387f83,0,.177,.063,.25,.17,.02);p("box",0xb5beb5,0,.018,.035,.29,.034,.13);}
+  return type;
+ }
+ if(type==="staff"){const hue=Number.parseInt((item.arcaneColor??"#b49b78").slice(1),16);shaft(.76);p("cylinder",wood,0,-.27,0,.05,.43,.05);p("cylinder",metal,0,.59,0,.078,.05,.078,0,0,"metal");p("rock",hue,0,.69,0,.10,.16,.12,0,0,item.arcaneType?"gloss":"skin");return type;}
  if(type==="maul"){shaft(.55);p("box",metal,0,.49,0,.36,.24,.28,0,0,"metal");p("box",edge,0,.49,0,.39,.12,.30,0,0,"metal");return type;}
  if(["sword","dagger","short_sword","long_sword","two_handed_sword","scimitar"].includes(type)){const h=BLADE_LENGTH[type];shaft(.23);p("ball",metal,0,-.14,0,.085,.08,.075,0,0,"metal");p("box",dark,0,.12,0,.245,.045,.085,0,0,"metal");for(const s of [-1,1])p("ball",edge,s*.115,.12,0,.065,.06,.08,0,0,"metal");p("blade",metal,0,.15+h/2,0,.115,h,.055,0,0,"metal");p("box",edge,0,.19+h*.25,.024,.016,h*.43,.008,0,0,"metal");return type;}
  if(type==="hatchet"||type==="pickaxe"||type==="hoe"){shaft(.60);const k=type==="hatchet"?"axeHead":type==="pickaxe"?"pickHead":"hoeHead";p("cylinder",dark,0,.43,0,.083,.12,.08,0,0,"metal");p(k,metal,type==="hatchet"?.10:0,.47,0,type==="pickaxe"?.49:.27,type==="hoe"?.19:.22,.085,0,type==="hoe"?-.32:0,"metal");if(type==="hatchet")p("axeHead",edge,.194,.47,0,.10,.207,.035,0,0,"metal");return type;}
@@ -82,7 +91,7 @@ export function heldModel(add,item,dynamicBow=false){
  if(type==="bar"){p("box",metal,0,.10,0,.24,.09,.13,0,.12,"metal");return type;}
  if(type==="seed"){const c=tint(0xb89b67,Math.round(variation*40)-20);p("box",c,0,.11,0,.18,.22,.065);p("box",0xe3cda0,0,.224,0,.19,.027,.071);p("box",0x6c8c50,0,.025,.035,.18,.034,.008);return type;}
  if(type==="shrimp"){for(let i=0;i<6;i++){const a=i*.48;p("ball",/^raw/.test(id)?(i%2?0x889b9c:0xb5b7aa):(i%2?0xe79578:0xefb198),.09*Math.cos(a),.12+.095*Math.sin(a),0,.085-i*.005,.075-i*.004,.075-i*.004,0,a);}p("leaf",0xd86d58,-.10,.15,0,.10,.05,.08);return type;}
- if(type==="fish"){const cooked=id.startsWith("cooked"),salmon=id.includes("salmon"),c=cooked?(salmon?0xe9976c:0xcda97c):salmon?0x7b9997:0x82a4b0;p("ball",c,0,.10,0,salmon?.30:.25,.12,.09);p("cone",tint(c,-22),-.15,.10,0,.11,.12,.065,0,Math.PI/2);p("leaf",tint(c,-15),-.01,.155,0,.09,.08,.045);if(cooked)for(let i=0;i<3;i++)p("box",0x8d664a,-.065+i*.06,.12,.045,.012,.055,.012,0,-.35);else p("ball",0x222a31,.095,.12,.04,.025,.025,.015);return type;}
+ if(type==="fish"){const cooked=id.startsWith("cooked"),salmon=id.includes("salmon"),c=id==="dungeon_fish"?0x63969b:cooked?(salmon?0xe9976c:0xcda97c):salmon?0x7b9997:0x82a4b0;p("ball",c,0,.10,0,salmon?.30:.25,.12,.09);p("cone",tint(c,-22),-.15,.10,0,.11,.12,.065,0,Math.PI/2);p("leaf",tint(c,-15),-.01,.155,0,.09,.08,.045);if(cooked)for(let i=0;i<3;i++)p("box",0x8d664a,-.065+i*.06,.12,.045,.012,.055,.012,0,-.35);else p("ball",0x222a31,.095,.12,.04,.025,.025,.015);return type;}
  if(type==="bucket"){p("shade",metal,0,.12,0,.23,.23,.23,0,0,"metal");p("cylinder",id.includes("milk")?0xfff5e2:dark,0,.24,0,.20,.02,.20);p("handleRing",edge,0,.22,0,.32,.35,.30,0,0,"metal");return type;}
  if(type==="nails"){for(let i=0;i<4;i++){p("cylinder",metal,(i-1.5)*.04,.08,0,.018,.17,.018,0,(i-1.5)*.17,"metal");p("cylinder",edge,(i-1.5)*.04,.165,0,.045,.018,.045,0,0,"metal");}return type;}
  if(type==="arrow"||type==="handle"){p("cylinder",wood,0,.10,0,type==="handle"?.055:.025,.35,.035,0,-.48);if(type==="arrow"&&!id.includes("shaft")){p("blade",metal,.08,.27,0,.055,.09,.024,0,-.48,"metal");for(const s of [-1,1])p("leaf",0xe0d3ac,-.08,.015,s*.015,.045,.09,.03,0,-.48);}if(type==="handle")for(let i=0;i<4;i++)p("cylinder",0x553a29,-.06+i*.015,.01+i*.035,0,.059,.012,.043,0,-.48);return type;}
@@ -125,6 +134,12 @@ export function heldModel(add,item,dynamicBow=false){
   else if(/broccoli|cauliflower|romanesco/.test(id)){p("branch",green,0,.08,0,.075,.16,.07);for(let i=0;i<6;i++)ball(/cauliflower/.test(id)?0xe0ddc1:leaf,Math.cos(i*2.4)*.055,.18+(i%2)*.035,Math.sin(i*2.4)*.05,.09,.085,.09);}
   else {for(let i=0;i<7;i++){const a=i*2.4;fol(Math.cos(a)*.055,.11+(i%3)*.025,Math.sin(a)*.05,.085,.18,.045,(i%2?1:-1)*.45);}}
   return type;
+ }
+ if(type==="material"){
+  if(id==="bat_wing"){for(const side of [-1,1]){p("leaf",0x453044,side*.062,.12,0,.16,.10,.04,0,side*.6);p("branch",0x664b65,side*.055,.14,.02,.018,.12,.02,0,side*.82);}return type;}
+  if(id.startsWith("deep_sword_")){p(id.endsWith("hilt")?"box":"blade",0x6c9dbc,0,.135,0,.095,.23,.04,0,variation-.5,"metal");p("rock",0x5c4d8b,0,.06,.015,.09,.06,.06);return type;}
+  if(/silk|tail|wood/.test(id)){for(let i=0;i<3;i++)p("branch",tint(0x897468,i*8),i*.036-.036,.10+i*.023,0,.024,.22,.03,0,(i-1)*.32);return type;}
+  p("rock",tint(/essence|dust/.test(id)?0x6b93c1:/scrap/.test(id)?metal:0x967a70,Math.round(variation*35)-17),0,.09,0,.19,.14,.15,0,variation-.5,/essence|dust/.test(id)?"gloss":"skin");return type;
  }
  // Future unclassified items are shown as a named inventory parcel, never a blank blob.
  p("box",0xbba17b,0,.10,0,.18,.20,.09);p("box",0x96784e,0,.10,.048,.035,.20,.009);return type;

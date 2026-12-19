@@ -1,4 +1,5 @@
-import {AdaptiveScore} from "./adaptive-score.js?v=willowfin-title-1";
+import {AdaptiveScore} from "./adaptive-score.js?v=loom-combat-2";
+import {encounterScoreMode} from "./willowfin-score.js?v=loom-combat-2";
 import {DOOR_RECORDINGS} from "./door-recordings.js";
 // Web Audio engine with independent music, effects and location ambience.
 import { VILLAGE_TEMPO, VILLAGE_BARS } from "./village-music.js";
@@ -106,7 +107,7 @@ export class RpgAudio {
       }
       if (this.context.state === "running") {
         this.unlocked = true;
-        this.startScheduler();
+        this.startScheduler();this.preloadDoorSounds();
         return Promise.resolve(true);
       }
       return this.context.resume().then(() => {
@@ -153,9 +154,9 @@ export class RpgAudio {
     const now = this.context.currentTime;
     try{this.scheduleAmbience(now);this.scheduleAnimalIdle(now);}catch(error){if(now>(this.nextAudioWarning??0)){this.nextAudioWarning=now+10;console.warn("RPG ambience update",error);}}
     if(this.musicVolume===0||this.radioActive)return;
-    if(this.soundscape==="title"){
-      this.titleScore?.update("title");
-      return; // Never schedule the legacy tune underneath the title theme.
+    if(this.soundscape==="title"||this.soundscape==="cosmic"||this.soundscape==="cosmicCombat"||this.soundscape==="combat"||this.soundscape==="boss"){
+      this.titleScore?.update(this.soundscape);
+      return; // Let the arranged battle and sky cues own the music bus.
     }
     this.titleScore?.fadeOut();
     // Recover gracefully after throttling rather than playing a burst of missed notes.
@@ -196,9 +197,9 @@ export class RpgAudio {
   // Scene state drives the score and ambience independently of the volume controls.
   updateSoundscape(scene,player,weather,hostile=false,active=true){
     const outside=scene?.id==="outside"||scene?.id==="expedition"||scene?.balconyView;
-    const boss=hostile&&scene?.enemies?.some(e=>e.boss&&e.alert&&e.hp>0);
+    const encounter=encounterScoreMode(scene,hostile);
     const night=weather?.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200);
-    const music=!active?"title":boss?"boss":hostile?"combat":scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior";
+    const music=!active?"title":encounter??(scene?.dungeon||scene?.customMineFloor?"cave":outside?(night?"night":"village"):"interior");
     if(this.soundscape!==music){if(this.soundscape==="title")this.nextStepTime=(this.context?.currentTime??0)+.045;this.soundscape=music;this.step=0;}
     this.ambienceKind=!active?"none":scene?.dungeon||scene?.customMineFloor?"cave":outside?(/rain|storm/i.test(weather?.condition??"")?"rain":night?"night":"day"):"interior";
     this.setListener(scene,player,active);
@@ -248,12 +249,11 @@ export class RpgAudio {
   }
 
   adaptiveMusic(step,at){
-    const mode=this.soundscape,urgent=mode==="combat"||mode==="boss",dark=mode==="cave"||mode==="boss";
-    const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:urgent?[[45,52,57,60],[41,48,53,57],[43,50,55,58],[40,47,52,55]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
+    const mode=this.soundscape,dark=mode==="cave";
+    const chords=dark?[[38,45,50,53],[34,41,46,50],[36,43,48,51],[33,40,45,48]]:[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
     const chord=chords[Math.floor(step/8)%4],slot=step%8,bus=this.musicBus;
-    if(slot===0||urgent&&slot===4){this.note(bus,chord[0],at,STEP_SECONDS*3.7,urgent?.14:.065,"sine",.04);for(const n of chord.slice(1))this.note(bus,n,at,STEP_SECONDS*3.8,.035,"sine",.10);}
-    if(urgent||slot%2===0)this.note(bus,chord[1+slot%3]+(urgent?12:0),at,STEP_SECONDS*.85,urgent?.075:.043,"triangle",.025);
-    if(urgent&&slot%2===0)this.woodNoise(at,.09,mode==="boss"?105:190,.9,.07,"lowpass",bus);
+    if(slot===0){this.note(bus,chord[0],at,STEP_SECONDS*3.7,.065,"sine",.04);for(const n of chord.slice(1))this.note(bus,n,at,STEP_SECONDS*3.8,.035,"sine",.10);}
+    if(slot%2===0)this.note(bus,chord[1+slot%3],at,STEP_SECONDS*.85,.043,"triangle",.025);
   }
   clearAmbientLayers(){
     for(const layer of this.ambientLayers.values()){try{layer.node.stop();}catch{}layer.node.disconnect();layer.filter?.disconnect();layer.gain.disconnect();}
@@ -261,7 +261,7 @@ export class RpgAudio {
   }
   scanLocation(){
     const l=this.listener;if(!l)return {};const w=l.scene,p=l.player,t=w.tileSize||32,x=p.x/t,z=p.y/t;
-    const outside=w.id==="outside"||w.id==="expedition"||w.balconyView, cave=!!(w.dungeon||w.mine||w.customMineFloor),weather=this.environmentWeather??{},night=weather.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200),rain=/rain|storm|shower/i.test(weather.condition??"");
+    const outside=w.id==="outside"||w.id==="expedition"||w.balconyView, cave=!!(w.dungeon||w.mine||w.customMineFloor||w.deepMineFloor),weather=this.environmentWeather??{},night=weather.minutes!=null&&(weather.minutes%1440<360||weather.minutes%1440>=1200),rain=/rain|storm|shower/i.test(weather.condition??"");
     const id=String(w.id??"")+" "+String(w.name??"")+" "+String(w.areaAt?.(Math.floor(x),Math.floor(z))?.name??"");
     const out=cave?{caveAir:.30,cavern:.25}:outside?{wind:.26,[night?"night":"day"]:.16}: {room:.10};
     if(outside&&/forest|wood|grove|willow|fern/i.test(id))out.forest=.075;
@@ -409,6 +409,8 @@ export class RpgAudio {
     }
     if(name==="mine"||name==="rock-break"){this.mineSound(name==="rock-break");return;}
     if(name==="deep-whisper"){const at=this.context.currentTime+.005;this.woodNoise(at,2.2,420,.7,.24,"bandpass");for(const [i,n] of [38,37,31].entries())this.note(this.effectsBus,n,at+i*.23,1.6,.055,"sine",.15);return;}
+    if(name==="sonic-charge"){const at=this.context.currentTime+.005;for(let i=0;i<8;i++)this.woodNoise(at+i*.32,.36,850+i*180,2,.12,"bandpass");return;}
+    if(name==="sonic-wave"||name==="sonic-blast"){const at=this.context.currentTime+.005,blast=name==="sonic-blast";this.woodNoise(at,blast?.65:.32,blast?1000:1800,2,blast?.38:.19,"bandpass");this.woodThump(at,blast?85:160,blast?.36:.16,blast?.35:.18);return;}
     if(name==="boss-gate-slam"){const at=this.context.currentTime+.005;this.woodNoise(at,.35,550,.9,.30,"lowpass");this.woodThump(at+.43,65,.48,.55);this.woodNoise(at+.43,.14,1800,1.5,.30,"bandpass");this.woodThump(at+.49,110,.23,.22);return;}
     if(name==="boss-emerge"){const at=this.context.currentTime+.005;this.woodNoise(at,1.5,220,.7,.38,"lowpass");this.woodNoise(at+.25,.95,800,1.2,.16,"bandpass");this.woodThump(at+1.2,72,.48,.35);return;}
     if(name==="deep-gate-open"){const at=this.context.currentTime+.005;this.woodThump(at,130,.18,.30);this.woodNoise(at,.10,2800,2,.20,"bandpass");this.woodNoise(at+.10,1.02,350,.85,.35,"lowpass");this.woodNoise(at+.13,.94,1050,1.4,.16,"bandpass");for(let i=0;i<5;i++)this.woodThump(at+.15+i*.16,70+i*8,.18,.12);this.woodThump(at+1.09,90,.25,.32);this.woodNoise(at+1.10,.08,2100,1.6,.14,"bandpass");return;}

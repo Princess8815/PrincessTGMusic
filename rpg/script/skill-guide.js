@@ -1,19 +1,23 @@
+import {MAGIC_SPELLS} from "./magic.js";
+import {ARCANE_RUNES,altarUpgrades} from "./arcane-catalog.js";
 import {itemArtUrl} from "./item-art.js";
 import {isBow} from "./archery.js";
 import {fishItemIcon} from "./fish-visuals.js";
 // Build guides from the same loaded catalogs used by gameplay, including admin overrides.
 export const SKILL_DESCRIPTIONS={
  attack:"Attack improves your accuracy in combat and unlocks weapons. Train by selecting Attack as your combat style and dealing damage.",
- strength:"Strength increases your maximum damage with melee and ranged weapons. Train by selecting Strength as your combat style and dealing damage.",
+ strength:"Strength increases your maximum damage with melee weapons. Train by selecting Strength as your combat style and dealing damage.",
  defense:"Defense improves your ability to avoid and reduce incoming damage and unlocks armor. Train by selecting Defense as your combat style and dealing damage.",
  health:"Health determines your maximum hit points. You earn Health XP when dealing damage in combat. Each level increases maximum health by one.",
  woodcutting:"Chop trees with an equipped hatchet to collect wood and logs. Higher levels unlock new tree types. Stronger hatchets cut through trees faster.",
  mining:"Mine rocks and ores with an equipped pickaxe. Higher levels unlock more rock types. Stronger pickaxes break rocks faster.",
  smithing:"Smelt ores into bars at the Smeltery and use the Blacksmith's anvil to make equipment and other metal items. Both activities train Smithing.",
  crafting:"Use the Craft menu to turn resources into useful items. Higher levels unlock additional recipes.",
+ arcane_crafting:"Fletch a plain staff or craft an altar locator. Mine rune essence and use it at the center of an altar. Spend runes there to attune matching staves.",
  fletching:"Carve unstrung bows, add bow strings, and assemble ten arrows from shafts, feathers and smith-made tips.",
- ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP.",
- fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, weather, season and time.",
+ magic:"Equip a fletched staff and attack to train Magic and Health. For longer reach, choose a spell under D-pad Left → Spellbook or Combat Settings and carry its matching runes.",
+ ranged:"Equip a bow and arrows. Hold interact to draw, then release. Full draw reaches the bow’s maximum range. Damage earns Ranged and Health XP. Bat Matriarch armor unlocks at Ranged level 20.",
+ fishing:"Equip fishing gear and approach water. Rods track fish, nets sweep shoals, flies use feathers and harpoons require predictive aim. Fish availability depends on water type, climate, in-game weather and the real Central date and time. Some advanced fish return only in their listed season. Pond Minnows bite year-round in freshwater.",
  cooking:"Interact with a lit campfire to cook fish, meat and multi-ingredient meals. Higher Cooking levels unlock recipes and reduce burning.",
  firemaking:"Use wood or logs with a tinderbox in your inventory on clear outdoor grass. Higher levels unlock additional fuels.",
  farming:"Till soil, plant seeds in season, water crops and harvest when ready. Feed and breed livestock to gain additional Farming XP.",
@@ -39,7 +43,7 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  };
  const fisher=["fishermens_lost_rod"];
  for(const [id,item] of Object.entries(items)){
-  const gear=skill==="ranged"&&isBow(item)?"rangedLevel":skill==="attack"&&!isBow(item)&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&(item.toolType==="fishing_rod"||item.equipmentSlot?.startsWith("fishing_"))?"fishingLevel":null;
+  const gear=skill==="ranged"&&isBow(item)?"rangedLevel":skill==="attack"&&!item.arcaneStaff&&!isBow(item)&&(item.toolType==="sword"||item.category==="Weapon"&&item.equipmentSlot==="sword")?"attackLevel":skill==="defense"&&item.category==="Armor"&&item.equipmentSlot?"defenseLevel":skill==="fishing"&&(item.toolType==="fishing_rod"||item.equipmentSlot?.startsWith("fishing_"))?"fishingLevel":null;
   if(gear)add("equip:"+id,item.name,item[gear]??1,"Equipment",item,"Equip this item."+ (skill==="fishing"?" Fishing itself also requires the fishing quest.":""));
  }
  if(skill==="woodcutting"||skill==="mining"){
@@ -49,7 +53,15 @@ export function skillGuide(game,skill,{plans={},upgradeCost=null,level=1}={}){
  for(const [id,r] of Object.entries(w.recipes??{})){
   if(!r||!items[id]||(r.skill==="smelting"?"smithing":r.skill)!==skill)continue;
   const station=r.skill==="smelting"?"Smeltery":r.skill==="smithing"?"Blacksmith's anvil":"Craft menu";
-  add("recipe:"+id,name(id),r.level,r.skill==="smelting"?"Smelting recipes":"Recipes",r,station+" · Makes "+r.quantity+" · "+r.xp+" base XP · Materials: "+list(r.ingredients).map(i=>name(i.id)+" ×"+i.quantity).join(", ")+(list(r.requires).length?" · Tools: "+r.requires.map(name).join(", "):""),[],{icon:items[id].icon,iconAsset:items[id].iconAsset});
+  add("recipe:"+id,name(id),r.level,r.skill==="smelting"?"Smelting recipes":"Recipes",{...r,memberOnly:items[id].memberOnly},station+" · Makes "+r.quantity+" · "+r.xp+" base XP · Materials: "+list(r.ingredients).map(i=>name(i.id)+" ×"+i.quantity).join(", ")+(list(r.requires).length?" · Tools: "+r.requires.map(name).join(", "):""),[],{icon:items[id].icon,iconAsset:items[id].iconAsset});
+ }
+ if(skill==="magic"){
+  add("spell:pulse","Staff strike",1,"Spells",{},"Swing a drawn staff up close without a spell or when you run out of runes.");
+  for(const spell of Object.values(MAGIC_SPELLS))add("spell:"+spell.id,spell.name,spell.level,"Spells",spell,spell.description+" Requires a staff · "+spell.runes.map(r=>name(r.id)+" ×"+r.quantity).join(" + ")+(spell.range?" · "+spell.range+" tiles of reach":""));
+ }
+ if(skill==="arcane_crafting")for(const r of Object.values(ARCANE_RUNES)){
+  add("rune:"+r.id,name(r.rune),r.level,"Rune altars",r,"At the "+r.name+" Altar · 1 Rune Essence makes 1 rune · "+r.xp+" base XP");
+  for(const staff of altarUpgrades(items,r.id))add("attune:"+staff.id,name(staff.id),staff.level,"Staff attunement",r,"At the "+r.name+" Altar · "+name(staff.base)+" + "+staff.cost+" "+name(r.rune)+"s · "+staff.xp+" base XP");
  }
  if(skill==="fishing")add("activity:fishing","Unlock fishing",1,"Activities",{},"Speak to Old Fin in Willowfin Village.",fisher,{icon:"🎣"});
  if(skill==="fishing"||skill==="cooking")for(const [id,d] of Object.entries(w.life?.fish??{})){

@@ -2,10 +2,14 @@
 const {initializeApp}=require("firebase-admin/app");
 const {getFirestore,FieldValue}=require("firebase-admin/firestore");
 const {onCall,HttpsError}=require("firebase-functions/v2/https");
+const {defineSecret}=require("firebase-functions/params");
+const {youtubeSearchHandler}=require("./youtube-search.cjs");
 const {randomUUID}=require("node:crypto");
 const catalog=require("./catalog.json");
 initializeApp();const db=getFirestore(),MAX=1000000000;
 const fail=(code,msg)=>{throw new HttpsError(code,msg);};
+const youtubeKey=defineSecret("YOUTUBE_DATA_API_KEY");
+exports.rpgYouTubeSearch=onCall({region:"us-central1",secrets:[youtubeKey],maxInstances:3,timeoutSeconds:15},youtubeSearchHandler({db,apiKey:()=>youtubeKey.value(),fail}));
 const integer=(n,min=1,max=MAX)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const tradeable=id=>typeof id==="string"&&Object.hasOwn(catalog,id)&&!["coin","broken_fishing_rod","repaired_fishing_rod","combat_xp_lamp"].includes(id)&&catalog[id].tradeable&&!catalog[id].questItem&&!["Quest","Currency"].includes(catalog[id].category);
 const {validSaveId,orderKey,belongsTo,tradeBlocked}=require("./character-slots.cjs");

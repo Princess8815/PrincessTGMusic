@@ -8,7 +8,7 @@ export function registerTextileItems(items,stock){
  items.leather={...items.leather,source:"Tannery / General Store"};
  stock.shears={stock:10,price:35};
  for(const [id,n] of Object.entries({leather_boots:1,leather_gloves:1,leather_helmet:2,leather_leggings:3,leather_chestplate:4})){
-  if(items[id])Object.assign(items[id],{rangedAttack:n,rangedDefense:n,defenseLevel:1,source:"Crafting",description:"Level 1 ranged armour"});
+  if(items[id])Object.assign(items[id],{armorType:"ranged",rangedAttack:n,rangedDefense:n,defenseLevel:1,source:"Crafting",description:"Level 1 ranged armour"});
  }
 }
 export function textileRecipes(base){

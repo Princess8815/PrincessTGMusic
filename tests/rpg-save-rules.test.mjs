@@ -121,6 +121,26 @@ test("non-dungeon character can round-trip its new loadout and Ranged XP",async(
  if((await getDoc(ref)).data().state.skills.ranged!==1500)throw Error("Ranged XP not persisted");
 });
 
+test("item requirements are public balance data but only active staff can write bounded known skills",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  for(const [id,role,status] of [["req-admin","admin","active"],["req-member","moderator","active"],["req-suspended","admin","suspended"]]){
+   await setDoc(doc(ctx.firestore(),"users",id),{role,status});
+  }
+ });
+ const ref=db=>doc(db,"rpgItemRequirements","starter_blade");
+ const docData=()=>({equip:{attack:4,crafting:2},use:{fishing:7,mining:5},updatedAt:serverTimestamp()});
+ const db=env.authenticatedContext("req-admin").firestore(),member=env.authenticatedContext("req-member").firestore(),suspended=env.authenticatedContext("req-suspended").firestore();
+ await assertSucceeds(setDoc(ref(db),docData()));
+ await assertSucceeds(getDoc(ref(env.unauthenticatedContext().firestore())));
+ await assertFails(setDoc(ref(member),docData()));
+ await assertFails(setDoc(ref(suspended),docData()));
+ await assertFails(setDoc(ref(db),{...docData(),equip:{unknown:3}}));
+ await assertFails(setDoc(ref(db),{...docData(),use:{mining:1001}}));
+ await assertFails(setDoc(ref(db),{...docData(),use:{mining:"5"}}));
+ await assertFails(setDoc(ref(db),{...docData(),extra:true}));
+});
+
 const altPath="users/"+uid+"/rpgSaves/character2";
 const explicitMode={iron:false,difficulty:"hardcore",traveler:true,adventurous:false};
 test("three owner-only character slots require valid immutable modes; server claims names",async()=>{

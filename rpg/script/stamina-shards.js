@@ -13,12 +13,12 @@ export function advanceShards(raw,n=0){
  return {...s,gained:s.upgrades-old};
 }
 export function shardView(g){
- const current=restoreShards(g.player?.staminaShards),pending=0;
+ const current=restoreShards(g.player?.staminaShards),pending=g.scene?.deepMineFloor&&g.deepRun?Math.max(0,g.deepRun.shards??0):0;
  const projected=advanceShards(current,pending);
  return {current,projected,pending,need:current.upgrades+1,projectedNeed:projected.upgrades+1};
 }
 function shardEvent(g,n,gained,pending=false){
- const old=g.shardEvent,now=performance.now(),run=null;
+ const old=g.shardEvent,now=performance.now(),run=pending?g.deepRun:null;
  g.shardEvent={player:g.player,run,pending,n:(old?.player===g.player&&old.run===run&&old.pending===pending&&now-old.at<650?old.n:0)+n,gained:(old?.player===g.player&&old.run===run&&old.pending===pending&&now-old.at<650?old.gained:0)+gained,at:now};
  renderShardHUD(g,now);
 }
@@ -32,6 +32,8 @@ export function grantShards(g,n){
  shardEvent(g,n,gained);return gained;
 }
 export function bossShardCount(scene,enemy){
+ // The 20 Deep Mine bosses award 5, 10, ... 100 shards at their respective depths.
+ if(Number.isInteger(scene?.deepMineFloor))return Math.max(1,scene.deepMineFloor);
  return Math.max(1,Math.ceil((enemy?.maxHp??1)/25));
 }
 export function rollShards(g,source,enemy=null,random=Math.random){
@@ -40,7 +42,7 @@ export function rollShards(g,source,enemy=null,random=Math.random){
  const chance=source==="monster"?Math.min(.35,.12+hp/1000):.12;
  if(!boss&&random()>=chance)return 0;
  const n=boss?bossShardCount(g.scene,enemy):source==="monster"?Math.min(12,Math.max(1,Math.ceil(hp/25))):1;
- grantShards(g,n);return n;
+ if(g.scene?.deepMineFloor&&g.deepRun){g.deepRun.shards=(g.deepRun.shards??0)+n;g.notify("Found "+n+" unsecured stamina shard"+(n===1?"":"s")+".");shardEvent(g,n,0,true);}else grantShards(g,n);return n;
 }
 export function renderShardHUD(g,now=performance.now()){
  if(typeof document==="undefined"||!g.player)return;
@@ -52,12 +54,12 @@ export function renderShardHUD(g,now=performance.now()){
  bar("stamina-shard-bar",current);bar("dungeon-shard-bar",current);
  set("dungeon-shard-total",fraction(current)+" toward next +1 SP");
  set("dungeon-shard-upgrades","+"+current.upgrades+" permanent max SP");
- const preview=find("dungeon-shard-pending");if(preview)preview.hidden=true;
+ const preview=find("dungeon-shard-pending");if(preview)preview.hidden=!g.scene?.deepMineFloor;
  set("dungeon-shard-pending-total",pending+" unsecured shard"+(pending===1?"":"s"));
  set("dungeon-shard-projection","On safe exit: +"+projected.gained+" max SP · "+fraction(projected));
  bar("dungeon-shard-pending-bar",projected);
  const e=g.shardEvent,popup=find("rpg-shard-event");if(!popup)return;
- const visible=!!e&&e.player===g.player&&!e.pending&&now-e.at<5200;
+ const visible=!!e&&e.player===g.player&&(!e.pending||e.run===g.deepRun&&!!g.scene?.deepMineFloor)&&now-e.at<5200;
  popup.hidden=!visible;if(!visible)return;
  const state=e.pending?projected:current;
  set("rpg-shard-event-title","+"+e.n+" Stamina Shard"+(e.n===1?"":"s")+(e.pending?" · unsecured":""));

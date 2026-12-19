@@ -40,7 +40,17 @@ const newFish=prefixes.flatMap((prefix,tier)=>Array.from({length:50},(_,i)=>{
  const method=methods[tier],n=tier*50+i,level=Math.min(120,minLevels[method]+Math.floor(i* (120-minLevels[method])/49)),name=prefix+" "+form+" "+family,id=slug(name),base={...LEGACY_FISH[slug(variants[tier]+" "+family)],name,raw:"raw_"+id,cooked:"cooked_"+id,weight:Math.max(5,65-Math.floor(level/2)),difficulty:Math.min(10,1+Math.floor(level/12)),sellPrice:4+level*2,burn:Math.min(75,18+Math.floor(level*.47))};
  return [id,fishMethod(base,method,Math.max(method==="rod"?[5,10,15][(i+tier)%3]:1,level),{small:method==="net",...(method==="rod"?{setup:setups[(i+tier)%3]}:{})})];
 }));
-export const EXTRA_FISH=Object.freeze(Object.fromEntries([...old,...newFish,["pond_minnow",starter]]));
+// A small group of advanced catches returns each year. Keep their existing habitats and gear;
+ // each remains available through its whole season, not just a particular hour or date.
+export const SEASONAL_FISH=Object.freeze({
+ prismatic_moonfin:"Spring",velvet_golden_crystalfin:"Spring",
+ prismatic_starfin:"Summer",obsidian_crested_marlin:"Summer",
+ prismatic_ghostfin:"Autumn",obsidian_crested_sturgeon:"Autumn",
+ astral_whitefish:"Winter",velvet_crested_char:"Winter"
+});
+export const EXTRA_FISH=Object.freeze(Object.fromEntries([...old,...newFish,["pond_minnow",starter]].map(([id,d])=>[
+ id,Object.hasOwn(SEASONAL_FISH,id)?{...d,seasons:[SEASONAL_FISH[id]]}:d
+])));
 export const FISH_GEAR=Object.freeze({
  fishing_net:{name:"Fishing Net",method:"net",level:5,price:55,zoneWidth:33,netHealth:3},
  fine_fishing_net:{name:"Fine Fishing Net",method:"net",level:25,price:180,zoneWidth:46,netHealth:6},

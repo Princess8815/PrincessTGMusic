@@ -46,6 +46,7 @@ footer { display:flex; flex-wrap:wrap; justify-content:space-between; width:min(
 .audio-status:empty { display:none; }
 .game-dialog { max-height:calc(100vh - 2rem); max-height:calc(100dvh - 2rem); overflow-y:auto; }
 
+
 /* Pinned to the home screen, not the in-game HUD. Short and narrow
    viewports keep it in the top-left flow to avoid obscuring the title. */
 .planned-updates-launch {

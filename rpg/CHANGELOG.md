@@ -1,5 +1,20 @@
 # Axolotl RPG changelog
 
+## Alpha 3.0.0 · Deep Mine preview
+
+- The 100-floor Deep Mine includes depth-tiered puzzles, a separate floor key, varied terrain with parkour and waterways, and a boss every five floors.
+- Floors 1–50 are free; floors 51–100 require membership. Secure expedition loot at an exit.
+- The wiki includes Deep Mine monsters by floor, their built-in rewards, and any staff-configured bonus tables.
+
+## Alpha 2.2.0 · Wiki & Roadmap
+
+- Added a link to the Axolotl RPG wiki.
+- Added the Planned updates log at the top left of the title screen, separate from past release notes.
+
+### Planned for Alpha 3.0.0 · The Deep Mine
+
+Not playable in Alpha 2.2.0. The plan is a 100-floor dungeon with free access to floors 1–50 and paid membership for floors 51–100, varied tunnels and caverns, occasional underground rivers and waterfalls, optional parkour, keys and tougher puzzles as you descend, and a boss every five floors. No release date is announced.
+
 ## Alpha 2.1.2 · Community preview
 
 - Added the optional Axolotl RPG-only chat bubble in the private preview.

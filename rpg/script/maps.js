@@ -1,3 +1,9 @@
+import {paintLoomMap} from "./essence-trial-world.js";
+import {minimapTileBounds} from "./render-budget.js";
+import {regionAt} from "./world.js";
+import {airRiftAt} from "./air-ruin-floor.js";
+import {isMapSign} from "./map-signs.js";
+import {arcaneLocatorStatus} from "./arcane-altars.js";
 import {family,opening} from "./landscape-assets.js";
 import {PATH_PRESETS} from "./world-assets.js?v=map-safe-1";
 import {onFishingDock} from "./fishing-dock.js";
@@ -14,7 +20,8 @@ import {MAX_WORLD_EDITS,publishWorldLayout} from "./world-assets.js";
 import {applySafeAreaEdit,editSafeAreas,safeAreaSelection} from "./safe-area-edits.js";
 import {areaCoordinateLabel,CHUNK} from "./world-atlas.js";
 // Maps read the actual current tile data, including trees removed by the player.
-import {minimapQuestMarkers,drawQuestIcon} from './quest-log.js?v=coralie-catch-scene';
+import {regionAtTile} from "./geography.js";
+import {questLocations,questMarkers,minimapQuestMarkers,drawQuestIcon} from './quest-log.js';
 import {trackedQuestTarget,drawQuestArrow,aimMapDestination} from './quest-tracking.js?v=coralie-catch-scene';
 export function drawMoleMarker(ctx,x,y,r=6){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle="#ca91f7";ctx.strokeStyle="#352447";ctx.lineWidth=1.5;ctx.fill();ctx.stroke();ctx.restore();}
 // Draw visible destinations at their projected coordinates, not at a fixed bearing.
@@ -84,11 +91,17 @@ export function hitMapMarker(hits,point,scaleX=1,scaleY=1,radius=17){
  }
  return best??hits.find(h=>h.bounds&&point.x>=h.bounds[0]&&point.x<=h.bounds[2]&&point.y>=h.bounds[1]&&point.y<=h.bounds[3])??null;
 }
+export function updateMinimapArea(label,scene,player){
+ if(!label)return;
+ const name=scene&&player?regionAt(scene,player.y,player.x)??"":"";
+ if(label.textContent!==name)label.textContent=name;
+ label.hidden=!name;
+}
 export class MapHUD{
  constructor(game){
   this.game=game;this.mode="world";this.dialog=document.getElementById("map-dialog");
   this.canvas=document.getElementById("rpg-map-canvas");this.title=document.getElementById("rpg-map-title");this.legend=document.getElementById("rpg-map-caption");
-  this.selection=document.getElementById("rpg-atlas-selection");this.mini=document.getElementById("rpg-minimap");
+  this.selection=document.getElementById("rpg-atlas-selection");this.mini=document.getElementById("rpg-minimap");this.miniArea=document.getElementById("rpg-minimap-area");
   document.getElementById("rpg-minimap-button").onclick=()=>this.toggle();
   this.canvas.addEventListener("contextmenu",e=>{e.preventDefault();this.dropWaypoint(this.detail.point(e));});
   this.landButton=document.createElement("button");this.landButton.type="button";this.landButton.hidden=true;document.getElementById("rpg-map-places").append(this.landButton);
@@ -107,6 +120,11 @@ export class MapHUD{
   this.game.clearKeys();if(this.dialog.open)this.dialog.close();else{this.detail.centerOnPlayer();this.dialog.showModal();this.draw();this.canvas.focus({preventScroll:true});}
  }
  close(){if(this.dialog.open)this.dialog.close();}
+ openQuestObjective(id){
+  const g=this.game;if(!g.active||!g.world||this.dialog.open||document.querySelector("dialog[open]"))return false;
+  const point=questLocations(g,g.world).find(q=>q.id===id);if(!point)return false;
+  g.clearKeys();this.detail.centerOnWorld(point.x,point.y);this.dialog.showModal();this.draw();this.canvas.focus({preventScroll:true});return true;
+ }
  setupMapControls(){
   const get=id=>document.getElementById(id);
   this.markerToggle=get("rpg-map-markers");this.markerPanel=get("rpg-map-marker-panel");
@@ -302,23 +320,33 @@ export class MapHUD{
  }
  drawMinimap(now){
   const g=this.game,w=g.scene,p=g.player,c=this.mini.getContext("2d"),size=6,t=w.tileSize,center=72;
-  const yaw=g.renderer?.movementYaw??0,px=p.x/t,py=p.y/t,ix=Math.floor(px),iy=Math.floor(py);
+  const yaw=g.renderer?.movementYaw??0,px=p.x/t,py=p.y/t;
+  if(this.miniScene===w&&now-(this.lastMini??-1000)<83)return;
   // Redraw immediately when walking or turning the camera, otherwise at 5Hz.
   const moved=Math.abs(px-(this.miniX??Infinity))+Math.abs(py-(this.miniY??Infinity))>.035;
   const facingChanged=this.miniFacing!==p.facing;this.miniFacing=p.facing;
   const turned=Math.abs(Math.atan2(Math.sin(yaw-(this.miniYaw??0)),Math.cos(yaw-(this.miniYaw??0))))>.025;
-  const questStamp=JSON.stringify([g.questLog?.tracked,g.tutorial?.stage,g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,this.waypoint]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
+  const questStamp=JSON.stringify([g.questLog?.tracked,g.tutorial?.stage,g.fisherQuest?.stage,g.ratQuest?.stage,g.fisherQuest?.highestClear,g.inventory?.count("broken_fishing_rod"),g.inventory?.count("repaired_fishing_rod"),g.dungeonRewards?.broken_fishing_rod,p.completedQuests,p.slimeBurrowDiscovered===true,g.featureState?.essenceQuest?.stage,g.featureState?.essenceQuest?.brokenSpindleFound,g.inventory?.count("quest_broken_focus_spindle"),g.featureState?.themePark?.stage,g.inventory?.count("rune_locator_air"),g.inventory?.count("rune_essence"),g.inventory?.count("rune_air"),this.waypoint]);const questChanged=this.miniQuestStamp!==questStamp;this.miniQuestStamp=questStamp;
   if(this.miniScene===w&&!questChanged&&now-(this.lastMini??-1000)<83)return;
   if(!moved&&!turned&&!facingChanged&&!questChanged&&this.miniScene===w&&now-(this.lastMini??-1000)<200)return;
+  if(this.miniArea)updateMinimapArea(this.miniArea,w,p);
   if(this.mode==="world"&&this.dialog.open&&w.id&&now-(this.lastTrainMap??-Infinity)>1000&&g.world.railway?.size){this.lastTrainMap=now;this.detail.draw();}
   this.lastMini=now;this.miniX=px;this.miniY=py;this.miniYaw=yaw;this.miniScene=w;
   const radius=18,home=homeVector(g),v=rotateMapVector(home,yaw),marker=homeMapMarker(v,t,size,53);
   c.clearRect(0,0,144,144);c.save();c.beginPath();c.rect(0,0,144,144);c.clip();c.translate(center,center);c.rotate(-yaw);c.translate(-px*size,-py*size);
-  const raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
+  if(w.essenceTrialHub||w.airSanctuary){
+  const [x0,y0,x1,y1]=minimapTileBounds(px,py,yaw,center/size);
+  if(w.essenceTrialHub){c.fillStyle="#36465f";c.fillRect(x0*size,y0*size,(x1-x0+1)*size,(y1-y0+1)*size);paintLoomMap(c,size);}
+  else for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
+  }
+  }else{
+  const ix=Math.floor(px),iy=Math.floor(py),raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
   c.drawImage(raster.draw(w,ix,iy,now,radius,size),(ix-radius)*size,(iy-radius)*size);
+  }
   for(const b of w.buildings??[]){if(Math.abs(b.x-px)>radius+(b.width??1)||Math.abs(b.y-py)>radius+(b.height??1))continue;c.fillStyle=b.id==="player-house"?"#d39b87":"#a57775";c.fillRect(b.x*size,b.y*size,b.width*size,b.height*size);}
   paintSafeZones(c,w,{x:px-radius,y:py-radius,width:radius*2,height:radius*2},(x,y)=>[x*size,y*size],1.4);
-  for(const portal of w.portals??[]){if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
+  for(const portal of w.portals??[]){if(portal.hideMapPin)continue;if(portal.target==="slime-dungeon"&&!p.slimeBurrowDiscovered&&!p.devEditing)continue;const x=(portal.x+.5)*size,y=(portal.y+.5)*size;if(Math.abs(portal.x-px)>radius||Math.abs(portal.y-py)>radius)continue;c.fillStyle=entranceKind(portal)?"#e3aa68":/down|enter/i.test(portal.label)?"#86ceff":/up/i.test(portal.label)?"#ffd47c":"#a1f0a6";c.fillRect(x-3,y-3,6,6);c.strokeStyle="#20343c";c.strokeRect(x-3,y-3,6,6);}
   for(const a of w.railway?.values()??[]){if(Math.abs(a.x-px)>radius||Math.abs(a.y-py)>radius)continue;c.strokeStyle="#455363";c.lineWidth=2;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];c.beginPath();c.moveTo((a.x+.5)*size,(a.y+.5)*size);c.lineTo((a.x+.5+dx*.5)*size,(a.y+.5+dy*.5)*size);c.stroke();}if(a.id==="rail-station"){c.fillStyle="#ffd36b";c.fillRect(a.x*size,a.y*size,size,size);}}
   for(const a of liveTrains(w)){c.fillStyle="#ff7358";c.strokeStyle="#fff";c.lineWidth=1;c.beginPath();c.arc(a.x*size,a.z*size,4,0,Math.PI*2);c.fill();c.stroke();}
   c.restore();
@@ -333,6 +361,8 @@ export class MapHUD{
   drawMinimapDestination(c,questVector,center,size,"quest");
   // Keep the pink player heading legible when standing on a destination.
   drawPlayerArrow(c,center,center,playerMapDirection(p,g.renderer,yaw),7);
+  const al=document.getElementById("rpg-arcane-locator");
+  if(al){const status=arcaneLocatorStatus(g);if(al.textContent!==status)al.textContent=status;al.hidden=!status;}
   const tracker=document.getElementById("rpg-tracked-quest");if(tracker){const label=target?target.label:"";if(tracker.textContent!==label){tracker.textContent=label;tracker.title=label;}tracker.hidden=!target;}
   const north=rotateMapVector({dx:0,dy:-1},yaw);c.fillStyle="#18382e";c.font="bold 10px system-ui";c.textAlign="center";c.textBaseline="middle";c.fillText("N",center+north.dx*63,center+north.dy*63);
   const status=document.getElementById("rpg-home-distance");if(status){const label=marker?(marker.tiles<.7?"At home":home.label+" · "+Math.max(1,Math.round(marker.tiles))+" tiles"):"Home unavailable";if(status.textContent!==label)status.textContent=label;status.hidden=!marker;}

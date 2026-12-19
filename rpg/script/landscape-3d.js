@@ -1,3 +1,5 @@
+import {deepStairSurface} from "./deep-mine-scenery.js";
+import {centralDeckAt,centralGroundGrade} from "./terminal-public-layout.js";
 import {roomBed} from "./room-terrain.js";
 import {terrainDelta} from "./terrain-brush.js";
 import {floorHeight} from "./custom-mines.js";
@@ -179,7 +181,8 @@ function naturalBankHeight(world,x,z){
   if(world.id==="outside"&&world.riverBedRaw){const bed=world.riverBedRaw(x-.5,z-.5,raw);if(Number.isFinite(bed))return visualElevation(Math.min(raw,bed),true)+terrainDelta(world,x,z);}
   return base;
  }
- if(world.customMineFloor)return world.waterModel.bed?.(x,z,base)??base;
+ // Deep Mine lakes share the same excavated bed as authored mine pools. Without this, the water surface is below solid ground and every water triangle is clipped away.
+ if(world.customMineFloor||world.deepMineFloor)return world.waterModel.bed?.(x,z,base)??base;
  if(world.id!=="outside")return base;
  const s=world.waterModel.sample(x,z);
  const building=(world.assetTerrainBuildings??world.buildings)?.some(b=>x>=b.x&&x<=b.x+(b.width??1)&&z>=b.y&&z<=b.y+(b.height??1));
@@ -314,6 +317,8 @@ const groundCache=new WeakMap();
 // Raised tiled lobby, two shallow steps down to the bowling approach. Arcade floor stays at zero.
 export function arcadeLobbyHeight(world,x,z){if(world.arcadeBar)return .36;if(!world.arcade||z<20||z>=28)return 0;return z<21?.12:z<22?.24:z<26?.36:z<27?.24:.12;}
 export function groundHeight(world,x,z,ignoreExcavation=false){
+ if(world.parkourSurfaceAt)return world.parkourSurfaceAt(x,z)??0;
+ const deep=deepStairSurface(world,x,z);if(deep!==null)return deep;
  if(world.arcade||world.arcadeBar)return arcadeLobbyHeight(world,x,z);
  const excavation=ignoreExcavation?null:floorHeight(world,x,z);if(excavation!==null)return excavation;
  let q=groundCache.get(world);
@@ -326,9 +331,9 @@ export function groundHeight(world,x,z,ignoreExcavation=false){
  const portal=q.burrow,near=portal&&Math.abs(x-portal.x-.5)<.84&&Math.abs(z-portal.y-.5)<.84;
  const sample=near?(a,b)=>at(a,b)+slimeHoleOffset(portal,a/n,b/n):at;
  const a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1),d=sample(i+1,j+1);
- return u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1);
+ return centralGroundGrade(world,x,z,u+v<=1?a*(1-u-v)+b*u+c*v:b*(1-v)+c*(1-u)+d*(u+v-1));
 }
-export function walkHeight(world,x,z){const excavation=floorHeight(world,x,z);if(excavation!==null)return excavation;const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
+export function walkHeight(world,x,z){const station=centralDeckAt(world,x,z);if(station!==null)return station;if(world.parkourSurfaceAt)return world.parkourSurfaceAt(x,z)??0;const excavation=floorHeight(world,x,z);if(excavation!==null)return excavation;const ground=(a,b)=>groundHeight(world,a,b);const dock=fishingDockSurface(world,x,z,ground);if(dock!==null)return dock;const raw=(a,b)=>baseGroundHeight(world,a,b);const approach=headwaterBridgeApproach(world,x,z,ground,raw);if(approach!==null)return approach;const t=world.streamGroundTile?.(Math.floor(x),Math.floor(z))??world.visualTile?.(Math.floor(x),Math.floor(z))??world.tiles?.[Math.floor(z)]?.[Math.floor(x)];return t==="B"&&world.id==="outside"?bridgeSurface(world,x,z,ground,raw):entranceSurface(world,x,z,ground);}
 export function slopeAt(height,x,z,d=.20){const dx=(height(x+d,z)-height(x-d,z))/(2*d),dz=(height(x,z+d)-height(x,z-d))/(2*d);return {dx,dz,grade:Math.hypot(dx,dz)};}
 // Stronger visual relief, preserving flat interiors and the authored elevation field.
 export const ELEVATION_SCALE=.44;

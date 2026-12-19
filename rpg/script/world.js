@@ -1,4 +1,14 @@
-import {ensureItemArt} from "./item-art.js";
+import {centralBlocked} from "./terminal-public-layout.js";
+import {installPracticeYard,practiceBlocked} from "./willowfin-practice-yard.js";
+import {installMissingRuneWorld} from "./missing-rune-world.js";
+import {installSecretSkilling} from "./secret-skilling.js";
+import {airGapAt} from "./air-sanctuary.js";
+import {isMapSign,stripWorldSignboards} from "./map-signs.js";
+import {registerArcaneItems} from "./arcane-crafting.js";
+import {addThemePark} from "./theme-park-world.js";
+import {installStarterAirAltar,installThemeParkLawAltar} from "./arcane-altars.js";
+import {addMountainBatCave} from "./mountain-bat-cave.js";
+import {ensureItemArt} from "./item-art.js?v=catalog-pc-art-3";
 import {registerBowlingFood,HALL,laneX} from "./bowling-hall.js";
 import {registerArcadePrizes} from "./village-arcade.js";
 import {registerRangeItems} from "./archery-range.js";
@@ -6,6 +16,7 @@ import {registerArcheryItems} from "./archery.js";
 import {registerSeedBagItems} from "./seed-bags.js";
 import {registerTextileItems} from "./textile-workshops.js";
 import {registerFishingGear,registerFoodItems} from "./food-catalog.js";
+import {registerDeepConsumables} from "./deep-mine-content.js";
 import {pitCollision} from "./custom-mines.js";
 import {shaftBlocked} from "./mine-shaft.js";
 import {objectBlocked,objectFootprint} from "./world-object-collision.js?v=rat-cellar-clues-1";
@@ -18,15 +29,21 @@ import {naturalRadius,overlapsNatural,naturalExit} from "./natural-collision.js"
 import {interactionScore,cabinetInteractionScore} from "./interaction-reach.js";
 import {addCombatGrounds} from "./combat-grounds.js";
 import {registerCropItems,EXTRA_CROPS} from "./crop-catalog.js";
-import {addNorthernCity} from "./northern-city.js?v=remove-area-signposts";
+import {addNorthernCity} from "./northern-city.js";
+import {addRegionalCities} from "./regional-cities.js";
 import {addFurnitureStore,constructionBlocked,registerFurnitureItems} from "./construction.js";
+import {addComputerStore,COMPUTER_SHOP,registerComputerParts} from "./computer-store.js";
 import {addSawmill} from "./sawmill.js";
 import {relocateFarm,FARM_X,FARM_Z} from "./farm-land.js";
-import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js?v=remove-area-signposts";
-import {addMiningDungeon} from "./mining-dungeon.js?v=remove-area-signposts";
+import {addCloverFarm,cloverInterior,cloverAnimalInteriors,CROP_TILES} from "./clover-farm.js";
+import {installDeepMine} from "./deep-mine.js";
+import {registerRuneQuestItems} from "./rune-quest-items.js";
+import {placeEssenceSorcerer} from "./essence-quest.js";
+import {installEssenceTrials} from "./essence-trials.js";
+import {addMiningDungeon} from "./mining-dungeon.js";
 import {scatterHomeTrees} from "./woodland.js";
 import {addMayorWorld} from "./mayor-quest.js?v=rat-cellar-clues-1";
-import {areaAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
+import {areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y} from "./expedition.js";
 import {areaInfo,access,CHUNK} from "./world-atlas.js";
 import {applySeedInfo} from "./seed-info.js";
 import {createDungeon,DUNGEON_ID} from "./fisher-quest.js";
@@ -38,7 +55,8 @@ import {loadMonsters,optionalRpgCollection} from "./monster-config.js";
 import {applyPlacements} from "./area-placements.js";
 import {loadItemStats} from "./item-stats.js";
 import {loadStackSettings} from "./item-stacking.js";
-import {loadRecipes} from "./recipes.js?v=bar-only-smithing";
+import {loadItemRequirements} from "./item-requirements.js";
+import {loadRecipes} from "./recipes.js";
 import {initializeRocks} from "./rock-system.js";
 import {loadRockTypes} from "./rock-config.js";
 import { createHouse } from "./house.js";
@@ -143,8 +161,9 @@ export async function loadWorld({placements=true}={}) {
   },types);
   world.objects.push({id:"gilded-grove-merchant",type:"collectible-shop",x:eastX+12,y:12,name:"Gilded Grove Collectibles",paidRequired:true});
   world.farmPlots={};world.objects.push({id:"bramble-jobs",type:"npc",name:"Bramble",role:"Village job broker",x:west+12,y:farm.height+13,skin:"#d8b98c",gills:"#b97554",facing:"down",collected:false});
-  registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerTextileItems(items,shopStock);registerSeedBagItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
-  const [recipes,balancedItems]=await Promise.all([loadRecipes(items),loadItemStats(items)]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);registerRangeItems(world.items);registerArcadePrizes(world.items);registerBowlingFood(world.items);ensureItemArt(world.items);world.shopStock=shopStock;
+  registerDeepConsumables(items);registerCropItems(items);registerFoodItems(items);registerFishingGear(items,shopStock);registerFurnitureItems(items,shopStock);registerComputerParts(items);registerTextileItems(items,shopStock);registerSeedBagItems(items,shopStock);registerArcheryItems(items,shopStock);shopStock.wild_seed={stock:5,price:25};shopStock.salt={stock:100,price:4};for(const d of Object.values(EXTRA_CROPS))if(d.store)shopStock[d.id+"_seed"]={stock:30,price:d.seedPrice};
+  registerArcadePrizes(items);registerBowlingFood(items);registerArcaneItems(items,shopStock);registerRuneQuestItems(items);
+  const [recipes,balancedItems,requiredItems]=await Promise.all([loadRecipes(items),loadItemStats(items),loadItemRequirements({...items})]);world.recipes=recipes;world.items=await loadStackSettings(balancedItems);for(const [id,item] of Object.entries(requiredItems))if(item.requirements&&world.items[id])world.items[id].requirements=item.requirements;registerRangeItems(world.items);ensureItemArt(world.items);world.shopStock=shopStock;
   initializeRocks(world,rockTypes);
 
   world.interiors=Object.fromEntries([house,shop,blacksmith,forge,bank].map(def=>[def.id,createHouse(def,world)]));
@@ -158,6 +177,7 @@ export async function loadWorld({placements=true}={}) {
   addCloverFarm(world);world.interiors["clover-farmhouse"]=cloverInterior(world);Object.assign(world.interiors,cloverAnimalInteriors(world));
   addSawmill(world,createHouse);
   addFurnitureStore(world,createHouse);
+  addComputerStore(world,createHouse);
   world.interiors[DUNGEON_ID].originalObjects=structuredClone(world.interiors[DUNGEON_ID].objects);
   // Move NPCs and merchants off roads onto nearby free grass, without moving service entrances.
   const occupied=new Set(world.objects.map(o=>o.x+","+o.y));
@@ -172,10 +192,14 @@ export async function loadWorld({placements=true}={}) {
   initializeTrees(world,types);initializeRocks(world,rockTypes);
   world.resourceOriginal={trees:new Map([...world.trees].map(([k,t])=>[k,{...t}])),rocks:new Map([...world.rocks].map(([k,t])=>[k,{...t}])),tiles:[...world.tiles]};
   world.objects.push({id:"home-reward-chest",type:"reward-chest",x:west+17,y:7,collected:false});
-  world.returnPoints={ikea:world.ikeaReturn,sawmill:world.sawmillReturn,...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
+  world.returnPoints={...(world.computerShopReturn?{[COMPUTER_SHOP]:world.computerShopReturn}:{}),ikea:world.ikeaReturn,sawmill:world.sawmillReturn,...world.cloverAnimalReturns,"clover-farmhouse":world.cloverReturn,[DUNGEON_ID]:{x:eastX+12,y:farm.height+15},house:houseReturn,...Object.fromEntries(southPortals.map(p=>[p.target,{x:p.x,y:p.y}]))};
   world.objects.push({id:'lodestone-willowfin',type:'lodestone',name:'Willowfin',lodestone:'willowfin',x:35,y:35});
   addMayorWorld(world,west,farm.height);
   addMiningDungeon(world,farm.height);
+  const sorcererTile={x:west+7,y:farm.height+2};
+  placeEssenceSorcerer(world,sorcererTile);
+  world.alwaysStarterAir=true;installStarterAirAltar(world);
+  installEssenceTrials(world,{x:sorcererTile.x,y:sorcererTile.y+1});
   world.mineSites=[];world.customMines=new Map();
   world.portals=world.portals.filter(p=>p.target!=="mining-dungeon"&&!String(p.target).startsWith("ore-mine-"));
   world.objects=world.objects.filter(o=>o.id!=="abyssal-mine-entrance"&&!mines.objects.some(m=>m.id===o.id)&&o.type!=="mine-entrance");
@@ -183,23 +207,34 @@ export async function loadWorld({placements=true}={}) {
   addNorthernCity(world);
   relocateFarm(world,fromAtlasAxis(FARM_X*CHUNK,HOME_X),fromAtlasAxis(FARM_Z*CHUNK,HOME_Y));
   addCombatGrounds(world);
+  addMountainBatCave(world);
   installWillowfinHeadwaters(world);
   clearGroveShopSite(world);
+  installDeepMine(world);
+  addRegionalCities(world,elevationAtGlobal,(x,z)=>sampleTile(toAtlasAxis(x+.5,HOME_X),toAtlasAxis(z+.5,HOME_Y),{}));
+  addThemePark(world);installThemeParkLawAltar(world);
+  installSecretSkilling(world);
+  installMissingRuneWorld(world);
+  installPracticeYard(world);
   world.resourceOriginal.tiles=[...world.tiles];
-  return world;
+  return stripWorldSignboards(world);
 }
 export function tileAt(world,x,y) {
   if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return "B";
   const tx=Math.floor(x/world.tileSize),ty=Math.floor(y/world.tileSize);return world.visualTile?.(tx,ty)??world.tiles[ty]?.[tx]??"W";
 }
-export function terrainAt(world,x,y) { if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return {name:"Fishing dock",solid:false,speed:1};const tile=tileAt(world,x,y);const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
+export function terrainAt(world,x,y) { if(world.essenceTrialHub&&x>=0&&y>=0&&x<world.width*world.tileSize&&y<world.height*world.tileSize)return {name:world.parkourSupports(x/world.tileSize,y/world.tileSize)?"Weathered stone":"Open sky",solid:false,speed:1}; if(onFishingDock(world,x/world.tileSize,y/world.tileSize))return {name:"Fishing dock",solid:false,speed:1};const tile=tileAt(world,x,y);if(world.airSanctuary&&tile===".")return {name:airGapAt(x/world.tileSize,y/world.tileSize)?"Open chasm":"Carved limestone",solid:false,speed:1};const rock=world.rockByTile?.[tile];if(rock)return {name:rock.name,solid:true,speed:0,rockType:rock.id};const tree=world.treeByTile?.[tile];return tree?{name:tree.name,solid:true,speed:0,treeType:tree.id}:TERRAIN[tile]??TERRAIN.W; }
 export function centerOf(world,object) {
   return {x:(object.x+.5)*world.tileSize,y:(object.y+.5)*world.tileSize};
 }
 // Outdoor cliff tiles describe rocky terrain, not a full-height invisible wall.
 export function usesSlopeCollision(world,tile){return tile==="^"&&world.id==="outside"&&typeof world.elevationAt==="function";}
+// Sweep the actual slope surface, not a second solid column above it.
+export function blocksViewAboveGround(world,tile){return !!(TERRAIN[tile]?.solid&&tile!=="W"&&!usesSlopeCollision(world,tile));}
 export function movementTerrainSpeed(world,x,y){const t=terrainAt(world,x,y);if(usesSlopeCollision(world,tileAt(world,x,y)))return .85;return naturalRadius(t,world.tileSize)!==null?1:t.speed;}
 export function canOccupy(world,x,y,radius,{allowWater=false,fromX,fromY,terrainSlopes=false,allowPitDrop=false,allowShaftDrop=false}={}) {
+  if(centralBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize))return false;
+  if(practiceBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,fromX/world.tileSize,fromY/world.tileSize))return false;
   if(world.arcade&&radius>1){const a=x/world.tileSize,b=y/world.tileSize;if(a<10&&b<9)return false;if(b>HALL.foul&&b<51.6&&a>Math.min(laneX(0),laneX(HALL.count-1))-1.02&&a<Math.max(laneX(0),laneX(HALL.count-1))+1.02)return false;}
   if(groveShopBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize)||barrierBlocked(world,x/world.tileSize,y/world.tileSize,radius/world.tileSize,world.assetPlayer,fromX/world.tileSize,fromY/world.tileSize))return false;
   // Check all four corners of the small player collision box, not the decorative gills.
@@ -217,7 +252,7 @@ export function nearestObject(world,player,range=64) {
   if(range===64){let best=null,score=Infinity;for(const o of world.objects){if(o.type!=="arcade-station"||o.collected)continue;const footprint=objectFootprint(o);if(!footprint)continue;const q=cabinetInteractionScore(player,footprint,world.tileSize,range);if(q<score){score=q;best=o;}}if(best)return best;}
   let nearest=null, distance=Infinity;
   for (const object of world.objects) {
-    if (object.collected||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void"||object.type==="cellar-sconce"||object.type==="cellar-clue"||object.type==="cellar-debris"||object.type==="rat-key"||object.type==="rat-door") continue;
+    if (object.collected||isMapSign(object)||(range===64&&object.type==="arcade-station")||object.type==="bowling-hall"||object.type==="bowling-seat"||object.type==="deep-fishing"||object.type==="deep-lava"||object.type==="deep-void"||object.type==="cellar-sconce"||object.type==="cellar-clue"||object.type==="cellar-debris"||object.type==="rat-key"||object.type==="rat-door") continue;
     const p=centerOf(world,object);
     const d=interactionScore(player,p.x,p.y,range,range===64?10:0);
     if (d<distance) { nearest=object; distance=d; }

@@ -1,7 +1,9 @@
 // Render-only enclosed rooms. Door placement is derived from the existing
 // boundary portal tiles; no movement, portal or save data is modified.
+import {matchedDoorFinish} from "./door-finish-3d.js";
 import {BANK_DOOR} from "./building-style-3d.js?v=matching-bank-door-1";
 const palettes={
+ library:[0xe5d6b4,0x8f6447,0xd4c2a0,0x765037,0x654733],
  arcade:[0x353d65,0x5a98b5,0x242b48,0xc38a63,0x3b4565],
  lounge:[0x66534e,0xc59e69,0x493c3c,0x9a683e,0x72564b],
  forge:[0x4d4946,0x6d5f51,0x393735,0x594c41,0x4e4a43],
@@ -23,7 +25,7 @@ const palettes={
 export const CEILING_HEIGHT=2.75;
 export function enclosedBuilding(w){
  if(w?.arcadeBar)return true;
- if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
+ if(!w?.tiles?.length||w.id==="outside"||w.id==="expedition"||w.themePark||w.dungeon||w.mine||w.hedgeMaze||w.balconyView||w.estateRoom==="balcony")return false;
  if(w.devRoom||w.id==="house"||w.id?.startsWith("estate-"))return true;
  return (w.portals??[]).some(p=>p.target==="outside"&&boundaryDoor(w,p))||w.tiles.some(row=>row.includes("#"))&&w.tiles.some(row=>row.includes("D"));
 }
@@ -40,11 +42,17 @@ export function interiorWall(add,w,kind,x,z,y,mode){
  // Stack mutually exclusive vertical bands instead of putting overlapping
  // trim boxes on top of every neighboring wall. No coincident top faces.
  const box=(c,low,high)=>add("box",c,x+.5,y+(low+high)/2,z+.5,1,high-low,1);
- box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);
+ if(kind==="library"){
+  box(0x71513a,-.04,.105);
+  box((x+z)%4===1?0xa47853:0x9b6f4d,.105,.79);
+  box(trim,.79,.87);
+  box(wall,.87,h-.115);
+  box(trim,h-.115,h);
+ }else{box(trim,-.04,.15);box(wall,.15,h-.14);box(trim,h-.14,h);}
 }
-export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.estatePortal,hingedDoor=null){
+export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.estatePortal,hingedDoor=null,doorFinish=p=>matchedDoorFinish(w,p)){
  if(!enclosedBuilding(w))return false;
- const [wall,trim,ceiling,door,beam]=roomPalette(w,kind);
+ const [wall,,ceiling,,beam]=roomPalette(w,kind);
  const width=w.width??w.tiles[0].length,height=w.height??w.tiles.length,base=interiorBase(w,ground);
  const box=(c,x,y,z,s,h,d,ry=0)=>add("box",c,x,base+y,z,s,h,d,ry);
  const roof=(c,x,y,z,s,h,d)=>add("ceiling-box",c,x,base+y,z,s,h,d);
@@ -74,16 +82,18 @@ export function interiorShell(add,w,kind,mode,ground=()=>0,openPortal=p=>!!p.est
   // doorway tile. Leave its walkable interior and interaction point clear.
   const doorOffset=w.arcade?ground(q.x,q.z)-base:0;
   const at=(c,x,y,z,s,h,d)=>box(c,q.x+x*cs+z*sn,y+doorOffset,q.z-x*sn+z*cs,s,h,d,angle);
-  const open=openPortal(p),bankDoor=w.id==="bank"&&p.target==="outside"?BANK_DOOR:null;
-  for(const s of [-1,1])at(trim,s*.43,.84,-.36,.14,1.68,.25);
-  at(trim,0,1.70,-.36,1,.16,.25);
-  at(trim,0,.025,-.35,.93,.05,.27);
-  if(hingedDoor){const half=(bankDoor?.width??.70)/2;hingedDoor(p,{x:q.x+(bankDoor?half:-half)*cs-.35*sn,y:base+doorOffset+(bankDoor?.sill??.085),z:q.z-(bankDoor?half:-half)*sn-.35*cs,yaw:angle+(bankDoor?Math.PI:0),h:bankDoor?.height??1.49,width:2*half,color:bankDoor?.color??door,metal:!!p.metal});}
+  const open=openPortal(p),bankDoor=w.id==="bank"&&p.target==="outside"?BANK_DOOR:null,finish=doorFinish(p);
+  const half=(finish.width??.70)/2,frameColor=finish.frame,leafHeight=finish.height??1.49;
+  const jamb=bankDoor?.43:half+.046,post=bankDoor?.14:.09;
+  for(const s of [-1,1])at(frameColor,s*jamb,.84,-.36,post,1.68,.25);
+  at(frameColor,0,1.70,-.36,Math.min(1,2*jamb+post),.16,.25);
+  at(frameColor,0,.025,-.35,Math.min(.98,2*jamb+post),.05,.27);
+  if(hingedDoor){hingedDoor(p,{x:q.x+(bankDoor?half:-half)*cs-.35*sn,y:base+doorOffset+(bankDoor?.sill??.085),z:q.z-(bankDoor?half:-half)*sn-.35*cs,yaw:angle+(bankDoor?Math.PI:0),h:leafHeight,width:2*half,color:finish.color,frame:frameColor,metal:finish.metal});}
   else if(!open){
    at(0x40362d,0,.83,-.43,.75,1.56,.12);
-   at(door,0,.83,-.35,.70,1.49,.08);
-   for(let i=1;i<5;i++)at(beam,(i-2.5)*.14,.83,-.302,.015,1.42,.016);
-   for(const y of [.29,1.37])at(beam,0,y,-.29,.69,.085,.035);
+   at(finish.color,0,.83,-.35,2*half,leafHeight,.08);
+   for(let i=1;i<5;i++)at(frameColor,(i-2.5)*half*.4,.83,-.302,.015,1.42,.016);
+   for(const y of [.29,1.37])at(frameColor,0,y,-.29,2*half-.015,.085,.035);
    for(const y of [.38,1.22])at(0x43464a,-.29,y,-.26,.17,.07,.035);
    at(0xb49a62,.23,.84,-.25,.075,.13,.045);
    add("ball",0xe2c27b,q.x+.23*cs-.20*sn,base+doorOffset+.84,q.z-.23*sn-.20*cs,.085,.085,.085);

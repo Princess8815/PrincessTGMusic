@@ -1,7 +1,9 @@
-import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
+const watchStaffRole=listener=>{void import("../../script/staff-auth.js").then(m=>m.watchStaffRole(listener)).catch(()=>listener(false));};
+
+import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js?v=grid-move-1";
 
 const sections=[
- ["spellbook","📜","Spellbook","Browse spells and assign auto and manual casts."],
+ ["spellbook","📜","Spellbook","Set the attack spell and assign spells to your three combat bars."],
  ["loadouts","⚔","Combat Loadouts","Save and equip one preset per combat style."],
  ["settings","🎛","Combat Settings","Change spells, food, auto-eat, and training."],
  ["wiki","📖","Wiki","Monsters and what they drop."],
@@ -12,7 +14,7 @@ const sections=[
 ];
 
 function chatCommand(type,doc){
- const panel=doc.querySelector("#ptg-global-chat-panel");
+ const panel=doc.querySelector?.("#ptg-global-chat-panel");
  return !!panel&&!panel.dispatchEvent(new Event(type,{cancelable:true}));
 }
 export function openRpgWheelChat(doc=document){
@@ -22,7 +24,9 @@ export function toggleRpgChatMode(doc=document){
  return chatCommand("ptg-rpg-chat-mode",doc);
 }
 
-export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=()=>openRpgWheelChat(),isStaff=()=>game.adminTest?.allowed===true}={}){
+export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,options)=>(await import('./game-admin.js')).openGameAdmin(g,options),openChat=()=>openRpgWheelChat(),watchRole=watchStaffRole,isStaff}={}){
+ let staffAllowed=false;
+ watchRole(allowed=>{staffAllowed=allowed===true;});
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
  const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
  const buttons=new Map();
@@ -58,7 +62,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
   button.onclick=()=>choose(id);button.onfocus=()=>select(id,{focus:false});ring.append(button);buttons.set(id,button);
  }
  function refreshAccess(){
-  staff=isStaff();buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
+  staff=(isStaff?.()??staffAllowed)===true;buttons.get("admin").hidden=!staff;element.classList.toggle("has-admin",staff);
   const chat=buttons.get("chat"),bubble=document.querySelector(".ptg-global-chat:not([hidden]) .gc-toggle");
   chat.dataset.chatAlert=bubble?.dataset.alert??"none";
   const panel=document.getElementById("ptg-global-chat-panel");
@@ -73,7 +77,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin,openChat=(
   game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;dpadNavigating=false;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
-  refreshAccess();element.showModal();select("wiki");return true;
+  refreshAccess();element.showModal();select(game.tutorial?.stage==="magicPractice"&&game.combatLoadoutUI?"spellbook":"wiki");return true;
  }
  launcher.onclick=()=>open();
  element.addEventListener("keydown",event=>{

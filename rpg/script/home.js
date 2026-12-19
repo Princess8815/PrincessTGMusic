@@ -1,8 +1,11 @@
+import {mountWillowfinVoiceGuide} from "./willowfin-voice-guide.js?v=willowfin-voice-guide-1";
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
-import { RpgAudio } from "./audio.js?v=radio-neighborhood-1";
-import { VillageGame } from "./game.js?v=asset-preview-1";
-import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3";
+import { RpgAudio } from "./audio.js?v=release-main-sync-1";
+import { VillageGame } from "./game.js?v=willowfin-byte-shop-1-farm-assets-1-idle-1-cutoff-2-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1-menu-return-1-combat-input-2-spell-grid-1-bar-items-1-bottom-combat-1-ten-bar-slots-1-loot-art-1";
+import {installRpgWiki} from "./rpg-wiki.js?v=staff-strike-1";
+import {installQuickWheel} from "./quick-wheel.js?v=alpha-220-merge-1-full-wheel-1-combat-input-2-spell-grid-1-ten-bar-slots-1";
+import {mountCombatLoadoutUI} from "./combat-loadout-ui.js?v=spell-grid-1-bar-items-1-ten-bar-slots-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
 const SETTINGS_KEY = "axolotl-rpg:menu-settings";
@@ -15,6 +18,8 @@ const ambienceInput = document.getElementById("ambience-volume");
 const audioStatus = document.getElementById("audio-status");
 const audio = new RpgAudio();
 const game = new VillageGame(audio);
+const willowfinGuideHost=document.getElementById("rpg-willowfin-guide");
+if(willowfinGuideHost)mountWillowfinVoiceGuide(willowfinGuideHost,game,{getInputMode:()=>game.mobile?.inputKind||(game.mobile?.touch?"touch":"keyboard")});
 const roster=new CharacterRoster(game);
 document.getElementById("open-rpg-mobile-chat")?.addEventListener("click",()=>{
  if(!game.active)return;
@@ -23,7 +28,9 @@ document.getElementById("open-rpg-mobile-chat")?.addEventListener("click",()=>{
  if(!panel||panel.dispatchEvent(new Event("ptg-rpg-chat-mobile-menu",{cancelable:true})))game.notify("Sign in on the site to use chat.");
 });
 document.addEventListener("ptg-rpg-chat-ping",event=>{if(game.active)audio.playChatPing(event.detail);});
-game.quickWheel=installQuickWheel(game,{openCombat:view=>view==="settings"&&document.getElementById("open-combat-settings").click(),openAdmin:()=>game.adminTest?.openStats()});
+const wiki=installRpgWiki(game);
+game.combatLoadoutUI=mountCombatLoadoutUI(game);
+game.quickWheel=installQuickWheel(game,{openWiki:view=>wiki.show(null,view),openCombat:view=>game.combatLoadoutUI.open(view),openAdmin:()=>game.adminTest?.openStats()});
 
 function volume(value, fallback) {
   return typeof value === "number" && Number.isFinite(value)
@@ -85,7 +92,7 @@ async function loadMenuConfig() {
     const response = await fetch("json/menu.json");
     if (!response.ok) throw new Error("Menu config unavailable");
     const config = await response.json();
-    if (typeof config.version === "string") document.getElementById("version-label").textContent = config.version;
+    if (typeof config.version === "string") for (const label of document.querySelectorAll("[data-rpg-version]")) label.textContent = config.version;
   } catch (error) { console.warn("Using built-in menu text.", error); }
 }
 
@@ -123,15 +130,15 @@ document.addEventListener("keydown", event => {
   if (!event.repeat) activateAudio();
 }, true);
 
-document.getElementById("play-button").addEventListener("click", () => roster.open({auto:true}));
+const playNow=()=>roster.open({auto:true});
 document.getElementById("rpg-characters-button").addEventListener("click",()=>roster.open());
 document.getElementById("rpg-switch-character").addEventListener("click",()=>roster.open());
 document.getElementById("game-options").addEventListener("click", () => {
   game.clearKeys();
   openDialog("options-dialog");
 });
-document.getElementById("open-combat-settings").addEventListener("click",()=>{game.clearKeys();openDialog("combat-settings-dialog");});
-for(const id of ["options-dialog","combat-settings-dialog"])document.getElementById(id).addEventListener("close",()=>{if(game.active)game.canvas.focus();});
+document.getElementById("open-combat-settings").addEventListener("click",()=>{if(game.combatLoadouts){game.combatLoadoutUI.open("settings");return;}game.clearKeys();openDialog("combat-settings-dialog");});
+for(const id of ["options-dialog","combat-settings-dialog"])document.getElementById(id).addEventListener("close",()=>{if(game.active&&!document.querySelector("dialog[open]"))game.canvas.focus();});
 const options=document.getElementById("options-dialog");
 for(const button of options.querySelectorAll("[data-option-page]"))button.addEventListener("click",()=>{
   const page=button.dataset.optionPage;
@@ -178,3 +185,5 @@ applySettings(loadSettings());
 activateAudio();
 loadMenuConfig();
 try{if(sessionStorage.getItem(TEST_REENTER_KEY)==="1"){sessionStorage.removeItem(TEST_REENTER_KEY);void game.enter();}else roster.resume();}catch{}
+if(typeof window.rpgPlayReady==="function")window.rpgPlayReady(playNow);
+else document.getElementById("play-button").addEventListener("click",playNow);

@@ -53,3 +53,5 @@ body:not(.touch-rpg) #rpg-game-actions .rpg-touch-chat-entry{display:none!import
 .rpg-chat-hud-hint{white-space:nowrap;color:var(--rpg-chat-glow);font-size:.68rem}
 body:has(#ptg-global-chat-panel[open]) .game-hud .rpg-chat-hud-alert{display:none}
 @media(max-width:560px){.rpg-chat-hud-alert:not([hidden]){gap:.28rem;padding:.28rem .35rem}.rpg-chat-hud-icon{width:25px;height:25px}.rpg-chat-hud-label{display:none}}
+
+#rpg-quick-wheel:not(.has-admin) #quick-wheel-close{grid-area:3/2}

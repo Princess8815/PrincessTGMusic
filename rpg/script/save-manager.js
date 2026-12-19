@@ -119,7 +119,9 @@ export class SaveManager{
     this.revision=revision;this.testCoins=testCoins;this.renderTestWallet();
     return debit;
   }
+  idleWriteClosed(idleExit=false){return !idleExit&&this.game.idleLogout?.expired?.()===true;}
   start(){
+    if(this.idleWriteClosed())return;
     if(this.timer!==null||this.blocked)return;
     this.timer=setInterval(()=>{if(this.game.active&&!this.game.leaving&&!this.game.sleeping&&!this.deathPending)void this.save();},AUTOSAVE_MS);
     this.defeatTimer=setInterval(()=>{if(this.game.active&&this.deathPending&&!this.pending&&!this.blocked)void this.save();},DEFEAT_RETRY_MS);
@@ -239,7 +241,9 @@ export class SaveManager{
     this.deathPending={amount:Math.min(50,Math.max(0,Math.floor(penalty)))};
     this.message("Saving defeat and Star Coin loss…");await this.pending;return this.save();
   }
-  async write(state,death=null){
+  async write(state,death=null,{idleExit=false}={}){
+    const checkDeadline=()=>{if(this.idleWriteClosed(idleExit))throw Error("RPG_IDLE_DEADLINE");};
+    checkDeadline();
     if(this.blocked||(this.auth.currentUser?.uid??null)!==this.uid)throw Error("Account changed");
     if(state){const previous=this.last?JSON.parse(this.last):null;const problems=farmLoss(previous,state);if(problems.length){archiveFarmSnapshot(this.backupKey,previous,this.revision);throw Error("FARM_DATA_LOSS: "+problems.join(", "));}}
     if(this.testMode)return this.writeTest(state,death?cappedLoss(this.testCoins,death.amount):0);
@@ -248,6 +252,7 @@ export class SaveManager{
       const {runTransaction,serverTimestamp}=this.sdk;
       loss=await runTransaction(this.db,async tx=>{
         const snap=await tx.get(this.ref);
+        checkDeadline();
         if((snap.exists()?snap.data().revision:null)!==expected)throw Error("SAVE_CONFLICT");
         this.lastValidation=saveDiagnostics(state,snap.data()?.state);
         const problems=state?farmLoss(snap.data()?.state,state):[];if(problems.length)throw Error("FARM_DATA_LOSS: "+problems.join(", "));
@@ -260,7 +265,7 @@ export class SaveManager{
             amount=cappedLoss(balance,death.amount);
             if(amount>0){
               savedState={...state,position:{...state.position,deathDebit:amount}};
-              tx.update(wallet,{balance:balance-amount});
+              checkDeadline();tx.update(wallet,{balance:balance-amount});
             }
           }
         }
@@ -272,7 +277,7 @@ export class SaveManager{
             const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-save-diagnostic.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
           };
         }
-        tx.set(this.ref,{version:1,revision,state:savedState,updatedAt:serverTimestamp()});
+        checkDeadline();tx.set(this.ref,{version:1,revision,state:savedState,updatedAt:serverTimestamp()});
         return amount;
       });
     }else{
@@ -288,23 +293,25 @@ export class SaveManager{
     const blob=new Blob([JSON.stringify(this.failedSaveReport,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-save-error.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  async flush(){
+  async flush(options){
     // An earlier in-flight autosave may contain an older snapshot. Capture again after it finishes.
     if(this.pending)await this.pending;
-    return this.save();
+    return this.save(options);
   }
-  save(){
+  save({idleExit=false}={}){
+    if(this.idleWriteClosed(idleExit))return Promise.resolve(false);
     if(this.game.developer?.active)return Promise.resolve(false);
     if(this.blocked||this.resetting||this.bankPending||!this.game.world||!this.game.player)return Promise.resolve(false);
     if(this.pending)return this.pending;
     const death=this.deathPending,state=captureSave(this.game),serialized=JSON.stringify(state);
     if(!death&&serialized===this.last)return Promise.resolve(true);
     this.message("Saving…");
-    this.pending=this.write(state,death).then(loss=>{
+    this.pending=this.write(state,death,{idleExit}).then(loss=>{
       if(death&&this.deathPending===death){this.deathPending=null;this.game.notify(loss?"Lost "+loss+" Star Coin"+(loss===1?"":"s")+" after defeat.":"No Star Coins lost; wallet is empty or does not exist.");}
       if(this.diagnosticButton)this.diagnosticButton.hidden=true;this.failedSaveReport=null;
       archiveFarmSnapshot(this.backupKey,state,this.revision);this.last=serialized;this.message("Saved at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));return true;
     }).catch(e=>{
+      if(e.message==="RPG_IDLE_DEADLINE")return false;
       if(isLocalPreview()){
         this.failedSaveReport={code:e?.code??null,name:e?.name??null,message:String(e?.message??e).slice(0,1000),checks:this.lastValidation??[],questStage:state.fisherQuest?.stage,dungeonClear:state.fisherQuest?.highestClear};
         if(this.diagnosticButton)this.diagnosticButton.hidden=false;

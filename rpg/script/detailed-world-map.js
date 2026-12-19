@@ -1,3 +1,4 @@
+import {REGIONAL_ROUTES} from "./regional-cities.js";
 import {aimMapDestination} from "./quest-tracking.js?v=coralie-catch-scene";
 import {WorldMapRaster} from "./world-map-raster.js?v=map-perf-1";
 import {paintSafeZones} from "./weapon-zones.js?v=map-safe-1";
@@ -11,7 +12,7 @@ import {areaInfo,areaCoordinateLabel,areaColors,access,SIZE,CHUNK,LODESTONES} fr
 import {toAtlasAxis,fromAtlasAxis,HOME_X,HOME_Y,globalLodestone} from "./expedition.js";
 import {questLocations,QUEST_COLORS} from "./quest-log.js";
 import {ATLAS_OCEAN,MAP_STATES,mapArea,isOpenOcean,stateAt,paintAtlasEdges,mapTowns} from "./world-map-geography.js";
-const categories=[["settlement","Towns","\u25c6","#ffe7ac"],["state","State borders","\u2504","#f7e7ab"],["safe","Safe zones","S","#68ead8"],["monster","Monsters","+","#ff9a5a"],["building","Buildings / villagers","D","#f6d6af"],["train","Trains","T","#ff7358"],["station","Train stations","S","#ffd36b"],["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["player","You","●","#ff8eb8"]];
+const categories=[["settlement","Towns","\u25c6","#ffe7ac"],["state","State borders","\u2504","#f7e7ab"],["safe","Safe zones","S","#68ead8"],["monster","Monsters","+","#ff9a5a"],["building","Buildings / villagers","D","#f6d6af"],["train","Trains","T","#ff7358"],["station","Train stations","S","#ffd36b"],["exchange","Grand Exchange","⇄","#e8c96b"],["mine","Mines","⛏","#b9c4cb"],["dungeon","Dungeons","◆","#ca91f7"],["quest","Quests","!","#ffdb74"],["anvil","Anvils","⚒","#b8d7ed"],["smeltery","Smelteries","♨","#ffad77"],["shop","Shops","$","#ffe29c"],["farm","Farm","✿","#b5e58e"],["bank","Banks","B","#92dfca"],["lodestone","Lodestones","◇","#d8c6ff"],["town","Town Hall","H","#f1b0a7"],["city","Cities and roads","◆","#ecd3a0"],["player","You","●","#ff8eb8"]];
 const palette={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041",":":"#797164","=":"#a18a6c",G:"#8bb678",L:"#68985c",W:"#528ba8",P:"#dbbe88",B:"#ae8c59","@":"#e8c993","~":"#dceaf0","%":"#718953","^":"#777f87","|":"#987f6b","!":"#d6a644","?":"#d6a644",F:"#c68f83",H:"#ad7977"};
 export const WORLD_MAP_MAX_ZOOM=768;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -67,6 +68,8 @@ export function worldPins(g){
  for(const q of questLocations(g,w))add("quest",q.name,q.x-.5,q.y-.5,q.status+" · "+q.label,QUEST_COLORS[q.status]);
  for(const l of LODESTONES){const p=globalLodestone(l);add("lodestone",l.name,p.x,p.y,(g.player.lodestones?.includes(l.id)?"Activated":"Not activated")+(access(areaInfo(l.x,l.y),g.player)?" · "+access(areaInfo(l.x,l.y),g.player):""));}
  for(const a of stations(w))add("station",a.stationName,a.x,a.y,a.fare+" Village Coins");
+ for(const city of w.regionalCities??[])add("city",city.name,city.x,city.y,city.memberOnly?"Members only · Road-connected city":"Public · Road-connected city",city.memberOnly?"#f2d583":null);
+ if(w.regionalCities?.length)add("city","Silverfin City",42,-36,"Road network hub");
  for(const a of liveTrains(w))add("train",a.name,a.x-.5,a.z-.5,a.waiting?"At "+a.station.stationName+" · departs in "+Math.ceil(a.remaining)+"s":"En route to "+a.leg.to.stationName);
  for(const town of mapTowns(w))pins.push({type:"settlement",name:town.name,x:town.atlasX,y:town.atlasY,detail:townDetail(town,g.player)});
  const at=worldMapPlayer(g);if(at)add("player","Your location",at.x-.5,at.y-.5,at.detail);
@@ -75,7 +78,7 @@ export function worldPins(g){
 function townDetail(town,player){
  return [town.state&&town.state.name+" State",access(town.area,player)||"Open"].filter(Boolean).join(" | ");
 }
-const pinPriority=p=>p.type==="player"?0:p.type==="settlement"?1:2;
+const pinPriority=p=>p.type==="player"?0:p.type==="settlement"||p.type==="city"?1:2;
 export class DetailedWorldMap{
  constructor(hud){this.hud=hud;this.canvas=hud.canvas;this.stage=this.canvas.parentElement;this.controls=document.getElementById("world-map-controls");this.filters=document.getElementById("world-map-filters");this.enabled=new Set(categories.map(c=>c[0]));this.zoom=1;this.cx=48;this.cy=48;this.pointers=new Map();this.hits=[];
  this.terrain=new WorldMapRaster((w,x,y)=>{const tile=w.visualTile?.(x,y)??w.tiles?.[y]?.[x];return w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#3e7351":palette[tile]??"#8bb678");});
@@ -117,6 +120,7 @@ export class DetailedWorldMap{
   this.hud.selection.textContent=[town.name,townDetail(town,this.hud.game.player),areaCoordinateLabel(town.area)].join(" | ");
   this.canvas.focus({preventScroll:true});this.draw();
  }
+ centerOnWorld(x,y){this.cx=ax(x);this.cy=ay(y);this.zoom=WORLD_MAP_OPEN_ZOOM;}
  centerOnPlayer(){
   const p=worldMapPlayer(this.hud.game);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
   this.cx=ax(p.x);this.cy=ay(p.y);this.zoom=WORLD_MAP_OPEN_ZOOM;
@@ -175,9 +179,17 @@ export class DetailedWorldMap{
  },this.hud.safeDraft?.rects);
 
  for(const b of w.buildings??[]){if(s<60)break;ctx.fillStyle="#a87969";ctx.fillRect(X(ax(b.x)),Y(ay(b.y)),(ax(b.x+b.width)-ax(b.x))*s,(ay(b.y+b.height)-ay(b.y))*s);}
+ if(w.regionalCities?.length&&this.enabled.has("city")){
+  const width=Math.max(1.05,Math.min(3.7,s/24));
+  const traceRoads=member=>{ctx.beginPath();for(const route of REGIONAL_ROUTES){if(Boolean(route.memberOnly)!==member)continue;route.waypoints.forEach(([x,y],i)=>{const px=X(ax(x+.5)),py=Y(ay(y+.5));if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});}ctx.stroke();};
+  ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.strokeStyle="#493b2bb0";ctx.lineWidth=width+1.8;traceRoads(false);traceRoads(true);
+  ctx.strokeStyle="#dbc091d4";ctx.lineWidth=width;traceRoads(false);
+  ctx.strokeStyle="#f8d573";ctx.setLineDash([Math.max(2,width*2.3),Math.max(2,width*1.8)]);traceRoads(true);ctx.restore();
+ }
  if(this.enabled.has("train")||this.enabled.has("station")){ctx.strokeStyle="#647586";ctx.lineWidth=Math.max(1,Math.min(3,s/25));for(const a of w.railway?.values()??[]){const x=X(ax(a.x+.5)),y=Y(ay(a.y+.5));if(x<-10||y<-10||x>W+10||y>H+10)continue;for(const d of railPorts(a)){const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][d];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(ax(a.x+.5+dx*.5)),Y(ay(a.y+.5+dy*.5)));ctx.stroke();}}}
  const monsterHits=s>=50&&this.enabled.has("monster")?paintMonsterTiles(ctx,w,bounds,project):[];
- this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type)&&(!overview||["player","settlement"].includes(p.type))&&(p.type!=="building"||s>=16)).sort((a,b)=>pinPriority(a)-pinPriority(b))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
+ this.hits=[];const occupied=[];for(const p of worldPins(g).filter(p=>this.enabled.has(p.type)&&(!overview||["player","settlement","city"].includes(p.type))&&(p.type!=="building"||s>=16)).sort((a,b)=>pinPriority(a)-pinPriority(b))){let px=X(p.x),py=Y(p.y);if(px<0||py<0||px>W||py>H)continue;const info=categories.find(c=>c[0]===p.type);if(!info)continue;
  // Separate clustered symbols in screen space while keeping their actual coordinates.
  let n=0;while(occupied.some(o=>Math.hypot(o.x-px,o.y-py)<19)&&n<12){n++;const a=n*2.4;px=X(p.x)+Math.cos(a)*Math.ceil(n/3)*17;py=Y(p.y)+Math.sin(a)*Math.ceil(n/3)*17;}if(n){ctx.strokeStyle="#f4e6bb88";ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));ctx.lineTo(px,py);ctx.stroke();}occupied.push({x:px,y:py});this.hits.push({...p,px,py,mapPoint:{x:X(p.x),y:Y(p.y)}});
  if(p.type==="player"){drawPlayerArrow(ctx,px,py,playerMapDirection(g.player,g.renderer),10);}else{ctx.fillStyle="#17333a";ctx.beginPath();ctx.arc(px,py,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle=p.color??info[3];ctx.lineWidth=1.6;ctx.stroke();ctx.fillStyle=p.color??info[3];ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(info[2],px,py);}
@@ -194,7 +206,7 @@ export class DetailedWorldMap{
   ctx.fillStyle="#102b35ed";ctx.fillRect(left,top,width,h);
   ctx.fillStyle=color;ctx.fillText(name,left+4,y);return true;
  };
- for(const p of this.hits.filter(p=>p.type==="settlement")){
+ for(const p of this.hits.filter(p=>p.type==="settlement"||p.type==="city")){
   const font=W<460?10:12;
   drawLabel(p.name,p.px+12,p.py,"left","#ffe7ac",font)||
    drawLabel(p.name,p.px-12,p.py,"right","#ffe7ac",font)||
@@ -211,7 +223,7 @@ export class DetailedWorldMap{
   }
  }
  if(s>=70&&this.hits.length<=32){
-  for(const p of this.hits)if(p.type!=="settlement")
+  for(const p of this.hits)if(p.type!=="settlement"&&p.type!=="city")
    drawLabel(p.name,p.px+12,p.py,"left","#fff1cf",11)||drawLabel(p.name,p.px-12,p.py,"right","#fff1cf",11);
  }
  this.hud.drawNavigation(ctx,w,q=>({x:X(ax(q.x)),y:Y(ay(q.y))}),W,H,this.hits);

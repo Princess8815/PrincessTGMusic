@@ -1,13 +1,13 @@
 import {beginDungeonRun} from "./dungeon-timing.js";
 
 export const DUNGEON_ENTRY_STAMINA=10;
-export const dungeonHours=()=>({cost:60,close:1440,open:360});
-export function dungeonEntryAllowed(g){const {open,close}=dungeonHours(),minute=g.clock.minutes%1440;if(minute>=open&&minute<close)return true;g.notify("This dungeon is closed. Entry hours: 6 AM to midnight.");return false;}
-export function payDungeonEntry(g,{first=true}={}){
- if(first&&!dungeonEntryAllowed(g))return false;
+export const dungeonHours=(deep=false)=>({cost:deep?180:60,close:deep?1320:1440,open:360});
+export function dungeonEntryAllowed(g,deep=false){const {open,close}=dungeonHours(deep),minute=g.clock.minutes%1440;if(minute>=open&&minute<close)return true;g.notify((deep?"The Deep Mine":"This dungeon")+" is closed. Entry hours: 6 AM to "+(deep?"10 PM":"midnight")+".");return false;}
+export function payDungeonEntry(g,{deep=false,first=true}={}){
+ if(first&&!dungeonEntryAllowed(g,deep))return false;
  const stats=g.player.stats;
  if(stats.stamina<DUNGEON_ENTRY_STAMINA){g.notify("You need at least 10 stamina to enter this dungeon.");return false;}
- stats.stamina-=DUNGEON_ENTRY_STAMINA;if(first){g.clock.minutes+=dungeonHours().cost;g.clock.fraction=0;}g.vitals.render(stats);return true;
+ stats.stamina-=DUNGEON_ENTRY_STAMINA;if(first){g.clock.minutes+=dungeonHours(deep).cost;g.clock.fraction=0;}g.vitals.render(stats);return true;
 }
 
 // A single tutorial per character, shared by future dungeons.

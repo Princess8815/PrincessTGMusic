@@ -75,7 +75,8 @@ export function trackedQuestTarget(g,id){
  if(id===TUTORIAL_ID){
   const stage=g.featureState?.[TUTORIAL_ID]?.stage;
   if(!stage||stage==="intro")return null;
-  if(stage==="arcadeCheckpoint")return null;
+  if(["arcadeCheckpoint","magicPractice","magicComplete"].includes(stage))return null;
+  if(stage==="magicIntro"||stage==="magicReturn")return aim(g,named(w,"tutorial-vey","Sorcerer Vey")??named(w,"sorcerer-vey","Sorcerer Vey"));
   const t=w.tileSize??48;
   const marina=named(w,"tutorial-marina","Coralie"),aqualily=named(w,"tutorial-aqualily","Puddleton"),old=named(w,"old-fin","Old Fin");
   const forge=interiors.forge,smith=interiors.blacksmith;

@@ -6,6 +6,11 @@ const approach=[[-14,68,9],[-14,65,11],[-13,65,12]];
 const westLink=[[-38,33,10],[-38,56,22],[-32,56,28]];
 const northLink=[[-14,33,10],[-14,45,22],[-13,47,30]];
 const crossRoad=[[-44,56,22],[-32,56,28],[-23,56,34],[-17,56,39],[-11,56,33],[-1,56,23],[1,56,21]];
+// A short northern branch off the established western summit cross-road.
+export const BAT_CAVE_JUNCTION={x:-25,y:56};
+export const BAT_CAVE_MOUTH={x:-25,y:52};
+export const BAT_CAVE_RETURN={x:-25,y:53};
+const batSpur=[[-25,56,33],[-25,54,34],[-25,52,35]];
 const northRoad=[[-13,47,30],[-13,50,33],[-15,50,35],[-15,53,39],[-17,53,42]];
 // One connected watershed: high spring lake, two cascades, plunge pool,
 // meandering outlet and existing coastal water. Heights decrease downstream.
@@ -33,6 +38,10 @@ export function installSummitTerrain(w){
   if(d<1.45||Math.hypot(x+17,z-53)<2.1)set(x,z,"P");
   else if(d<2.5)set(x,z,"G");
  }
+ // Keep the switchback intact and carve a one-tile trail to its north.
+ for(let z=BAT_CAVE_MOUTH.y;z<BAT_CAVE_JUNCTION.y;z++)for(let x=BAT_CAVE_MOUTH.x-1;x<=BAT_CAVE_MOUTH.x+1;x++){
+  if(w.combatTerrain.get(x+","+z)!=="P")set(x,z,x===BAT_CAVE_MOUTH.x?"P":"G");
+ }
  // Keep river out of the summit trail, and join it to the existing sea.
  for(let z=43;z<=56;z++)for(let x=-11;x<=7;x++)if(waterfallTile(x,z))set(x,z,"W");
  set(MOLE_SUMMIT.x,MOLE_SUMMIT.y,"P");set(MOLE_SUMMIT.x,MOLE_SUMMIT.y-1,"^");
@@ -46,6 +55,11 @@ export function mountainHeight(x,z,base,tile){
   const edge=Math.min(x+35,5-x,z-43,73-z);h=mix(base,Math.max(base,ridge+8),smooth(edge/5));
   const profiles=[profile(crossRoad,x,z),profile(northRoad,x,z),profile(approach,x,z),trailProfile(x,z)];
   for(const r of profiles){const weight=1-smooth((r.distance-1.04)/2.9);h=mix(h,r.height,weight);}
+  const spur=profile(batSpur,x,z);
+  if(z<=56.9){
+   const join=smooth((56.9-z)/1.5),grade=1-smooth((spur.distance-.70)/2.15);
+   h=mix(h,spur.height,join*grade);
+  }
   const summit=Math.hypot(x+17,z-53);h=mix(h,42,1-smooth((summit-1.15)/1.6));
  }
  const trail=trailProfile(x,z);if(trail.distance<1.25)h=mix(trail.height,h,smooth((trail.distance-.85)/.40));

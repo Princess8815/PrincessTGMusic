@@ -18,3 +18,15 @@ test("regional placards are gone without removing city, storefront, or private-h
  assert(w.buildings.some(b=>buildingSign(b)==="Silverfin Inn"));
  assert.equal(buildingSign({id:"example",type:"cottage",label:"Private Cottage"}),null);
 });
+
+test("the actual 3D storefront sign emits a painted face and reuses its texture",async()=>{
+ const {ThreeWorld}=await import("../rpg/script/world-view-3d.js");
+ const written=[],added=[],built=[],old=globalThis.document;
+ globalThis.document={createElement(){return {getContext(){return {fillRect(){},strokeRect(){},beginPath(){},arc(){},fill(){},measureText(s){return {width:s.length*12};},fillText(s){written.push(s);}};}};}};
+ try{
+  const view={T:{CanvasTexture:class{},MeshBasicMaterial:class{},Mesh:class{position={set(){}};rotation={};scale={set(){}};}},signMaterials:new Map(),renderer:{capabilities:{getMaxAnisotropy:()=>8}},signRoot:{add(m){added.push(m);}},add(...args){built.push(args);}};
+  const draw=ThreeWorld.prototype.publicShopSign??ThreeWorld.prototype.shopSign;
+  for(let i=0;i<2;i++)draw.call(view,"General Store",3,1.55,6,2.8,.38);
+  assert.deepEqual(written,["General Store"]);assert.equal(added.length,2);assert.equal(built.length,2);
+ }finally{globalThis.document=old;}
+});

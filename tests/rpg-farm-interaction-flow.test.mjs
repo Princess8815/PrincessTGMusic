@@ -60,11 +60,11 @@ test("voluntary sleep always advances eight hours, including across midnight",()
  const clock={minutes:23*60+45,fraction:.65};wakeClock(clock,"sleep");assert.deepEqual(clock,{minutes:1905,fraction:0});
  assert.equal(wakeTime(360,"sleep"),840);assert.equal(wakeTime(1439,"exhaustion"),1800);
 });
-test("soil goes dry at midnight, but dawn-only routines retain their existing schedule",()=>{
- const plots={"5,6":{crop:"turnip",watered:0,growth:0,dead:false}};
- const g={clock:{minutes:1439},world:{farmPlots:plots},farmLastDay:0,farmWeatherMinute:1439};
- advanceFarm(g);assert.equal(plots["5,6"].watered,soilDay(1439));
- g.clock.minutes=1440;advanceFarm(g);
+test("elapsed soil moisture and growth do not reset or jump at midnight",()=>{
+ const plot={crop:"turnip",watered:0,growth:0,dead:false};
+ const g={clock:{minutes:1439},world:{farmPlots:{"5,6":plot}},farmLastDay:0};
+ advanceFarm(g,1000000);assert.equal(plot.growthMs,0);
+ g.clock.minutes=1440;advanceFarm(g,1006000);
  assert.equal(soilDay(1440),1);assert.equal(farmDay(1440),0);
- assert.notEqual(plots["5,6"].watered,soilDay(1440));assert.equal(plots["5,6"].growth,1);
+ assert.equal(plot.growthMs,6000);assert.ok(plot.wetUntilMs>1006000);
 });

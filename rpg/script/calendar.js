@@ -10,6 +10,11 @@ export function calendarAt(n){
  const d=gameDate(n),month=d.getUTCMonth()+1,date=d.getUTCDate(),md=month*100+date;
  return {date,month:MONTHS[month-1],year:d.getUTCFullYear(),weekday:WEEKDAYS[d.getUTCDay()],season:md>=320&&md<621?"Spring":md>=621&&md<922?"Summer":md>=922&&md<1221?"Autumn":"Winter",time:formatTime(n%DAY),holidays:holidaysAt(d).map(h=>h.name)};
 }
+export function advanceActivityClock(clock,seconds){
+ if(!Number.isFinite(seconds)||seconds<=0)return;
+ const carry=clock.fraction+seconds,whole=Math.floor(carry+1e-9);
+ clock.minutes=Math.min(1000000000,clock.minutes+whole);clock.fraction=Math.max(0,carry-whole);
+}
 export function nextMorning(n){return (Math.floor(n/DAY)+(n%DAY>=360?1:0))*DAY+360;}
 export function advanceClock(clock,seconds){
  if(!Number.isFinite(seconds)||seconds<=0)return;
@@ -22,5 +27,5 @@ export function wakeClock(clock,reason){clock.minutes=wakeTime(clock.minutes,rea
 export function bedNear(scene,p){const t=scene.tileSize;return (scene.id==="house"||scene.id.startsWith("estate-"))&&[...(scene.furniture??[]).filter(b=>b.type==="bed"),...(scene.estateObjects??[]).filter(o=>o.furniture?.kind==="f49").map(o=>({...o,width:o.w,height:o.h}))].some(b=>Math.hypot(p.x-Math.max(b.x*t,Math.min(p.x,(b.x+b.width)*t)),p.y-Math.max(b.y*t,Math.min(p.y,(b.y+b.height)*t)))<=t*.78);}
 export class CalendarHUD{
  constructor(){this.date=document.getElementById("rpg-game-date");this.time=document.getElementById("rpg-game-time");}
- render(clock){const c=calendarAt(clock.minutes),date=c.season+" · "+c.weekday+", "+c.month+" "+c.date+", "+c.year+(c.holidays.length?" · "+c.holidays.join(", "):"");if(this.date.textContent!==date)this.date.textContent=date;if(this.time.textContent!==c.time)this.time.textContent=c.time;}
+ render(minutes){const c=calendarAt(minutes),date=c.season+" · "+c.weekday+", "+c.month+" "+c.date+", "+c.year+(c.holidays.length?" · "+c.holidays.join(", "):"");if(this.date.textContent!==date)this.date.textContent=date;if(this.time.textContent!==c.time+" CT")this.time.textContent=c.time+" CT";}
 }

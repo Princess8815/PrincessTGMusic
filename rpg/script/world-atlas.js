@@ -32,6 +32,7 @@ for(const [k,v] of Object.entries(data.areaSpecial)){const n=parseInt(k,36),x=n%
 export const memberAreas=enclosedSpecial(SIZE,SIZE,areaOutline);
 // The ridge immediately north of Gilded Grove belongs to the paid territory.
 for(const y of [45,46,47,48])memberAreas.add(key(50,y));
+export const RAIL_CITY_NAMES=Object.freeze({"25,48":"Westwood","16,9":"Saltglass Bay"});
 const willowNames=["Fernwood","Willowfin Farm","Gilded Grove","Willowfin Mines","Willowfin Village","Slime Meadow","Southwest water","South Willowfin","Moonmere Lake"];
 // Six launch destinations, spread along the free northern, western, eastern and southern routes.
 export const LODESTONES=[
@@ -50,7 +51,7 @@ export const LODESTONES=[
  {id:"pinecrest",name:"Pinecrest",x:30,y:15},
  {id:"amber-coast",name:"Amber Coast",x:85,y:55},
  {id:"silverfin",name:"Silverfin City",x:49,y:46,localX:42,localY:-36},
- {id:"gilded-grove",name:"Gilded Grove",x:50,y:48,localX:72,localY:11},
+ {id:"gilded-grove",name:"Gilded Grove",x:50,y:48,localX:70,localY:11},
  {id:"westbridge",name:"Westbridge Road",x:35,y:49},
  {id:"northcross",name:"Northcross",x:49,y:40},
  {id:"southcross",name:"Southcross",x:49,y:60},
@@ -81,9 +82,10 @@ export function areaInfo(x,y){
  const estate=estateArea(x,y);if(estate)terrain="g";
  const memberOnly=!estate&&(memberAreas.has(key(x,y))||(home&&i===2));
  const distance=Math.max(Math.abs(x-49),Math.abs(y-49));
- const launch=estate||launchLand(x,y);
+ const railCity=RAIL_CITY_NAMES[key(x,y)],boardwalkArea=x>=9&&x<=12&&y>=23&&y<=27;
+ const launch=estate||!!railCity||boardwalkArea||launchLand(x,y);
  const quest= !home&&!launch&&distance===3 ? "fishermens_lost_rod":null;
- return {x,y,...areaCoordinates(x,y),terrain,home,name:estate?(x===49&&y===51?"Willowfin Farm":"Farm Expansion "+x+","+y):city?"Silverfin City":home?(i===1?"North Willowfin Fields":willowNames[i]):names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
+ return {x,y,...areaCoordinates(x,y),terrain,home,name:estate?(x===49&&y===51?"Willowfin Farm":"Farm Expansion "+x+","+y):city?"Silverfin City":home?(i===1?"North Willowfin Fields":willowNames[i]):railCity??names[terrain]+" "+x+","+y,memberOnly,quest,reserved:!home&&!launch&&distance>3};
 }
 export function access(a,player){
  if(!a)return "World boundary";

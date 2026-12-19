@@ -1,0 +1,60 @@
+.combat-calc {display:grid;gap:.75rem;min-width:0}
+.combat-calc :is(h3,p,figure){margin:0}
+.combat-calc-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.6rem}
+.combat-calc :is(.combat-calc-field,.combat-calc-field label,.combat-calc-style){display:flex;flex-direction:column;gap:.25rem;font-size:.92em}
+.combat-calc :is(.combat-calc-field,.combat-calc-style)[hidden]{display:none}
+.combat-calc-style{grid-column:1/-1}
+.combat-calc :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+.combat-calc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.combat-calc-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:.45rem}
+.combat-calc-summary div{border:1px solid #547484;background:#112330;border-radius:.45rem;padding:.5rem}
+.combat-calc-summary span{display:block;font-size:.86em}
+.combat-calc-summary strong{display:block;font-size:1.25em;font-variant-numeric:tabular-nums}
+.combat-calc-chart{border:1px solid #547484;background:#112330;color:#e5f5f4;border-radius:.45rem;padding:.35rem;min-width:0}
+.combat-calc-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.combat-calc-chart text{fill:currentColor;font:15px system-ui,sans-serif}
+.combat-calc-grid{stroke:#547484;stroke-width:1}
+.combat-calc-marker{stroke:#c6d2d2;stroke-width:1;stroke-dasharray:4 4}
+.combat-calc-max,.combat-calc-average{stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke:var(--combat-calc-color);fill:none}
+.combat-calc-max,.combat-calc-key-max{--combat-calc-color:#ffcd75}
+.combat-calc-average,.combat-calc-key-average{--combat-calc-color:#70e6d7}
+.combat-calc-average{stroke-dasharray:5 3}
+.combat-calc-chart circle{fill:var(--combat-calc-color);stroke-width:0}
+.combat-calc-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem .75rem;font-size:.87em;padding:.1rem .4rem .4rem}
+.combat-calc-legend span::before{display:inline-block;content:"";width:1.15em;margin-right:.35em;border-top:2px solid var(--combat-calc-color,#c6d2d2);vertical-align:middle}
+.combat-calc-legend :is(.combat-calc-key-average,.combat-calc-key-selected)::before{border-top-style:dashed}
+.combat-calc-notes summary{cursor:pointer}
+.combat-calc-notes p{margin-top:.4rem}
+@media(max-width:520px){
+ .combat-calc-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .combat-calc-summary span{line-height:1.15}
+ .combat-calc-chart text{font-size:17px}
+}
+.combat-calc-gear{background:#112330;border:1px solid #547484;border-radius:.45rem;padding:.55rem}
+.combat-calc-gear[hidden],.combat-calc-gear-panel[hidden]{display:none}
+.combat-calc-gear>button{width:100%;text-align:left}
+.combat-calc-gear>button::after{content:" ▸"}
+.combat-calc-gear>button[aria-expanded="true"]::after{content:" ▾"}
+.combat-calc-gear-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.6rem;margin-top:.55rem}
+.combat-calc-gear-panel .combat-calc-style{grid-column:auto;min-width:0}
+.combat-calc-gear-message{grid-column:1/-1;font-size:.9em;color:#c5dbe2}
+
+.rpg-calc-pad-number{box-sizing:border-box;text-align:center}
+.rpg-calc-pad-number output{display:block;font-size:1.65rem;font-weight:bold;margin:.3rem 0 .85rem}
+.rpg-calc-pad-steps,.rpg-calc-pad-number .calc-pad-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.rpg-calc-pad-number .calc-pad-actions{margin-top:.75rem}
+.rpg-calc-pad-number button{min-height:44px}
+
+.calc-mode-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.calc-mode-tabs button{min-height:44px;border-width:1px}
+.calc-mode-tabs button[aria-pressed="true"]{background:#345764;border-color:#f1ce85;color:#fff5d9;font-weight:700}
+.calc-dealt,.calc-taken{display:grid;gap:.65rem;min-width:0}
+.calc-card,.combat-calc-fold{border:1px solid #547484;border-radius:.5rem;background:#172e39;padding:.6rem;min-width:0}
+.calc-card h4{margin:0 0 .4rem;font-size:1rem}
+.calc-card .combat-calc-fold{margin-top:.55rem}
+.calc-field-wide{grid-column:1/-1}
+.calc-result-note,.calc-taken #rpg-incoming-preset-info{font-size:.86rem;color:#c5dbe2}
+.combat-calc-fold summary{cursor:pointer;min-height:40px;box-sizing:border-box;padding:.4rem .12rem}
+.combat-calc-fold[open]>summary{margin-bottom:.25rem}
+.combat-calc .calc-taken .combat-calc-field{margin:0}
+.combat-calc input[type=checkbox]{width:auto}

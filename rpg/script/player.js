@@ -1,10 +1,11 @@
+import {syncCentralTunnel} from "./terminal-public-layout.js";
 import {shaftAt,shaftOpening,SHAFT_DEPTH} from "./mine-shaft.js";
 import {pitAt} from "./custom-mines.js";
 import {portalMembershipAllowed} from "./house.js";
 import {roomWaterHeight} from "./room-terrain.js";
 import {swimmingUnlocked} from "./player-motion.js";
 import {recoverySearch,recoveryTick,RECOVERY_COOLDOWN} from "./terrain-recovery.js";
-import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall} from "./player-motion.js";
+import {syncMotionScene,advanceJump,landJump,spendSprint,SPRINT_MULTIPLIER,resetJump,beginFall,AIR_JUMP_TILES,advanceEssenceParkour} from "./player-motion.js";
 import {groundHeight,walkHeight,slopeAt} from "./landscape-3d.js";
 import {stairGrade} from "./building-access-3d.js";
 import {slopeMotion,uphillAllowed} from "./slope-physics.js";
@@ -18,6 +19,7 @@ export function createPlayer(world) {
   const player={...centerOf(world,world.spawn), elevation:0, radius:11, speed:170, facing:"down", moving:false, walkTime:0, stats:createStats(), combatStyle:"attack", skills:createSkills(world.skillSettings)};player.stats.health=player.stats.maxHealth=player.skills.health.level;return player;
 }
 export function movePlayer(player,world,keys,dt) {
+  if(world.parkourSurfaceAt&&player.jumpActive&&player.jumpGround<(world.parkourFallY??-5)+1)keys=new Set();
   const has=(a,b)=>keys.has(a)||keys.has(b);
   let dx=Number(has("d","arrowright"))-Number(has("a","arrowleft"));
   let dy=Number(has("s","arrowdown"))-Number(has("w","arrowup"));
@@ -33,18 +35,26 @@ export function movePlayer(player,world,keys,dt) {
   const stairGradient=stair!==null&&stair>.58?{dx:0,dz:-.58,grade:.58}:gradient;
   const motion=outdoor&&!player.jumpActive?slopeMotion(stairGradient,dx,dy):{dx,dy,sliding:false};player.sliding=motion.sliding;
   const sprint=!inPool&&!route&&keys.has("sprint")&&length>0&&!motion.sliding&&!player.mount&&!player.jumpActive&&player.stats.stamina>0;
-  const distance=(sprint?SPRINT_MULTIPLIER:1)*player.speed*(touch&&!route?Math.min(1,Math.hypot(touch.x,touch.y))*touch.speed:1)*(player.specialStatus?.slow ? .55 : 1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,inPool?.55:movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
+  const distance=(sprint||world.essenceTrialHub&&player.jumpActive&&player.trialSprintLaunch?SPRINT_MULTIPLIER:1)*player.speed*(touch&&!route?Math.min(1,Math.hypot(touch.x,touch.y))*touch.speed:1)*(player.specialStatus?.slow ? .55 : 1)*(player.mount?(player.mount.speed??165)/100:1)*Math.max(player.jumpActive?1:motion.sliding?.65:0,inPool?.55:world.deepMineFloor&&tileAt(world,player.x,player.y)==="W"?1:movementTerrainSpeed(world,player.x,player.y))*Math.min(dt,.05);
   const inputX=dx,inputY=dy,stairSpeed=stair!==null?Math.min(distance,.14*t/Math.max(.58,stair)):motion.sliding?Math.min(distance,.12*t):distance,travel=route?Math.min(stairSpeed,length/Math.max(1,Math.hypot(motion.dx,motion.dy))):stairSpeed;dx=motion.dx*travel;dy=motion.dy*travel;
   const oldX=player.x,oldY=player.y,oldGround=ground(oldX/t,oldY/t),wasValid=areaAccess(world,player,oldX,oldY,player.radius)&&canOccupy(world,oldX,oldY,player.radius,{terrainSlopes:outdoor});
-  const waterAt=(x,y)=>[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
+  const waterAt=(x,y)=>world.deepMineFloor?tileAt(world,x,y)==="W"||world.waterModel?.sample(x/t,y/t)?.edge>=.05:[-player.radius,player.radius].some(a=>[-player.radius,player.radius].some(b=>tileAt(world,x+a,y+b)==="W"));
   const poolOverlap=(x,y)=>canSwim&&[-player.radius,player.radius].some(dx=>[-player.radius,player.radius].some(dy=>roomWaterHeight(world,(x+dx)/t,(y+dy)/t)!==null));
+  const launch=world.airSanctuary&&player.jumpActive?player.airJumpOrigin:null;
+  const withinRockAltitude=(x,y)=>{
+   if(!world.parkourSurfaceAt)return true;
+   const yTop=world.parkourSurfaceAt(x/t,y/t);
+   return yTop===null||yTop<=(player.jumpActive?player.jumpGround:oldGround)+1e-7;
+  };
   const jumpIntoShaft=(x,y)=>{const q=shaftAt(world,x/t,y/t)??world.portals?.find(p=>p.devShaft&&Math.abs(x/t-p.x-.5)<.72&&Math.abs(y/t-p.y-.5)<.72);return q&&portalMembershipAllowed(world,player,q)?q:null;};
   const mayEnterPit=(x,y)=>{const pit=pitAt(world,x/t,y/t);return !pit?.paidRequired||player.paidMembership===true||pitAt(world,oldX/t,oldY/t)===pit;};
-  const allowed=(x,y)=>(!player.jumpActive||mayEnterPit(x,y))&&(!player.shaftFall||shaftOpening(player.shaftFall,x/t,y/t))&&areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!player.jumpActive||poolOverlap(x,y),fromX:player.x,fromY:player.y,terrainSlopes:outdoor,allowPitDrop:player.jumpActive&&!player.terrainHazard,allowShaftDrop:player.jumpActive&&!!jumpIntoShaft(x,y)})&&(!inPool||(roomWaterHeight(world,x/t,y/t)??ground(x/t,y/t))-(roomWaterHeight(world,player.x/t,player.y/t)??0)<.35)&&(!(outdoor||world.customMineFloor)||canSwim&&(inPool||roomWaterHeight(world,x/t,y/t)!==null)||uphillAllowed(ground,player.x,player.y,x,y,t)||(stair!==null&&stairAt(x,y)!==null&&ground(x/t,y/t)-ground(player.x/t,player.y/t)<=Math.hypot(x-player.x,y-player.y)/t*(stair+.12))||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
+  const allowed=(x,y)=>withinRockAltitude(x,y)&&(!launch||Math.hypot(x-launch.x,y-launch.y)<=AIR_JUMP_TILES*t)&&(!player.jumpActive||mayEnterPit(x,y))&&(!player.shaftFall||shaftOpening(player.shaftFall,x/t,y/t))&&areaAccess(world,player,x,y,player.radius)&&canOccupy(world,x,y,player.radius,{allowWater:!!world.deepMineFloor||!!player.jumpActive||poolOverlap(x,y),fromX:player.x,fromY:player.y,terrainSlopes:outdoor,allowPitDrop:player.jumpActive&&!player.terrainHazard,allowShaftDrop:player.jumpActive&&!!jumpIntoShaft(x,y)})&&(!inPool||(roomWaterHeight(world,x/t,y/t)??ground(x/t,y/t))-(roomWaterHeight(world,player.x/t,player.y/t)??0)<.35)&&(!(outdoor||world.customMineFloor)||canSwim&&(inPool||roomWaterHeight(world,x/t,y/t)!==null)||uphillAllowed(ground,player.x,player.y,x,y,t)||(stair!==null&&stairAt(x,y)!==null&&ground(x/t,y/t)-ground(player.x/t,player.y/t)<=Math.hypot(x-player.x,y-player.y)/t*(stair+.12))||player.jumpActive&&ground(x/t,y/t)<=player.jumpGround+.08);
   // Prefer the complete downhill vector, then slide along solid obstacles.
   if((dx||dy)&&allowed(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;}else{if(dx&&allowed(player.x+dx,player.y))player.x+=dx;if(dy&&allowed(player.x,player.y+dy))player.y+=dy;}
   if(outdoor&&motion.sliding&&player.x===oldX&&player.y===oldY&&length){const gradient=slopeAt(ground,oldX/t,oldY/t),rise=inputX*gradient.dx+inputY*gradient.dz;if(rise<=.05){const sx=inputX*travel*.55,sy=inputY*travel*.55;if((sx||sy)&&allowed(oldX+sx,oldY+sy)){player.x=oldX+sx;player.y=oldY+sy;}}}
+  syncCentralTunnel(world,player,oldX,oldY);
   player.moving=player.x!==oldX||player.y!==oldY;
+  if(world.deepMineFloor&&!player.jumpActive&&!player.testFlight&&waterAt(player.x,player.y)){const safe=player.deepDryAnchor?.scene===world?player.deepDryAnchor.point:{x:oldX,y:oldY};beginFall(player,world,oldGround);player.jumpSafe=safe;}else if(world.deepMineFloor&&!player.jumpActive&&!waterAt(player.x,player.y)&&canOccupy(world,player.x,player.y,player.radius))player.deepDryAnchor={scene:world,point:{x:player.x,y:player.y}};
   if(outdoor&&!player.jumpActive&&!player.terrainHazard&&!motion.sliding&&wasValid&&player.moving&&gradient.grade<.55)player.recoveryAnchor={scene:world,point:{x:oldX,y:oldY}};
   if(outdoor&&!player.jumpActive&&player.moving){
    const drop=oldGround-ground(player.x/t,player.y/t);
@@ -52,7 +62,7 @@ export function movePlayer(player,world,keys,dt) {
    // Walking down continuous terrain follows the ground; only an abrupt
    // drop starts gravity. Avoid repeated fall/land cycles on a smooth slide.
    if(drop>.23&&drop>expected+.18)beginFall(player,world,oldGround);
-  }player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(player.jumpActive){
+  }player.elevation=height(player.x,player.y);if(player.moving){player.sprinting=sprint;if(sprint)spendSprint(player,Math.min(dt,.05));player.walkTime+=dt*(sprint?1.55:1);}if(world.parkourSupports)advanceEssenceParkour(player,world,Math.min(dt,.05),ground(player.x/t,player.y/t),oldGround);else if(player.jumpActive){
   const x=player.x/t,z=player.y/t,groundY=ground(x,z),water=waterAt(player.x,player.y);
   const portal=jumpIntoShaft(player.x,player.y);
   if(portal&&shaftOpening(portal,x,z))player.shaftFall=portal;
