@@ -18,9 +18,10 @@ export function gather(resources, id) {
 
 export const LAND_CAP = 100;
 export const BUILDINGS = Object.freeze({
-  hut: Object.freeze({wood: 10, seconds: 2, population: 1, multiplier: 1.01}),
+  hut: Object.freeze({wood: 10, land: 1, seconds: 2, population: 1, multiplier: 1.01}),
 });
 const MAX_BUILDINGS = 1000;
+const LAND_COST_VERSION = 2;
 const clampInt = (value, max, fallback = 0) =>
   Number.isFinite(value) ? Math.max(0, Math.min(max, Math.trunc(value))) : fallback;
 
@@ -40,13 +41,18 @@ export function restoreCivilisation(saved, now) {
   const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
     ? Math.min(saved.lastTickAt, now) : now;
   const finishesAt = saved?.pendingHut?.finishesAt;
+  const pendingHut = Number.isSafeInteger(finishesAt) && finishesAt > 0 && huts < MAX_BUILDINGS
+    ? {finishesAt: Math.min(finishesAt, now + hutQuote(huts).seconds * 1000)} : null;
+  // Huts placed in the previous preview already occupy their plot. Deduct it
+  // once on migration, including a hut whose timer is still running.
+  const used = saved?.landCostVersion === LAND_COST_VERSION ? 0 : (huts + Number(!!pendingHut)) * BUILDINGS.hut.land;
   return {
+    landCostVersion: LAND_COST_VERSION,
     resources: normaliseResources(saved?.resources ?? saved),
     huts,
     population: clampInt(saved?.population, huts * BUILDINGS.hut.population),
-    land: clampInt(saved?.land, LAND_CAP, LAND_CAP),
-    pendingHut: Number.isSafeInteger(finishesAt) && finishesAt > 0 && huts < MAX_BUILDINGS
-      ? {finishesAt: Math.min(finishesAt, now + hutQuote(huts).seconds * 1000)} : null,
+    land: Math.max(0, clampInt(saved?.land, LAND_CAP, LAND_CAP) - used),
+    pendingHut,
     starvationCarry: clampInt(saved?.starvationCarry, 99),
     lastTickAt,
   };
@@ -86,8 +92,10 @@ export function advanceCivilisation(state, now) {
 export function startHut(state, now) {
   if (state.pendingHut) return false;
   const {wood, seconds} = hutQuote(state.huts);
-  if (state.resources.wood < wood) return false;
+  const land = BUILDINGS.hut.land;
+  if (state.resources.wood < wood || state.land < land) return false;
   state.resources.wood -= wood;
+  state.land -= land;
   state.pendingHut = {finishesAt: now + seconds * 1000};
   return true;
 }
@@ -114,12 +122,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("population"), state.population + " / " + populationLimit(state));
     text(fields.get("land"), state.land + " / " + LAND_CAP);
     text(fields.get("huts"), state.huts + " built");
-    text(fields.get("quote"), quote.wood + " wood · " + quote.seconds + " seconds");
+    text(fields.get("quote"), quote.wood + " wood · " + BUILDINGS.hut.land + " Land · " + quote.seconds + " seconds");
     const pending = state.pendingHut;
     text(fields.get("building"), pending ? "Building Hut: " + Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) + "s left"
       : state.population && !state.resources.food ? "Out of food. Your village is starving."
+      : state.land < BUILDINGS.hut.land ? "No free land for another hut."
       : state.huts ? "Housing available: " + populationLimit(state) : "");
-    if (build) build.disabled = !!pending || state.resources.wood < quote.wood;
+    if (build) build.disabled = !!pending || state.resources.wood < quote.wood || state.land < BUILDINGS.hut.land;
   }
   function tick() {
     const time = now();

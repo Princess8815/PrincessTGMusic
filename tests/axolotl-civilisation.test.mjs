@@ -80,7 +80,7 @@ test("a hut charges once, remains pending across reload, and only increases capa
   assert.equal(startHut(state,1000),true);
   assert.equal(startHut(state,1000),false);
   assert.equal(state.resources.wood,9);
-  assert.equal(state.land,100);
+  assert.equal(state.land,99);
   assert.equal(populationLimit(state),0);
   assert.equal(advanceCivilisation(state,2999),false);
   const returned=restoreCivilisation(JSON.parse(JSON.stringify(state)),2999);
@@ -101,7 +101,7 @@ test("hut multipliers use the saved build count instead of rounding prices befor
 });
 
 test("food is spent once per second per resident; zero food applies one percent and preserves housing",()=>{
-  const state=restoreCivilisation({resources:{food:100},huts:100,population:100,lastTickAt:0},0);
+  const state=restoreCivilisation({landCostVersion:2,resources:{food:100},huts:100,population:100,lastTickAt:0},0);
   assert.equal(advanceCivilisation(state,999),false);
   assert.equal(state.resources.food,100);
   advanceCivilisation(state,1000);
@@ -128,4 +128,26 @@ test("fractional starvation survives reload and offline catchup matches one-seco
   advanceCivilisation(loaded,1e9);
   assert.equal(loaded.population,0);
   assert.equal(populationLimit(loaded),40);
+});
+
+test("huts require one free Land, reserved once and never compounded",()=>{
+  const state=restoreCivilisation({landCostVersion:2,huts:80,land:1,resources:{wood:100}},1000);
+  const before=hutQuote(80);
+  assert.equal(startHut(state,1000),true);
+  assert.equal(state.land,0);
+  advanceCivilisation(state,state.pendingHut.finishesAt);
+  const wood=state.resources.wood;
+  assert.equal(startHut(state,state.lastTickAt),false);
+  assert.equal(state.resources.wood,wood);
+  assert.equal(state.resources.wood,100-before.wood);
+});
+test("existing huts and pending huts migrate to used land exactly once",()=>{
+  const old={land:100,huts:2,pendingHut:{finishesAt:3000},resources:{wood:10}};
+  const migrated=restoreCivilisation(old,1000);
+  assert.equal(migrated.land,97);
+  const restored=restoreCivilisation(JSON.parse(JSON.stringify(migrated)),2000);
+  assert.equal(restored.land,97);
+  advanceCivilisation(restored,3000);
+  assert.equal(restored.land,97);
+  assert.equal(restored.huts,3);
 });
