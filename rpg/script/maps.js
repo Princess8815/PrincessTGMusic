@@ -73,14 +73,14 @@ export class MinimapTerrain {
    const c=canvas.getContext("2d");
    for(let j=0;j<=radius*2;j++)for(let i=0;i<=radius*2;i++){
     const x=ix-radius+i,y=iy-radius+j,tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??tiles?.[y]?.[x];
-    c.fillStyle=sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));
+    c.fillStyle=sharedMapColor(w,x,y,tile)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));
     c.fillRect(i*size,j*size,size,size);
    }
   }
   return canvas;
  }
 }
-function sharedMapColor(w,x,y){const d=w.sharedLandscape?.get(x+","+y);if(d)return family(d.id)?opening(d.id)&&d.memberOnly?"#dbb54d":family(d.id)==="wall"?"#7d8180":"#866447":"#7b9b50";const path=w.assetPaths?.get(x+","+y),preset=path&&PATH_PRESETS.find(p=>p.id===path.id);return preset?"#"+preset.color.toString(16).padStart(6,"0"):null;}
+function sharedMapColor(w,x,y,tile){const d=w.sharedLandscape?.get(x+","+y);if(d)return family(d.id)?opening(d.id)&&d.memberOnly?"#dbb54d":family(d.id)==="wall"?"#7d8180":"#866447":"#7b9b50";const key=x+","+y,path=w.assetPaths?.get(key)??(tile==="P"?w.outdoorBoardwalk?.paths.get(key):null),preset=path&&PATH_PRESETS.find(p=>p.id===path.id);return preset?"#"+preset.color.toString(16).padStart(6,"0"):null;}
 const COLORS={"♠":"#c2b08a","♣":"#d68a48","♥":"#c55d49","♦":"#d9a041","?":"#d6a644","^":"#777f87","|":"#987f6b","!":"#d6a644","@":"#e8c993","~":"#dceaf0","%":"#718953",G:"#8bb678",P:"#dbbe88",W:"#528ba8",B:"#ae8c59",T:"#3e7351",O:"#536e3d",H:"#ad7977",R:"#89958d",F:"#c68f83",L:"#68985c",S:"#9a805b","#":"#785c4b",".":"#d6b68d",b:"#d483a2",J:"#777f87",D:"#e8d6a0"};
 // Compare in screen pixels so pad aim assistance works at every zoom and aspect ratio.
 export function hitMapMarker(hits,point,scaleX=1,scaleY=1,radius=17){
@@ -338,7 +338,7 @@ export class MapHUD{
   const [x0,y0,x1,y1]=minimapTileBounds(px,py,yaw,center/size);
   if(w.essenceTrialHub){c.fillStyle="#36465f";c.fillRect(x0*size,y0*size,(x1-x0+1)*size,(y1-y0+1)*size);paintLoomMap(c,size);}
   else for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":null)??sharedMapColor(w,x,y)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
+   const tile=onFishingDock(w,x+.5,y+.5)?"B":w.visualTile?.(x,y)??w.tiles[y]?.[x];c.fillStyle=(w.airSanctuary&&airRiftAt(x+.5,y+.5)?"#3e6879":null)??sharedMapColor(w,x,y,tile)??w.rockByTile?.[tile]?.color??(w.treeByTile?.[tile]?"#426e4b":(w.hedgeMaze&&tile==="#"?"#285c35":COLORS[tile])??(tile?"#8bb678":"#263d48"));c.fillRect(x*size,y*size,size+.15,size+.15);
   }
   }else{
   const ix=Math.floor(px),iy=Math.floor(py),raster=this.miniTerrain??=new MinimapTerrain(document.createElement("canvas"));
