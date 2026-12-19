@@ -130,3 +130,24 @@ test("combat slots use selection plus normal Use, without changing the inventory
  assert.equal(g.inventory.selected,7);
  g.player.weaponSheathed=true;assert.equal(l.selectHotbar(2),false);assert.equal(l.useSelectedHotbar(),false);
 });
+
+test("ten-position bars hold multiple spells and arbitrary item shortcuts without changing the bag",()=>{
+ const g=fixture(["staff","snack","hat",null]),l=new CombatLoadouts(g,{styles:{magic:{manualSpell:"air",manualFood:"snack",equip2:"hat"}}});
+ g.player.equipment.set("sword",{id:"staff",quantity:1});
+ const bag=JSON.stringify(g.inventory.slots),used=[];
+ g.combat.manualCast=spell=>used.push(spell);g.eat=index=>used.push(index);
+ assert.equal(l.settings().slots.length,10);
+ assert.deepEqual(l.settings().slots[0],{key:"manualSpell",id:"air_dust"});
+ assert.equal(l.assignCombatSpell("water",0,9).ok,true);
+ assert.equal(l.assignCombatItem(2,2,8),true);
+ assert.equal(l.moveCombatSlot({bar:0,slot:9},{bar:0,slot:1}),true);
+ assert.equal(l.useSelectedHotbar(),true);assert.equal(l.selectHotbar(1),true);assert.equal(l.useSelectedHotbar(),true);
+ assert.deepEqual(used,["air_dust","water_dust"]);
+ assert.equal(l.moveCombatSlot({bar:0,slot:9},{bar:2,slot:8}),true);
+ assert.deepEqual(l.settings().bars[2].slots[8],{key:"manualFood",id:"snack"});
+ assert.deepEqual(l.settings().bars[0].slots[9],{key:"equip1",id:"hat"});
+ const saved=restoreCombatLoadouts(JSON.parse(JSON.stringify(l.data)));
+ assert.equal(saved.styles.magic.bars[0].slots[1].id,"water_dust");
+ assert.equal(saved.styles.magic.bars[2].slots[8].id,"snack");
+ assert.equal(JSON.stringify(g.inventory.slots),bag);
+});

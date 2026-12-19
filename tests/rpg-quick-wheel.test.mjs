@@ -85,3 +85,10 @@ test("default quick-wheel access opens for a regular player and updates for staf
   assert.equal(ring.children.filter(node=>!node.hidden).length,8);
  }finally{globalThis.document=previous;}
 });
+
+test("cardinal movement never jumps into another row or column",()=>{
+ assert.equal(nextWheelChoice("calculator",0,1,false),"calculator");
+ assert.equal(nextWheelChoice("close",0,-1,false),"wiki");
+ assert.equal(nextWheelChoice("wiki",0,1,false),"close");
+ assert.equal(nextWheelChoice("close",1,0,false),"close");
+});

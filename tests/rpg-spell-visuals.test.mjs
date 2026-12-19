@@ -55,3 +55,12 @@ test("strongest elemental spells have different silhouettes and a bounded visual
  });
  assert.equal(new Set(signatures).size,4);
 });
+
+test("the fired air ball has a crossed wind ribbon and two animated motes without a large mesh count",()=>{
+ const s={...a,element:"air",kind:"damage",rank:1},p=frame(s,.31),later=frame(s,.33);
+ assert.equal(p.filter(n=>n.kind==="ball").length,3);
+ assert.ok(p.filter(n=>n.kind==="ring").length>=2);
+ assert.ok(p.length<=9);
+ assert.notEqual(p.at(-1).y,later.at(-1).y);
+ assert.deepEqual(frame(s,1.01),[]);
+});

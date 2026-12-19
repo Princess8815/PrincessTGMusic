@@ -8,8 +8,8 @@ import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
 import {altarLocatorRequirement} from "./arcane-catalog.js";
 import {stripWorldSignboards} from "./map-signs.js";
 import {interactPark,parkPrompt,parkRideLocked,updatePark} from "./theme-park-runtime.js";
-import {mountCombatShortcutEditor} from "./combat-shortcut-editor.js?v=bar-items-1";
-import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1-bottom-combat-1";
+import {mountCombatShortcutEditor} from "./combat-shortcut-editor.js?v=bar-items-1-ten-bar-slots-1";
+import {CombatLoadouts} from "./combat-loadouts.js?v=combat-input-2-spell-grid-1-bar-items-1-bottom-combat-1-ten-bar-slots-1";
 import {arcaneFocusNear,useArcaneLocator} from "./arcane-altars.js";
 import {openArcaneCrafting} from "./arcane-crafting.js";
 import {itemMembershipRestriction} from "./arcane-catalog.js";
@@ -36,7 +36,7 @@ import {walkHeight,slopeAt} from "./landscape-3d.js";
 import {skillGuide} from "./skill-guide.js?v=smithing-item-art-staff-strike-1";
 import {updateConstructionPanel} from "./construction-materials-3d.js";
 import {HEDGE_MAZE,resetMoleRun} from "./combat-grounds.js";
-import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1-spell-grid-1";
+import {createEnemies as createGroundEnemies} from "./combat.js?v=swing-cooldown-1-spell-grid-1-ten-bar-slots-1";
 import {upgradeCost,initLivestock,advanceLivestock,advanceSeedMakers,syncMount,dismount,openLivestock,interactFarmService,nearbyFarmService} from "./livestock.js";
 import {FurnitureRadio} from "./furniture-radio.js?v=asset-preview-1-year-voice-1";
 import {FURNITURE,nearbyComputer,nearbyRadio,PLANS,initConstruction,tickConstruction,interactConstruction,effectiveLevel,constructionPrompt,nearbyConstructionReadout,migrateFurnitureStock,furniturePreview,rotateFurnitureHotbar,placeFurnitureHotbar,useConstructionHammer,hammerPrompt,nearbyRotatableFurniture,stepOutOfPlacedFurniture} from "./construction.js";
@@ -75,7 +75,7 @@ import {Controls,keyLabel} from "./controls.js";
 import {interactTextileWorkshop,nearbyTextileWorkshop} from "./textile-workshops.js";
 import {prepareModeDeath,syncDeathGraves,reclaimDeathLoot,isHardcoreRetired,graveTier,GRAVE_TIERS,upgradeRecoveryGrave} from "./death-modes.js";
 import {eatFood,regenHealth,deathPenalty,firstFoodSlot,isEdibleFood} from "./food.js";
-import {Combat,STYLES} from "./combat.js?v=combat-input-2-spell-grid-1";
+import {Combat,STYLES} from "./combat.js?v=combat-input-2-spell-grid-1-ten-bar-slots-1";
 import {WorkQueue} from "./work-queue.js?v=central-crops-1";
 import {ProductionHUD} from "./production-hud.js?v=central-crops-1";
 import {regenerateResources} from "./regeneration.js";
@@ -95,9 +95,9 @@ import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalAr
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1";
-import { Inventory } from "./inventory.js?v=bar-items-1";
+import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
@@ -114,14 +114,14 @@ import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
 import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1-full-wheel-1-spell-grid-1-bottom-combat-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1-full-wheel-1-spell-grid-1-bottom-combat-1-ten-bar-slots-1";
 
 export class VillageGame {
   constructor(audio) {

@@ -247,8 +247,8 @@ export class Combat{
   const id=settings?settings[channel==="manual"?"manualSpell":"autoSpell"]:g.player?.magicSpell;
   return magicSpell(id);
  }
- magicCastState(channel="auto"){
-  const spell=this.selectedMagic(channel),strike=!spell||this.missingSpellRunes(spell);
+ magicCastState(channel="auto",spellId=null){
+  const spell=spellId?magicSpell(spellId):this.selectedMagic(channel),strike=!spell||this.missingSpellRunes(spell);
   const readyAt=strike?this.nextAttack??0:Math.max(this.magicGlobalUntil??0,this.spellReady?.get(spell.id)??0);
   return {spell,strike,cooldownMs:Math.max(0,readyAt-this.time),cooldownTotal:strike?this.lastCooldown||2400:spellCooldownMs(spell),enabled:Boolean(spell)};
  }
@@ -265,10 +265,10 @@ export class Combat{
   const reason=this.castSelected("auto");if(reason)g.notify(reason,true);
   return true;
  }
- manualCast(){
+ manualCast(spellId=null){
   const p=this.game.player;
-  if(!isArcaneStaff(p?.equipment.item("sword"))||isWeaponSheathed(p)||!this.selectedMagic("manual"))return false;
-  const reason=this.castSelected("manual");if(reason)this.game.notify(reason,true);
+  if(!isArcaneStaff(p?.equipment.item("sword"))||isWeaponSheathed(p)||!(spellId?magicSpell(spellId):this.selectedMagic("manual")))return false;
+  const reason=this.castSelected("manual",null,spellId);if(reason)this.game.notify(reason,true);
   return true;
  }
  missingSpellRunes(spell){
@@ -281,11 +281,11 @@ export class Combat{
   const enemies=g.scene.enemies??[];
   return explicitTarget?(enemies.includes(explicitTarget)&&eligible(explicitTarget)?explicitTarget:null):enemies.find(eligible)??null;
  }
- castSelected(channel="manual",explicitTarget=null){
+ castSelected(channel="manual",explicitTarget=null,spellId=null){
   const g=this.game,p=g.player,scene=g.scene,weapon=p?.equipment.item("sword");
   if(!g.active||!scene||!isArcaneStaff(weapon)||isWeaponSheathed(p)||g.paused?.()||g.mobile?.menuOpen||g.dying||g.doorTravel||g.dungeonVictoryPending||g.developer?.active||g.combatLoadouts?.active===false||g.rangeRun||g.hallBowling?.holding||scene.arcade||scene.arcadeBar||p.climb||p.swimY!=null)
    return "Can't cast here right now.";
-  const spell=this.selectedMagic(channel);
+  const spell=channel==="manual"&&spellId?magicSpell(spellId):this.selectedMagic(channel);
   if(spell?.kind==="teleport"&&channel!=="manual")return "Teleport is manual only.";
   const level=p.skills.magic?.level??1;
   const restriction=spellRestriction(spell,level,g.inventory,p),missingRunes=/^Not enough .*runes/i.test(restriction);

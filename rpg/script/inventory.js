@@ -151,7 +151,7 @@ export class Inventory {
   open() {
     this.inspected=this.selected;this.page=0;this.setTab("items");
     this.render();
-    if(!this.dialog.open)this.dialog.showModal();
+    if(!this.dialog.open){this.dialog.showModal();this.onOpen?.();}
   }
   setFarmContext(active){active=!!active;if(this.farmContext===active)return;this.farmContext=active;this.element.classList.toggle("hide-farm-items",!active);this.render();}
   makeSlot(index,expanded=false) {

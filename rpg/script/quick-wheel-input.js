@@ -14,6 +14,7 @@ export const WHEEL_POSITIONS=Object.freeze({
  loadouts:[0,1],close:[1,1],calculator:[2,1],
  settings:[0,2],admin:[1,2]
 });
+const pos=(id,staff)=>id==="close"&&!staff?[1,2]:WHEEL_POSITIONS[id];
 const sectors=["calculator","close","admin","settings","loadouts","spellbook","wiki","chat"];
 export function wheelChoice(x,y,staff){
  if(Math.hypot(x,y)<.38)return null;
@@ -23,15 +24,16 @@ export function wheelChoice(x,y,staff){
 
 // Relative navigation lets arrows and the four-way D-pad reach diagonal tiles.
 export function nextWheelChoice(current,dx,dy,staff){
- const [x,y]=WHEEL_POSITIONS[current]??WHEEL_POSITIONS.wiki;
+ const [x,y]=pos(current,staff)??WHEEL_POSITIONS.wiki;
  if(!dx&&!dy)return current;
+ // A cardinal press follows its on-screen column or row, skipping holes.
  let best=current,score=Infinity;
- for(const [id,[cx,cy]] of Object.entries(WHEEL_POSITIONS)){
+ for(const id of Object.keys(WHEEL_POSITIONS)){
   if(id===current||id==="admin"&&!staff)continue;
-  const ahead=dx?(cx-x)*dx:(cy-y)*dy,side=dx?Math.abs(cy-y):Math.abs(cx-x);
-  if(ahead<=0)continue;
-  const rank=ahead+side*3;
-  if(rank<score){score=rank;best=id;}
+  const [cx,cy]=pos(id,staff);
+  if(dx&&cy!==y||dy&&cx!==x)continue;
+  const ahead=dx?(cx-x)*dx:(cy-y)*dy;
+  if(ahead>0&&ahead<score){score=ahead;best=id;}
  }
  return best;
 }

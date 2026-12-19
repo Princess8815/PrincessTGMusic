@@ -1,6 +1,6 @@
 const watchStaffRole=listener=>{void import("../../script/staff-auth.js").then(m=>m.watchStaffRole(listener)).catch(()=>listener(false));};
 
-import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js";
+import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js?v=grid-move-1";
 
 const sections=[
  ["spellbook","📜","Spellbook","Set the attack spell and assign spells to your three combat bars."],

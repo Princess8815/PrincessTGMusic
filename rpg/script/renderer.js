@@ -1,4 +1,4 @@
-import {drawSpell2D} from "./spell-visuals.js";
+import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1";
 import {drawFungus} from "./deep-mine-fungi.js";
 import {regionalCityPath} from "./regional-cities.js";
 import {batTrailPath} from "./mountain-bat-cave.js";

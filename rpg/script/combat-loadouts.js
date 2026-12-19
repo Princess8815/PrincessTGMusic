@@ -16,8 +16,33 @@ const styleOf=weapon=>isArcaneStaff(weapon)?"magic":isBow(weapon)?"ranged":"mele
 export const COMBAT_BAR_COUNT=3;
 export const COMBAT_ITEM_SLOTS=Object.freeze(["manualFood","equip1","equip2"]);
 const COMBAT_HOTBAR_ACTIONS=["manualSpell",...COMBAT_ITEM_SLOTS];
+export const COMBAT_HOTBAR_SIZE=HOTBAR_SLOTS;
 const barIndex=value=>Number.isInteger(value)&&value>=0&&value<COMBAT_BAR_COUNT?value:0;
-const cleanBar=(style,row={})=>({manualSpell:style==="magic"?magicSpell(id(row?.manualSpell))?.id??null:null,manualFood:id(row?.manualFood),equip1:id(row?.equip1),equip2:id(row?.equip2)});
+const validSlot=i=>Number.isInteger(i)&&i>=0&&i<HOTBAR_SLOTS;
+const cleanEntry=(style,entry)=>{
+ const key=entry?.key;
+ if(!COMBAT_HOTBAR_ACTIONS.includes(key))return null;
+ const value=key==="manualSpell"?(style==="magic"?magicSpell(id(entry.id))?.id:null):id(entry.id);
+ return value?{key,id:value}:null;
+};
+const cleanBar=(style,row={})=>{
+ const slots=Array.from({length:HOTBAR_SLOTS},(_,i)=>cleanEntry(style,Array.isArray(row?.slots)?row.slots[i]:{key:COMBAT_HOTBAR_ACTIONS[i],id:row?.[COMBAT_HOTBAR_ACTIONS[i]]}));
+ return {...Object.fromEntries(COMBAT_HOTBAR_ACTIONS.map(key=>[key,slots.find(entry=>entry?.key===key)?.id??null])),slots};
+};
+function patchBar(style,bar,patch){
+ const slots=bar.slots.slice();
+ for(const [preferred,key] of COMBAT_HOTBAR_ACTIONS.entries()){
+  if(!Object.hasOwn(patch,key))continue;
+  const existing=slots.findIndex(entry=>entry?.key===key),entry=cleanEntry(style,{key,id:patch[key]});
+  if(existing>=0)slots[existing]=entry;
+  else if(entry){
+   const index=!slots[preferred]?preferred:slots.indexOf(null);
+   if(index<0)return null;
+   slots[index]=entry;
+  }
+ }
+ return cleanBar(style,{slots});
+}
 const empty=()=>({autoSpell:null,manualSpell:null,manualFood:null,autoFood:null,autoEat:false,autoEatBelow:45,gear:null,activeBar:0,bars:Array.from({length:COMBAT_BAR_COUNT},()=>cleanBar())});
 export function restoreCombatLoadouts(value,legacySpell){
  const rows=Object.fromEntries(LOADOUT_STYLES.map(style=>{
@@ -29,7 +54,7 @@ export function restoreCombatLoadouts(value,legacySpell){
   if(x.gear&&id(x.gear.sword))data.gear=Object.fromEntries(LOADOUT_SLOTS.map(k=>[k,id(x.gear[k])]));
   return [style,data];
  }));
- if(!value?.styles&&legacySpell)rows.magic.manualSpell=rows.magic.bars[0].manualSpell=magicSpell(legacySpell)?.id??null;
+ if(!value?.styles&&legacySpell){rows.magic.bars[0]=cleanBar("magic",{manualSpell:legacySpell});Object.assign(rows.magic,rows.magic.bars[0]);}
  return {styles:rows,lastTool:tools.has(value?.lastTool)?value.lastTool:null};
 }
 export function swapCombatGear(game,style,gear){
@@ -61,7 +86,8 @@ export class CombatLoadouts {
  update(style,patch){
   if(!LOADOUT_STYLES.includes(style))return;
   const row=this.settings(style);
-  const bars=row.bars.map((bar,i)=>i===row.activeBar?cleanBar(style,{...bar,...patch}):bar);
+  const active=patchBar(style,row.bars[row.activeBar],patch);if(!active)return {ok:false,reason:"This bar is full. Choose a slot to replace."};
+  const bars=row.bars.map((bar,i)=>i===row.activeBar?active:bar);
   this.data.styles[style]=restoreCombatLoadouts({styles:{[style]:{...row,...patch,bars,gear:row.gear}}}).styles[style];
   void this.game.saves?.save();
  }
@@ -91,15 +117,46 @@ export class CombatLoadouts {
  setItemShortcut(bar,key,itemId,style=this.currentStyle()){
   const row=this.settings(style);
   if(!LOADOUT_STYLES.includes(style)||!COMBAT_ITEM_SLOTS.includes(key)||!row.bars[bar]||this.game.inventory?.isBusy?.())return false;
-  row.bars[bar][key]=id(itemId);Object.assign(row,row.bars[row.activeBar]);
+  const next=patchBar(style,row.bars[bar],{[key]:itemId});if(!next)return false;
+  row.bars[bar]=next;Object.assign(row,row.bars[row.activeBar]);
   void this.game.saves?.save();this.render();return true;
  }
  moveItemShortcut(from,to,style=this.currentStyle()){
   const row=this.settings(style);
   if(!LOADOUT_STYLES.includes(style)||![from.key,to.key].every(key=>COMBAT_ITEM_SLOTS.includes(key))||
     (from.key==="manualFood")!==(to.key==="manualFood")||!row.bars[from.bar]?.[from.key]||!row.bars[to.bar]||this.game.inventory?.isBusy?.())return false;
-  const a=row.bars[from.bar],b=row.bars[to.bar];
-  [a[from.key],b[to.key]]=[b[to.key],a[from.key]];
+  return this.moveCombatSlot({bar:from.bar,slot:row.bars[from.bar].slots.findIndex(s=>s?.key===from.key)},{bar:to.bar,slot:row.bars[to.bar].slots.findIndex(s=>s?.key===to.key)},style,{targetKey:to.key});
+ }
+ assignCombatSpell(spellId,bar,slot=null){
+  const row=this.settings("magic"),slots=row.bars[bar]?.slots,entry=cleanEntry("magic",{key:"manualSpell",id:spellId});
+  if(!slots||!entry)return {ok:false,reason:"Choose a valid spell and combat bar."};
+  const existing=slots.findIndex(e=>e?.key===entry.key&&e.id===entry.id),next=slot??(existing>=0?existing:slots.indexOf(null));
+  if(!validSlot(next))return {ok:false,reason:"This bar is full. Choose one of its ten slots to replace."};
+  return this.setCombatSlot(bar,next,entry,"magic")?{ok:true,slot:next}:{ok:false,reason:"The combat bar is unavailable."};
+ }
+ assignCombatItem(index,bar,slot,style=this.currentStyle()){
+  const key=this.canAssignItem(index,"manualFood")?"manualFood":this.canAssignItem(index,"equip1")?"equip1":null;
+  if(!key)return false;
+  return this.setCombatSlot(bar,slot,{key,id:this.game.inventory.slots[index].id},style);
+ }
+ setCombatSlot(bar,slot,entry,style=this.currentStyle()){
+  const row=this.settings(style),current=row.bars[bar],clean=cleanEntry(style,entry);
+  if(!LOADOUT_STYLES.includes(style)||!current||!validSlot(slot)||(entry&&!clean)||this.game.inventory?.isBusy?.())return false;
+  const slots=current.slots.slice();slots[slot]=clean;
+  row.bars[bar]=cleanBar(style,{slots});Object.assign(row,row.bars[row.activeBar]);
+  void this.game.saves?.save();this.render();return true;
+ }
+ moveCombatSlot(from,to,style=this.currentStyle(),{targetKey=null}={}){
+  const row=this.settings(style),a=row.bars[from.bar],b=row.bars[to.bar];
+  if(!LOADOUT_STYLES.includes(style)||!a||!b||!validSlot(from.slot)||!a.slots[from.slot]||this.game.inventory?.isBusy?.())return false;
+  const aSlots=a.slots.slice(),bSlots=a===b?aSlots:b.slots.slice();
+  const preferred=COMBAT_HOTBAR_ACTIONS.indexOf(targetKey);
+  const goal=validSlot(to.slot)?to.slot:targetKey?(!bSlots[preferred]?preferred:bSlots.indexOf(null)):-1;
+  if(!validSlot(goal))return false;
+  const original=aSlots[from.slot],other=bSlots[goal];
+  aSlots[from.slot]=targetKey&&other?{key:original.key,id:other.id}:other;
+  bSlots[goal]=targetKey?{key:targetKey,id:original.id}:original;
+  row.bars[from.bar]=cleanBar(style,{slots:aSlots});if(a!==b)row.bars[to.bar]=cleanBar(style,{slots:bSlots});
   Object.assign(row,row.bars[row.activeBar]);void this.game.saves?.save();this.render();return true;
  }
  equipmentShortcutState(itemId){
@@ -112,8 +169,10 @@ export class CombatLoadouts {
  }
  useEquipmentShortcut(slot){
   if(!this.active||this.game.paused())return false;
-  const g=this.game,key=slot===0?"equip1":slot===1?"equip2":null,itemId=this.settings()[key];
-  if(!itemId)return false;
+  return this.useGearShortcut(this.settings()[slot===0?"equip1":slot===1?"equip2":null]);
+ }
+ useGearShortcut(itemId){
+  const g=this.game;if(!itemId)return false;
   const {index,equipped}=this.equipmentShortcutState(itemId);
   if(index>=0){if(g.equipIndex(index))void g.saves?.save();}
   else if(!equipped)g.flashHotbar("Assigned gear is unavailable.");
@@ -173,28 +232,32 @@ export class CombatLoadouts {
   this.hotbarSelection.set(this.hotbarKey(),index);this.game.audio?.playEffect("select");this.game.canvas?.focus({preventScroll:true});this.render();return true;
  }
  stepHotbar(delta){return this.selectHotbar((this.selectedHotbarIndex()+delta+HOTBAR_SLOTS)%HOTBAR_SLOTS);}
- selectedHotbarAction(){return COMBAT_HOTBAR_ACTIONS[this.selectedHotbarIndex()]??null;}
+ selectedHotbarAction(){return this.settings().slots[this.selectedHotbarIndex()]?.key??null;}
  useSelectedHotbar(){
   const g=this.game;if(!this.active||g.paused())return false;
-  const key=this.selectedHotbarAction(),row=this.settings();
-  if(!key||!row[key]){g.flashHotbar("Empty combat slot.");return true;}
-  if(key==="manualSpell"){g.combat.manualCast();return true;}
-  if(key==="manualFood"){this.eatManual();return true;}
-  return this.useEquipmentShortcut(key==="equip1"?0:1);
+  const entry=this.settings().slots[this.selectedHotbarIndex()];
+  if(!entry){g.flashHotbar("Empty combat slot.");return true;}
+  if(entry.key==="manualSpell"){g.combat.manualCast(entry.id);return true;}
+  if(entry.key==="manualFood"){
+   const index=this.foodIndex(entry.id);if(index<0)g.flashHotbar("Loadout food is unavailable.");else g.eat(index);
+   return true;
+  }
+  return this.useGearShortcut(entry.id);
  }
- combatHotbarEntries(style=this.currentStyle()){
+ combatHotbarEntries(style=this.currentStyle(),bar=this.settings(style).activeBar){
   const g=this.game,row=this.settings(style),items=g.world.items;
-  return COMBAT_HOTBAR_ACTIONS.map(key=>{
-   const value=row[key];if(!value)return null;
+  return row.bars[bar].slots.map(entry=>{
+   if(!entry)return null;
+   const {key,id:value}=entry;
    if(key==="manualSpell"){
     const spell=magicSpell(value);if(!spell)return null;
-    const state=g.combat.magicCastState?.("manual"),rune=items[spell.runes[0]?.id];
+    const state=g.combat.magicCastState?.("manual",value),rune=items[spell.runes[0]?.id];
     const shortage=Boolean(state?.strike),cooldown=state?.cooldownMs??0;
-    return {key,name:spell.name,item:rune,icon:"✦",unavailable:shortage,caption:shortage?"No runes · staff strike":cooldown>0?(cooldown/1000).toFixed(1)+"s":""};
+    return {key,id:value,name:spell.name,item:rune,icon:"✦",unavailable:shortage,caption:shortage?"No runes · staff strike":cooldown>0?(cooldown/1000).toFixed(1)+"s":""};
    }
    const item=items[value],food=key==="manualFood";
    const state=food?{index:this.foodIndex(value)}:this.equipmentShortcutState(value);
-   return {key,name:item?.name??"Unavailable item",item,icon:food?"●":"◈",unavailable:state.index<0&&!state.equipped,caption:food?"":state.equipped?"✓":"",quantity:food&&state.index>=0?g.inventory.count(value):0};
+   return {key,id:value,name:item?.name??"Unavailable item",item,icon:food?"●":"◈",unavailable:state.index<0&&!state.equipped,caption:food?"":state.equipped?"✓":"",quantity:food&&state.index>=0?g.inventory.count(value):0};
   });
  }
  render(){

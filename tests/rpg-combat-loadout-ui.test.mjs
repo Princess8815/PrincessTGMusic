@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {filterLoadoutSpells} from "../rpg/script/combat-loadout-ui.js";
+import {filterLoadoutSpells,runeLabel} from "../rpg/script/combat-loadout-ui.js";
 import {WHEEL_POSITIONS,nextWheelChoice} from "../rpg/script/quick-wheel-input.js";
 
 test("spellbook search accepts words across name, element, category and required level",()=>{
@@ -37,4 +37,10 @@ test("all three new actions occupy the wheel’s left column and are reachable w
  const loadouts=nextWheelChoice(spellbook,0,1,false);
  const settings=nextWheelChoice(loadouts,0,1,false);
  assert.deepEqual([spellbook,loadouts,settings],["spellbook","loadouts","settings"]);
+});
+
+test("rune cost labels show quantity, name and staff coverage",()=>{
+ const spell={runes:[{id:"rune_air",quantity:2},{id:"rune_mind",quantity:1}]},items={rune_air:{name:"Air Rune"},rune_mind:{name:"Mind Rune"}};
+ assert.equal(runeLabel(spell,items),"2 × Air Rune, 1 × Mind Rune");
+ assert.equal(runeLabel(spell,items,"rune_air"),"2 × Air Rune (covered by equipped wand or staff), 1 × Mind Rune");
 });

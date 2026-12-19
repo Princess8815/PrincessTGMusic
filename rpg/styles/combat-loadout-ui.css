@@ -61,3 +61,9 @@
 .inventory-combat-bars button:disabled,.inventory-combat-bars button.shortcut-unavailable{color:#acb1bb;background:#232832}
 .shortcut-editor-status{font-size:.8rem;min-height:1.25rem;margin:.35rem 0 0;color:#e4ddca}
 @media(max-width:500px){.shortcut-editor-row:has(.shortcut-editor-spell:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}.shortcut-editor-row>strong,.shortcut-editor-row>small{grid-column:1/-1}.shortcut-editor-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.combat-slot-editor{margin:.24rem 0 .42rem;width:100%}
+.combat-slot-editor button.inventory-slot{min-height:0;padding:0;display:block;aspect-ratio:1;line-height:1}
+.combat-slot-editor .inventory-slot.combat-editor-moving{border-color:#79e6ff;box-shadow:0 0 0 2px #79e6ff}
+.combat-slot-editor .inventory-slot.combat-editor-unavailable .slot-icon{opacity:.56}
+.combat-slot-editor .inventory-slot:focus-visible{outline:2px solid #fff1cb;outline-offset:1px}

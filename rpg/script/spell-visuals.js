@@ -35,7 +35,18 @@ export function spellVisualFrame(a,time,tile,ground=()=>0){
    const scale=(1-i/(count+1))*(i?.22:.41)*f;
    const belly=p.element==="water"?scale*.58:scale;
    nodes.push(layer(p.shape,i%2?p.light:p.color,px,py,pz,scale,belly,p.element==="air"?scale:scale*(i?1:1.3),p.element==="air"?1.17:q*4,face,q*5));
-   if(!i)nodes.push(layer("ball",p.light,px,py,pz,scale*.58,scale*.49,scale*.58));
+   if(!i){
+    nodes.push(layer("ball",p.light,px,py,pz,scale*.58,scale*.49,scale*.58));
+    if(p.element==="air"){
+     // One crossed ribbon and two small wind motes make the moving air core readable.
+     const turn=q*TAU*2,orbit=scale*.42,dot=scale*.14;
+     nodes.push(layer("ring",p.light,px,py,pz,scale*.85,scale*.85,scale*.85,.62+Math.sin(turn)*.40,face+Math.PI/2,turn));
+     for(const side of [-1,1]){
+      const dx=Math.cos(turn)*orbit*side,dy=Math.sin(turn)*orbit*.66*side;
+      nodes.push(layer("ball",side<0?p.color:p.light,px+Math.cos(face)*dx,py+dy,pz-Math.sin(face)*dx,dot,dot,dot));
+     }
+    }
+   }
   }
  }
   // Major spells inscribe a short casting circle before the element leaves the wand.
