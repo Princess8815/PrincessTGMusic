@@ -120,7 +120,7 @@ export const PARK_RIDE_PLOTS=[
  {id:"lily-carousel",name:"Lily Lantern Carousel",x:72,z:15,width:13,depth:13,theme:"lily",path:"brick",color:0xe67f9f},
  {id:"willow-log-flume",name:"Willow Falls Log Flume",x:16,z:44,width:20,depth:18,theme:"willow",path:"wood",color:0x8cac5e},
  {id:"rapids-rafts",name:"Willowfin Rapids",x:44,z:44,width:20,depth:18,theme:"rapids",path:"gravel",color:0x60aeaa},
- {id:"serpent-wheel-slide",name:"Serpent Wheel Slide",x:72,z:44,width:16,depth:18,theme:"serpent",path:"brick",color:0xc36bb6}
+ {id:"serpent-wheel-slide",name:"Axolotl Spinning Wheel Slide",x:72,z:44,width:16,depth:18,theme:"serpent",path:"brick",color:0xc36bb6}
 ];
 export const PARK_MIDWAY_BOOTHS=[
  {id:"ring-toss",name:"Bottle Ring Toss",x:25,y:67,color:0xf0b455},
@@ -265,7 +265,7 @@ export function createThemePark(w){
  decor("district-gateway",43.85,61.3,{width:6.6,label:"WATER RIDE WALK",rear:"STARLIGHT MIDWAY",color:0x2f6776});
  decor("district-gateway",43.85,33.8,{width:6.6,label:"NORTH PROMENADE",rear:"WATER RIDE WALK",color:0x53548b});
  decor("district-directory",47.8,72.8,{label:"You are at Starlight",rows:["←  MIDWAY & LAW GARDEN","↑  RIDES & NORTH WALK","→  BANK & TIDEMARK DOCK"]});
- decor("district-directory",47.8,57.5,{label:"Water Ride Walk",rows:["←  WILLOW FALLS","↑  RAPIDS & NORTH WALK","→  SERPENT & LILY TERRACE"],rear:["→  WILLOW FALLS","↓  MIDWAY & STATION","←  SERPENT & LILY TERRACE"]});
+ decor("district-directory",47.8,57.5,{label:"Water Ride Walk",rows:["←  WILLOW FALLS","↑  RAPIDS & NORTH WALK","→  AXOLOTL SLIDE & TERRACE"],rear:["→  WILLOW FALLS","↓  MIDWAY & STATION","←  AXOLOTL SLIDE & TERRACE"]});
  decor("district-directory",47.95,31.4,{label:"North Promenade",rows:["←  STARLIGHT COMET","↑  MOONLIGHT WHEEL","→  LILY LANTERN CAROUSEL"]});
  decor("district-directory",74.65,68.8,{label:"Tidemark Landing",rows:["↑  HARBOR RECORDS","→  OLD SIGNAL & OVERLOOK","←  BOARDWALK BANK"]});
  decor("park-map-cabinet",39.70,74.50,{color:0x365d60});

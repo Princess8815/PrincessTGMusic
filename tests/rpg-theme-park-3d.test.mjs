@@ -2,7 +2,7 @@ import {createThemePark} from "../rpg/script/theme-park-world.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../rpg/vendor/three/three.module.min.js";
-import {PARK_RIDES,parkRideMechanism,parkRidePose} from "../rpg/script/theme-park-rides.js";
+import {PARK_RIDES,parkRideMechanism,parkRidePose,AXOLOTL_SLIDE} from "../rpg/script/theme-park-rides.js";
 import {buildThemePark3D,updateThemePark3D} from "../rpg/script/theme-park-3d.js";
 function fixture(){
  const staticRoot=new T.Group(),entities=new Map(),mat=new T.MeshBasicMaterial();
@@ -123,5 +123,28 @@ test("the Law Garden fountain animates real water, koi and winged wildlife witho
  assert.equal(buildThemePark3D(view,scene),root);
  updateThemePark3D(view,scene,{x:75*32,y:15*32},12,()=>true);
  assert.equal(butterfly.visible,false);
+ root.dispose();
+});
+
+test("SlideWheel renders a two-sided enclosed tube rotating with the raft and follows translated stations",()=>{
+ const {scene,view,entities}=fixture(),s=scene.parkStations.find(s=>s.id===AXOLOTL_SLIDE.id);
+ s.yaw=.38;
+ const root=buildThemePark3D(view,scene),mesh=root.getObjectByName("Axolotl wheel · enclosed raft flume");
+ assert.ok(mesh?.isMesh);assert.equal(mesh.material.side,T.DoubleSide);
+ const rotor=mesh.parent,progress=.43,pose=parkRidePose(s.id,s,progress,-1),m=parkRideMechanism(s.id,s,progress);
+ updateThemePark3D(view,scene,{x:s.x*32,y:s.z*32,parkRideView:{vehicles:[{rideId:s.id,station:s,progress,pose}]}},3,()=>true);
+ rotor.updateMatrixWorld(true);
+ assert.ok(Math.abs(rotor.rotation.z-m.angle)<1e-9);
+ assert.ok(Math.abs(rotor.rotation.y-s.yaw)<1e-9);
+ const draft=entities.get("park-vehicle:"+s.id).g.position;
+ assert.deepEqual(draft.toArray(),[pose.x,pose.y,pose.z]);
+ const pts=mesh.geometry.attributes.position,n=mesh.geometry.parameters.radialSegments+1;
+ let best=Infinity;
+ for(let i=0;i<pts.count;i+=n){
+  const center=new T.Vector3();
+  for(let j=0;j<n-1;j++)center.add(new T.Vector3().fromBufferAttribute(pts,i+j));
+  mesh.localToWorld(center.divideScalar(n-1));best=Math.min(best,draft.distanceTo(center));
+ }
+ assert.ok(best<.45,"centerline drift: "+best);
  root.dispose();
 });

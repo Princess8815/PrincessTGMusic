@@ -29,8 +29,8 @@ import {regionalCityPath} from "./regional-cities.js";
 import {airFallDepth,drawAirSanctuary,updateAirFocus} from "./air-sanctuary.js";
 import {drawEssenceRelic} from "./essence-relic-art.js";
 import {isMapSign} from "./map-signs.js";
-import {outdoorParkContains,themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-access-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1";
-import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js?v=boardwalk-access-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
+import {outdoorParkContains,themeParkTrailPath} from "./theme-park-world.js?v=boardwalk-access-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1-axolotl-slidewheel-1";
+import {buildThemePark3D,updateThemePark3D} from "./theme-park-3d.js?v=boardwalk-access-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-axolotl-slidewheel-1";
 import {drawArcaneAltarPortal,drawArcaneTrial} from "./arcane-altars.js";
 import {batTrailPath,drawBatCaveDetails,buildRidgeBat,animateRidgeBat} from "./mountain-bat-cave.js";
 import {starlightPosterPose,paintStarlightPoster,loadStarlightPosterLogo} from "./starlight-poster.js?v=starlight-poster-times-1";
@@ -112,7 +112,7 @@ import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-all-coach-doors-1-boardwalk-access-1-boardwalk-guards-1-midway-in-world-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-ride-queues-1-axolotl-slidewheel-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -1942,7 +1942,12 @@ export class ThreeWorld{
  arcadePointer(clientX,clientY){const s=this.arcadeSurface;if(!s?.mesh)return null;const rect=this.dom.getBoundingClientRect();if(!rect.width||!rect.height)return null;const ray=new this.T.Raycaster();ray.setFromCamera(new this.T.Vector2((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1),s.camera);const hit=ray.intersectObject(s.mesh,false)[0];return hit?.uv?{x:hit.uv.x,y:1-hit.uv.y}:null;}
  draw(w,p,time,weather,combatTime,mode,yaw,pitch,width,height,dpr,quality="auto"){
   this.show();if(width<=0||height<=0)return;this.activateCache(w);
-  const arcade=p.arcadePlay?.scene===w?p.arcadePlay:null;const cinematic=p.bossCinematic;if(cinematic)mode="third";if(arcade)mode="top";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0)-airFallDepth(w,p)-essenceFallDepth(w,p));
+  const arcade=p.arcadePlay?.scene===w?p.arcadePlay:null;
+  const ride=p.parkRideView?.player,slideTube=ride?.rideId==="serpent-wheel-slide"&&ride?.phase==="riding"&&ride.pose?.insideTube===1;
+  // A view-only seated camera keeps the third-person camera outside the tube
+  // from occluding the ride. The selected camera mode returns on exit.
+  if(slideTube){mode="first";yaw=ride.pose.yaw;pitch=clamp(-ride.pose.pitch,-1.15,1.15);}
+  const cinematic=p.bossCinematic;if(cinematic)mode="third";if(arcade)mode="top";const T=this.T,aspect=width/height,t=w.tileSize,px=p.x/t,pz=p.y/t,py=p.climbY??p.swimY??(walkHeight(w,px,pz)+(p.mount?.28:0)+(Number.isFinite(p.jumpHeight)?p.jumpHeight:0)-airFallDepth(w,p)-essenceFallDepth(w,p));
   const measured=observeFrame(this.frameStats,time,quality);
   if(measured&&quality==="auto")updateRenderRelief(this.frameStats);
   const scale=graphicsScale(quality,dpr,quality==="auto"&&this.frameStats.relief?Math.min(.55,this.frameStats.scale):this.frameStats.scale);
@@ -1957,7 +1962,7 @@ export class ThreeWorld{
   this.updateFarmMarkers(w,p,time);
   this.updateEntities(w,p,time,combatTime,mode);if(this.previewRoot)this.updateFurniturePreview(w,p);
   const tv=this.televisionView?.(w,this.dom.getBoundingClientRect());
-  const camera=tv?this.orthographic:arcade?.id==="bowling"||arcade?.id===MOONLIGHT_CLAW||isBallCabinet(arcade?.id)?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py-(p.chairSeat&&mode==="first"?.17:0),pz,aspect);
+  const camera=tv?this.orthographic:arcade?.id==="bowling"||arcade?.id===MOONLIGHT_CLAW||isBallCabinet(arcade?.id)?this.perspective:mode==="top"?this.orthographic:this.perspective,pose=cameraPose(mode,yaw,pitch,px,py-(slideTube?.51:p.chairSeat&&mode==="first"?.17:0),pz,aspect);
   if(camera===this.orthographic){const span=Math.min(9.4,17/Math.max(1,aspect));camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;}
   else{camera.aspect=aspect;camera.fov=p.parkMidwayView?Math.min(115,Math.max(65,2*Math.atan(.66/aspect)*180/Math.PI)):65;}
   const enclosed=enclosedBuilding(w),cave=!!(w.customMineFloor||w.deepMineFloor||w.batCave),cellar=w.id==="rat-cellar",roof=cellar?this.height(w,px,pz)+2.20:enclosed?interiorBase(w,(x,z)=>this.height(w,x,z))+CEILING_HEIGHT:null;

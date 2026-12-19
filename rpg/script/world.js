@@ -6,7 +6,7 @@ import {installSecretSkilling} from "./secret-skilling.js";
 import {airGapAt} from "./air-sanctuary.js";
 import {isMapSign,stripWorldSignboards} from "./map-signs.js";
 import {registerArcaneItems} from "./arcane-crafting.js";
-import {addThemePark,boardwalkRailAccess} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1";
+import {addThemePark,boardwalkRailAccess} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1-boardwalk-gardens-1-law-garden-1-whole-park-1-normal-grade-1-axolotl-slidewheel-1";
 import {installStarterAirAltar,installThemeParkLawAltar} from "./arcane-altars.js";
 import {addMountainBatCave} from "./mountain-bat-cave.js";
 import {ensureItemArt} from "./item-art.js?v=catalog-pc-art-3";

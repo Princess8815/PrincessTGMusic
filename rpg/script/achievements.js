@@ -26,7 +26,7 @@ export const ACHIEVEMENTS=[
  ["monster_100","Village Defender","Defeat 100 monsters.","kills",100],
  ["boardwalk_first_ride","Boardwalk Debut","Finish your first ride at Starlight Boardwalk.","parkRides",1],
  ["boardwalk_ride_tour","All Aboard","Finish all six different boardwalk rides.","parkRideVariety",6],
- ["boardwalk_wheel","Twist of Fate","Finish the Serpent Wheel Slide.","parkSlide",1],
+ ["boardwalk_wheel","Twist of Fate","Finish the Axolotl Spinning Wheel Slide.","parkSlide",1],
  ["boardwalk_midway","Midway Regular","Finish a round at all three midway booths.","parkGameVariety",3],
  ["boardwalk_games","Three Bright Lights","Win at each of the three midway booths.","parkGameWins",3],
  ["boardwalk_mystery","Keeper of the Light","Complete The Last Lantern.","parkQuest",1],

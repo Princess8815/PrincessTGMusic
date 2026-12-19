@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {PARK_RIDES,parkRidePose,parkRideTrack,parkRideMechanism,parkRideDock,createParkRideRuntime,tickParkRides,parkRideInteract,parkRidePrompt,parkRideVehicles,parkRideGuests,parkRidePlayerTarget} from "../rpg/script/theme-park-rides.js";
+import {PARK_RIDES,parkRidePose,parkRideTrack,parkRideMechanism,parkRideDock,createParkRideRuntime,tickParkRides,parkRideInteract,parkRidePrompt,parkRideVehicles,parkRideGuests,parkRidePlayerTarget,AXOLOTL_SLIDE,axolotlSlideTube,axolotlSlideFlumes} from "../rpg/script/theme-park-rides.js";
 const station=id=>({id,x:45,z:32,baseY:1.25,yaw:0}),at=p=>({x:p.x,z:p.z}),key=id=>station(id);
 const delta=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),supported=Object.keys(PARK_RIDES);
 test("six distinct scenic trajectories stay bounded and support translated, rotated stations",()=>{
@@ -18,16 +18,24 @@ test("six distinct scenic trajectories stay bounded and support translated, rota
  }
  assert.deepEqual(parkRideTrack("made up",station("made up")),[]);
 });
-test("serpent wheel motion and track agree; the front-running gondola stays inside the ring",()=>{
- const s=station("serpent-wheel-slide");
- for(const p of [.14,.24,.35,.45,.56]){
-  const a=parkRideMechanism(s.id,s,p),b=parkRidePose(s.id,s,p,-1);
-  assert.ok(Math.abs(b.x-(a.x+Math.sin(a.angle)*a.radius))<1e-7);
-  assert.ok(Math.abs(b.y-(a.y-Math.cos(a.angle)*a.radius))<1e-7);
-  assert.ok(Math.abs(b.z-a.z)<1e-7);
+test("Axolotl slide rafts stay in the rotating flume, with continuous transfers and a reachable runout",()=>{
+ const s={...station(AXOLOTL_SLIDE.id),yaw:.62},a0=AXOLOTL_SLIDE.liftEnd,a1=AXOLOTL_SLIDE.landingStart;
+ const f=axolotlSlideFlumes(s),sm=t=>t*t*(3-2*t);
+ for(const t of [0,.11,.29,.52,.65,.78,.94,1]){
+  const p=a0+t*(a1-a0),m=parkRideMechanism(s.id,s,p),b=parkRidePose(s.id,s,p,-1);
+  const q=sm(t)+.011*Math.sin(Math.PI*6*t)*Math.sin(Math.PI*t);
+  const part=axolotlSlideTube(q),ca=Math.cos(m.angle),sa=Math.sin(m.angle),dx=ca*part.x-sa*part.y;
+  const x=m.x+Math.cos(s.yaw)*dx+Math.sin(s.yaw)*part.z;
+  const z=m.z+Math.cos(s.yaw)*part.z-Math.sin(s.yaw)*dx;
+  assert.ok(delta(b,{x,y:m.y+sa*part.x+ca*part.y-AXOLOTL_SLIDE.raftDrop,z})<1e-7);
  }
- const top=parkRidePose(s.id,s,.35,-1),exit=parkRidePose(s.id,s,1,-1);
- assert.ok(top.y>exit.y+10);assert.ok(exit.z>s.z+6);
+ for(const [p,point] of [[a0,f.entry.at(-1)],[a1,f.exit[0]]]){
+  assert.ok(delta(parkRidePose(s.id,s,p,-1),point)<1e-8);
+  assert.ok(delta(parkRidePose(s.id,s,p-1e-4,-1),parkRidePose(s.id,s,p+1e-4,-1))<.001);
+ }
+ assert.ok(parkRideTrack(s.id,s,240).some(b=>b.y>s.baseY+9));
+ assert.match(PARK_RIDES[s.id].name,/^Axolotl Spinning Wheel Slide$/);
+ assert.ok(delta(f.entry[0],f.exit.at(-1))<1e-8);
 });
 test("all six rides admit FIFO guests, move the player through boarding, and return them to a safe distinct exit",()=>{
  for(const id of supported){

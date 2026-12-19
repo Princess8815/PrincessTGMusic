@@ -1,9 +1,9 @@
 import {parkDistrictArt,parkClueArt} from "./theme-park-districts-3d.js?v=whole-park-1-normal-grade-1";
 import {buildLawFountain,plantLawGarden} from "./law-garden-3d.js?v=law-garden-1-whole-park-1-normal-grade-1";
-import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1-normal-grade-1";
+import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1-axolotl-slidewheel-1";
 // Art is built from the same tile-space path and mechanism samples used by the
 // ride runtime, so the moving car and the rails don't drift apart.
-import {PARK_RIDES,parkRideDock,parkRideMechanism,parkRidePose,parkRideTrack} from "./theme-park-rides.js";
+import {PARK_RIDES,parkRideDock,parkRideMechanism,parkRidePose,parkRideTrack,AXOLOTL_SLIDE,axolotlSlideTube,axolotlSlideFlumes} from "./theme-park-rides.js?v=axolotl-slidewheel-1";
 
 import {buildMidwayBooth,updateMidwayBooth} from "./theme-park-midway-3d.js?v=1";
 
@@ -73,7 +73,7 @@ function art(view,parent){
   }
   parent.dispose=()=>{for(const x of [...owned,...textures])x.dispose();};
  };
- return {part,beam,tube,label,flush};
+ return {part,beam,tube,label,flush,own:(...assets)=>owned.push(...assets)};
 }
 function parkState(view,scene){
  const saved=states.get(view)?.get(scene);
@@ -165,9 +165,81 @@ function waterRide(a,s){
  for(let i=0;i<6;i++){const t=i*TAU/6,r=log?4.4:4.9,x=s.x+Math.cos(t)*r,z=s.z+Math.sin(t)*r;a.part("ball",0x53675c,x,.28,z,.82,.59,.74);a.part("ball",0x61915f,x+.19,.55,z,.46,.44,.52);}
 }
 function circle(r,y=0,z=0,count=42){return Array.from({length:count},(_,j)=>p3(Math.cos(j*TAU/count)*r,Math.sin(j*TAU/count)*r+y,z));}
+function slideWheel(view,s,a,parent,animated,start,themeColors){
+ const T=view.T,[main,accent,shine]=themeColors;
+ const yaw=s.yaw??0,c=Math.cos(yaw),k=Math.sin(yaw),ys=finite(s.baseY),r=4.95;
+ const w=(xx,yy,zz)=>p3(s.x+xx*c+zz*k,ys+yy,s.z+zz*c-xx*k);
+ for(const d of side){
+  for(const u of side){
+   const base=w(u*4.65,.23,d*5.38-2.05),top=w(0,6.12,d*4.65-2.05);
+   a.part("box",colors.frame,base.x,base.y-.1,base.z,1.35,.35,1.25,yaw,0,"metal");
+   a.beam(base,top,.49,main,"metal");
+   a.beam(w(u*3.56,1.60,d*5.19-2.05),w(u*1.9,2.13,d*4.97-2.05),.16,accent,"metal");
+  }
+ }
+ a.beam(w(0,6.12,-7.43),w(0,6.12,3.33),.38,colors.frame,"metal");
+ const wheel=new T.Group();
+ wheel.name="Axolotl Spinning Wheel Slide · rotating rotor";
+ wheel.position.set(start.x,start.y,start.z);wheel.rotation.set(0,yaw,start.angle,"YXZ");parent.add(wheel);
+ const aa=art(view,wheel);animated.set(s.id,{wheel,art:aa});
+ // One open-ended, double-sided shell, with a different color assigned to
+ // each section. The interior remains visible to a camera inside the flume.
+ const route=new T.Curve();
+ route.getPoint=(u,target=new T.Vector3())=>{const p=axolotlSlideTube(u);return target.set(p.x,p.y,p.z);};
+ const segments=192,sides=14,g=new T.TubeGeometry(route,segments,AXOLOTL_SLIDE.tubeRadius,sides,false);
+ const tint=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+ const palette=[0xc76da8,0x9664db,0x328fbb,0x4bbd9e,0xf0af58,0xcc579b].map(n=>new T.Color(n));
+ const col=new T.Color();
+ for(let i=0;i<=segments;i++){
+  const t=i/segments*palette.length,n=Math.min(palette.length-1,Math.floor(t));
+  col.copy(palette[n]).lerp(palette[Math.min(n+1,palette.length-1)],Math.max(0,(t-n-.72)/.28));
+  if(i%19===0||i%19===1)col.multiplyScalar(.78);
+  for(let j=0;j<=sides;j++)tint.setXYZ(i*(sides+1)+j,col.r,col.g,col.b);
+ }
+ g.setAttribute("color",tint);
+ const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.37,metalness:.08,emissive:0x30457a,emissiveIntensity:.37});
+ const flume=new T.Mesh(g,mat);flume.name="Axolotl wheel · enclosed raft flume";flume.receiveShadow=true;wheel.add(flume);aa.own(g,mat);
+ // Twin structural rings are outside the rider flume's depth envelopes.
+ for(const d of side){
+  const zz=d*4.96;
+  aa.tube(circle(r,0,zz,56),.145,d===1?accent:main,{closed:true,finish:"metal",shadow:false});
+  for(let i=0;i<10;i++){
+   const q=i*TAU/10,xx=Math.cos(q)*r,yy=Math.sin(q)*r;
+   aa.beam(p3(0,0,zz),p3(xx,yy,zz),.125,main,"metal",false);
+   aa.part("ball",i%2?shine:0xa4f2da,xx,yy,zz+d*.07,.16,.16,.16,0,0,"emissive",0,false);
+  }
+ }
+ aa.part("cylinder",colors.frame,0,0,0,1.12,9.95,1.12,0,0,"metal",Math.PI/2,false);
+ // Build the mascot's fin and gills into the front axle plate.
+ const maskZ=5.20;
+ aa.part("ball",0xf196bd,0,0,maskZ,1.65,1.18,.38,0,0,"gloss",0,false);
+ aa.part("ball",0xffb5d0,0,-.25,maskZ+.12,1.04,.48,.26,0,0,"gloss",0,false);
+ for(const d of side){
+  aa.part("ball",0x242948,d*.34,.11,maskZ+.18,.18,.21,.13,0,0,"gloss",0,false);
+  aa.part("ball",0xffeef5,d*.36,.15,maskZ+.242,.061,.061,.038,0,0,"gloss",0,false);
+  for(let i=0;i<3;i++){
+   aa.part("ball",i===1?0xce5098:0xe067ad,d*(.76+i*.04),.34-i*.30,maskZ-.02,.73,.23,.19,0,d*(.55-i*.40),"gloss",0,false);
+  }
+ }
+ aa.part("ball",0x63375a,0,-.22,maskZ+.235,.16,.053,.04,0,0,"gloss",0,false);
+ const paths=axolotlSlideFlumes(s);stream(a,paths.entry,1.60,0x3da6ca);stream(a,paths.exit,1.72,0x56c7d9);
+ const p=w(0,.12,7.36);
+ a.part("cylinder",main,p.x,p.y,p.z,4.15,.23,2.75,yaw);
+ a.part("cylinder",0x38a9ce,p.x,p.y+.135,p.z,3.87,.09,2.53,yaw,0,"gloss",0,false);
+ for(const d of side){
+  const edge=w(d*2.08,0,7.33);
+  fence(a,edge.x,edge.z,yaw+Math.PI/2,2.6,ys,main);
+ }
+ const op=w(5.9,0,5.6);a.part("box",colors.frame,op.x,ys+.62,op.z,1.78,1.24,1.72,yaw,0,"metal");
+ a.part("box",main,op.x,ys+1.33,op.z,2.04,.22,1.97,yaw);
+ const panel=w(5.9,.91,6.47);a.part("box",0x84b8c3,panel.x,panel.y,panel.z,1.18,.48,.09,yaw,0,"gloss");
+ const opSign=w(5.9,1.64,6.53);a.label("RAFT DISPATCH",opSign,1.78,.28,main,yaw);
+ aa.flush();
+}
 function mechanism(view,s,a,parent,animated){
  const id=s.id,T=view.T,[main,accent,shine]=theme[id],start=parkRideMechanism(id,s,0);
  if(!start)return;
+ if(id===AXOLOTL_SLIDE.id){slideWheel(view,s,a,parent,animated,start,[main,accent,shine]);return;}
  const {x,y,z,radius:r}=start,ys=finite(s.baseY);
  if(id==="lily-carousel"){
   a.part("cylinder",0x4f5c7e,x,ys+.13,z,(r+.81)*2,.26,(r+.81)*2);
@@ -196,25 +268,6 @@ function mechanism(view,s,a,parent,animated){
  }
  aa.part("cylinder",main,0,0,0,.85,1.2,.85,0,0,"metal",Math.PI/2,false);
  aa.part("ball",shine,0,0,.69,.54,.51,.27,0,0,"gloss",0,false);
- if(id==="serpent-wheel-slide"){
-  // Three interleaved tubes corkscrew across the rotating wheel, then feed an
-  // exposed downhill flume. The serpent motif is a fictional in-world design.
-  for(let lane=0;lane<3;lane++){
-   const pts=Array.from({length:56},(_,j)=>{
-    const t=j*TAU/56+lane*TAU/3,r1=r*(.72+.13*Math.sin(3*t+lane));
-    return p3(Math.cos(t)*r1,Math.sin(t)*r1,.52+Math.sin(4*t+lane*1.7)*.46);
-   });aa.tube(pts,.24,[0x8f53c9,0x199f9b,0x6e9c46][lane],{closed:true,facets:10,shadow:false});
-  }
-  aa.part("ball",0x19a88a,0,.19,.93,.73,.55,.41,0,0,"gloss",0,false);
-  for(const sign of side){aa.part("ball",0xffdd69,sign*.22,.25,1.11,.15,.14,.08,0,0,"emissive",0,false);aa.part("cone",0xd6f7cd,sign*.29,.44,.97,.14,.34,.14,0,-sign*.29);}
-  // The open lower channel is synchronized to the actual post-wheel spline.
-  const samples=track(id,s,84),slide=samples.slice(Math.ceil((samples.length-1)*.56));
-  stream(a,samples.slice(0,Math.floor((samples.length-1)*.14)+1),1.02,0x3c97d2);stream(a,slide,1.38,0x4bb9d7);
-  const p=slide.at(-1)??p3(s.x,ys,s.z+8);
-  a.part("cylinder",0x7b4d83,p.x,ys+.08,p.z,4.2,.16,3.0);
-  a.part("cylinder",0x31b4da,p.x,ys+.18,p.z,3.9,.12,2.74,0,0,"gloss",0,false);
-  for(const sign of side)fence(a,p.x+sign*2.03,p.z,Math.PI/2,2.7,ys,main);
- }
  aa.flush();
 }
 function landscaping(a,scene,addBooth,addFountain){

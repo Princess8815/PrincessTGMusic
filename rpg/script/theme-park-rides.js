@@ -8,7 +8,7 @@ const defs=[
  ["lily-carousel","Lily Lantern Carousel","carousel",16000,6,13,13],
  ["willow-log-flume","Willow Falls Log Flume","flume",22000,4,20,18],
  ["rapids-rafts","Willowfin Rapids","rapids",24000,5,20,18],
- ["serpent-wheel-slide","Serpent Wheel Slide","slide",21000,4,16,18],
+ ["serpent-wheel-slide","Axolotl Spinning Wheel Slide","slide",29000,4,16,18],
 ];
 export const PARK_RIDES=Object.freeze(Object.fromEntries(defs.map(([id,name,kind,durationMs,seats,width,depth])=>
  [id,Object.freeze({id,name,kind,durationMs,seats,footprint:Object.freeze({width,depth})})])));
@@ -28,11 +28,47 @@ const track={
  "willow-log-flume":[[0,.45,7.5],[2.6,.48,7],[5.7,.55,4.6],[7.6,.73,.6],[7.0,2.0,-3.1],[5.2,4.8,-6.35],[1.9,5.4,-7.3],[-2.4,4.55,-6.5],[-6.6,.47,-4.1],[-7.9,.41,-.6],[-6.35,.47,3.4],[-4.7,.47,6.4],[-2.0,.43,7.5],[0,.45,7.5]],
  "rapids-rafts":[[0,.36,7.5],[3.2,.38,7.2],[6.9,.52,5.4],[8.0,.42,1.9],[6.45,.54,-1.5],[4.3,.43,-5.3],[1.2,.52,-7.3],[-2.2,.43,-6.7],[-5.7,.50,-4.8],[-5.3,.45,-1.0],[-7.8,.49,1.9],[-6.4,.39,5.3],[-3.3,.41,7.2],[0,.36,7.5]],
 };
-const serpent=[[0,1.8,-2.2],[-2.8,1.7,-1.3],[-4.05,1.53,1.1],[-3.7,1.40,3.7],[-1.3,1.18,4.55],[2.1,.98,3.85],[4.55,.80,4.6],[4.25,.48,6.65],[2.5,.33,7.48],[0,.36,7.5]];
 function spline(points,progress){
  const end=points.length-1,p=clamp(progress)*end,i=Math.min(end-1,Math.floor(p)),u=p-i;
  const a=points[Math.max(i-1,0)],b=points[i],c=points[i+1],d=points[Math.min(i+2,end)];
  return b.map((v,j)=>.5*(2*v+(-a[j]+c[j])*u+(2*a[j]-5*v+4*c[j]-d[j])*u*u+(-a[j]+3*v-3*c[j]+d[j])*u*u*u));
+}
+// A single wheel-space route winds into a crisscross of tube runs in
+// different depth bands. The mesh and moving raft both sample this curve.
+export const AXOLOTL_SLIDE=Object.freeze({id:"serpent-wheel-slide",liftEnd:.18,landingStart:.76,hubY:6.12,hubZ:-2.05,radius:4.35,tubeRadius:1.43,raftDrop:.32});
+const wheelTube=[
+ [0,-4.35,3.18],[-2.85,-3.28,3.44],[-4.35,-.70,3.2],[-3.3,2.8,2.9],[-.7,4.48,1.75],[2.5,3.95,.5],
+ [4.3,1.2,-.65],[3.95,-2.3,-1.42],[1.55,-3.02,-1.8],[-1.35,-1.6,-2.2],[-2.45,.95,-2.66],[-1.35,3.3,-3.28],
+ [1.3,4.18,-3.4],[3.65,2.7,-3.58],[4.38,.04,-3.43],[3.18,-3.1,-3.44],[0,-4.35,-3.18]
+];
+export function axolotlSlideTube(progress){
+ const [x,y,z]=spline(wheelTube,progress);
+ return {x,y,z};
+}
+const slide={...AXOLOTL_SLIDE,mouthY:AXOLOTL_SLIDE.hubY-AXOLOTL_SLIDE.radius-AXOLOTL_SLIDE.raftDrop,
+ mouthIn:AXOLOTL_SLIDE.hubZ+wheelTube[0][2],mouthOut:AXOLOTL_SLIDE.hubZ+wheelTube.at(-1)[2]};
+const slideApproach=[[0,.36,7.5],[1.75,.51,6.22],[2.65,.87,4.34],[2.25,1.09,2.38],[1.25,1.14,1.03],[0,slide.mouthY,slide.mouthIn]];
+const slideRunout=[[0,slide.mouthY,slide.mouthOut],[-2.2,1.05,-5.45],[-5.2,.79,-4.4],[-5.85,.55,-1.45],[-5.2,.42,2.6],[-2.8,.30,6.1],[0,.36,7.5]];
+function slideTurn(p){return TAU*sm(clamp((p-slide.liftEnd)/(slide.landingStart-slide.liftEnd)));}
+function slideCenter(p){
+ if(p<=slide.liftEnd)return spline(slideApproach,sm(p/slide.liftEnd));
+ if(p>=slide.landingStart)return spline(slideRunout,sm((p-slide.landingStart)/(1-slide.landingStart)));
+ const t=(p-slide.liftEnd)/(slide.landingStart-slide.liftEnd);
+ // Smooth stops at the stationary transfers, with an eased speeding-up and
+ // slowing-down between them rather than a gondola stuck to one spoke.
+ const a=slideTurn(p),q=sm(t)+.011*Math.sin(TAU*3*t)*Math.sin(Math.PI*t);
+ const pt=axolotlSlideTube(q),ca=Math.cos(a),sa=Math.sin(a);
+ return [ca*pt.x-sa*pt.y,slide.hubY+sa*pt.x+ca*pt.y-slide.raftDrop,slide.hubZ+pt.z];
+}
+function slidePose(p){
+ const [x,y,z]=slideCenter(p),d0=slideCenter(clamp(p-.004)),d1=slideCenter(clamp(p+.004));
+ const dx=d1[0]-d0[0],dy=d1[1]-d0[1],dz=d1[2]-d0[2];
+ const inside=p>slide.liftEnd&&p<slide.landingStart;
+ return {...local(x,y,z,Math.atan2(dx,-dz),-Math.atan2(dy,Math.hypot(dx,dz)),inside?Math.sin(slideTurn(p))* .22:0),insideTube:inside?1:0};
+}
+export function axolotlSlideFlumes(s){
+ const section=points=>Array.from({length:33},(_,i)=>toWorld(s,local(...spline(points,i/32))));
+ return {entry:section(slideApproach),exit:section(slideRunout)};
 }
 function curve(points,progress,kind){
  const p=clamp(progress),[x,y,z]=spline(points,p),[ax,ay,az]=spline(points,p-.001),[bx,by,bz]=spline(points,p+.001);
@@ -45,7 +81,7 @@ export function parkRideMechanism(id,s,progress){
  const p=clamp(progress),kind=PARK_RIDES[id]?.kind;
  if(kind==="wheel")return {...toWorld(s,local(0,5.88,0)),angle:TAU*sm(p),radius:5.2};
  if(kind==="carousel")return {...toWorld(s,local(0,0,0)),angle:TAU*3*p,radius:4.3};
- if(kind==="slide")return {...toWorld(s,local(0,6.2,-2.2)),angle:TAU*sm(clamp((p-.14)/.42)),radius:4.4};
+ if(kind==="slide")return {...toWorld(s,local(0,slide.hubY,slide.hubZ)),angle:slideTurn(p),radius:slide.radius};
  return null;
 }
 function localRidePose(id,p,seat){
@@ -59,11 +95,8 @@ function localRidePose(id,p,seat){
   return local(Math.sin(a)*4.3,.73+.14*Math.sin(a*2+seat*.75),Math.cos(a)*4.3,a+Math.PI/2,0,.03*Math.sin(a));
  }
  let c;
- if(kind==="slide"){
-  if(p<=.14){c=curve([[0,.34,7.5],[.7,.45,5.3],[.45,.85,1.4],[0,1.8,-2.2]],sm(p/.14),kind);}
-  else if(p<=.56){const a=TAU*sm((p-.14)/.42);c=local(Math.sin(a)*4.4,6.2-Math.cos(a)*4.4,-2.2,0,0,Math.sin(a)*.14);}
-  else c=curve(serpent,sm((p-.56)/.44),kind);
- }else{
+ if(kind==="slide")c=slidePose(p);
+ else{
   // Favor time on the ascent; carry momentum downhill and slow again at the dock.
   const timing=kind==="coaster"?[[0,0],[.38,.28],[.58,.61],[.84,.86],[1,1]]:kind==="flume"?[[0,0],[.64,.56],[.79,.78],[1,1]]:[[0,0],[.25,.19],[.8,.84],[1,1]];
   let q=p;for(let i=1;i<timing.length;i++)if(p<=timing[i][0]){const [a,b]=timing[i-1],[d,e]=timing[i];q=mix(b,e,(p-a)/(d-a));break;}
