@@ -83,6 +83,29 @@ test("default quick-wheel access opens for a regular player and updates for staf
   dialog.close();changeRole(true);
   assert.ok(wheel.open({leftHeld:true}));
   assert.equal(ring.children.filter(node=>!node.hidden).length,8);
+  dialog.close();game.tutorial.stage="magicComplete";
+  const {BUTTON,GamepadControls}=await import("../rpg/script/gamepad-controls.js");
+  game.quickWheel=wheel;game.world={};game.player={};game.renderer={};globalThis.document.querySelectorAll=()=>dialog.open?[dialog]:[];
+  const pad={game,clearFocus(){},help:{},status:{},labels(){return {};}};
+  const feed=({x=0,y=0,button,press=true}={})=>{
+   const down=Array(16).fill(false);if(button!==undefined)down[button]=true;
+   return GamepadControls.prototype.update.call(pad,100,.016,i=>press&&i===button,down,x,y,0,0,Number(down[15])-Number(down[14]),Number(down[13])-Number(down[12]));
+  };
+  const focus=()=>caption.textContent;
+  const left=()=>{feed({button:BUTTON.left});feed();};
+  left();assert.match(focus(),/Monsters/);
+  feed({x:1});assert.match(focus(),/chat feed/);
+  feed({x:1});assert.match(focus(),/chat feed/);
+  feed({x:-1,y:.5});assert.match(focus(),/chat feed/);
+  feed();feed({x:-1});assert.match(focus(),/Monsters/);
+  feed();feed({y:1});assert.match(focus(),/Return to the game/);
+  feed({y:1});assert.match(focus(),/Return to the game/);
+  feed();feed({y:1});assert.match(focus(),/Manage item/);
+  feed({button:BUTTON.b});left();
+  feed({button:BUTTON.right});assert.match(focus(),/chat feed/);
+  feed({button:BUTTON.right,press:false});assert.match(focus(),/chat feed/);
+  feed({button:BUTTON.left});assert.match(focus(),/Monsters/);
+  feed({button:BUTTON.down});assert.match(focus(),/Return to the game/);
  }finally{globalThis.document=previous;}
 });
 

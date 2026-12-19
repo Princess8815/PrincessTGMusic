@@ -1,6 +1,6 @@
 const watchStaffRole=listener=>{void import("../../script/staff-auth.js").then(m=>m.watchStaffRole(listener)).catch(()=>listener(false));};
 
-import {nextWheelChoice,wheelChoice} from "./quick-wheel-input.js?v=grid-move-1";
+import {nextWheelChoice} from "./quick-wheel-input.js?v=grid-move-1";
 
 const sections=[
  ["spellbook","📜","Spellbook","Set the attack spell and assign spells to your three combat bars."],
@@ -30,7 +30,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,o
  const element=document.getElementById("rpg-quick-wheel"),launcher=document.getElementById("open-rpg-quick-wheel");
  const ring=element.querySelector(".quick-wheel-ring"),caption=element.querySelector(".quick-wheel-caption"),hint=element.querySelector(".quick-wheel-hint");
  const buttons=new Map();
- let staff=false,leftOpening=false,choice="wiki",replacing=false,dpadNavigating=false;
+ let staff=false,leftOpening=false,choice="wiki",replacing=false,stickHeld=false;
  function select(id,{focus=true}={}){
   const button=buttons.get(id);if(!button||button.hidden)return;
   choice=id;
@@ -74,7 +74,7 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,o
  }
  function open({leftHeld=false}={}){
   if(!game.active||game.developer?.active||game.developer?.busy||game.paused()||element.open)return false;
-  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;dpadNavigating=false;
+  game.clearKeys();game.mobile?.setMenu(false);game.desktopMouse?.release();leftOpening=leftHeld;stickHeld=false;
   const labels=game.gamepad?.active&&game.gamepad.labels();
   hint.textContent=labels?`D-pad or stick · ${labels.a} open · ${labels.b} back`:"Arrow keys or touch · Enter open · Esc back";
   refreshAccess();element.showModal();select(game.tutorial?.stage==="magicPractice"&&game.combatLoadoutUI?"spellbook":"wiki");return true;
@@ -93,12 +93,19 @@ export function installQuickWheel(game,{openWiki,openCombat,openAdmin=async (g,o
  return {element,open,controller({x,y,edge,leftHeld}){
   if(edge(1)||edge(9)){element.close();return;}
   if(leftOpening&&!leftHeld)leftOpening=false;
+  // A stick tilt and a D-pad press both move one tile from the focus.
+  // Require the stick to return to center before making another move.
+  const tilted=Math.max(Math.abs(x),Math.abs(y))>=(stickHeld?.32:.55);
+  if(!tilted)stickHeld=false;
   if(!leftOpening){
    const dx=Number(edge(15))-Number(edge(14)),dy=Number(edge(13))-Number(edge(12));
-   if(dx||dy){dpadNavigating=true;select(nextWheelChoice(choice,dx,dy,staff));}
-   else if(Math.hypot(x,y)<.38)dpadNavigating=false;
-   else if(!dpadNavigating){const id=wheelChoice(x,y,staff);if(id&&choice!==id)select(id);}
+   if(dx||dy)select(nextWheelChoice(choice,dx,dy,staff));
+   else if(tilted&&!stickHeld){
+    const horizontal=Math.abs(x)>=Math.abs(y);
+    select(nextWheelChoice(choice,horizontal?Math.sign(x):0,horizontal?0:Math.sign(y),staff));
+   }
   }
+  if(tilted)stickHeld=true;
   if(edge(0))choose(choice);
  }};
 }

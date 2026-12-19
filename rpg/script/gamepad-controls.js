@@ -207,7 +207,7 @@ export class GamepadControls{
   if(d?.id==="willow-tutorial"&&(edge(1)||edge(9))){g.tutorial?.advance?.();return;}
   if(d?.dataset?.runeFocusMaze){this.keys.clear();this.clearFocus();this.help.hidden=true;return;}if(d&&g.themeParkGame?.dialog===d){this.keys.clear();g.themeParkGame.controller({x:dpadX||x,y:dpadY||y,edge,down});return;}if(d||!g.active||g.mobile?.menuOpen||g.developer?.active||g.developer?.busy||g.paused())this.l3Since=null;if(g.arcadeRun||d?.id==="ptg-controller-launcher"){this.keys.clear();return;}const stickX=x,stickY=y;if(d||!g.active||g.mobile?.menuOpen||g.developer?.active){x=dpadX||x;y=dpadY||y;}this.status.hidden=!g.active||!!d;const l=this.labels();
   if(d?.id!==CHAT_DIALOG&&d!==this.chatKeyboard?.dialog)this.chatComposerPanel=null;
-  if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x,y,edge,leftHeld:down[BUTTON.left]});return;}
+  if(d&&g.quickWheel?.element===d){this.help.hidden=true;this.clearFocus();g.quickWheel.controller({x:stickX,y:stickY,edge,leftHeld:down[BUTTON.left]});return;}
   if(d?.id==="willow-tutorial"&&g.tutorial?.demo==="intro"){
    this.clearFocus();this.help.hidden=true;g.tutorial.openingPadInput?.(down[BUTTON.a],now);return;
   }
