@@ -1,6 +1,6 @@
 import {walkHeight} from "./landscape-3d.js";
-import {liveTrains,serviceState} from "./railway-service.js";
-import {terminalOnePose} from "./terminal-one-route.js";
+import {liveTrains,serviceState} from "./railway-service.js?v=dispatch-1";
+import {terminalOnePose} from "./terminal-one-route.js?v=dispatch-1";
 
 // Same offsets, body pieces and railhead height as the rendered consist.
 const SPACING=1.7,CARS=3,BASE=.06,PLAYER_HEIGHT=.85;

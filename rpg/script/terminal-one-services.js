@@ -1,6 +1,15 @@
 import {formatTime} from "./calendar.js";
-import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt} from "./terminal-one-schedule.js";
+import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
+import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,railWallMinute,railServiceMinute,terminalDispatchOptions,planTerminalArrival,planTerminalArrivalAt,nextTerminalArrival} from "./terminal-one-schedule.js?v=dispatch-1";
 const CENTRAL="willowfin-central";
+export const terminalNow=g=>g.terminalClockSource?.()??worldTimestamp()/60000;
+export const terminalLocalTime=minute=>formatTime(((centralCivilMinute(minute*60000)%1440)+1440)%1440)+" CT";
+export function nextLocalArrivalTime(value,now){
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)||!Number.isFinite(now))return NaN;
+ const [h,m]=value.split(":").map(Number),want=h*60+m;
+ for(let minute=Math.ceil(now);minute<=now+240;minute++)if(((centralCivilMinute(minute*60000)%1440)+1440)%1440===want)return minute;
+ return NaN;
+}
 const LABELS={"willowfin-central":"Willowfin Central","terminal-one-intermediate":"Westwood","starlight-boardwalk":"Starlight Boardwalk","terminal-one-coast":"Saltglass Bay"};
 export const TERMINAL_DESKS=Object.freeze([
  {id:"guide",name:"Station guide",u:13.58,v:.96,useU:12.55,useV:.96},
@@ -16,9 +25,12 @@ export function terminalLocal(g,stop){
  const t=g.world.tileSize,dx=g.player.x/t-stop.x-.5,dz=g.player.y/t-stop.y-.5;
  return stop.rotation===1?[dz,-dx]:[dx,dz];
 }
+const kiosk=stop=>stop.stationId===CENTRAL?{u:13.10,v:2.92,useU:12.32,useV:2.92}:{u:7.32,v:2.12,useU:6.54,useV:2.12};
 export function terminalServiceNear(g,stop){
- if(!g.player||g.scene!==g.world||stop?.stationId!==CENTRAL)return null;
- const [u,v]=terminalLocal(g,stop);
+ if(!g.player||g.scene!==g.world||!stop?.terminal)return null;
+ const [u,v]=terminalLocal(g,stop),desk=kiosk(stop);
+ if(Math.hypot(u-desk.useU,v-desk.useV)<.86)return {...desk,id:"dispatch",name:"Train Dispatch Kiosk"};
+ if(stop.stationId!==CENTRAL)return null;
  return TERMINAL_DESKS.find(d=>Math.hypot(u-d.useU,v-d.useV)<.95)??null;
 }
 export function terminalPlatformNear(g,stop){
@@ -46,15 +58,26 @@ export function buyTerminalSnack(g,id){
 export function terminalBoardRows(w,stop,now,count=4,platform=TERMINAL_ONE.activeTrack){
  if(platform!==TERMINAL_ONE.activeTrack)return [];
  const scheduled=terminalOneServiceAt(now),boarding=scheduled?.from===stop.stationId&&scheduled?.to===stop.stationId&&["dwell","turnaround"].includes(scheduled?.phase)&&(!scheduled.turnback||scheduled.turnback==="boarding");
- return terminalOneDepartures(stop.stationId,now,count).map((row,i)=>({time:formatTime(row.minuteOfDay),destination:stationName(w,row.destination),platform:row.track,status:i===0&&boarding&&row.direction===scheduled.direction?"BOARDING":"ON TIME"}));
+ return terminalOneDepartures(stop.stationId,now,count).map((row,i)=>({time:Number.isFinite(w.terminalOneNow)?terminalLocalTime(railWallMinute(row.minute,w.terminalOneDispatch)):formatTime(row.minuteOfDay),destination:stationName(w,row.destination),platform:row.track,status:i===0&&boarding&&row.direction===scheduled.direction?"BOARDING":"ON TIME"}));
 }
 export function drawStationServices(add,world,station,sign,screen){
- if(station?.stationId!==CENTRAL)return;
+ if(!station?.terminal)return;
  const r=station.rotation??0,c=Math.round(Math.cos(r*Math.PI/2)),s=Math.round(Math.sin(r*Math.PI/2)),base=station.height;
  const at=(u,v)=>[station.x+.5+c*u-s*v,station.y+.5+s*u+c*v];
  const box=(color,u,h,v,w,t,d,shape="box")=>{const [x,z]=at(u,v);add(shape,color,x,base+h,z,w,t,d,-r*Math.PI/2);};
  const frame=(u,v)=>({r:r-1,toWorld:(x,z)=>at(u+z,v-x)});
  const label=(text,u,h,v,w,d)=>sign?.(text,0,base+h,0,w,d,false,frame(u,v),false);
+ const k=kiosk(station),baseMetal=0x2b4153;
+ box(0x25323d,k.u,.10,k.v,.69,.19,.86);
+ box(baseMetal,k.u,.91,k.v,.58,1.61,.73);
+ box(0x557c86,k.u-.09,1.48,k.v,.52,.57,.82);
+ box(0x132631,k.u-.37,1.51,k.v,.040,.41,.64);
+ box(0x86cdd6,k.u-.40,1.55,k.v,.034,.25,.49);
+ box(0x25333b,k.u-.35,1.15,k.v,.22,.10,.55);
+ for(let i=0;i<3;i++)for(let j=0;j<4;j++)box(i===2&&j===3?0x83c8a1:0xe1d3ae,k.u-.42+(i*.035),1.207,k.v+(j-1.5)*.095,.025,.018,.056);
+ box(0x172b38,k.u-.303,.83,k.v,.030,.055,.36);
+ label("RAIL DISPATCH",k.u-.433,1.87,k.v,.78,.18);
+ if(station.stationId!==CENTRAL)return;
  const wood=0x644634,cream=0xe7cda5,teal=0x356566,glass=0xa5d1d3,dark=0x23383d;
  for(const {id,u,v} of TERMINAL_DESKS){
   const face=id==="tickets"?1:-1;
@@ -107,7 +130,57 @@ export function interactStationService(g,stop){
  dialog.setAttribute("aria-label",desk.name);status.setAttribute("role","status");
  dialog.style.cssText="max-width:min(29rem,90vw);background:#162b38;color:#fff3df;border:1px solid #c6a46a;border-radius:12px;padding:20px";
  h.textContent=desk.name;dialog.append(h,p,status);
- if(desk.id==="guide"){
+ if(desk.id==="dispatch"){
+  const current=()=>g.world.terminalOneDispatch;
+  const staff=()=>g.adminTest?.allowed===true;
+  let update,saving=false;
+  if(staff()){
+   const lead=document.createElement("input"),label=document.createElement("label"),exact=document.createElement("input"),exactLabel=document.createElement("label");
+   const adjust=n=>{lead.value=String(Math.min(240,Math.max(Number(lead.min),Number(lead.value||lead.min)+n)));exact.value="";};
+   const preset=makeButton("Use earliest arrival",()=>{lead.value=lead.min;exact.value="";});
+   const minus=makeButton("5 minutes earlier",()=>adjust(-5)),plus=makeButton("5 minutes later",()=>adjust(5));
+   exact.type="time";exactLabel.textContent="Or set a clock time (Central) ";exactLabel.append(exact);
+   lead.oninput=()=>{exact.value="";};
+   lead.type="number";lead.min="5";lead.max="240";lead.step="1";lead.inputMode="numeric";
+   label.textContent="Arrive in (real minutes) ";label.append(lead);
+   const save=makeButton("Set arrival",async()=>{
+    if(save.disabled||!dialog.open||!staff()||blocked(g))return;
+    const minutes=Number(lead.value),requested=exact.value,world=g.world,saves=g.saves;
+    saving=save.disabled=true;
+    try{
+     const {verifyStaff}=await import("../../script/staff-auth.js");
+     if(!await verifyStaff()||!dialog.open||!staff()||world!==g.world||saves!==g.saves||blocked(g)){status.textContent="Staff access is required.";return;}
+     const now=terminalNow(g);
+     const result=requested?planTerminalArrivalAt(stop.stationId,now,nextLocalArrivalTime(requested,now),current()):planTerminalArrival(stop.stationId,now,minutes,current());
+     if(result.error){status.textContent=result.error;return;}
+     (g.featureState??={}).terminalOneDispatch=world.terminalOneDispatch=result.plan;
+     status.textContent="Arrival set for "+terminalLocalTime(result.eta)+". The train will stop for five minutes.";
+     const saved=await saves?.save?.();
+     if(saved===false&&dialog.open)status.textContent+=" This change is active now but could not be saved.";
+    }catch{status.textContent="Could not confirm or save the dispatch change.";}
+    finally{saving=false;update();}
+   });
+   update=()=>{
+    const q=terminalDispatchOptions(stop.stationId,terminalNow(g),current());
+    if(!q)return;
+    const localNext=terminalLocalTime(q.next),existing=current(),now=terminalNow(g);
+    if(q.busy){
+     const at=terminalOneServiceAt(existing.arrival);
+     const here=at?.from===stop.stationId;
+     p.textContent=here?"Scheduled arrival: "+localNext+". Platform stop: 5 minutes.":"A dispatch is in progress for another station. Next here: "+terminalLocalTime(railWallMinute(nextTerminalArrival(stop.stationId,railServiceMinute(now,existing)).arrive,existing))+".";
+    }else p.textContent="Next scheduled arrival: "+localNext+". Platform stop: 5 minutes. Earliest new arrival: "+q.min+" minutes.";
+    if(!q.busy)lead.min=String(q.min);
+    lead.disabled=preset.disabled=exact.disabled=minus.disabled=plus.disabled=q.busy;save.disabled=q.busy||saving;
+    if(!q.busy&&lead.value==="")lead.value=lead.min;
+   };
+   dialog.append(label,minus,plus,preset,exactLabel,save);
+  }else update=()=>{
+   const now=terminalNow(g),plan=current(),q=nextTerminalArrival(stop.stationId,railServiceMinute(now,plan));
+   p.textContent=q?"Next arrival: "+terminalLocalTime(railWallMinute(q.arrive,plan))+". Train stops for five minutes.":"No train scheduled.";
+  };
+  update();
+  const timer=setInterval(update,1000);dialog.addEventListener("close",()=>clearInterval(timer),{once:true});
+ }else if(desk.id==="guide"){
   p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. Pick up a free ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
  }else if(desk.id==="tickets"){
   p.textContent="Starlight Express · Terminal 1. Choose your destination, then take your free ticket to the platform.";

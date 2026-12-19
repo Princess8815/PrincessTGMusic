@@ -1,7 +1,7 @@
 import {installIdleLogout} from "./idle-logout.js?v=3";
 import {nearestTalkTarget} from "./interaction-reach.js";
 import {tickRailImpact} from "./rail-impact.js";
-import {terminalServiceNear} from "./terminal-one-services.js";
+import {terminalServiceNear} from "./terminal-one-services.js?v=dispatch-1";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
@@ -89,13 +89,13 @@ import { createClock,advanceActivityClock,recoverStamina,bedNear,CalendarHUD } f
 import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1";
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
-import {installTerminalOne} from "./terminal-one-route.js";
-import {interactRail,tickRail,nearbyStation,railClockActive,advanceRailClock} from "./railway-travel.js";
+import {installTerminalOne} from "./terminal-one-route.js?v=dispatch-1";
+import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=dispatch-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
@@ -844,6 +844,7 @@ export class VillageGame {
     this.lastTVTick=this.televisionView?now:null;
     if(now>=this.nextClockSync){this.nextClockSync=now+60000;void syncCentralClock();}
     const sharedMinute=worldMinute(this);
+    tickRail(this);
     if(this.deathGraveScene!==this.scene||now-(this.lastDeathGraveSync??-Infinity)>=1000){this.deathGraveScene=this.scene;this.lastDeathGraveSync=now;syncDeathGraves(this);}
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);
@@ -863,13 +864,11 @@ export class VillageGame {
     if(parkHud){const q=this.parkRideFrame;parkHud.hidden=q?.phase!=="queue";if(!parkHud.hidden)parkHud.textContent=q?.label??(Number.isFinite(q?.position)?"Starlight Boardwalk · Queue #"+(q.position+1)+" · Follow the lit marker":q?.message??"Starlight Boardwalk · In line");}
     if(this.scene?.essenceTrialHub&&!this.paused())awakenEssenceRock(this);
     updateEssenceMine(this);
-    if(railClockActive(this))advanceRailClock(this,elapsed);
-    tickRail(this,Math.min(elapsed,.25));
     this.tickTravelDoors(now);syncTestFlight(this,canOccupy);
     tickRange(this,now);this.desktopMouse.update();this.mobile.update(dt);this.audio.setListener(this.scene,this.player,true);
     if(ejectFromSecretSkilling(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.life.dialog?.close();this.clearKeys();this.notify("Moonfern Hollow needs Aqualily or Marina membership.");}
     if(this.developer?.active||this.developer?.busy){this.player.sprinting=false;if(this.developer.active)this.developer.update(now,Math.min(.10,elapsed));const weather=weatherForPlayer(this.world,this.player,sharedMinute);this.renderer.draw(this.scene,this.player,now/1000,weather,this.combat.time);this.recorder.frame();if(now-(this.lastDevMinimap??-Infinity)>=200){this.lastDevMinimap=now;this.mapHUD.drawMinimap(now);}this.frame=requestAnimationFrame(time=>this.tick(time));return;}
-    if(!railClockActive(this)&&!this.scene?.dungeon&&!this.paused())advanceActivityClock(this.clock,elapsed);
+    if(!this.scene?.dungeon&&!this.paused())advanceActivityClock(this.clock,elapsed);
     if(ejectFromPaidArea(this.world,this.player)){this.combat.clearEncounter();this.workQueue.cancel("");this.servicesHUD.close();this.notify("Paid membership required to enter this territory.");}
     if(this.scene?.deepMineFloor>50&&!this.player.paidMembership&&!this.deepRun?.testing)leaveDeepMine(this,false);
     if(!this.paused()&&!this.doorTravel&&stepOutOfPlacedFurniture(this,(scene,x,y,r)=>canOccupy(scene,x,y,r,{terrainSlopes:true})))this.notify("Moved clear of the furniture.");

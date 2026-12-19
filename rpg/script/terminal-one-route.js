@@ -2,7 +2,7 @@ import {TRAIN_HALLS,terminalStationClearing} from "./terminal-public-layout.js";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js";
 import {railKey} from "./railway.js";
-import {TERMINAL_ONE,terminalOneServiceAt} from "./terminal-one-schedule.js";
+import {TERMINAL_ONE,terminalOneServiceAt} from "./terminal-one-schedule.js?v=dispatch-1";
 import {PARK_STATION_APPROACH} from "./theme-park-world.js";
 import {SALTGLASS_STATION} from "./saltglass-bay.js";
 const {x:parkX,y:parkY}=PARK_STATION_APPROACH;
@@ -130,5 +130,5 @@ export function terminalOnePose(w,minutes=w.terminalOneClock){
  const lo=sampleLine(route.line,n-.55),hi=sampleLine(route.line,n+.55);
  return {...p,id:TERMINAL_ONE.id,name:"Starlight Express",terminal:true,schedule:at,waiting:at.phase!=="moving",
   station:at.phase!=="moving"?route.stops.get(at.from):null,remaining:at.minutesRemaining,
-  dx:(hi.x-lo.x)*at.direction,dz:(hi.z-lo.z)*at.direction,physicalFacing:facing(at,at.turnback?-1:at.direction)};
+  dx:(hi.x-lo.x)*(at.turnback?-1:at.direction),dz:(hi.z-lo.z)*(at.turnback?-1:at.direction),physicalFacing:facing(at,at.turnback?-1:at.direction)};
 }

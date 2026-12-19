@@ -1,4 +1,4 @@
-import {terminalOneServiceAt} from "./terminal-one-schedule.js";
+import {STATION_DWELL_MINUTES,terminalOneServiceAt} from "./terminal-one-schedule.js?v=dispatch-1";
 
 export const PLATFORM_GATE=Object.freeze({edge:.69,halfOpening:1.38,slide:1.46,thickness:.10});
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -9,9 +9,8 @@ const smooth=n=>{const q=clamp(n);return q*q*(3-2*q);};
 export function terminalGateOpen(minute){
  const at=terminalOneServiceAt(minute);
  if(at?.from!=="willowfin-central"||at.phase!=="turnaround"||at.turnback==="turning")return 0;
- const elapsed=21-at.minutesRemaining,arrival=at.turnback==="alighting";
- const start=arrival?0:13,end=arrival?4:21;
- return smooth(Math.min((elapsed-start)/.50,(end-elapsed)/.70));
+ const elapsed=at.stopElapsed;
+ return smooth(Math.min(elapsed/.50,(STATION_DWELL_MINUTES-elapsed)/.70));
 }
 export function platformGateLeaves(open){
  const {halfOpening,slide}=PLATFORM_GATE,offset=halfOpening/2+clamp(open)*slide;

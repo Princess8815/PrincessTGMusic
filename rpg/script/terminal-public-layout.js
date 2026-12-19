@@ -1,4 +1,4 @@
-import {platformBarrierBlocked} from "./terminal-platform-gates.js";
+import {platformBarrierBlocked} from "./terminal-platform-gates.js?v=dispatch-1";
 // One floor plan for movement, collision, scenery, lighting and wayfinding.
 // u runs toward the village; v runs west along the platforms.
 export const CENTRAL_TRACKS=Object.freeze([0,-11,-22,-33]);
