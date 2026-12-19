@@ -2,11 +2,11 @@
 .civ-heading a{color:var(--civ-accent)}
 .civ-heading h1{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;margin:.35rem 0 1.2rem;font-size:clamp(1.55rem,4vw,2.3rem)}
 .civ-version{font-size:.75rem;font-weight:650;white-space:nowrap;color:var(--civ-accent);border:1px solid var(--civ-border);border-radius:999px;padding:.25rem .6rem}
-.civ-resources,.civ-village{background:var(--civ-bg);border:1px solid var(--civ-border);border-radius:.8rem;padding:clamp(.65rem,2.4vw,1rem)}
+.civ-resources,.civ-panel{background:var(--civ-bg);border:1px solid var(--civ-border);border-radius:.8rem;padding:clamp(.65rem,2.4vw,1rem)}
 .civ-resources h2{font-size:1.05rem;margin:1rem 0 .45rem}
 .civ-gather,.civ-counts{display:grid;gap:.4rem}
 .civ-gather{grid-template-columns:repeat(4,minmax(0,1fr))}
-.civ-counts{grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
+.civ-counts{grid-template-columns:repeat(8,minmax(0,1fr));margin:0}
 .civ button{font:inherit;color:inherit;cursor:pointer}
 .civ-gather button,.civ-tabs button{background:#36415a;border:1px solid #718099;border-radius:.55rem;min-height:44px;padding:.3rem .22rem}
 .civ-gather button span{display:block;font-size:1.35rem}
@@ -16,16 +16,32 @@
 .civ-counts div{background:#141d2c;border-radius:.45rem;text-align:center;padding:.4rem .08rem}
 .civ-counts dt{font-size:.84rem;font-weight:650}
 .civ-counts dd{margin:0;color:#dedff0;font-size:clamp(.68rem,2.6vw,.9rem);font-variant-numeric:tabular-nums;white-space:nowrap}
-.civ-tabs{margin-top:1rem}
+.civ-tabs{display:flex;gap:.25rem;margin-top:1rem}
+.civ-tabs button{padding-inline:1rem}
 .civ-tabs button[aria-selected=true]{border-radius:.55rem .55rem 0 0;color:var(--civ-accent);padding-inline:1rem;border-bottom-color:var(--civ-bg)}
 .civ-village{display:flex;flex-wrap:wrap;gap:.45rem;width:fit-content;max-width:100%;border-top-left-radius:0;padding:.45rem}
-.civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
 .civ-build-slot{position:relative;display:inline-flex;flex:0 0 auto}
 .civ-build-slot button{background:#36415a;border:1px solid #718099;border-radius:.45rem;min-height:34px;padding:.23rem .72rem;font-size:.9rem;white-space:nowrap}
 .civ-build-slot button[aria-disabled=true]{opacity:.65;cursor:default}
-.civ-build-tooltip{visibility:hidden;position:absolute;z-index:2;top:100%;left:0;width:max-content;max-width:calc(100vw - 2rem);box-sizing:border-box;background:#141d2c;border:1px solid var(--civ-border);border-radius:.45rem;padding:.4rem .65rem;color:var(--civ-ink);font-size:.82rem}
+.civ-build-tooltip{visibility:hidden;pointer-events:none;position:absolute;z-index:2;top:100%;left:0;width:max-content;max-width:calc(100vw - 2rem);box-sizing:border-box;background:#141d2c;border:1px solid var(--civ-border);border-radius:.45rem;padding:.4rem .65rem;color:var(--civ-ink);font-size:.82rem}
 .civ-build-tooltip span{display:block}
-.civ-build-slot:not([data-tooltip-dismissed]):is(:hover,:focus-within) .civ-build-tooltip{visibility:visible}
+@media(hover:hover){.civ-build-slot:not([data-tooltip-dismissed]):has(button:hover) .civ-build-tooltip{visibility:visible}}
+.civ-build-slot:not([data-tooltip-dismissed],[data-pointer-focus]):has(button:focus-visible) .civ-build-tooltip{visibility:visible}
 .civ-sr-only{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 @media(pointer:coarse){.civ-build-slot button{min-height:44px}}
 @media(max-width:520px){.civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.civ-panel[hidden]{display:none}
+.civ-rate[data-sign=positive]{color:#87e3ab}
+.civ-rate[data-sign=negative]{color:#ff9b9e}
+.civ-management{width:min(100%,24rem);box-sizing:border-box;border-top-left-radius:0}
+.civ-tax{display:grid;grid-template-columns:1fr auto;gap:.3rem .8rem;margin-bottom:.75rem;font-size:.9rem}
+.civ-tax output{color:var(--civ-accent);font-variant-numeric:tabular-nums}
+.civ-tax input{grid-column:1/-1;width:100%;margin:0;min-height:32px;accent-color:var(--civ-accent)}
+.civ-jobs{display:grid;gap:.3rem}
+.civ-job{display:grid;grid-template-columns:1fr auto 2.1rem 2.1rem;align-items:center;gap:.35rem;padding:.25rem .4rem;background:#141d2c;border-radius:.45rem;font-size:.88rem}
+.civ-job output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.civ-job button{min-height:32px;background:#36415a;border:1px solid #718099;border-radius:.35rem}
+.civ-job button:disabled{opacity:.5;cursor:default}
+@media(pointer:coarse){.civ-job button{min-height:44px}.civ-job{grid-template-columns:1fr auto 2.75rem 2.75rem}}
+@media(max-width:520px){.civ-build-slot:nth-child(n+3) .civ-build-tooltip{left:auto;right:0}}

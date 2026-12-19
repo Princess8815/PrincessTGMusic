@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation, restoreCivilisation, populationLimit, hutQuote, startHut, advanceCivilisation} from "../script/axolotl-civilisation.mjs";
+import {RESOURCE_CAP, RESOURCE_IDS, GATHER_IDS, normaliseResources, gather, mountCivilisation, restoreCivilisation, populationLimit, hutQuote, startHut, advanceCivilisation, JOB_IDS, buildingQuote, startBuilding, setTaxRate, effectivePopulationLimit, workerLimit, freePopulation, assignWorker, resourceRates} from "../script/axolotl-civilisation.mjs";
 
 test("only food, wood, stone and iron gather one at a time and cap at 100", () => {
   const state = normaliseResources();
@@ -61,6 +61,10 @@ test("both listings link to Alpha 0.0.1; the Village has a hut and both new reso
   assert.match(html,/role="tab" aria-selected="true" aria-controls="village-panel">Village/);
   assert.match(html,/id="village-panel"[^>]*>[\s\S]*data-build="hut"/);
   assert.match(html,/data-village="population">0 \/ 0/);
+  assert.match(html,/aria-controls="management-panel"[^>]*>Management/);
+  assert.match(html,/data-village="free">0/);
+  assert.match(html,/id="civ-tax" min="0" max="100"/);
+  assert.equal((html.match(/data-rate=/g)||[]).length,5);
   assert.match(html,/data-village="land">100 \/ 100/);
   assert.match(html,/aria-describedby="hut-tooltip">Hut<\/button>/);
   assert.match(html,/role="tooltip"[^>]*>[\s\S]*\+1 max pop/);
@@ -90,7 +94,8 @@ test("a hut charges once, remains pending across reload, and only increases capa
   assert.equal(advanceCivilisation(returned,3000),true);
   assert.equal(populationLimit(returned),1);
   assert.equal(returned.population,0);
-  assert.equal(advanceCivilisation(returned,6000),false);
+  advanceCivilisation(returned,6000);
+  assert.equal(returned.growthSeconds,3);
   assert.equal(startHut(returned,6000),false);
 });
 
@@ -121,7 +126,7 @@ test("food is spent once per second per resident; zero food applies one percent 
 });
 
 test("fractional starvation survives reload and offline catchup matches one-second ticks",()=>{
-  const raw={resources:{food:17},huts:40,population:40,lastTickAt:0};
+  const raw={resources:{food:17},huts:40,population:40,lastTickAt:0,taxRate:100};
   const fast=restoreCivilisation(raw,0),manual=restoreCivilisation(raw,0);
   for(let i=1;i<=250;i++)advanceCivilisation(manual,i*1000);
   advanceCivilisation(fast,250000);
@@ -138,7 +143,7 @@ test("huts require one free Land, reserved once and never compounded",()=>{
   const before=hutQuote(80);
   assert.equal(startHut(state,1000),true);
   assert.equal(state.land,0);
-  advanceCivilisation(state,state.pendingHut.finishesAt);
+  advanceCivilisation(state,state.construction.finishesAt);
   const wood=state.resources.wood;
   assert.equal(startHut(state,state.lastTickAt),false);
   assert.equal(state.resources.wood,wood);
@@ -153,4 +158,108 @@ test("existing huts and pending huts migrate to used land exactly once",()=>{
   advanceCivilisation(restored,3000);
   assert.equal(restored.land,97);
   assert.equal(restored.huts,3);
+});
+
+test("production buildings reserve one land and charge the correct combined and compounded costs", () => {
+  const material = {farm:"food", woodcutter:"wood", quarry:"stone", ironMine:"iron"};
+  for (const id of JOB_IDS) {
+    const state = restoreCivilisation({resources:{food:100,wood:100,iron:100,stone:100}}, 50);
+    const resource = material[id];
+    assert.deepEqual(buildingQuote(id, 0), {costs:resource === "wood" ? {wood:15} : {wood:10,[resource]:5}, land:1, seconds:2});
+    assert.equal(startBuilding(state, id, 50), true);
+    assert.equal(state.land, 99);
+    assert.equal(state.resources[resource], resource === "wood" ? 85 : 95);
+    const restored = restoreCivilisation(JSON.parse(JSON.stringify(state)), 100);
+    assert.equal(startBuilding(restored, id, 100), false);
+    assert.equal(advanceCivilisation(restored, 2049), false);
+    assert.equal(workerLimit(restored, id), 0);
+    assert.equal(advanceCivilisation(restored, 2050), true);
+    assert.equal(workerLimit(restored, id), 1);
+    assert.equal(restored.land, 99);
+    assert.equal(buildingQuote(id, 5).costs.wood, resource === "wood" ? 16 : 11);
+    assert.equal(buildingQuote(id, 10).costs[resource], resource === "wood" ? 17 : 6);
+    assert.equal(buildingQuote(id, 23).seconds, 3);
+    assert.equal(buildingQuote(id, 90).land, 1);
+  }
+  const short = restoreCivilisation({wood:14}, 0);
+  assert.equal(startBuilding(short,"woodcutter",0),false);
+  assert.equal(short.resources.wood,14);
+  assert.equal(short.land,100);
+  assert.equal(startBuilding(short,"constructor",0),false);
+});
+
+test("tax sets the hidden effective capacity; births happen on 60-second ticks without eviction", () => {
+  const state = restoreCivilisation({huts:10, resources:{food:100}}, 0);
+  assert.equal(setTaxRate(state,10),true);
+  assert.equal(effectivePopulationLimit(state),9);
+  assert.equal(populationLimit(state),10);
+  advanceCivilisation(state,59999);
+  assert.equal(state.population,0);
+  const loaded = restoreCivilisation(JSON.parse(JSON.stringify(state)),59999);
+  advanceCivilisation(loaded,60000);
+  assert.equal(loaded.population,1);
+  assert.equal(freePopulation(loaded),1);
+  assert.equal(setTaxRate(loaded,150),true);
+  assert.equal(loaded.taxRate,100);
+  assert.equal(effectivePopulationLimit(loaded),0);
+  assert.equal(loaded.population,1);
+  advanceCivilisation(loaded,120000);
+  assert.equal(loaded.population,1);
+  assert.equal(loaded.resources.gold,60);
+  const full=restoreCivilisation({huts:10,population:9,taxRate:10,resources:{food:100}},0);
+  advanceCivilisation(full,10000);
+  assert.equal(full.growthSeconds,0);
+  const large=restoreCivilisation({huts:500},0);
+  advanceCivilisation(large,60000);
+  assert.equal(large.population,5);
+});
+
+test("jobs use whole worker slots, respect free population and produce net colored-rate values", () => {
+  const state = restoreCivilisation({huts:5,population:4,taxRate:10,buildings:{farm:2,woodcutter:1,quarry:10,ironMine:1}, resources:{food:10,wood:99.9}, economyVersion:3},0);
+  assert.equal(workerLimit(state,"quarry"),20);
+  const five = restoreCivilisation({buildings:{farm:5}},0);
+  assert.equal(workerLimit(five,"farm"),7);
+  assert.equal(workerLimit(state,"farm"),2);
+  assert.equal(assignWorker(state,"farm",1),true);
+  assert.equal(assignWorker(state,"farm",1),true);
+  assert.equal(assignWorker(state,"farm",1),false);
+  assert.equal(assignWorker(state,"woodcutter",1),true);
+  assert.equal(assignWorker(state,"ironMine",1),true);
+  assert.equal(freePopulation(state),0);
+  assert.equal(assignWorker(state,"quarry",1),false);
+  assert.equal(assignWorker(state,"ironMine",-1),true);
+  assert.equal(assignWorker(state,"quarry",1),true);
+  assert.deepEqual(resourceRates(state),{food:-1.8,wood:1.1,stone:1.1,iron:0,gold:0.4});
+  advanceCivilisation(state,1000);
+  assert.deepEqual(state.resources,{food:8.2,wood:100,stone:1.1,iron:0,gold:0.4});
+  const loaded = restoreCivilisation(JSON.parse(JSON.stringify(state)),1500);
+  assert.deepEqual(loaded,state);
+  advanceCivilisation(loaded,2000);
+  assert.equal(loaded.resources.stone,2.2);
+  assert.equal(loaded.resources.gold,0.8);
+  assert.equal(gather(loaded.resources,"stone"),true);
+  assert.equal(loaded.resources.stone,3.2);
+});
+
+test("starvation releases worker assignments only when no free villagers remain", () => {
+  const state = restoreCivilisation({huts:2,population:2,taxRate:100,starvationCarry:99,
+    buildings:{quarry:1},workers:{quarry:1}},0);
+  advanceCivilisation(state,1000);
+  assert.equal(state.population,1);
+  assert.equal(state.workers.quarry,1);
+  advanceCivilisation(state,100000);
+  assert.equal(state.population,0);
+  assert.equal(state.workers.quarry,0);
+  assert.equal(freePopulation(state),0);
+});
+
+test("offline growth and construction match live play, including a fractional completion deadline", () => {
+  const save = {huts:1,landCostVersion:2,land:98,resources:{food:8,wood:20},lastTickAt:0,pendingHut:{finishesAt:2450}};
+  const offline = restoreCivilisation(save,0), live = restoreCivilisation(save,0);
+  for(let time=250;time<=720000;time+=250) advanceCivilisation(live,time);
+  advanceCivilisation(offline,720000);
+  assert.deepEqual(offline,live);
+  assert.equal(offline.huts,2);
+  assert.equal(offline.land,98);
+  assert.equal(offline.construction,null);
 });
