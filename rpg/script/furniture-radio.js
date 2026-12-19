@@ -4,8 +4,8 @@ import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 import {addStarlightRadio,broadcastTime,loadRadioStations,refreshRadioLinks,radioReleaseDay,syncStarlightClock,emptyPresentation,loadPresentation,broadcastPresentations,broadcastSlot,broadcastTrackUrl,radioStationLabel} from "./radio-broadcast.js?v=1";
 import {currentStarlightAiring,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=starlight-ep2-1";
 
-import {audibleRadio,farmhouseRadio,outdoorStoreRadio,routeOneRadio,ROUTE_ONE_RADIO_STATION,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1";
-export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1";
+import {audibleRadio,farmhouseRadio,outdoorStoreRadio,routeOneRadio,ROUTE_ONE_RADIO_STATION,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1-rail-spatial-fade-1";
+export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1-rail-metal-1-rail-spatial-fade-1";
 // Firebase authorizes Web Audio access only from the production origin.
 export const radioMediaCors=origin=>origin==="https://princesstg-creations.com"?"anonymous":null;
 const validId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id);
@@ -192,7 +192,7 @@ export class FurnitureRadio{
   }
   if(shopStation&&(!near||shopStation.id===STARLIGHT_STATION))near={id:"business:"+scene.id,volume:.5,station:shopStation};
   const railStation=rail&&this.stations.find(s=>s.id===ROUTE_ONE_RADIO_STATION);
-  if(railStation)near={...rail,station:railStation};
+  if(railStation&&(!rail.spill||rail.volume>(near?.volume??0)))near={...rail,station:railStation};
   const previous=this.audible?.id;
   this.audible=near;
   if(!near){this.suspend();if(previous)this.render();return;}

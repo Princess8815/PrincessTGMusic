@@ -1,3 +1,4 @@
+import {BOARDWALK_WALK as walk,regionalPlatformDeckAt} from "../rpg/script/terminal-public-layout.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {audibleRadio,FurnitureRadio,RADIO_RANGE,radioMediaCors} from "../rpg/script/furniture-radio.js";
@@ -93,7 +94,7 @@ test("non-production origins retain native playback without requesting Web Audio
  }
 });
 
-test("Route 1 PA covers the station halls, platforms, and coaches without leaking out into the world",()=>{
+test("Route 1 PA stays at full gain on physical station platforms, concourses, and coaches",()=>{
  const central={stationId:"willowfin-central",x:100,y:100,height:10,rotation:1};
  const regional=["terminal-one-intermediate","starlight-boardwalk","terminal-one-coast"].map((stationId,i)=>({stationId,x:200+i*50,y:200,height:10,rotation:i%2}));
  const world={id:"outside",tileSize:tile,terminalOne:{stops:new Map([central,...regional].map(s=>[s.stationId,s])),platforms:regional}};
@@ -109,7 +110,25 @@ test("Route 1 PA covers the station halls, platforms, and coaches without leakin
  assert.equal(routeOneRadio(world,{terminalCar:false,railCar:true},player(2,4)),null);
  assert.equal(routeOneRadio(world,{id:"shop"},at(central,11.12,-1.8)),null);
  assert.equal(routeOneRadio(world,world,at(central,11.12,-25)),null);
+ assert.equal(routeOneRadio(world,world,at(regional[2],-2,0)),base,"Saltglass return platform");
+ assert.equal(routeOneRadio(world,world,at(regional[0],-4.82,0)),base,"Westwood return platform");
+ assert.equal(routeOneRadio(world,world,{...at(central,-32,31),stationTunnel:true}),base,"Willowfin lower concourse");
  assert.ok(base.volume>0&&base.volume<1);
+});
+test("station music fades by station footprint distance, including on the Boardwalk bridge",()=>{
+ const boardwalk={stationId:"starlight-boardwalk",x:0,y:0,height:10};
+ const world={id:"outside",tileSize:tile,terminalOne:{stops:new Map([[boardwalk.stationId,boardwalk]]),platforms:[boardwalk]}};
+ const at=(u,v)=>player(u+.5,v+.5);
+ const radio=(u,v)=>routeOneRadio(world,world,at(u,v));
+ const house=radio(8.5,0);
+ assert.equal(house.volume,.42,"Boardwalk uses the actual shifted building");
+ const steps=[walk.south,-5.5,-8].map(v=>radio(walk.u,v));
+ assert.ok(steps.every((r,i)=>r?.id===house.id&&r.volume<(i?steps[i-1].volume:house.volume)));
+ for(const v of [-8,-14,-25])assert.notEqual(regionalPlatformDeckAt(world,walk.u+.5,v+.5),null,"each sample is on the physically raised bridge");
+ assert.equal(radio(walk.u,-14),null,"the bridge itself must not relay audio");
+ assert.equal(radio(walk.u,-25),null);
+ assert.equal(radio(13.5,8).volume,radio(13.5,-8).volume,"same edge distance on or off a paved route");
+ assert.equal(radio(18,0),null,"world outside the station fade is silent");
 });
 test("the radio tick tunes the existing Metal stream without reloading as you board",()=>{
  const stop={stationId:"willowfin-central",x:100,y:100,height:10,rotation:1};
@@ -119,10 +138,18 @@ test("the radio tick tunes the existing Metal stream without reloading as you bo
  Object.assign(radio,{game:{world,scene:world,player:player(102.3,111.62)},stations:[mix,metal],canListen:()=>true,isOn:()=>true,wallTime:()=>50,nextClock:Infinity,nextReleaseCheck:Infinity,clearTrack:()=>calls.push("tune"),suspend:()=>calls.push("suspend"),desiredSlot:station=>({key:station.id,track:station.tracks[0]}),loadSlot(slot){this.slot=slot;calls.push(slot.track.path);},adjustVolume(){},alignBroadcast(){},updatePromo(){},render(){}});
  radio.tick(0,true);
  assert.equal(radio.station,metal);
+ radio.game.player=player(111,111.62);
+ radio.tick(90,true);
+ assert.ok(radio.audible.volume>0&&radio.audible.volume<.42);
  radio.game.scene={terminalCar:true};
  radio.tick(200,true);
+ assert.equal(radio.audible.volume,.42);
  assert.deepEqual(calls,["tune","audio/Song.mp3"]);
  radio.game.scene=world;radio.game.player=player(20,20);
  radio.tick(400,true);
  assert.equal(calls.at(-1),"suspend");
+ radio.game.player=player(111,111.62);world.estateObjects=[place("local",110.5,111.12)];radio.stationFor=()=>mix;
+ radio.tick(500,true);
+ assert.equal(radio.audible.id,"local","quiet station spill does not steal a clearly audible local radio");
+ assert.equal(radio.station,mix);
 });
