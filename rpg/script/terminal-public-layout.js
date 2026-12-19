@@ -19,6 +19,7 @@ export const STATION_ROOMS=Object.freeze([
  {id:"market",u0:14.50,u1:20,v0:1.2,v1:18,height:4.15}
 ].map(Object.freeze));
 export const STATION_APRON=Object.freeze({u0:8.75,u1:13.65,v0:-7.85,v1:-6});
+const ENTRANCE_APPROACH=Object.freeze({u0:8.65,u1:13.75,v0:-15.5,v1:STATION_APRON.v0});
 export const STATION_DESTINATIONS=Object.freeze({
  entrance:[11.12,-7],lobby:[11.12,-1.8],ticket:[5.36,4.55],market:[16.7,9.5],
  waiting:[6.6,13.6],facilities:[16.15,-3.25],platformCorridor:[6.7,-4.1],platformDoor:[2.82,-6.53]
@@ -126,7 +127,7 @@ export function centralSavedTunnel(w,x,z,stored){
  return u>TERMINAL_LOWER.u0+r&&u<TERMINAL_LOWER.u1-r&&v>=TERMINAL_LOWER.v0&&v<TERMINAL_LOWER.v1-r;
 }
 const owned=(u,v,m=0)=>stationOwnedGround(u,v,m)||TRAIN_HALLS.some(h=>inRoom(h,u,v,m))||lowerAt(u,v,m);
-export const terminalStationClearing=(u,v)=>owned(u,v,.81);
+export const terminalStationClearing=(u,v)=>owned(u,v,.81)||inRoom(ENTRANCE_APPROACH,u,v,.65);
 export function centralDeckAt(w,x,z){
  const s=centralStop(w);if(!s)return null;
  const {u,v}=centralLocal(s,x,z);
@@ -146,6 +147,14 @@ export function centralLowerView(w,x,z){
 export function centralGroundGrade(w,x,z,base){
  const s=centralStop(w);if(!s)return base;
  const {u,v}=centralLocal(s,x,z);
+ // Ease the natural ground right up to the apron. The old apron-to-ground
+ // seam stepped up at the front edge, even though the door itself was open.
+ const apron=STATION_APRON,side=Math.max(apron.u0-u,0,u-apron.u1);
+ if(v<=apron.v0&&v>=ENTRANCE_APPROACH.v0&&side<1.15){
+  const t=clamp((apron.v0-v)/(apron.v0-ENTRANCE_APPROACH.v0)),fade=clamp(side/1.15);
+  const level=s.height+ROUTE_PLATFORM_TOP,w=(1-t*t*(3-2*t))*(1-fade*fade*(3-2*fade));
+  return base+(level-base)*w;
+ }
  if(u<-40||u>25||v<-14||v>36||!owned(u,v,4.2))return base;
  // Don't change the active alignment or the terrain height under its rails.
  if(Math.abs(u)<.86){

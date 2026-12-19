@@ -1,7 +1,7 @@
 import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
-import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
+import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
-import {groundHeight} from "./landscape-3d.js";
+import {groundHeight} from "./landscape-3d.js?v=station-approach-1";
 import {railKey} from "./railway.js";
 import {TERMINAL_ONE,TERMINAL_HEADWAY,TERMINAL_FLEET_SIZE,terminalOneServiceAt} from "./terminal-one-schedule.js?v=fleet-1";
 import {PARK_STATION_APPROACH} from "./theme-park-world.js";
@@ -129,7 +129,7 @@ export function installTerminalOne(w){
  for(let i=start;i<end;i+=2)registerReturnSegment(rail,keys,cleared,returnLine,i,Math.min(i+2,end));
  for(const [i,id] of TERMINAL_ONE.stationIds.entries())stops.get(id).returnHeight=returnLine[indexes[i]].y;
  const central=stops.get("willowfin-central");
- for(let u=-37;u<=21;u++)for(let v=-10;v<=33;v++)if(terminalStationClearing(u,v)){
+ for(let u=-37;u<=21;u++)for(let v=-17;v<=33;v++)if(terminalStationClearing(u,v)){
   const {x,y}=stationTile(central,u,v);cleared.add(railKey(x,y));
  }
  if(w.accessTile){const previous=w.accessTile;w.accessTile=(x,y,p)=>previous(x,y,p)&&!stationSolid(stops.values(),x,y);}

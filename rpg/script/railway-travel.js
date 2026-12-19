@@ -3,14 +3,14 @@ import {crossesTrainDoor,terminalWalkDoors} from "./terminal-boarding.js?v=walk-
 import {sitOnChair} from "./chair-seating.js?v=chairs-1-clear-aisle-1";
 import {achievementEvent} from "./achievements.js?v=route-circuit-1";
 import {BOARDWALK_RAIL_STATION} from "./theme-park-world.js?v=rail-pass-1";
-import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
+import {stationRoomAt} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 import {consumeTerminalTicket,interactStationService,terminalPlatformNear,terminalTicketValid,terminalNow,terminalLocalTime} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1-full-size-1-level-boarding-1";
 import {formatTime} from "./calendar.js";
-import {TERMINAL_ONE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
-import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1";
+import {TERMINAL_ONE,TERMINAL_FLEET_SIZE,terminalOneDepartures,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1";
+import {terminalOnePose,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 import {stations} from "./railway.js";
 import {departures,serviceState,liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1";
-import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1";
+import {canOccupy} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1";
 const ID="rail-passenger";
 const clock=terminalNow;
 const allowed=(g,a)=>{const area=g.world.areaAt?.(a.x,a.y);return !!area&&(!area.memberOnly||g.player.paidMembership);};
@@ -28,6 +28,39 @@ function landing(g,a){const w=g.world,t=w.tileSize;for(let r=1;r<=3;r++)for(cons
 export function stationInterior(w,a){const n=a.stationSize??2,width=8+n*2,height=8+n*3;return {id:"rail-station-"+a.stationId,name:a.stationName,railStation:true,stationId:a.stationId,stationSize:n,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z===0||z===height-1||x===0||x===width-1?"#":x===3&&z>=2&&z<=3*n+1&&z%3===0?"#":".").join("")),spawn:{x:Math.floor(width/2),y:2},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:a.stationName,startY:0,endY:height}]};}
 function carriage(w,terminal=false){const {width,height}=COACH_SIZE;return {id:ID,name:"Starlight Passenger Express",railCar:true,terminalCar:terminal,width,height,tileSize:w.tileSize,items:w.items,tiles:Array.from({length:height},(_,z)=>Array.from({length:width},(_,x)=>z<=0||z>=height-1||x===0||x===width-1?"#":".").join("")),spawn:{x:2,y:3},portals:[],objects:[],buildings:[],trees:new Map(),rocks:new Map(),treeByTile:{},rockByTile:{},enemySpawns:[],enemies:[],regions:[{name:"Passenger Express",startY:0,endY:height}]};}
 export function railSavePosition(g){return g.railRide?.origin??g.railStationReturn??null;}
+ const facings=new Set(["up","down","left","right"]);
+ export function captureRailRide(g){
+  const r=g.railRide,p=g.player;
+  if(!r?.terminal||p?.mapId!==ID||!Number.isInteger(r.fleetIndex)||!TERMINAL_ONE.stationIds.includes(r.from)||!TERMINAL_ONE.stationIds.includes(r.to?.stationId))return null;
+  // A sitting player saves the clear approach next to their seat, not the
+  // middle of its hitbox. Exterior position remains the legacy-safe fallback.
+  const q=p.chairSeat?.origin??p;
+  return {route:"route-1",fleetIndex:r.fleetIndex,from:r.from,to:r.to.stationId,walkOn:!!r.walkOn,
+   boardingSlot:r.boardingSlot,x:Math.round(q.x*100)/100,z:Math.round(q.y*100)/100,facing:facings.has(q.facing)?q.facing:"down"};
+ }
+ export function restoreRailRide(g,raw){
+  const w=g.world,p=g.player,stops=w?.terminalOne?.stops;
+  if(!p||!w)return false;
+  g.railRide=null;g.railStationReturn=null;p.railSeated=false;p.chairSeat=null;
+  delete w.interiors[ID];
+  if(g.renderer)g.renderer.railCameraLock=false;
+  if(!raw||raw.route!=="route-1"||!Number.isInteger(raw.fleetIndex)||raw.fleetIndex<0||raw.fleetIndex>=TERMINAL_FLEET_SIZE||!stops||p.stats.health<=0)return false;
+  const from=stops.get(raw.from),to=stops.get(raw.to),at=clock(g);
+  if(!from||!to||!Number.isFinite(at))return false;
+  const pose=terminalOnePose(w,at,raw.fleetIndex),origin=landing(g,from),exit=landing(g,to);
+  if(!pose||!origin||!exit)return false;
+  const room=carriage(w,true),t=w.tileSize;
+  room.name="Route 1 · Starlight Express";room.railPosition=pose;w.interiors[ID]=room;
+  const valid=[raw.x,raw.z].every(Number.isFinite)&&canOccupy(room,raw.x,raw.z,p.radius??11);
+  const facing=valid&&facings.has(raw.facing)?raw.facing:"down",camera=g.renderer?.mode;
+  Object.assign(p,{mapId:ID,x:valid?raw.x:room.width/2*t,y:valid?raw.z:COACH.doorZ*t,facing,weaponSheathed:true,stationTunnel:false,moving:false,jumpHeight:0});
+  g.railRide={terminal:true,from:from.stationId,fleetIndex:raw.fleetIndex,origin,exit,to,walkOn:raw.walkOn===true,
+   boardingSlot:Number.isFinite(raw.boardingSlot)&&raw.boardingSlot<=at?raw.boardingSlot:at,camera,seated:false,boardedAt:at,circuitAt:null};
+  w.terminalOneClock=w.terminalOneNow=at;
+  g.renderer?.setMode?.("first");if(g.renderer){g.renderer.railCameraLock=true;g.renderer.yaw={up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2}[facing];}
+  g.location.textContent=room.name;
+  return true;
+ }
 export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  const ids=TERMINAL_ONE.stationIds,heading=Math.sign(ids.indexOf(to.stationId)-ids.indexOf(from.stationId));
  const boardedAt=clock(g),pose=terminalOneFleet(g.world,boardedAt).find(train=>train.waiting&&train.station===from&&train.schedule.direction===heading&&(fleetIndex==null||fleetIndex===train.fleetIndex));
@@ -38,7 +71,7 @@ export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  room.name="Route 1 · Starlight Express";room.railPosition=pose;g.world.interiors[ID]=room;
  const camera=g.renderer?.mode;
  g.renderer?.setMode?.("first");if(g.renderer)g.renderer.railCameraLock=true;
- g.railRide={terminal:true,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt};
+ g.railRide={terminal:true,from:from.stationId,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt};
  g.railStationReturn=null;
  const entrySide=walkOrigin?.entrySide??0;
  if(g.renderer)g.renderer.yaw=Math.PI+entrySide*.15;

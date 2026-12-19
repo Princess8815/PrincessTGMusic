@@ -9,7 +9,7 @@ import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,validateTerminal
 import {installTerminalOne,terminalOnePose,terminalOneFleet,terminalExpressCarAt,WILLOWFIN_CENTRAL} from "../rpg/script/terminal-one-route.js";
 import {applyRailEdit,railPath,railKey,railPorts,railEdge} from "../rpg/script/railway.js";
 import {liveTrains,buildServices} from "../rpg/script/railway-service.js";
-import {boardTerminal,interactRail,tickRail,nearbyStation,tryWalkOnTrain} from "../rpg/script/railway-travel.js";
+import {boardTerminal,interactRail,tickRail,nearbyStation,tryWalkOnTrain,captureRailRide,restoreRailRide} from "../rpg/script/railway-travel.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {ExpeditionWindow} from "../rpg/script/expedition.js";
@@ -405,4 +405,39 @@ test("walk-on turns away unticketed riders, boards each platform, and preserves 
   assert.ok(p.x/t<right);
   // Stand and seated eye lines both clear the shortened headrest.
   assert.ok(COACH.seatBackTop<1.05-.17);
+ });
+
+ test("Willowfin Central can be entered and left on foot at zero stamina",async()=>{
+  const {world,route}=await makeWorld(),s=route.stops.get("willowfin-central"),t=world.tileSize;
+  const p=createPlayer(world),old=world.assetPlayer;
+  Object.assign(p,{x:(s.x+.5+14.25)*t,y:(s.y+.5+11.12)*t,mapId:"outside"});p.stats.stamina=0;world.assetPlayer=p;
+  try{
+   for(let n=0;n<155&&s.x+.5-p.x/t<-5.05;n++)movePlayer(p,world,new Set(["a"]),.025);
+   assert.ok(s.x+.5-p.x/t>=-5.05,"walked from the plaza through the front entrance without jumping");
+   assert.ok(!p.jumpActive);
+   for(let n=0;n<155&&s.x+.5-p.x/t>-13;n++)movePlayer(p,world,new Set(["d"]),.025);
+   assert.ok(s.x+.5-p.x/t<=-13,"can walk back outside without falling or a step at the threshold");
+  }finally{world.assetPlayer=old;}
+ });
+ test("saving aboard Route 1 restores the same consist at its live position after being offline",async()=>{
+  const {world,expedition,route}=await makeWorld(),t=world.tileSize,from=route.stops.get("willowfin-central"),to=route.stops.get("starlight-boardwalk");
+  const make=now=>{
+   const p=createPlayer(world);Object.assign(p,{x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside",equipment:{extraSnapshot:()=>({}),slots:{}}});
+   return {world,player:p,expedition,now,clock:{minutes:152},tools:{currentType:null},inventory:{slots:[],coins:0,unlockedSlots:30,selected:0},
+    messages:{snapshot:()=>[]},terminalClockSource(){return this.now;},get scene(){return world.interiors[p.mapId]??world;},
+    location:{},notify(){},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
+  };
+  const g=make(152.30);g.terminalOneTicket={route:"route-1",from:from.stationId};assert.ok(boardTerminal(g,from,to,()=>{}));
+  g.player.y=11.3*t;g.player.facing="down";const p0=g.scene.railPosition;
+  const data=JSON.parse(JSON.stringify(captureRailRide(g)));assert.equal(data.route,"route-1");assert.equal(data.fleetIndex,g.railRide.fleetIndex);
+  const reloaded=make(226.5);assert.ok(restoreRailRide(reloaded,data));
+  assert.equal(reloaded.scene.railPosition.id,p0.id);
+  assert.equal(reloaded.railRide.to.stationId,to.stationId);
+  assert.ok(Math.hypot(reloaded.scene.railPosition.x-p0.x,reloaded.scene.railPosition.z-p0.z)>20);
+  assert.equal(reloaded.scene.railPosition.x,terminalOnePose(world,reloaded.now,data.fleetIndex).x);
+  assert.ok(Math.abs(reloaded.player.y/t-11.3)<.002);assert.equal(reloaded.player.facing,"down");
+  assert.equal(reloaded.railRide.circuitAt,null,"offline time does not award the uninterrupted ride challenge");
+  const blocked=make(227);assert.equal(restoreRailRide(blocked,{...data,fleetIndex:99}),false);assert.equal(blocked.player.mapId,"outside");
+  const badSeat=make(228);assert.ok(restoreRailRide(badSeat,{...data,x:-9999,z:-9999}));assert.equal(badSeat.player.x/t,3,"invalid saved spots fall back to the aisle");
+  badSeat.player.mapId="outside";assert.equal(captureRailRide(badSeat),null);
  });

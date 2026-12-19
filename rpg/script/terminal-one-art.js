@@ -1,6 +1,6 @@
 import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1";
 import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1";
-import {drawCentralConcourse} from "./terminal-public-art.js";
+import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
 const C={sand:0xcabfa8,concrete:0xa9aaa0,dark:0x233d4b,teal:0x437e83,pale:0x9ac2c3,gold:0xc99c51,
  basalt:0x575b66,steel:0xb6c4c9,sleeper:0x6d4e3c,cream:0xf0e2c2,ruby:0xa04e57,dot:0x355d71,lamp:0xffe4ac};

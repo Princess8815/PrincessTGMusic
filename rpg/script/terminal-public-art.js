@@ -1,4 +1,4 @@
-import {STATION_ROOMS,STATION_WALLS,STATION_APRON,RESTROOMS,RESTROOM_STALLS} from "./terminal-public-layout.js";
+import {STATION_ROOMS,STATION_WALLS,STATION_APRON,RESTROOMS,RESTROOM_STALLS} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 const brick=0xa47761,trim=0xe3d1ad,plinth=0x7e766f,beam=0x304757,roof=0x33505b,glass=0x9bc4d2,light=0xffe6b0;
 const colors={lobby:0xd8ba93,platforms:0xafb3ac,tickets:0xb9a08a,waiting:0xc4a47b,market:0xbd9773,restrooms:0xb8d0c9,downstairs:0xb0af9e};
 export function drawCentralConcourse(add,terminal,ground,sign,frame){
@@ -18,7 +18,7 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
    box(trim,u,3.89,v,w-.1,.07,d-.1,0,0,"ceiling-box");
    continue;
   }
-  box(colors[q.id]??0xb5a58c,u,-.06,v,w,.155,d);
+  box(colors[q.id]??0xb5a58c,u,-.0575,v,w,.155,d);
   box(plinth,u,-.25,v,w,.27,d);
   if(!q.id)continue;
   const inlay=q.id==="lobby"?0x9c785b:q.id==="platforms"?0x6a8c88:0xa58b71;
@@ -156,7 +156,7 @@ export function drawCentralConcourse(add,terminal,ground,sign,frame){
  box(roof,11.12,3.49,-6.46,4.60,.17,1.16);
  box(beam,11.12,3.42,-7.04,4.64,.19,.09);
  for(const u of [9.04,13.21])box(beam,u,3.16,-6.62,.075,.08,.83,0,-.31);
- for(let u=8.9;u<13.55;u+=.63)box(0x9b9181,u,.025,-6.55,.56,.035,1.63);
- box(0x455c58,11.12,.034,-5.30,3.55,.037,1.22);
+ for(let u=8.9;u<13.55;u+=.63)box(0x9b9181,u,.020,-6.55,.56,.012,1.63);
+ box(0x455c58,11.12,.020,-5.30,3.55,.012,1.22);
  box(0x9a8868,11.12,.026,-4.66,3.60,.033,.065);
 }

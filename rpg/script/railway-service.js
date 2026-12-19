@@ -1,6 +1,6 @@
 // Deterministic, continuously running shuttle services. Time is UTC seconds,
  // so opening a map or leaving an area never restarts a train.
-import {terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1";
+import {terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 import {stations,railPath} from "./railway.js";
 export const TRAIN_SPEED=3,TRAIN_DWELL=120;
 export function buildServices(w){

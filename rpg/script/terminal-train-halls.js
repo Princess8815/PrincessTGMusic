@@ -1,5 +1,5 @@
 import {PLATFORM_GATE,platformBarrierRuns} from "./terminal-platform-gates.js?v=fleet-1-full-size-1";
-import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1";
+import {TRAIN_HALLS,TERMINAL_LOWER as B,TERMINAL_STAIRS,TERMINAL_RAIL_PORTAL_HALF_WIDTH as railGap,centralRampDrop} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
 
 import {trackRibbonSections} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
 
