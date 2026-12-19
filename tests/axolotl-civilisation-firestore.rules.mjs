@@ -36,3 +36,18 @@ test("a village can be saved and restored across clients; only its owner and exa
   await assertFails(sdk.setDoc(target,{state,revision:4,updatedAt:sdk.serverTimestamp()}));
   assert.equal((await remote.load(uid)).state.resources.gold,2.3);
 });
+
+test("legacy villages can upgrade and older clients cannot erase research", async()=>{
+  const user="research-owner", store=firestoreVillageStore(sdk,auth(user));
+  const next=restoreCivilisation({wood:25,techLevels:{agriculture:1},techPoints:45,buildings:{school:1},research:{id:"forestry",finishesAt:4000}},1000);
+  const legacy=structuredClone(state);
+  legacy.economyVersion=3;
+  delete legacy.techLevels;delete legacy.techPoints;delete legacy.research;delete legacy.acquiredLand;
+  delete legacy.buildings.school;delete legacy.buildings.researchFacility;delete legacy.workers.researchFacility;
+  assert.equal(await assertSucceeds(store.save(user,legacy,0)),1);
+  assert.equal(await assertSucceeds(store.save(user,next,1)),2);
+  await assertFails(store.save(user,legacy,2));
+  const tooHigh=structuredClone(next);tooHigh.techLevels.agriculture=11;
+  await assertFails(store.save(user,tooHigh,2));
+  assert.deepEqual((await store.load(user)).state,next);
+});

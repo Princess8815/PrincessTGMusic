@@ -162,7 +162,7 @@ test("existing huts and pending huts migrate to used land exactly once",()=>{
 });
 
 test("production buildings reserve one land and charge the correct combined and compounded costs", () => {
-  const material = {farm:"food", woodcutter:"wood", quarry:"stone", ironMine:"iron"};
+  const material = {farm:"food", woodcutter:"wood", quarry:"stone", ironMine:"iron", researchFacility:"iron"};
   for (const id of JOB_IDS) {
     const state = restoreCivilisation({resources:{food:100,wood:100,iron:100,stone:100}}, 50);
     const resource = material[id];

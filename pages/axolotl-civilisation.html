@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-cloud-save-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=village-cloud-save-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-tech-tree-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=village-tech-tree-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -39,17 +39,27 @@
       <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
       <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
       <div><dt>Land</dt><dd><output data-village="land">100 / 100</output></dd></div>
+      <div><dt>Tech Points</dt><dd><output data-village="tech-points">0</output></dd><dd class="civ-rate" data-village="tech-rate">0/s</dd></div>
     </dl>
   </section>
-  <div class="civ-tabs" role="tablist" aria-label="Civilisation">
+  <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
+    <button type="button" id="tech-tab" role="tab" aria-selected="false" aria-controls="tech-panel" tabindex="-1">Tech</button>
     <button type="button" id="management-tab" role="tab" aria-selected="false" aria-controls="management-panel" tabindex="-1">Management</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
+    <div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
+      <button type="button" id="housing-tab" role="tab" aria-selected="true" aria-controls="housing-panel">Housing</button>
+      <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resources</button>
+      <button type="button" id="technology-tab" role="tab" aria-selected="false" aria-controls="technology-panel" tabindex="-1">Technology</button>
+    </div>
+    <div id="housing-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="housing-tab">
     <span class="civ-build-slot">
       <button type="button" data-build="hut" aria-disabled="true" aria-describedby="hut-tooltip">Hut</button>
       <span class="civ-build-tooltip" id="hut-tooltip" role="tooltip"><span data-quote="hut">10 wood · 1 Land</span><span data-build-info="hut">2.0s build · 0 owned</span><span>+1 max pop</span></span>
     </span>
+    </div>
+    <div id="resources-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="resources-tab" hidden>
     <span class="civ-build-slot">
       <button type="button" data-build="farm" aria-disabled="true" aria-describedby="farm-tooltip">Farm</button>
       <span class="civ-build-tooltip" id="farm-tooltip" role="tooltip"><span data-quote="farm">10 wood · 5 food · 1 Land</span><span data-build-info="farm">2.0s build · 0 owned</span><span>Produces food when staffed</span></span>
@@ -66,7 +76,38 @@
       <button type="button" data-build="ironMine" aria-disabled="true" aria-describedby="ironMine-tooltip">Iron Mine</button>
       <span class="civ-build-tooltip" id="ironMine-tooltip" role="tooltip"><span data-quote="ironMine">10 wood · 5 iron · 1 Land</span><span data-build-info="ironMine">2.0s build · 0 owned</span><span>Produces iron when staffed</span></span>
     </span>
+    </div>
+    <div id="technology-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="technology-tab" hidden>
+      <span class="civ-build-slot">
+        <button type="button" data-build="school" aria-disabled="true" aria-describedby="school-tooltip">School</button>
+        <span class="civ-build-tooltip" id="school-tooltip" role="tooltip"><span data-quote="school">10 wood · 5 stone · 1 Land</span><span data-build-info="school">2.0s build · 0 owned</span><span>+0.1 Tech Points/s · No workers needed</span></span>
+      </span>
+      <span class="civ-build-slot">
+        <button type="button" data-build="researchFacility" aria-disabled="true" aria-describedby="researchFacility-tooltip">Research Facility</button>
+        <span class="civ-build-tooltip" id="researchFacility-tooltip" role="tooltip"><span data-quote="researchFacility">10 wood · 5 iron · 1 Land</span><span data-build-info="researchFacility">2.0s build · 0 owned</span><span>+1.1 Tech Points/s per researcher</span></span>
+      </span>
+    </div>
     <p class="civ-sr-only" data-village="building" role="status"></p>
+  </section>
+  <section id="tech-panel" class="civ-panel civ-tech" role="tabpanel" aria-labelledby="tech-tab" tabindex="0" hidden>
+    <div class="civ-tree-frame">
+      <div class="civ-tech-viewport" data-tech-viewport aria-label="Research tree. Drag to pan, or use controller stick.">
+        <div class="civ-tech-canvas">
+    <div class="civ-tech-root">
+      <button type="button" class="civ-tech-node" data-tech="agriculture" aria-disabled="true" aria-labelledby="tech-label-agriculture" aria-describedby="tech-info-agriculture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 5C7 15 4 12 4 7c5 0 8 3 8 8Zm0-4c0-5 3-8 8-8 0 5-3 8-8 8ZM5 21h14"/></svg><strong class="civ-sr-only" id="tech-label-agriculture" data-tech-label="agriculture">Agriculture 0/10</strong><span class="civ-sr-only" id="tech-info-agriculture" data-tech-info="agriculture">Farm output ×1.00 · 1 TP · 5s</span></button>
+    </div>
+    <div class="civ-tech-branches" role="group" aria-label="Research unlocked by Agriculture 1">
+      <button type="button" class="civ-tech-node" data-tech="forestry" aria-disabled="true" aria-labelledby="tech-label-forestry" aria-describedby="tech-info-forestry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 7h-3l5 6h-4l4 4H5l4-4H5l5-6H7l5-7Zm0 17v3"/></svg><strong class="civ-sr-only" id="tech-label-forestry" data-tech-label="forestry">Forestry 0/10</strong><span class="civ-sr-only" id="tech-info-forestry" data-tech-info="forestry">Wood output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node" data-tech="stoneworking" aria-disabled="true" aria-labelledby="tech-label-stoneworking" aria-describedby="tech-info-stoneworking"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 18 4-8 5-2 5 3 5 7-2 3H5l-3-3Zm5-6 3 5 4 4m2-10-3 5 6 2"/></svg><strong class="civ-sr-only" id="tech-label-stoneworking" data-tech-label="stoneworking">Stoneworking 0/10</strong><span class="civ-sr-only" id="tech-info-stoneworking" data-tech-info="stoneworking">Stone output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node" data-tech="metallurgy" aria-disabled="true" aria-labelledby="tech-label-metallurgy" aria-describedby="tech-info-metallurgy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 10-10M5 3c6 0 10 3 14 9l-3 2c-3-5-6-8-11-9V3Zm14 10 3 4M2 22l2-2"/></svg><strong class="civ-sr-only" id="tech-label-metallurgy" data-tech-label="metallurgy">Metallurgy 0/10</strong><span class="civ-sr-only" id="tech-info-metallurgy" data-tech-info="metallurgy">Iron output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node" data-tech="landManagement" aria-disabled="true" aria-labelledby="tech-label-landManagement" aria-describedby="tech-info-landManagement"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><strong class="civ-sr-only" id="tech-label-landManagement" data-tech-label="landManagement">Land Management 0/10</strong><span class="civ-sr-only" id="tech-info-landManagement" data-tech-info="landManagement">Base land and land gained ×1.00 · Requires Agriculture 1</span></button>
+    </div>
+        </div>
+      </div>
+      <div class="civ-tree-tooltip" data-tree-tooltip aria-hidden="true" hidden><strong></strong><span></span></div>
+    </div>
+    <p class="civ-tree-hint">Drag to pan · Controller: stick to pan, D-pad to select</p>
+    <button type="button" id="civ-acquire-land" class="civ-land-purchase" aria-disabled="true">Acquire Land · Requires Land Management 1</button>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-tax">
@@ -93,6 +134,11 @@
         <span>Iron Mine</span><output data-workers="ironMine" aria-label="Iron Mine workers assigned out of capacity">0 / 0</output>
         <button type="button" data-worker-job="ironMine" data-direction="-1" aria-label="Remove Iron Mine worker" disabled>&minus;</button>
         <button type="button" data-worker-job="ironMine" data-direction="1" aria-label="Assign Iron Mine worker" disabled>+</button>
+      </div>
+      <div class="civ-job">
+        <span>Researchers</span><output data-workers="researchFacility" aria-label="Researchers assigned out of capacity">0 / 0</output>
+        <button type="button" data-worker-job="researchFacility" data-direction="-1" aria-label="Remove researcher" disabled>&minus;</button>
+        <button type="button" data-worker-job="researchFacility" data-direction="1" aria-label="Assign researcher" disabled>+</button>
       </div>
     </div>
   </section>

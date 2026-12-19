@@ -6,7 +6,7 @@
 .civ-resources h2{font-size:1.05rem;margin:1rem 0 .45rem}
 .civ-gather,.civ-counts{display:grid;gap:.4rem}
 .civ-gather{grid-template-columns:repeat(4,minmax(0,1fr))}
-.civ-counts{grid-template-columns:repeat(8,minmax(0,1fr));margin:0}
+.civ-counts{grid-template-columns:repeat(9,minmax(0,1fr));margin:0}
 .civ button{font:inherit;color:inherit;cursor:pointer}
 .civ-gather button,.civ-tabs button{background:#36415a;border:1px solid #718099;border-radius:.55rem;min-height:44px;padding:.3rem .22rem}
 .civ-gather button span{display:block;font-size:1.35rem}
@@ -57,3 +57,35 @@
 .civ-save-row button:disabled{opacity:.65;cursor:default}
 .civ-save-row button[hidden]{display:none}
 @media(pointer:coarse){.civ-save-row button{min-height:44px}}
+
+.civ-village{display:block}
+.civ-subtabs{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.45rem}
+.civ-subtabs button,.civ-tech-node,.civ-land-purchase{background:#36415a;border:1px solid #718099;border-radius:.5rem;padding:.35rem .62rem}
+.civ-subtabs button[aria-selected=true]{color:var(--civ-accent);background:#28314a;border-color:var(--civ-accent)}
+.civ-subpanel{display:flex;gap:.45rem;flex-wrap:wrap}
+.civ-subpanel[hidden]{display:none}
+.civ-tech{box-sizing:border-box;border-top-left-radius:0}
+
+.civ-tree-frame{position:relative}
+.civ-tech-viewport{height:clamp(225px,38vh,335px);overflow:auto;touch-action:none;user-select:none;border:1px solid var(--civ-border);border-radius:.6rem;background:#141d2c;cursor:grab;overscroll-behavior:contain}
+.civ-tech-viewport[data-dragging],.civ-tech-viewport[data-dragging] button{cursor:grabbing}
+.civ-tech-canvas{box-sizing:border-box;min-width:max(100%,840px);min-height:440px;padding:3.15rem 3rem 5rem;background:radial-gradient(circle at 50% 32%,#253a48 0%,transparent 60%)}
+.civ-tech-root{display:flex;justify-content:center;position:relative;padding-bottom:2rem}
+.civ-tech-root:after{content:"";position:absolute;bottom:0;left:50%;height:2rem;border-left:2px solid #6f8790}
+.civ-tech-branches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;padding-top:1.55rem;justify-items:center}
+.civ-tech-branches:before{content:"";position:absolute;top:0;left:12.5%;right:12.5%;border-top:2px solid #6f8790}
+.civ-tech-node{display:grid;place-items:center;position:relative;width:3.75rem;height:3.75rem;color:#f4cf83;background:#263c4b}
+.civ-tech-node svg{width:2rem;height:2rem;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.civ-tech-node[data-tech=forestry]{color:#9ce2af}
+.civ-tech-node[data-tech=stoneworking]{color:#bfd4ed}
+.civ-tech-node[data-tech=metallurgy]{color:#ffc1a1}
+.civ-tech-node[data-tech=landManagement]{color:#d6baff}
+.civ-tech-node[aria-disabled=true],.civ-land-purchase[aria-disabled=true]{border-color:var(--civ-border);cursor:default;background:#273247}
+.civ-tech-node[data-locked=true] svg{opacity:.45}
+.civ-tech-node[data-in-progress=true]{box-shadow:inset 0 0 0 2px #f4cf83}
+.civ-tech-branches .civ-tech-node:before{content:"";position:absolute;left:50%;top:-1.55rem;height:1.55rem;border-left:2px solid #6f8790}
+.civ-tree-tooltip{position:absolute;pointer-events:none;z-index:3;max-width:min(16rem,calc(100% - 8px));box-sizing:border-box;background:#141d2c;border:1px solid var(--civ-border);padding:.45rem .65rem;border-radius:.45rem;font-size:.82rem}
+.civ-tree-tooltip strong,.civ-tree-tooltip span{display:block}
+.civ-tree-hint{margin:.4rem 0;font-size:.75rem;color:#dedff0}
+.civ-land-purchase{margin-top:.25rem;font-size:.85rem;max-width:100%;white-space:normal}
+@media(pointer:coarse){.civ-subtabs button,.civ-land-purchase{min-height:44px}}

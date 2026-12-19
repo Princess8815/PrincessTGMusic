@@ -46,7 +46,8 @@ export function mountController(root) {
   if (!navigator.getGamepads) return;
   const document = root.ownerDocument;
   const hint = root.querySelector("[data-controller-hint]");
-  let read = createPadReader(), previousIndex = null, lastFocused = null;
+  let read = createPadReader(), previousIndex = null, lastFocused = null, lastFrame = 0;
+  const tree = root.querySelector("[data-tech-viewport]");
   const focus = el => {
     if (!el) return;
     lastFocused = el;
@@ -58,6 +59,8 @@ export function mountController(root) {
   root.addEventListener("keydown", event => { if (event.isTrusted) leaveController(); });
   function frame(time) {
     requestAnimationFrame(frame);
+    const seconds = Math.min(50, Math.max(0,time - lastFrame)) / 1000;
+    lastFrame = time;
     if (document.hidden || !document.hasFocus()) {
       read(null, time);
       previousIndex = null;
@@ -79,15 +82,25 @@ export function mountController(root) {
       // Show the hint after the browser recognizes a connected pad.
       if (hint) hint.hidden = false;
     }
-    const action = read(pad, time);
-    if (!action) return;
     const active = document.activeElement;
+    const panTree = tree?.getClientRects().length && (tree.contains(active) || active?.id === "tech-tab");
+    if (panTree) {
+      const [x=0,y=0] = pad.axes;
+      if (Math.abs(x) > .2) tree.scrollLeft += Math.sign(x) * Math.ceil(Math.abs(x) * 580 * seconds);
+      if (Math.abs(y) > .2) tree.scrollTop += Math.sign(y) * Math.ceil(Math.abs(y) * 580 * seconds);
+    }
+    const action = read(panTree ? {buttons:pad.buttons,axes:[]} : pad, time);
+    if (!action) return;
     if (!root.contains(active) && active?.matches("a, button, input, select, textarea, [contenteditable], [tabindex]")) return;
     root.dataset.controller = "";
-    const tab = root.querySelector('[role="tab"][aria-selected="true"]');
-    if (action === "back") { focus(tab); return; }
+    const tab = root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
+    if (action === "back") {
+      const panel = active?.closest(".civ-subpanel");
+      focus((panel && root.querySelector("#" + panel.getAttribute("aria-labelledby"))) || tab);
+      return;
+    }
     if (action === "previousTab" || action === "nextTab") {
-      const tabs = [...root.querySelectorAll('[role="tab"]')];
+      const tabs = [...root.querySelectorAll('.civ-tabs [role="tab"]')];
       const index = tabs.indexOf(tab);
       const target = tabs[(index + (action === "nextTab" ? 1 : -1) + tabs.length) % tabs.length];
       target?.click();

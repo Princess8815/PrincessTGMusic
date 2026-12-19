@@ -762,12 +762,12 @@ service cloud.firestore {
           && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
           && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000);
       }
-      function validBuild(b) {
+      function validBuild(b, tech) {
         return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
-          && b.id in ['hut','farm','woodcutter','quarry','ironMine']
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']))
           && boundedInt(b.finishesAt, 9007199254740991) && b.finishesAt > 0);
       }
-      function validVillage(s) {
+      function validLegacyVillage(s) {
         return s is map && s.keys().hasOnly([
             'economyVersion','landCostVersion','resources','huts','buildings',
             'population','land','construction','workers','taxRate',
@@ -778,20 +778,66 @@ service cloud.firestore {
           && validCounts(s.buildings) && validCounts(s.workers)
           && boundedInt(s.population, s.huts) && boundedInt(s.land, 100)
           && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine <= s.population
-          && validBuild(s.construction) && boundedInt(s.taxRate, 100)
+          && validBuild(s.construction, false) && boundedInt(s.taxRate, 100)
           && boundedInt(s.growthSeconds, 59) && boundedInt(s.starvationCarry, 99)
           && boundedInt(s.lossSeed, 4294967295) && boundedInt(s.lastTickAt, 9007199254740991);
+      }
+      function validNewBuildings(s) {
+        return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine','school','researchFacility'])
+          && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
+          && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000)
+          && boundedInt(s.school, 1000) && boundedInt(s.researchFacility, 1000);
+      }
+      function validNewWorkers(s) {
+        return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine','researchFacility'])
+          && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
+          && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000)
+          && boundedInt(s.researchFacility, 1000);
+      }
+      function validTechnology(t) {
+        return t is map && t.keys().hasOnly(['agriculture','forestry','stoneworking','metallurgy','landManagement'])
+          && boundedInt(t.agriculture, 10) && boundedInt(t.forestry, 10)
+          && boundedInt(t.stoneworking, 10) && boundedInt(t.metallurgy, 10)
+          && boundedInt(t.landManagement, 10)
+          && (t.agriculture > 0 || t.forestry + t.stoneworking + t.metallurgy + t.landManagement == 0);
+      }
+      function validResearch(r, t) {
+        return r == null || (r is map && r.keys().hasOnly(['id','finishesAt'])
+          && r.id in ['agriculture','forestry','stoneworking','metallurgy','landManagement']
+          && (r.id == 'agriculture' || t.agriculture > 0) && t[r.id] < 10
+          && boundedInt(r.finishesAt, 9007199254740991) && r.finishesAt > 0);
+      }
+      function validTechVillage(s) {
+        return s is map && s.keys().hasOnly([
+            'economyVersion','landCostVersion','resources','huts','buildings',
+            'population','land','construction','workers','taxRate',
+            'growthSeconds','starvationCarry','lossSeed','lastTickAt',
+            'techLevels','acquiredLand','research','techPoints'
+          ])
+          && s.economyVersion == 4 && s.landCostVersion == 2
+          && validResources(s.resources) && boundedInt(s.huts, 1000)
+          && validNewBuildings(s.buildings) && validNewWorkers(s.workers)
+          && boundedInt(s.population, s.huts) && boundedInt(s.acquiredLand, 1000000)
+          && boundedInt(s.land, s.acquiredLand + 259)
+          && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine
+            + s.workers.researchFacility <= s.population
+          && validBuild(s.construction, true) && boundedInt(s.taxRate, 100)
+          && boundedInt(s.growthSeconds, 59) && boundedInt(s.starvationCarry, 99)
+          && boundedInt(s.lossSeed, 4294967295) && boundedInt(s.lastTickAt, 9007199254740991)
+          && boundedInt(s.techPoints, 1000000000) && validTechnology(s.techLevels)
+          && validResearch(s.research, s.techLevels);
       }
       function validSave(d) {
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && validVillage(d.state);
+          && d.updatedAt == request.time && (d.state.economyVersion == 4 ? validTechVillage(d.state) : validLegacyVillage(d.state));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
         && request.resource.data.revision == 1;
       allow update: if ownsVillage() && validSave(request.resource.data)
-        && request.resource.data.revision == resource.data.revision + 1;
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.state.economyVersion >= resource.data.state.economyVersion;
       allow list, delete: if false;
     }
 
