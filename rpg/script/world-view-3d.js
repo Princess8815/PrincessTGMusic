@@ -1,7 +1,7 @@
-import {COACH,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1";
-import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1";
-import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
-import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
+import {COACH,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
+import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1";
+import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1";
+import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {renderSpell3D} from "./spell-visuals.js?v=air-detail-1-manual-aim-1";
 import {WorldTVScreen,ambientTVProjection,nearbyPoweredTV,worldTVSets} from "./tv-world-screen.js?v=tv-handoff-1-acted-scenes";
@@ -51,9 +51,9 @@ import {paintWheel,wheelSurfaceGeometry,WHEEL_RADIUS,WHEEL_ARC,WHEEL_CENTER_Z,WH
 import {HALL,laneX,hallX,hallZ,ballColor,RETURN_SECONDS} from "./bowling-hall.js";
 import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.js";
 import {railTunnelCuts} from "./railway.js";
-import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1";
+import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1";
 import {drawRail,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -112,7 +112,7 @@ import {farmTargets,cropDefs} from "./farming.js?v=central-crops-farm-assets-1";
 import {bladePose,SWING_MS,CONTACT_START,CONTACT_END} from "./melee-contact.js";
 import {FURNITURE,PLANS,stage} from "./construction.js";
 import {slamPose,SLAM_RADIUS} from "./boss-slam.js";
-import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1";
+import {blocksViewAboveGround} from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1";
 
 export const DEFAULT_CAMERA_MODE="first";
 export const CAMERA_MODES=["first","third"];
@@ -871,9 +871,9 @@ export class ThreeWorld{
    const inner=EXPRESS_DOOR.side-.018,run=.58*doors,rise=pose.y+EXPRESS_DOOR.sill-((train.station?.height??pose.y)+ROUTE_PLATFORM_TOP);
    const central=train.station?.stationId==="willowfin-central";
    const doorX=pose.x+Math.sin(yaw)*expressDoorOffset(car.index);
-   car.boardingStep.visible=doors>.78&&(!central||Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2-.0215,expressDoorOffset(car.index));
+   car.boardingStep.visible=doors>.78&&(!central||car.index===1&&Math.abs(doorX-train.station.x-.5)<=PLATFORM_GATE.halfOpening-EXPRESS_DOOR.halfWidth);car.boardingStep.position.set(side*(inner+run/2),EXPRESS_DOOR.sill-EXPRESS_BASE-rise/2-.0215,expressDoorOffset(car.index));
    car.boardingStep.scale.set(Math.hypot(run,rise),.043,EXPRESS_DOOR.halfWidth*1.91);car.boardingStep.rotation.z=-side*Math.atan2(rise,run||.01);
-   if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,doors);}
+   if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,central&&car.index!==1?0:doors);}
   }
  }
  renderRailWindows(w,p,time,weather){

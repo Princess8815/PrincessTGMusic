@@ -1,4 +1,4 @@
-import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
+import {EXPRESS_SPACING,EXPRESS_AXLE_SPAN,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1";
 import {TRAIN_HALLS,terminalStationClearing,ROUTE_PLATFORM_TOP} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
 import {willowfinTurnbackLine} from "./terminal-one-turnback.js";
 import {groundHeight} from "./landscape-3d.js?v=station-approach-1-east-loop-1";

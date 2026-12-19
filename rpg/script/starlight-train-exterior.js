@@ -1,9 +1,9 @@
 
 // Terminal 1, in world tile units. Shared with ride poses and collision.
-export const EXPRESS_CARS=3,EXPRESS_BASE=.06,EXPRESS_X=1.24,EXPRESS_Z=1.50;
+export const EXPRESS_CARS=3,EXPRESS_BASE=.06,EXPRESS_X=1.36,EXPRESS_Z=1.50;
  const coachY=y=>y<=.33?y:y<.43?.33+(y-.33)*.26:.356+(y-.43)*2.04;
- const DOOR_Z=.58,DOOR_HALF=.32,DOOR_BOTTOM=.43,DOOR_TOP=1.12;
- const LEAF_HALF=.16,LEAF_TRAVEL=.32;
+ const DOOR_Z=.58,DOOR_HALF=.373,DOOR_BOTTOM=.43,DOOR_TOP=1.12;
+ const LEAF_HALF=DOOR_HALF/2,LEAF_TRAVEL=DOOR_HALF;
  export const EXPRESS_DOOR=Object.freeze({offset:DOOR_Z*EXPRESS_Z,halfWidth:DOOR_HALF*EXPRESS_Z,sill:EXPRESS_BASE+coachY(DOOR_BOTTOM),head:EXPRESS_BASE+coachY(DOOR_TOP),side:.49*EXPRESS_X});
  export const EXPRESS_AXLE_SPAN=.80*EXPRESS_Z,EXPRESS_SPACING=2.54*EXPRESS_Z;
  export const EXPRESS_HULL=Object.freeze([
@@ -126,16 +126,16 @@ function body(T,m,cab){
  // Low-detail warm-lit passenger cabin, scaled with the physical car.
  const rearFloor=-1.16,frontFloor=1.17,center=(rearFloor+frontFloor)/2;
  p(0x253842,0,.412,center,.84,.035,frontFloor-rearFloor,"cabin");
- p(0xa04753,0,.432,center,.258,.010,frontFloor-rearFloor,"cabin");
+ p(0xa04753,0,.432,center,.36,.010,frontFloor-rearFloor,"cabin");
  p(0xd4c6a3,0,1.162,center,.75,.027,frontFloor-rearFloor,"cabin");
  for(const z of [-.88,-.27,.50,.98])p(L.light,0,1.142,z,.21,.013,.17,"lamp");
  for(const z of windowCenters(cab).map(z=>z-.10)){
   for(const side of [-1,1]){
-   p(0x293e47,side*.274,.50,z,.192,.12,.20,"cabin");
-   p(0x4e8b86,side*.274,.567,z,.231,.069,.232,"cabin");
-   p(0xab515d,side*.274,.732,z+.100,.230,.294,.056,"cabin");
-   p(0xe1c9a3,side*.274,.841,z+.065,.151,.063,.015,"cabin");
-   for(const dx of [-.112,.112])p(0xc4a279,side*.274+dx,.622,z,.022,.028,.173,"cabin");
+   p(0x293e47,side*.309,.50,z,.192,.12,.20,"cabin");
+   p(0x4e8b86,side*.309,.567,z,.231,.069,.232,"cabin");
+   p(0xab515d,side*.309,.668,z+.100,.203,.180,.056,"cabin");
+   p(0xe1c9a3,side*.309,.722,z+.065,.151,.033,.015,"cabin");
+   for(const dx of [-.112,.112])p(0xc4a279,side*.309+dx,.622,z,.022,.028,.173,"cabin");
   }
  }
  for(const z of [-.815,.815]){

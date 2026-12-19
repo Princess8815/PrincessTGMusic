@@ -40,5 +40,6 @@ test("real geometry has a shaped cab, restrained mesh count, and opening doors o
   const ray=new T.Raycaster(new T.Vector3(1.9,1.08,.08*1.5),new T.Vector3(-1,0,0));
   const hits=ray.intersectObject(coach.root,true);
   assert.ok(hits[0].object.material.transparent&&hits[0].object.material.opacity<.22);
-  assert.ok(hits.some(hit=>hit.object.material.emissive?.getHex()===0x3b3024&&Math.abs(hit.point.x)<.55));
+  const inside=new T.Raycaster(new T.Vector3(.55,1.08,.03),new T.Vector3(-1,-.8,0).normalize());
+  assert.ok(inside.intersectObject(coach.root,true).some(hit=>hit.object.material.emissive?.getHex()===0x3b3024&&Math.abs(hit.point.x)<.55));
  });

@@ -1,7 +1,7 @@
 
-import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1";
+import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1";
 import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1-full-size-1-east-loop-1";
-import {EXPRESS_CARS,EXPRESS_DOOR} from "./starlight-train-exterior.js?v=coach-1-full-size-1";
+import {EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_HULL} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1";
 
 export function expressPassengerDoorsOpen(train){
  if(!train.waiting||!train.station||train.schedule.turnback==="turning")return 0;
@@ -19,6 +19,7 @@ export function terminalWalkDoors(w,x,z,minute=w.terminalOneClock){
   const station=train.station;
   if(!station||expressPassengerDoorsOpen(train)<.85||station.stationId==="willowfin-central"&&terminalGateOpen(minute)<.92)continue;
   for(let i=0;i<EXPRESS_CARS;i++){
+   if(station.stationId==="willowfin-central"&&i!==1)continue;
    const p=terminalExpressCarAt(train,i),yaw=Math.atan2(-p.dx,-p.dz),side=expressPlatformSide(train,yaw);
    const fx=Math.sin(yaw),fz=Math.cos(yaw),nx=fz*side,nz=-fx*side,offset=expressDoorOffset(i);
    const dx=p.x+fx*offset,dz=p.z+fz*offset;
@@ -34,7 +35,23 @@ export const expressDoorOffset=i=>i===2?-EXPRESS_DOOR.offset:EXPRESS_DOOR.offset
 export const BOARD_EDGE=.99;
 export function crossesTrainDoor(d,x0,z0,x,z,radius=.23){
  const a=(x0-d.x)*d.nx+(z0-d.z)*d.nz,b=(x-d.x)*d.nx+(z-d.z)*d.nz;
- if(a<=BOARD_EDGE||b>BOARD_EDGE||b<.33||a-b>.82)return false;
- const f=(a-BOARD_EDGE)/(a-b),sx=x0+(x-x0)*f-d.x,sz=z0+(z-z0)*f-d.z;
+ if(a<=.53||b>BOARD_EDGE||b<.30||a-b>.82||a-b<.001)return false;
+ const f=Math.max(0,(a-BOARD_EDGE)/(a-b)),sx=x0+(x-x0)*f-d.x,sz=z0+(z-z0)*f-d.z;
  return Math.abs(sx*d.fx+sz*d.fz)<=Math.max(0,EXPRESS_DOOR.halfWidth*d.open-radius-.012);
+}
+
+// A stopped 3D train is solid outside the real door. Never let the camera
+// enter its exhibit cabin, which is only scenery and has no ride state.
+export function stoppedTrainContact(w,x,z,radius,minute,foot){
+ if(![...w.terminalOne.stops.values()].some(s=>Math.abs(x-s.x-.5)<12&&Math.abs(z-s.y-.5)<12))return null;
+ for(const train of terminalOneFleet(w,minute)){
+  if(!train.waiting||!train.station)continue;
+  for(let i=0;i<EXPRESS_CARS;i++){
+   const p=terminalExpressCarAt(train,i),n=Math.hypot(p.dx,p.dz)||1,fx=p.dx/n,fz=p.dz/n;
+   const nx=fz,nz=-fx,dx=x-p.x,dz=z-p.z,side=dx*nx+dz*nz,along=dx*fx+dz*fz;
+   if(foot<p.y-.55||foot>p.y+2||Math.abs(side)>=EXPRESS_HULL[1][0]+radius+.055||Math.abs(along)>=EXPRESS_HULL[1][1]+radius)continue;
+   return {x:p.x+fx*along,z:p.z+fz*along,nx,nz,side,station:train.station};
+  }
+ }
+ return null;
 }

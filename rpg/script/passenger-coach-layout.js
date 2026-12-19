@@ -1,6 +1,6 @@
 
-export const COACH_SIZE=Object.freeze({width:6,height:23});
-export const COACH=Object.freeze({wall:.99,wallDepth:.22,aisleHalf:.94,ceiling:2.38,doorZ:3.5,doorWidth:1.02,seatX:1.65,seatHalfX:.405,seatHalfZ:.43,seatHeight:.51,seatBackTop:.84,windowLow:.72,windowHigh:1.68});
+export const COACH_SIZE=Object.freeze({width:8,height:23});
+export const COACH=Object.freeze({wall:.99,wallDepth:.22,aisleHalf:1.66,ceiling:2.61,doorZ:3.5,doorWidth:1.02,seatX:1.75,seatHalfX:.402,seatHalfZ:.365,seatHeight:.50,seatBackTop:.78,windowLow:.72,windowHigh:1.68});
 const cache=new Map();
 export function coachLayout(width=COACH_SIZE.width,height=COACH_SIZE.height){
  const key=width+","+height,old=cache.get(key);if(old)return old;
@@ -11,7 +11,7 @@ export function coachLayout(width=COACH_SIZE.width,height=COACH_SIZE.height){
  }
  // The door has its own glazed opening, not another full-size pane pasted over it.
  for(let z=1;z<height-1;z++){
-  if(z===3){windows.push({start:3.25,end:3.75,low:.82,high:1.64,door:true});continue;}
+  if(z===3){windows.push({start:3.25,end:3.75,low:.82,high:1.69,door:true});continue;}
   windows.push({start:z+.09,end:z+.91,low:COACH.windowLow,high:COACH.windowHigh,door:false});
  }
  const left=COACH.wall+COACH.wallDepth*.5,right=width-left,near=1.09,far=height-1.09;

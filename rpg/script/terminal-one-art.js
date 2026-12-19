@@ -1,4 +1,4 @@
-import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1";
+import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
 import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1";
 import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
@@ -141,22 +141,22 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
     last=q.end;
    }
    strip(C.dark,last,height-1,COACH.windowLow,COACH.windowHigh);
-   b(C.dark,x+i*.213,1.99,mid,.42,.065,span-.48);
-   b(C.gold,x+i*.415,2.012,mid,.029,.090,span-.48);
+   b(C.dark,x+i*.213,COACH.ceiling-.39,mid,.42,.065,span-.48);
+   b(C.gold,x+i*.415,COACH.ceiling-.37,mid,.029,.090,span-.48);
   }
   for(const {x,z} of seats){
    b(C.dark,x,.194,z,.56,.388,.53);
    b(C.teal,x,COACH.seatHeight-.065,z,.76,.130,.70);
-   b(C.ruby,x,.645,z+.304,.76,.39,.123);
-   b(C.cream,x,.753,z+.233,.43,.107,.022);
+   b(C.ruby,x,COACH.seatBackTop-.17,z+.304,.76,.34,.122);
+   b(C.cream,x,COACH.seatBackTop-.055,z+.233,.43,.088,.022);
    for(const i of [-1,1])b(C.sand,x+i*.365,.582,z,.072,.086,.55);
   }
   for(let z=2;z<height-1;z+=3){
-   add("glow-box",C.lamp,center,2.309,z,.50,.054,1.21);
-   b(C.gold,center,2.360,z,.63,.067,1.32);
+   add("glow-box",C.lamp,center,COACH.ceiling-.071,z,.50,.054,1.21);
+   b(C.gold,center,COACH.ceiling-.020,z,.63,.067,1.32);
   }
   for(const z of [1,height-1]){
-   b(C.dark,center,1.19,z,width-1.78,2.38,.16);
+   b(C.dark,center,COACH.ceiling/2,z,width-1.78,COACH.ceiling,.16);
    b(C.teal,center,.98,z+(z===1?.094:-.094),.87,1.96,.077);
    b(C.pale,center,1.50,z+(z===1?.141:-.141),.52,.39,.026);
    b(C.gold,center+.274,.71,z+(z===1?.143:-.143),.021,.069,.020);

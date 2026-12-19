@@ -1,4 +1,4 @@
-import {coachLayout,COACH} from "../rpg/script/passenger-coach-layout.js";
+import {coachLayout,COACH,COACH_SIZE} from "../rpg/script/passenger-coach-layout.js";
 import {createPlayer,movePlayer} from "../rpg/script/player.js";
 import {EXPRESS_CLEAR_WIDTH,EXPRESS_CLEAR_HEIGHT,EXPRESS_CLEAR_LENGTH,EXPRESS_HALF_LENGTH,EXPRESS_DOOR} from "../rpg/script/starlight-train-exterior.js";
 import {railBodyOverlap,railSweepImpact,tickRailImpact} from "../rpg/script/rail-impact.js";
@@ -374,10 +374,11 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
    const g={world,player,expedition,now,terminalClockSource(){return this.now;},get scene(){return world.interiors[player.mapId]??world;},notify:m=>messages.push(m),location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
    assert.equal(tryWalkOnTrain(g,step.x*t,step.z*t),false);
    assert.equal(tryWalkOnTrain(g,old.x*t+d.fx*t,old.z*t+d.fz*t),false,"not through the body of the carriage");
+   Object.assign(player,{x:step.x*t,y:step.z*t});
    assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t),key);
    assert.equal(player.mapId,"rail-passenger");assert.equal(player.stats.health,15);
    assert.match(messages.at(-1),/need a Route 1 ticket/);
-   const preview=g.railRide;
+   const preview=g.railRide;assert.equal(g.scene.width,8);
    assert.equal(captureRailRide(g),null,"offline saves cannot turn a preview into a free ride");
    if(seen.size===1){
     assert.ok(interactRail(g));assert.equal(player.mapId,"outside","leave voluntarily from the door before departure");
@@ -401,6 +402,7 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
    for(let at=now+.25;at<now+12&&!g.railRide.arrived;at+=.25){g.now=at;tickRail(g);}
    assert.equal(g.terminalOneTicket,null,"the ticket is collected when the train leaves");
    assert.equal(g.railRide.arrived,true,"any next platform permits alighting");
+   assert.equal(tickRailImpact(g,1050),false,"a rider cannot be hit by their own train at departure");assert.equal(player.stats.health,15);
    assert.equal(g.railRide.to.stationId,nextId);
    assert.ok(interactRail(g));assert.equal(player.mapId,"outside");
   }
@@ -477,6 +479,15 @@ test("walk-on warns without a ticket and leaves riders on all six boarding platf
   assert.ok(Math.abs(reloaded.player.y/t-11.3)<.002);assert.equal(reloaded.player.facing,"down");
   assert.equal(reloaded.railRide.circuitAt,null,"offline time does not award the uninterrupted ride challenge");
   const blocked=make(227);assert.equal(restoreRailRide(blocked,{...data,fleetIndex:99}),false);assert.equal(blocked.player.mapId,"outside");
-  const badSeat=make(228);assert.ok(restoreRailRide(badSeat,{...departed.routeOneRide,x:-9999,z:-9999}));assert.equal(badSeat.player.x/t,3,"invalid saved spots fall back to the aisle");
+  const badSeat=make(228);assert.ok(restoreRailRide(badSeat,{...departed.routeOneRide,x:-9999,z:-9999}));assert.equal(badSeat.player.x/t,COACH_SIZE.width/2,"invalid saved spots fall back to the aisle");
   badSeat.player.mapId="outside";assert.equal(captureRailRide(badSeat),null);
  });
+
+test("using the ticket or leaving a coach never triggers farm save protection",async()=>{
+ const {farmLoss}=await import("../rpg/script/save-protection.js");
+ const old={position:{farmEstateVersion:1,farmTiles:[{x:1,y:1}],farmLand:["lesson"]},features:{routeOneTicket:{route:"route-1",from:"willowfin-central"},routeOneRide:{route:"route-1"},construction:{xp:5}}};
+ const next={position:old.position,features:{construction:{xp:5}}};
+ assert.deepEqual(farmLoss(old,next),[]);
+ assert.ok(farmLoss(old,{...next,features:{}}).includes("feature namespace"));
+ assert.ok(farmLoss(old,{...next,position:{...old.position,farmTiles:[]}}).includes("tilled plots"));
+});
