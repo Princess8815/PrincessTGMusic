@@ -1,3 +1,4 @@
+import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors} from "./terminal-boarding.js?v=walk-on-1";
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS} from "./starlight-train-exterior.js?v=coach-1";
 import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
 import {GroundLootView,groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
@@ -8,7 +9,7 @@ import {TV_SETS,tvStateFor,tvStandbyGlass} from "./tv-sets.js?v=power-1";
 import {PLATFORM_GATE,terminalGateOpen,platformGateLeaves} from "./terminal-platform-gates.js?v=fleet-1";
 import {mountTerminalPanel} from "./terminal-sign-panels.js";
 import {stationRoomAt,centralLocal,centralTerrainOpenings,centralDeckAt,centralLowerView,centralBlocked} from "./terminal-public-layout.js";
-import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1";
+import {drawStationServices,terminalBoardRows} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1";
 import {drawStarwellBackdrop,drawStarwellBarrier} from "./starwell-art.js";
 import {loomRockGeometries} from "./loom-rock-art.js";
 import {LOOM_SOURCE,LOOM_RING_COLORS} from "./essence-mine-layout.js";
@@ -51,7 +52,7 @@ import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.j
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1";
 import {drawRail,drawTrainInterior,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1";
+import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -857,17 +858,16 @@ export class ThreeWorld{
   if(!group){
    group=new this.T.Group();this.trainRoot.add(group);this.trainModels.set(train.id,group);
    this.expressKit??=makeExpressKit(this.T);
-   group.userData.express=Array.from({length:EXPRESS_CARS},(_,i)=>{const car=makeExpressCar(this.T,this.expressKit,i);group.add(car.root);return car;});
+   group.userData.express=Array.from({length:EXPRESS_CARS},(_,i)=>{const car=makeExpressCar(this.T,this.expressKit,i);group.add(car.root);car.boardingStep=this.piece(car.root,"box",0xd2ad55,0,.10,0,.43,.052,.45,0,0,"metal");car.boardingStep.visible=false;car.boardingStep.castShadow=false;return car;});
   }
   group.visible=true;
-  const stop=train.waiting?train.station:null,sign=train.schedule.track===2?-1:1;
-  const doorFraction=stop?Math.max(0,Math.min(1,train.schedule.stopElapsed/.055,train.remaining/.075)):0;
-  const doors=doorFraction*doorFraction*(3-2*doorFraction);
+  const doors=expressPassengerDoorsOpen(train);
   for(const car of group.userData.express){
    const pose=terminalExpressCarAt(train,car.index);if(!pose)continue;
    const yaw=Math.atan2(-pose.dx,-pose.dz),pitch=Math.atan2(pose.dy,Math.hypot(pose.dx,pose.dz));
    car.root.position.set(pose.x,pose.y+EXPRESS_BASE,pose.z);car.root.rotation.set(pitch,yaw,0,"YXZ");
-   const side=stop&&sign*(stop.rotation===1?-Math.sin(yaw):Math.cos(yaw))<0?-1:1;
+   const side=expressPlatformSide(train,yaw);
+   car.boardingStep.visible=doors>.1;car.boardingStep.position.set(side*(.45+doors*.23),.10,car.index===2?-.66:.66);car.boardingStep.scale.x=Math.max(.027,doors*.43);
    if(car.side!==side||car.open!==doors){car.side=side;car.open=doors;poseExpressDoors(car,side,doors);}
   }
  }
@@ -1060,6 +1060,16 @@ export class ThreeWorld{
   const gather=p.gatherAnim&&time-p.gatherAnim.start<.45?p.gatherAnim:null,gatherQ=gather?clamp((time-gather.start)/.45,0,1):1,tool=p.bowlingBall?{id:"lane_ball",name:"Bowling Ball",toolType:"lane_ball",ballWeight:p.bowlingBall}:visibleHeldItem(p,p.chairSeat||p.climb||p.swimY!=null?null:p.bowDraw?{...p.equipment.item("sword"),id:p.bowDraw.weaponId}:q<1?attack.tool:gather?gather.tool:p.estateHammer?{id:"construction_hammer",toolType:"hammer"}:p.devEditing?null:p.fishingTool??p.tool),actionQ=Math.min(q,gatherQ),pose=this.animateCharacter(player,px,pz,time,p.moving&&!p.jumpActive,p.walkTime,p.working,actionQ,!!tool,!!p.mount,p.facing);if(attack&&!attack.ranged&&q<1&&!p.climb&&p.swimY==null){player.rotation.y=Math.PI/2-attack.angle;player.userData.gait.heading=player.rotation.y;}if(player.userData.rig?.rightArm){const arm=player.userData.rig.rightArm,slash=attack?.aim&&q<1?Math.sin(q*Math.PI):0;arm.rotation.y=-.7*slash*(1-2*q);arm.rotation.z=.65*slash;}if(p.climb){player.rotation.y=facingYaw(p.climb.face);player.userData.gait.heading=player.rotation.y;if(player.userData.contactShadow)player.userData.contactShadow.visible=false;}if(p.climb||p.swimY!=null){Object.assign(pose,p.climb?climbPose(p.climb.phase,p.moving):swimPose(time,p.moving));if(player.userData.rig)applyGait(player.userData.rig,pose);}if(p.chairSeat){Object.assign(pose,{bob:p.chairSeat.height-.30,lean:.065,sway:0,leftLeg:-1.46,rightLeg:-1.46,leftKnee:1.48,rightKnee:1.48,leftArm:-.17,rightArm:-.17,leftElbow:.25,rightElbow:.25});if(player.userData.rig)applyGait(player.userData.rig,pose);}
   this.updateTool(player,tool,actionQ,time,p.working,mode,{...p.character,gear},pose,p.bowDraw?.charge??0,!!p.bowDraw);this.updateSelectedSupply(player,p.chairSeat||p.bowlingBall||p.climb||p.swimY!=null?null:visibleHeldItem(p,p.selectedSupply),mode,p.climb?{}:gear,pose,{...p.character,gear});if(mode==="first"&&heldType(tool)==="bow"&&this.leftHand)this.leftHand.visible=false;if(p.climb&&mode==="first"){this.hand.position.y=.18;this.toolModel.rotation.set(-.48,0,-.16);if(this.leftHand){this.leftHand.visible=true;this.leftHand.position.set(-.42,-.32-Math.sin(p.climb.phase)*.13,-.95);}}else this.hand.position.y=0;
   renderSpell3D(this,w,attack,time,t,walk);
+  if(w.id==="outside"){
+   const around=terminalWalkDoors(w,px,pz),seen=new Set();
+   for(const d of around){
+    if(d.car!==1||seen.has(d.station.stationId))continue;
+    seen.add(d.station.stationId);
+    const spot=d.ground(1.64),x=spot.x+d.fx*1.36,z=spot.z+d.fz*1.36;
+    const guard=this.entity("rail-guard:"+d.station.stationId,"axolotl",{skin:"#7ea6ae",belly:"#d1e5e0",gills:"#34545d",eyeColor:"#273944",head:"Cap"},"");
+    place(guard,x,z);guard.visible=true;this.animateCharacter(guard,x,z,time,false,null,false,1,false,false,d.nx>.5?"left":d.nx<-.5?"right":d.nz>.5?"up":"down");
+   }
+  }
   const arcadePlaying=p.arcadePlay?.scene===w,lootPileSizes=new Map();
   if(arcadePlaying)for(const [id,e] of this.entities){if(id.startsWith("npc:")){e.g.visible=false;if(e.shadow)e.shadow.visible=false;}}
   for(const o of w.objects??[]){if(o.collected)continue;const x=o.x+.5,z=o.y+.5;if(!near(x,z))continue;if(o.type==="npc"){if(arcadePlaying)continue;const g=this.entity("npc:"+o.id,"axolotl",o,"");const record=this.entities.get("npc:"+o.id);if(record?.shadow)record.shadow.visible=true;place(g,x,z);this.animateCharacter(g,x,z,time,o.npcMoving??undefined,null,o.npcActivity==="working",1,!!o.bowlingBall,false,o.npcMoving?o.npcHeading??o.facing:o.facing);if(o.bowlingBall&&!g.userData.npcBowlBall){g.userData.npcBowlBall=this.piece(g.userData.rig?.grip??g,"ball",ballColor(o.bowlingBall),0,.13,.05,.22,.22,.22);}if(g.userData.npcBowlBall)g.userData.npcBowlBall.visible=!!o.bowlingBall;}else if(o.monsterLoot){

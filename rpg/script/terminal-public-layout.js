@@ -180,7 +180,7 @@ export function centralBlocked(w,x,z,r=0){
    const dx=x-s.x-.5,dz=z-s.y-.5;
    if(Math.abs(dx)>19||Math.abs(dz)>19)continue;
    const u=s.rotation===1?dz:dx,v=s.rotation===1?-dx:dz;
-   const left=s.stationSize===4?-11.1:s.stationId==="terminal-one-intermediate"?-5.75:-.60;
+   const left=s.stationSize===4?-13:s.stationId==="terminal-one-intermediate"?-5.75:-.60;
    const d=Math.hypot(Math.max(left-u,0,u-9.55),Math.max(0,Math.abs(v)-8.7));
    if(d>=3.8)continue;
    const track=Math.abs(u)<.57||(s.stationId==="terminal-one-intermediate"||s.stationId==="starlight-boardwalk")&&Math.abs(u+3.5)<.57;

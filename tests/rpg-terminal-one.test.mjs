@@ -6,7 +6,7 @@ import {TERMINAL_ONE,terminalOneDepartures,terminalOneServiceAt,validateTerminal
 import {installTerminalOne,terminalOnePose,terminalOneFleet,terminalExpressCarAt,WILLOWFIN_CENTRAL} from "../rpg/script/terminal-one-route.js";
 import {applyRailEdit,railPath,railKey,railPorts,railEdge} from "../rpg/script/railway.js";
 import {liveTrains,buildServices} from "../rpg/script/railway-service.js";
-import {boardTerminal,interactRail,tickRail,nearbyStation} from "../rpg/script/railway-travel.js";
+import {boardTerminal,interactRail,tickRail,nearbyStation,tryWalkOnTrain} from "../rpg/script/railway-travel.js";
 import {loadWorld,canOccupy} from "../rpg/script/world.js";
 import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {ExpeditionWindow} from "../rpg/script/expedition.js";
@@ -212,7 +212,7 @@ test("physical contact from a moving train uses normal defeat; stopped trains, r
 test("return boarding follows the selected consist and reports the matching platform",async()=>{
  const {world,expedition,route}=await makeWorld(),from=route.stops.get("terminal-one-intermediate"),to=route.stops.get("willowfin-central");
  const t=world.tileSize,player={x:(from.x+.5)*t,y:(from.y+1.5)*t,mapId:"outside",radius:11};
- const g={world,expedition,player,active:true,now:148,terminalClockSource(){return this.now;},get scene(){return world.interiors[player.mapId]??world;},
+ const g={world,expedition,player,active:true,terminalOneTicket:{from:from.stationId,route:"route-1"},now:148,terminalClockSource(){return this.now;},get scene(){return world.interiors[player.mapId]??world;},
   notify(){},location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
  const train=terminalOneFleet(world,g.now).find(p=>p.station===from&&p.schedule.direction===-1);
  assert.equal(train.schedule.track,2);
@@ -336,4 +336,39 @@ test("placed chairs and carriage seats have real sitting positions and release m
  assert.ok(sitOnChair(g));assert.equal(g.player.facing,"up");assert.equal(g.player.railSeated,true);assert.equal(g.railRide.seated,true);
  assert.ok(standFromChair(g));assert.equal(g.player.x,2.65*t);assert.equal(g.player.railSeated,false);
  g.player.x=3*t;g.player.y=5.92*t;assert.equal(sitOnChair(g),false,"standing in the aisle while distant does not snap to a seat");
+});
+
+test("walk-on turns away unticketed riders, boards each platform, and preserves manual booking",async()=>{
+ const {world,expedition,route}=await makeWorld(),{terminalWalkDoors}=await import("../rpg/script/terminal-boarding.js");
+ const t=world.tileSize,seen=new Set();
+ for(let now=125.25;now<155;now+=.5){
+  for(const train of terminalOneFleet(world,now)){
+   if(!train.waiting||!train.station)continue;
+   const id=train.station.stationId,key=id+":"+train.schedule.track;
+   if(seen.has(key))continue;
+   const d=terminalWalkDoors(world,train.x,train.z,now).find(a=>a.train.id===train.id&&a.car===1);
+   if(!d)continue;
+   seen.add(key);
+   const old=d.ground(1.12),step=d.ground(.81),messages=[];
+   const player={x:step.x*t,y:step.z*t,mapId:"outside",radius:11,facing:"down",stats:{health:15}};
+   const g={world,player,expedition,now,terminalClockSource(){return this.now;},get scene(){return world.interiors[player.mapId]??world;},notify:m=>messages.push(m),location:{},combat:{hostile:()=>false,stop(){}},workQueue:{cancel(){}},clearKeys(){}};
+   assert.equal(tryWalkOnTrain(g,step.x*t,step.z*t),false);
+   assert.equal(tryWalkOnTrain(g,old.x*t+d.fx*t,old.z*t+d.fz*t),false,"not through the body of the carriage");
+   assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t),key);
+   assert.equal(player.mapId,"outside");assert.equal(player.stats.health,15);
+   assert.ok(messages.at(-1).includes("Rail guard"));assert.equal(g.railRide,undefined);
+   g.terminalOneTicket={route:"route-1",from:id};
+   Object.assign(player,{x:step.x*t,y:step.z*t});
+   assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t));assert.ok(g.railRide.walkOn);
+   assert.equal(g.railRide.fleetIndex,train.fleetIndex);
+   assert.equal(g.terminalOneTicket,null);assert.equal(g.scene.terminalCar,true);
+   tickRail(g);assert.notEqual(g.railRide.arrived,true,"no immediate exit at the boarding station");
+   const nextId=TERMINAL_ONE.stationIds[TERMINAL_ONE.stationIds.indexOf(id)+train.schedule.direction];
+   for(let at=now+.25;at<now+12&&!g.railRide.arrived;at+=.25){g.now=at;tickRail(g);}
+   assert.equal(g.railRide.arrived,true,"any next platform permits alighting");
+   assert.equal(g.railRide.to.stationId,nextId);
+   assert.ok(interactRail(g));assert.equal(player.mapId,"outside");
+  }
+ }
+ assert.equal(seen.size,6,"both directions at intermediate stations and both termini");
 });

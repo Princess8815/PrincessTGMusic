@@ -30,7 +30,7 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  };
  const sup=(u,v)=>{const [x,z]=pos(u,v),g=ground(x,z),h=y-g;if(h>.22)box(C.basalt,u,-h/2,v,.35,h,.35);};
  for(let k=0;k<tracks.length;k++){
-  const track=tracks[k],platform=track+1.52;
+  const track=tracks[k],side=terminal.activeReturn&&k>0?-1:1,platform=track+side*1.52;
   // Track 1 is usually drawn by the live rail graph. The reserved lines
   // remain visible even with no simulated service on them yet.
   if((k||terminal.drawActiveTrack)&&!(k===1&&terminal.activeReturn)){
@@ -44,20 +44,20 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
   }
   // Seamless elevated paving, yellow tactile edge, ribbed canopy and benches.
   box(C.concrete,platform,-.065,0,1.75,.16,len);
-  box(C.gold,track+.70,.026,0,.11,.021,len);
-  for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+.76,.028,z,.057,.023,.045);
+  box(C.gold,track+side*.70,.026,0,.11,.021,len);
+  for(let z=-half+.4;z<half-.3;z+=.36)box(C.cream,track+side*.76,.028,z,.057,.023,.045);
   for(let z=-half+1.7;z<=half-1;z+=3.6){
-   sup(platform+.55,z);
-   box(C.sleeper,platform+.37,.43,z+.40,.48,.12,1.30);
-   box(C.sleeper,platform+.56,.67,z+.40,.11,.39,1.30);
-   box(C.dark,platform+.56,1.33,z-1.2,.10,2.65,.10);
-   box(C.lamp,platform+.47,2.63,z-1.2,.30,.16,.23,0,0,0,"glow-box");
+   sup(platform+side*.55,z);
+   box(C.sleeper,platform+side*.37,.43,z+.40,.48,.12,1.30);
+   box(C.sleeper,platform+side*.56,.67,z+.40,.11,.39,1.30);
+   box(C.dark,platform+side*.56,1.33,z-1.2,.10,2.65,.10);
+   box(C.lamp,platform+side*.47,2.63,z-1.2,.30,.16,.23,0,0,0,"glow-box");
   }
   label(k?(k===1&&terminal.activeReturn?"PLATFORM 2 · WILLOWFIN":"PLATFORM "+(k+1)+" · RESERVED"):"PLATFORM 1 · BOARDING",platform,2.16,half-1.8,1.35,.22);
  }
  // End passage lets players move along the platform shoulders without
  // requiring an invisible path across the railheads.
- const edge=tracks.at(-1)-.6, passageMid=(edge+5.6)/2;
+ const edge=tracks.at(-1)-(terminal.activeReturn?2.5:.6), passageMid=(edge+5.6)/2;
  for(const side of [-1,1]){
   box(C.sand,passageMid,-.043,side*(half+1),5.6-edge,.12,1.8);
   for(let u=edge+.3;u<5.6;u+=2)sup(u,side*(half+1));

@@ -50,7 +50,7 @@ export function issueTerminalTicket(g,from,routeId){
 export function terminalTicketValid(g,from,to,routeId="route-1"){
  const route=TERMINAL_ROUTES.find(r=>r.id===routeId),destination=typeof to==="string"?to:to?.stationId;
  if(!route?.stops.includes(from?.stationId)||!route.stops.includes(destination)||destination===from.stationId)return false;
- return from.stationId!==CENTRAL||(g.terminalOneTicket?.from===from.stationId&&g.terminalOneTicket.route===routeId);
+ return g.terminalOneTicket?.from===from.stationId&&g.terminalOneTicket.route===routeId;
 }
 export function consumeTerminalTicket(g,from,to,routeId="route-1"){
  if(g.terminalOneTicket?.from===from?.stationId&&terminalTicketValid(g,from,to,routeId))g.terminalOneTicket=null;
@@ -162,11 +162,12 @@ export function interactStationService(g,stop){
    status.style.whiteSpace="pre-line";
   };
   update();
+  if(stop.stationId!==CENTRAL)dialog.append(makeButton("Get a free Route 1 ticket",()=>{if(issueTerminalTicket(g,stop,"route-1"))p.textContent=p.textContent.replace(" Route 1 ticket ready.","")+" Route 1 ticket ready.";}));
   const timer=setInterval(update,1000);dialog.addEventListener("close",()=>clearInterval(timer),{once:true});
  }else if(desk.id==="guide"){
   p.textContent="Terminal 1 serves Westwood, Starlight Boardwalk and Saltglass Bay. The teal and gold Rail Dispatch kiosk is just inside the main entrance. Pick up a free Route 1 ticket, check the departure board, then follow the signs for Platform 1. To reach the other train halls, go down past the waiting lounge and follow the lower concourse. Never cross the tracks. The market and restrooms have separate entrances off the main lobby. The waiting lounge is beyond the ticket office.";
  }else if(desk.id==="tickets"){
-  p.textContent="Tickets are sold by route. Choose your stop when you board.";
+  p.textContent="Tickets are sold by route. Walk through an open train door, or choose a stop from the departures menu.";
   const update=()=>{const route=TERMINAL_ROUTES.find(r=>r.id===g.terminalOneTicket?.route);status.textContent=route?"Ticket held for "+route.name+".":"";};
   for(const route of TERMINAL_ROUTES.filter(r=>r.stops.includes(stop.stationId))){
    const label=route.name+" · "+(route.fare?route.fare+" Village Coins":"Free ticket");

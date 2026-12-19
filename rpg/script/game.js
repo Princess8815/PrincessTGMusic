@@ -3,7 +3,7 @@ import {syncBoardwalkRailVisit} from "./theme-park-world.js?v=rail-pass-1";
 import {installIdleLogout} from "./idle-logout.js?v=3";
 import {nearestTalkTarget} from "./interaction-reach.js";
 import {tickRailImpact} from "./rail-impact.js?v=fleet-1-coach-1";
-import {terminalServiceNear} from "./terminal-one-services.js?v=fleet-1";
+import {terminalServiceNear} from "./terminal-one-services.js?v=route-tickets-1-walk-on-1";
 import {checkTrialHubLanding} from "./essence-trial-world.js";
 import {ejectFromSecretSkilling} from "./secret-skilling.js";
 import {airCanLand,airFallDepth,checkAirLanding} from "./air-sanctuary.js";
@@ -92,12 +92,12 @@ import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1";
-import {interactRail,tickRail,nearbyStation} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1";
+import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
@@ -883,6 +883,7 @@ export class VillageGame {
     if(!this.paused()&&!this.mobile.menuOpen&&!this.doorTravel){const oldX=this.player.x,oldY=this.player.y;if(this.combat.hostile())this.player.recoveryRoute=null;const moves=this.rangeRun||this.player.chairSeat||this.player.railSeated||airFallDepth(scene,this.player)>.15?new Set():this.gamepad.movement(this.mobile.movement(this.keys));this.tickLandscapeDoors(scene,moves,now);const approachingDoor=!this.player.chairSeat&&!this.player.testFlight&&!this.player.climb&&!this.player.jumpActive&&!this.dying&&now>=(this.doorReentryAt??0)&&now>=(this.doorAttemptAt??0)?walkedTravelDoor(scene,this.player,oldX,oldY,this.world,moves,now):null;if(approachingDoor){this.doorAttemptAt=now+450;this.interact(approachingDoor);}const wasSprinting=this.player.sprinting;
       if(!this.player.chairSeat&&!this.rangeRun&&!this.doorTravel&&!tickLoomFairy(this,dt)&&!moveTestFlight(this,moves,dt,canOccupy)&&!tickClimb(this,moves,dt))movePlayer(this.player,scene,moves,dt);
       else this.player.sprinting=false;
+      if(tryWalkOnTrain(this,oldX,oldY))scene=this.scene;
       if(isEssenceMining(this)&&this.essenceRun.startsAt!=null)checkEssenceLanding(this);else checkTrialHubLanding(this);checkAirLanding(this,dt);
       if(this.player.sprinting&&!wasSprinting){this.player.attackAnim=null;this.combat.stop();}
       if(this.player.shaftLanding){const landing=this.player.shaftLanding;this.player.shaftLanding=null;finishShaftDrop(this,landing);}
@@ -970,6 +971,7 @@ export class VillageGame {
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
     else if(this.railRide&&scene.railCar){this.prompt.hidden=false;this.prompt.textContent=this.railRide.arrived?seatKey+" · Leave train":"Walk beside a seat to sit";}
     else if(scene.railStation){this.prompt.hidden=false;this.prompt.textContent=this.player.y/scene.tileSize<2.2?"E · Leave station":"E · Train departures";}
+    else if(walkOnHint(this)){this.prompt.hidden=false;this.prompt.textContent="Walk through the open train door";}
     else if(nearbyStation(this)){const station=nearbyStation(this),key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.hidden=false;this.prompt.textContent=key+(station.terminal?" · "+(terminalServiceNear(this,station)?.name??station.stationName+" departures"):" · Enter train station");}
     else if(object?.type==="arcade-station"){const input=this.mobile?.inputKind,key=input==="xbox"?"RT":input==="playstation"?"R2":input==="touch"?"Interact":"E";this.prompt.textContent=key+" · Play "+object.label;}
     else if(object)this.prompt.textContent="E · "+(["computer-shop-counter","computer-shop-bench","exchange-counter","city-bank","service","range-deposit","arcade-station","arcade-prizes","bowling-cashier","bowling-rack","bowling-bar"].includes(object.type)?object.label:object.deathGrave?object.text:object.type==="rune-relic"?(object.relicForm==="tablet"?"Read ":"Inspect ")+(object.name??"rune relic"):object.type==="npc"?"Talk":object.type==="collectible-shop"?(this.player.paidMembership?"Browse collectibles":"Members only · Collectibles"):object.type==="reward-chest"?"Open reward chest":object.type==="chest"?"Open chest":"Collect "+(this.world.items[object.item]?.name??"item"));

@@ -1,0 +1,39 @@
+
+import {terminalExpressCarAt,terminalOneFleet} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1";
+import {terminalGateOpen,PLATFORM_GATE} from "./terminal-platform-gates.js?v=fleet-1";
+import {EXPRESS_CARS} from "./starlight-train-exterior.js?v=coach-1";
+
+export function expressPassengerDoorsOpen(train){
+ if(!train.waiting||!train.station||train.schedule.turnback==="turning")return 0;
+ const f=Math.max(0,Math.min(1,train.schedule.stopElapsed/.055,train.remaining/.075));
+ return f*f*(3-2*f);
+}
+export function expressPlatformSide(train,yaw){
+ const sign=train.schedule.track===2?-1:1,s=train.station?.rotation===1?-Math.sin(yaw):Math.cos(yaw);
+ return sign*s<0?-1:1;
+}
+export function terminalWalkDoors(w,x,z,minute=w.terminalOneClock){
+ if(!w.terminalOne||![...w.terminalOne.stops.values()].some(s=>Math.abs(x-s.x-.5)<12&&Math.abs(z-s.y-.5)<12))return [];
+ const out=[];
+ for(const train of terminalOneFleet(w,minute)){
+  const station=train.station;
+  if(!station||expressPassengerDoorsOpen(train)<.85||station.stationId==="willowfin-central"&&terminalGateOpen(minute)<.92)continue;
+  for(let i=0;i<EXPRESS_CARS;i++){
+   const p=terminalExpressCarAt(train,i),yaw=Math.atan2(-p.dx,-p.dz),side=expressPlatformSide(train,yaw);
+   const fx=Math.sin(yaw),fz=Math.cos(yaw),nx=fz*side,nz=-fx*side,offset=i===2?-.66:.66;
+   const dx=p.x+fx*offset,dz=p.z+fz*offset;
+   if(Math.hypot(x-dx,z-dz)>7)continue;
+   if(station.stationId==="willowfin-central"&&Math.abs(dx-station.x-.5)>PLATFORM_GATE.halfOpening-.18)continue;
+   out.push({train,station,car:i,x:dx,z:dz,y:p.y,nx,nz,fx,fz,
+    ground:(path)=>({x:dx+nx*path,z:dz+nz*path})});
+  }
+ }
+ return out;
+}
+export const BOARD_EDGE=.92;
+export function crossesTrainDoor(d,x0,z0,x,z){
+ const a=(x0-d.x)*d.nx+(z0-d.z)*d.nz,b=(x-d.x)*d.nx+(z-d.z)*d.nz;
+ if(a<=BOARD_EDGE||b>BOARD_EDGE||b<.33||a-b>.82)return false;
+ const f=(a-BOARD_EDGE)/(a-b),sx=x0+(x-x0)*f-d.x,sz=z0+(z-z0)*f-d.z;
+ return Math.abs(sx*d.fx+sz*d.fz)<.29;
+}
