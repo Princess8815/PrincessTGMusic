@@ -51,5 +51,5 @@ export function dropMonsterLoot(game,enemy,now,random=Math.random){
  return [...placed].map(([id,quantity])=>({id,quantity}));
 }
 export async function readLootDefaults(){const r=await fetch(new URL("../json/loot-tables.json",import.meta.url));if(!r.ok)throw Error("Loot definitions unavailable");return r.json();}
-export async function loadLootTables(items,strict=false){const [defaults,docs]=await Promise.all([readLootDefaults(),strict?readRpgCollection("rpgLootTables"):optionalRpgCollection("rpgLootTables")]);const out={...defaults};for(const [id,d] of Object.entries(docs))if(validLootTable(id,d.table,items))out[id]=d.table;return out;}
+export async function loadLootTables(items,strict=false,overrides){const [defaults,docs]=await Promise.all([readLootDefaults(),overrides??(strict?readRpgCollection("rpgLootTables"):optionalRpgCollection("rpgLootTables"))]);const out={...defaults};for(const [id,d] of Object.entries(docs))if(validLootTable(id,d.table,items))out[id]=d.table;return out;}
 export async function loadQuestKeys(){const docs=await readRpgCollection("rpgQuestKeys");return Object.fromEntries([["fishermens_lost_rod","Fishermen’s Lost Rod"],...Object.entries(docs).filter(([id,d])=>validLootId(id)&&typeof d.name==="string"&&d.name.length>0&&d.name.length<=60).map(([id,d])=>[id,d.name])]);}
