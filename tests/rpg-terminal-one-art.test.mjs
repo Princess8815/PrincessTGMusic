@@ -1,7 +1,7 @@
 import {COACH,coachLayout,coachWindowBuffers} from "../rpg/script/passenger-coach-layout.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {drawTerminalOne,drawTerminalCarriage,terminalArtFrame} from "../rpg/script/terminal-one-art.js";
+import {drawTerminalOne,drawTerminalCarriage,terminalArtFrame,coachStationDisplay,paintCoachStationDisplay} from "../rpg/script/terminal-one-art.js";
 
 test("terminal renders four numbered platforms with three reserved rail beds",()=>{
  const meshes=[],signs=[],terminal={x:39.5,z:15.5,height:1,length:16};
@@ -49,4 +49,19 @@ test("the station house has solid end walls and a pitched roof away from the ope
  const ends=meshes.filter(m=>m[1]===0xa16e56&&m[6]>3&&Math.abs(m[4])>5);
  assert.equal(ends.length,2,"brick on both ends of the passenger hall");
  assert.ok(meshes.filter(m=>m[1]===0x9ac2c3&&m[6]>1).length>=4,"glazed side walls");
+});
+
+test("Route 1 mounts two physical displays above the doors and paints the actual stops",()=>{
+ const displays=[],body=[],coach={width:8,height:23,terminalCar:true,railCarIndex:1};
+ drawTerminalCarriage((...m)=>body.push(m),coach,()=>assert.fail("the display replaces the old placard"),(...p)=>displays.push(p));
+ assert.deepEqual(displays,[[4,2.22,1.185,2.47,.35,false],[4,2.22,21.815,2.47,.35,true]]);
+ assert.ok(body.some(m=>m[0]==="box"&&m[1]===0x445050&&m[4]===0));
+ assert.ok(body.some(m=>m[0]==="box"&&m[1]===0x445050&&m[4]===23));
+ const station={stationName:"Willowfin Central"},next={stationName:"Westwood"},world={terminalOne:{stops:new Map([["next",next]])}};
+ coach.railPosition={waiting:true,station,schedule:{to:"next"}};
+ assert.deepEqual(coachStationDisplay(coach,world),{heading:"CURRENT STATION",name:"Willowfin Central"});
+ coach.railPosition.waiting=false;
+ const ink=[],canvas={width:896,height:160,getContext:()=>({fillRect(){},strokeRect(){},fillText:(text)=>ink.push(text)})};
+ paintCoachStationDisplay(canvas,coachStationDisplay(coach,world));
+ assert.deepEqual(ink,["NEXT STOP","Westwood"]);
 });

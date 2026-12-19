@@ -1,4 +1,4 @@
-import {COACH,COACH_SIZE,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
+import {COACH,COACH_SIZE,coachBlocked,coachWindowBuffers} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1";
 import {expressPassengerDoorsOpen,expressPlatformSide,terminalWalkDoors,expressDoorOffset,railVestibulePoint,railDoorDepth} from "./terminal-boarding.js?v=walk-on-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1";
 import {makeExpressKit,makeExpressCar,poseExpressDoors,EXPRESS_BASE,EXPRESS_CARS,EXPRESS_DOOR,EXPRESS_CLEAR_LENGTH} from "./starlight-train-exterior.js?v=coach-1-full-size-1-boarding-solid-1-vestibule-scale-1-extra-trains-1";
 import {terminalExpressCarAt} from "./terminal-one-route.js?v=coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
@@ -53,7 +53,7 @@ import {BOWL_SCALE,BOWL_LANE_SPACING,bowlingScoreboard} from "./arcade-bowling.j
 import {railTunnelCuts} from "./railway.js";
 import {liveTrains} from "./railway-service.js?v=fleet-1-coach-1-full-size-1-level-boarding-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
 import {drawRail,drawStationInterior,makeTrackRibbonMesh} from "./railway-models.js?v=graded-ribbon-1-station-sweep-1";
-import {drawTerminalOne,drawTerminalCarriage} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1";
+import {drawTerminalOne,drawTerminalCarriage,coachStationDisplay,paintCoachStationDisplay} from "./terminal-one-art.js?v=fleet-1-station-sweep-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-1-extra-trains-1-coach-display-1";
 import {arcadeStationLayout} from "./arcade-station-layout.js";
 import {visibleHeldItem} from "./archery.js";
 import {OUTDOOR_MONSTER_RENDER_TILES} from "./archery.js";
@@ -194,7 +194,7 @@ export class WorldView extends WorldRenderer{
 }
 export class ThreeWorld{
  constructor(T,canvas,onLost,mobile=false){
-  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","stationPlatformGates","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainWindow","terrainBrushRevision","terrainBrushMap","terrainPending","horizonGroup","horizonKey","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastTile","lastBuild","lastStateCheck","lastFlying","lastRelief","sceneryStamp","cachedTerrainStamp"];
+  this.mobile=mobile;this.T=T;this.canvas=canvas;this.renderer=new T.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:mobile?"low-power":"high-performance"});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;this.renderer.shadowMap.enabled=!mobile;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.frameStats={scale:1};this.terrainChunks=new Map();this.sceneCaches=new Map();this.cacheFields=["staticRoot","terrainRoot","doorRoot","signRoot","doorPanels","stationPlatformGates","arcadeGlassDoors","moonlightCabinets","deepGatePanel","deepExitGatePanel","signMaterials","attractScreens","lightMachines","ballMachines","terrainChunks","terrainWindowKey","terrainWindow","terrainBrushRevision","terrainBrushMap","terrainPending","horizonGroup","horizonKey","terrainWorld","terrainStamp","terrainTiles","lastPathRevision","lastWorld","lastMode","lastRailCarIndex","lastTile","lastBuild","lastStateCheck","lastFlying","lastRelief","sceneryStamp","cachedTerrainStamp"];
   this.dom=this.renderer.domElement;this.dom.className="rpg-world-3d";this.dom.hidden=true;this.dom.setAttribute("aria-hidden","true");canvas.before(this.dom);
   this.dom.addEventListener("webglcontextlost",e=>{e.preventDefault();onLost();});
   this.scene=new T.Scene();this.scene.background=new T.Color(0xaac9db);this.scene.fog=new T.Fog(0xaac9db,11,25);
@@ -437,6 +437,26 @@ export class ThreeWorld{
   }
   mountTerminalPanel(T,this.signRoot,this.signGeometry,m,frame,x,y,z,w,h,back);
  }
+ coachDisplay(x,y,z,w,h,back){
+  const T=this.T,key="route-one-coach-display";
+  let m=this.signMaterials.get(key);
+  if(!m){
+   const canvas=document.createElement("canvas");canvas.width=896;canvas.height=160;
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+   m=new T.MeshBasicMaterial({map,toneMapped:false,side:T.FrontSide});
+   this.signMaterials.set(key,m);
+  }
+  const [,rear]=mountTerminalPanel(T,this.signRoot,this.signGeometry,m,null,x,y,z,w,h,back);
+  this.signRoot.remove(rear);
+ }
+ updateCoachDisplay(coach){
+  if(!coach?.terminalCar)return;
+  const m=this.signMaterials.get("route-one-coach-display"),reading=coachStationDisplay(coach,this.worldSource?.());
+  if(!m||!reading)return;
+  const key=reading.heading+":"+reading.name;
+  if(m.userData.reading===key)return;
+  paintCoachStationDisplay(m.map.image,reading);m.userData.reading=key;m.map.needsUpdate=true;
+ }
  updateTerminalScreens(minutes){
   const now=Math.floor(minutes??0);
   for(const [key,m] of this.signMaterials){
@@ -554,7 +574,7 @@ export class ThreeWorld{
    }
   }
   if(w.railStation)drawStationInterior((...args)=>this.add(...args),w,(...args)=>this.shopSign(...args));
-  if(w.railCar)drawTerminalCarriage((...args)=>this.add(...args),w,(...args)=>this.terminalSign(...args));
+  if(w.railCar)drawTerminalCarriage((...args)=>this.add(...args),w,(...args)=>this.terminalSign(...args),(...args)=>this.coachDisplay(...args));
   else interiorShell((...args)=>this.add(...args),w,room,mode,(x,z)=>this.height(w,x,z),p=>p.estatePortal&&!!linkedRoomTransform(w,p,this.worldSource?.()?.interiors?.[p.target]),(o,d)=>this.addHingedDoor(o,d),p=>matchedDoorFinish(w,p,this.worldSource?.()));
   const exterior=w.id==="outside"?exteriorLayouts(w,(a,b)=>this.height(w,a,b)):[];
   for(const b of w.buildings??[]){const f=buildingFrame(b),x=f.cx,z=f.cz;if(!near(x,z,8))continue;const layout=exterior.find(q=>q.building===b),base=layout?.base??this.height(w,x,z),add=rotatedAdder((...args)=>this.add(...args),f),entry=exteriorDoor(w,b),finish=entry?matchedDoorFinish(w,entry,w):undefined;if(layout)drawExteriorFoundation((...args)=>this.add(...args),layout,(a,b)=>this.height(w,a,b));if(b.type==="legacy-cottage"){this.building(x,base,z,.98,.98,undefined,undefined,true,1,null,add,entry,f,finish);continue;}const style=buildingStyle(b),floors=Math.max(1,b.estateExterior?.floors??1);this.building(x,base,z,f.local.width,f.local.height,style[0],style[1],true,floors,style,add,entry,f,finish);architectureDetails(add,b,x,base,z,f.local.width,f.local.height,floors);const label=buildingSign(b);if(label){const s=facadeSignPose(f.local);this.publicShopSign(label,s.x,base+s.y,s.z,s.width,s.height,false,f);}}
@@ -753,7 +773,7 @@ export class ThreeWorld{
   if(w.id==="outside"&&w.willowfinHeadwaters&&near(SPRING.x,SPRING.z,4))drawWillowfinSpring((...args)=>this.add(...args),(x,z)=>this.height(w,x,z));
   for(const ladder of w.poolLadders??[])if(near(ladder.x,ladder.z,5))drawPoolLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));
   if(w.id==="outside")for(const ladder of w.escapeLadders??ESCAPE_LADDERS){if(near(ladder.x,ladder.z,5))drawEscapeLadder((...args)=>this.add(...args),ladder,(x,z)=>this.height(w,x,z));}
-  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush(this.staticRoot.children.find(m=>m.userData.parkWorld===w&&(!w.outdoorBoardwalk||outdoorParkContains(w,px,pz,30))));const parkArt=buildThemePark3D(this,w,px,pz);if(parkArt)parkArt.userData.parkWorld=w;this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.renderer.shadowMap.needsUpdate=true;
+  const usedSigns=new Set();this.signRoot.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])usedSigns.add(mat);});for(const [id,mat] of this.signMaterials){if(!usedSigns.has(mat)){mat.map?.dispose();mat.dispose();this.signMaterials.delete(id);}}this.flush(this.staticRoot.children.find(m=>m.userData.parkWorld===w&&(!w.outdoorBoardwalk||outdoorParkContains(w,px,pz,30))));const parkArt=buildThemePark3D(this,w,px,pz);if(parkArt)parkArt.userData.parkWorld=w;this.lastTile=[px,pz];this.lastBuild=now;this.lastWorld=w;this.lastMode=mode;this.lastRailCarIndex=w.railCarIndex;this.renderer.shadowMap.needsUpdate=true;
  }
  // Each nearby map retains its own exact meshes, doors and terrain chunks.
  // The portal draws those meshes in a separate scene, not through the facade.
@@ -1900,7 +1920,7 @@ export class ThreeWorld{
   if(measured||this.lastQuality!==quality){this.lastQuality=quality;this.performanceText=(this.frameStats.fps??"Measuring")+" FPS · "+Math.round(scale*100)+"% resolution";}if(this.viewportWidth!==width||this.viewportHeight!==height||this.viewportDpr!==scale){this.renderer.setPixelRatio(scale);this.renderer.setSize(width,height,false);this.viewportWidth=width;this.viewportHeight=height;this.viewportDpr=scale;}
   const bowlingActive=arcade?.id==="bowling";if(this.lastBowlingActive!==bowlingActive){this.lastBowlingActive=bowlingActive;this.lastWorld=null;}
   const relief=w.id==="outside"&&!p.devFlying&&mode!=="top"?outdoorRelief(quality,this.frameStats,this.mobile):null;
-  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=w.arcade?Math.max(24,this.mobile?24:32):flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastRelief!==relief?.scenery||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
+  const flying=p.devFlying===true,anchor=nearSceneryAnchor(px,pz,flying?8:4),r=w.arcade?Math.max(24,this.mobile?24:32):flying&&!w.customMineFloor?21+Math.min(24,Math.floor((p.jumpHeight??0)/8)*4):this.mobile?11:mode==="top"?19:21,changed=this.lastWorld!==w||this.lastMode!==mode||this.lastRailCarIndex!==w.railCarIndex||this.lastRelief!==relief?.scenery||this.lastFlying!==flying||this.lastTile?.[0]!==anchor[0]||this.lastTile?.[1]!==anchor[1];
   if(changed||time-(this.lastStateCheck??-Infinity)>.25){this.lastStateCheck=time;const state=sceneState(w,p,anchor[0],anchor[1],r+2),stamp=terrainState(w,p);if(changed||state!==this.sceneryStamp){this.buildTiles(w,p,time,mode,relief?.scenery);this.sceneryStamp=state;this.lastRelief=relief?.scenery;}this.cachedTerrainStamp=stamp;this.lastFlying=flying;}
   this.updateHingedDoors(p,time);this.updateArcadeGlassDoors(px,pz);
   this.terrain(w,Math.floor(px),Math.floor(pz),relief?.terrain??(w.id==="outside"&&!flying?outdoorRenderBudget(this.mobile).terrain:r),this.cachedTerrainStamp,flying);
@@ -2080,6 +2100,7 @@ if(this.deepGatePanel){const progress=deepGateProgress(w,time*1000);this.deepGat
    this.trialSky.visible=true;this.trialSky.position.copy(camera.position);this.trialSky.material.uniforms.phase.value=time;
   }else if(this.trialSky)this.trialSky.visible=false;
   this.updateTerminalScreens(w.terminalOneClock);
+  this.updateCoachDisplay(w);
   this.hintCamera=camera;this.hintWorld=w;
   const detachRail=this.renderRailScenery(w,p,time,weather,camera);
   try{this.renderer.render(this.scene,camera);}finally{detachRail?.();}

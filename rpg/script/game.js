@@ -92,12 +92,12 @@ import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
-import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint,railStationBanner} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1";
+import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
-import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js?v=clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1";
+import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js?v=clear-aisle-1-station-approach-1-boarding-solid-1-forecourt-1-vestibule-scale-1-extra-trains-1-coach-display-1";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-window-projection-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-window-projection-1-offline-ride-1-ticket-departure-1-persist-fare-1-east-loop-1-boarding-solid-1-forecourt-1-rail-view-1-vestibule-1-extra-trains-1-coach-display-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
@@ -366,7 +366,7 @@ export class VillageGame {
     if(this.inventoryDialog.open)this.inventoryDialog.close();
     if(this.skillsDialog.open)this.skillsDialog.close();
     if(this.frame!==null) cancelAnimationFrame(this.frame);
-    this.frame=null;this.screen.hidden=true;document.getElementById("rail-station-banner")?.setAttribute("hidden","");if(idle){for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();}document.body.classList.remove("in-game");
+    this.frame=null;this.screen.hidden=true;if(idle){for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();}document.body.classList.remove("in-game");
     document.querySelector(".home").hidden=false;document.querySelector(".village").hidden=false;
     this.mobile.releaseLandscape();if(this.gamepad.active)this.gamepad.focusTitle();else document.getElementById("play-button").focus();
   }
@@ -851,8 +851,6 @@ export class VillageGame {
     if(now>=this.nextClockSync){this.nextClockSync=now+60000;void syncCentralClock();}
     const sharedMinute=worldMinute(this);
     tickRail(this);
-    const railText=railStationBanner(this),banner=document.getElementById("rail-station-banner");
-    if(banner){banner.hidden=!railText;if(banner.textContent!==railText)banner.textContent=railText;}
     if(this.deathGraveScene!==this.scene||now-(this.lastDeathGraveSync??-Infinity)>=1000){this.deathGraveScene=this.scene;this.lastDeathGraveSync=now;syncDeathGraves(this);}
     const elapsed=Math.max(0,(now-this.lastTime)/1000);this.lastTime=now;
     const dt=Math.min(.05,elapsed);

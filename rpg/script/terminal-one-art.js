@@ -1,4 +1,4 @@
-import {COACH,coachLayout} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1";
+import {COACH,coachLayout,COACH_GANGWAY,coachNeighborIndex} from "./passenger-coach-layout.js?v=clear-aisle-1-boarding-solid-1-coach-display-1";
 import {drawCentralTrainHalls} from "./terminal-train-halls.js?v=station-sweep-1-full-size-1-level-boarding-1-vestibule-scale-1-extra-trains-1";
 import {drawCentralConcourse} from "./terminal-public-art.js?v=station-approach-1";
 // Terminal 1 art only: the rail service owns boarding, travel and collision.
@@ -130,8 +130,23 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
  return true;
 }
 
+export function coachStationDisplay(coach,world){
+ if(!coach?.terminalCar)return null;
+ const pose=coach.railPosition;
+ const stop=pose?.waiting?pose.station:world?.terminalOne?.stops?.get(pose?.schedule?.to);
+ return stop?.stationName?{heading:pose.waiting?"CURRENT STATION":"NEXT STOP",name:stop.stationName}:{heading:"ROUTE 1",name:"Starlight Express"};
+}
+export function paintCoachStationDisplay(canvas,{heading,name}){
+ const ctx=canvas.getContext("2d"),{width:w,height:h}=canvas;
+ ctx.fillStyle="#090d0e";ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="#71552d";ctx.lineWidth=3;ctx.strokeRect(3,3,w-6,h-6);
+ ctx.fillStyle="#e8bb72";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.font="700 29px system-ui";ctx.fillText(heading,w/2,h*.24,w-42);
+ ctx.fillStyle="#ffcf75";ctx.font="700 61px monospace";ctx.fillText(name,w/2,h*.66,w-45);
+}
+
 // Windows, walk bounds and seat hitboxes use the same carriage plan.
- export function drawTerminalCarriage(add,w,sign=()=>{}){
+ export function drawTerminalCarriage(add,w,sign=()=>{},display=null){
   const {width,height}=w,{center,seats,windows}=coachLayout(width,height),span=height-2,mid=height/2;
   const b=(c,x,y,z,dx,dy,dz)=>add("box",c,x,y,z,dx,dy,dz);
   b(C.dark,center,-.036,mid,width-1.78,.075,span);
@@ -173,11 +188,51 @@ export function drawTerminalOne(add,terminal,ground=()=>0,near=()=>true,sign=()=
    b(C.gold,center,COACH.ceiling-.020,z,.63,.067,1.32);
   }
   for(const z of [1,height-1]){
-   b(C.dark,center,COACH.ceiling/2,z,width-1.78,COACH.ceiling,.16);
-   b(C.teal,center,.98,z+(z===1?.094:-.094),.87,1.96,.077);
-   b(C.pale,center,1.50,z+(z===1?.141:-.141),.52,.39,.026);
-   b(C.gold,center+.274,.71,z+(z===1?.143:-.143),.021,.069,.020);
+   const direction=z===1?-1:1;
+   if(coachNeighborIndex(w,direction)!==null){
+    const gap=COACH_GANGWAY.halfWidth*2,sideWidth=(width-1.78-gap)/2,doorHeight=1.98;
+    for(const side of [-1,1]){
+     b(C.dark,center+side*(gap+sideWidth)/2,COACH.ceiling/2,z,sideWidth,COACH.ceiling,.16);
+     b(0x717b79,center+side*(gap/2+.055),doorHeight/2,z,.11,doorHeight,.24);
+     b(0x21292b,center+side*(gap/2+.07),doorHeight/2,z+direction, .14,doorHeight,2.10);
+     for(let d=.20;d<1.94;d+=.26)b(0x3b4545,center+side*(gap/2+.012),doorHeight/2,z+direction*d,.042,doorHeight,.045);
+    }
+    b(C.dark,center,(COACH.ceiling+doorHeight)/2,z,gap,COACH.ceiling-doorHeight,.16);
+    b(0x445050,center,-.035,z+direction,gap,.077,2.12);
+    b(0x28262b,center,.012,z+direction,gap-.17,.022,2.12);
+    b(0x283334,center,doorHeight+.065,z+direction,gap+.20,.13,2.12);
+    b(C.gold,center,.016,z+direction*.09,gap,.027,.085);
+    add("glow-box",C.lamp,center,doorHeight-.027,z+direction*.72,.46,.040,.27);
+    // Let passengers see into the next vestibule before crossing the joint.
+    const cabin=4.6,near=2.02,far=8.2,run=far-near,vestibuleZ=z+direction*(near+run/2);
+    b(C.dark,center,-.036,vestibuleZ,cabin,.075,run);
+    b(C.ruby,center,.016,vestibuleZ,gap+.85,.025,run);
+    b(C.cream,center,COACH.ceiling+.03,vestibuleZ,cabin,.09,run);
+    for(const side of [-1,1]){
+     const x=center+side*(cabin/2-.07);
+     b(C.teal,x,.37,vestibuleZ,.14,.74,run);b(C.sand,x,2.13,vestibuleZ,.14,.96,run);
+     for(let d=2.15;d<far;d+=.88)b(C.dark,x,1.23,z+direction*d,.16,.98,.10);
+     for(const d of [3.7,5.7,7.5]){
+      const sx=center+side*1.42,sz=z+direction*d;
+      b(C.teal,sx,.43,sz,.73,.20,.6);b(C.ruby,sx,.65,sz+direction*.19,.73,.34,.12);
+     }
+    }
+    for(const d of [3.45,5.85,7.6])add("glow-box",C.lamp,center,COACH.ceiling-.07,z+direction*d,.42,.054,.8);
+    b(C.dark,center,1.31,z+direction*far,cabin,2.62,.08);
+   }else{
+    b(C.dark,center,COACH.ceiling/2,z,width-1.78,COACH.ceiling,.16);
+    b(C.teal,center,.98,z-direction*.094,.87,1.96,.077);
+    b(C.pale,center,1.50,z-direction*.141,.52,.39,.026);
+    b(C.gold,center+.274,.71,z-direction*.143,.021,.069,.020);
+   }
   }
-  sign(w.terminalCar===false?"PASSENGER EXPRESS":"STARLIGHT EXPRESS",center,2.18,1.14,2.22,.21,false);
-  sign("PASSENGER COACH",center,2.18,height-1.14,2.18,.21,false,null,true);
+  if(w.terminalCar&&display){
+   for(const [z,side] of [[1,1],[height-1,-1]]){
+    b(0x272d30,center,2.22,z+side*.11,2.59,.43,.14);
+    display(center,2.22,z+side*.185,2.47,.35,side<0);
+   }
+  }else{
+   sign(w.terminalCar===false?"PASSENGER EXPRESS":"STARLIGHT EXPRESS",center,2.18,1.14,2.22,.21,false);
+   sign("PASSENGER COACH",center,2.18,height-1.14,2.18,.21,false,null,true);
+  }
  }
