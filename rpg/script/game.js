@@ -67,7 +67,7 @@ import {slimeBurrowPrompt} from "./dungeon-approach.js";
 import {DUNGEON_ID,questState,resetDungeon,openSlimeEntrance,collectDungeonLoot,dungeonCapacity,exitDungeon,fisherTalk,claimDungeonRewards} from "./fisher-quest.js";
 import {WeatherHUD,weatherForPlayer,watersCrops} from "./weather.js?v=central-1";
 import {nearbyWater} from "./geography.js";
-import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=central-crops-1";
+import {LifeSkills,riverNear,nearbyFire} from "./life-skills.js?v=central-crops-1-reward-art-1";
 import {autoPickup} from "./pickups.js";
 import {playerCombatLevel} from "./monster-config.js";
 import {Controls,keyLabel} from "./controls.js";
@@ -91,13 +91,13 @@ import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js";
 import {interactRail,tickRail,nearbyStation,railClockActive,advanceRailClock} from "./railway-travel.js";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
-import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js";
+import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
 import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1";
 import { Inventory } from "./inventory.js";
-import {openRewardChest} from "./reward-chest.js";
+import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
 import {areaAccess,ejectFromPaidArea} from "./expansion-areas.js";
 import {openGroveShop} from "./grove-shop.js";
 import {nearbyTV,openTelevisionOnDemand} from "./tv-interaction.js?v=tv-handoff-1-acted-scenes";
@@ -120,7 +120,7 @@ import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
 import { AdminTestMode } from "./admin-test.js?v=willowfin-replay-start-1";
 import { targetTree,chopTree } from "./tree-system.js";
 
-import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1";
+import {WillowfinTutorial} from "./willowfin-tutorial.js?v=willowfin-voice-guide-1-close-talk-1-reward-art-1";
 
 export class VillageGame {
   constructor(audio) {

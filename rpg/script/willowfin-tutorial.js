@@ -9,7 +9,7 @@ import {faceNpcMotion,walkScriptedNpc} from "./npcs.js";
 import {WILLOWFIN_CORALIE_STAGES,insideWillowfinVillage,coralieVillageHome,coralieTileClear,coralieRiverSpots,coralieVillageRoute,puddletonVillageSpot} from "./coralie-village-route.js?v=puddleton-village";
 import {WILLOWFIN_ONBOARDING_DIALOGUE as DIALOGUE} from "./willowfin-onboarding-dialogue.js?v=christmas-party";
 import {introductionLines} from "./willowfin-introductions.js";
-import {MAGIC_INTRO,MAGIC_PRACTICE,MAGIC_RETURN,TUTORIAL_DONE,TUTORIAL_MAGIC_STAGES,TUTORIAL_AIR_WAND,NOVICE_WIZARD_GEAR,TUTORIAL_RUNES,awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward} from "./willowfin-onboarding.js?v=coralie-catch-scene";
+import {MAGIC_INTRO,MAGIC_PRACTICE,MAGIC_RETURN,TUTORIAL_DONE,TUTORIAL_MAGIC_STAGES,TUTORIAL_AIR_WAND,NOVICE_WIZARD_GEAR,TUTORIAL_RUNES,awardTutorialCoins,COIN_TASKS,isIntroduction,CHECKPOINT, FARM_STAGES, OBJECTIVES as REVAMP, BRONZE_GEAR, RANGED_GEAR, restoreOnboarding, registerIntroduction, creditTutorialArrows, selectTutorialFish, safeTutorialReward, deliverInventoryReward, rewardOverflowHint} from "./willowfin-onboarding.js?v=coralie-catch-scene-reward-safety-1";
 
 export const TUTORIAL_ID="willowfin_first_roots";
 const STARTER_SEEDS=4,STARTER_CROP="cabbage",STARTER_SEED=STARTER_CROP+"_seed";
@@ -83,6 +83,10 @@ export function tutorialJournal(g){
  else if(stage==="plant")objective+=" ("+Math.min(STARTER_SEEDS,s.planted.length)+"/4)";
  else if(stage==="water")objective+=" ("+s.watered.length+"/4)";
  if(stage==="arrows")objective+=" ("+s.craftedArrows+"/100)";
+ if(stage===MAGIC_PRACTICE){
+  if(g.dungeonRewards?.[TUTORIAL_AIR_WAND]>0)objective="Make room and collect your Air Wand from the Home Reward Chest at your farm. "+objective;
+  else if(g.bank?.stacks?.[TUTORIAL_AIR_WAND]>0&&!g.inventory?.count?.(TUTORIAL_AIR_WAND)&&g.player?.equipment?.get?.("sword")?.id!==TUTORIAL_AIR_WAND)objective="Collect your Air Wand from the bank. "+objective;
+ }
  if(stage==="mine")objective+=" ("+s.mined.length+"/2 ores mined)";
  return {id:TUTORIAL_ID,name:"First Roots in Willowfin",status:stage===TUTORIAL_DONE?"completed":stage==="intro"?"unstarted":stage===CHECKPOINT?"checkpoint":"started",questPoints:1,
   startNpc:TUTORIAL_MAGIC_STAGES.includes(stage)?VEY_LESSON_ID:FARM_STAGES.includes(stage)||["villageIntro","villageDone","oldFinDone","fishIntro","fishDone"].includes(stage)?"tutorial-marina":BLUE_AFTER.has(stage)?"tutorial-aqualily":null,
@@ -296,12 +300,8 @@ export class WillowfinTutorial{
   ],()=>{
    if(!stillHere())return;
    if(!s.magicKit){
-    let overflow=false;
-    for(const id of [TUTORIAL_AIR_WAND,...NOVICE_WIZARD_GEAR.map(row=>row[0])]){
-     const before=g.inventory.count(id),place=safeTutorialReward(g,id,1);
-     overflow ||= place==="chest"||g.inventory.count(id)===before;
-    }
-    s.magicKit=true;if(overflow)g.notify("Check your bank or home reward chest for Vey’s gear.");
+    const deliveries=[TUTORIAL_AIR_WAND,...NOVICE_WIZARD_GEAR.map(row=>row[0])].map(id=>deliverInventoryReward(g,id,1));
+    s.magicKit=true;g.notify("Vey gave you the Air Wand and novice robes."+rewardOverflowHint(deliveries));
    }
    this.setStage(MAGIC_PRACTICE);
   });
@@ -322,13 +322,9 @@ export class WillowfinTutorial{
   ],()=>{
    if(!stillHere())return;
    if(!s.magicPrize){
-    let overflow=false;
-    for(const id of TUTORIAL_RUNES){
-     const before=g.inventory.count(id),place=safeTutorialReward(g,id,100);
-     overflow ||= place==="chest"||g.inventory.count(id)-before<100;
-    }
+    const deliveries=TUTORIAL_RUNES.map(id=>deliverInventoryReward(g,id,100));
     s.magicPrize=true;
-    g.notify("Tutorial complete: 1 Quest Point and 100 of each starter rune"+(overflow?" (check your bank or home reward chest)":"")+".");
+    g.notify("Tutorial complete: 1 Quest Point and 100 of each starter rune."+rewardOverflowHint(deliveries));
    }
    this.setStage(TUTORIAL_DONE);
   });

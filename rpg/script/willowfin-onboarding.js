@@ -86,14 +86,26 @@ export function selectTutorialFish(state,id,life,level){
  if(!fish||fish.cookLevel>level)return false;
  state.fish=id;return true;
 }
+export function deliverInventoryReward(g,id,n,bankOnly=false){
+ if(!Object.hasOwn(g.world.items,id)||!Number.isSafeInteger(n)||n<1)throw Error("Invalid inventory reward: "+id);
+ const bank=g.bank,stacks=bank?.stacks,owned=stacks?.[id]??0;
+ const bankRoom=stacks&&(owned>0||Object.keys(stacks).length<bank.capacity)?Math.max(0,1e9-owned):0;
+ const existing=g.dungeonRewards?.[id]??0;
+ const plan=inventory=>{const bank=Math.min(n-inventory,bankRoom),chest=n-inventory-bank;if(!Number.isSafeInteger(existing+chest))throw Error("Home reward chest cannot store "+id);return {inventory,bank,chest};};
+ let result=plan(bankOnly?0:Math.min(n,g.inventory.capacityFor?.(id)??n));
+ // add is all-or-nothing; never reduce the amount saved unless it succeeded.
+ if(result.inventory&&!g.inventory.add(id,result.inventory))result=plan(0);
+ if(result.bank)stacks[id]=owned+result.bank;
+ if(result.chest)(g.dungeonRewards??={})[id]=existing+result.chest;
+ return result;
+}
+export function rewardOverflowHint(receipts){
+ const destinations=[],bank=receipts.reduce((n,x)=>n+x.bank,0),home=receipts.reduce((n,x)=>n+x.chest,0);
+ if(bank)destinations.push(bank+" to your bank");
+ if(home)destinations.push(home+" to your Home Reward Chest at the farm");
+ return destinations.length?" No room in your pack for everything. Sent "+destinations.join(" and ")+".":"";
+}
 export function safeTutorialReward(g,id,n,bankOnly=false){
- if(!g.world.items[id])throw new Error("Missing Willowfin reward: "+id);
- const bank=g.bank,limit=1e9,owned=bank?.stacks?.[id]??0;
- let left=n;
- if(!bankOnly){const qty=Math.min(left,g.inventory.capacityFor(id));if(qty&&g.inventory.add(id,qty))left-=qty;}
- if(left&&bank?.stacks&&(owned||Object.keys(bank.stacks).length<bank.capacity)){
-  const amount=Math.min(left,limit-owned);if(amount>0){bank.stacks[id]=owned+amount;left-=amount;}
- }
- if(left){const rewards=g.dungeonRewards??={};rewards[id]=(rewards[id]??0)+left;return "chest";}
- return bankOnly?"bank":"delivered";
+ const delivery=deliverInventoryReward(g,id,n,bankOnly);
+ return delivery.chest?"chest":bankOnly?"bank":"delivered";
 }
