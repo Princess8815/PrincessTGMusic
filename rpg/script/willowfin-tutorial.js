@@ -294,7 +294,7 @@ export class WillowfinTutorial{
   if(stage===MAGIC_INTRO)return this.show([
    [VEY_NAME,"Hey, newcomer. Those two combat styles may be cool, but magic is where it’s at."],
    [VEY_NAME,"Take this Air Wand and a full set of novice wizard’s robes. The wand supplies Air Runes for free while it’s equipped."],
-   [VEY_NAME,game=>{const k=game.mobile?.inputKind;const menu=k==="xbox"||k==="playstation"?"D-pad Left → Spellbook":"Menu → Combat → Spellbook";return "Equip the wand and robes from Inventory. Open "+menu+", select Air Dust, and choose Assign to manual spell. That puts it on your combat bar.";}],
+   [VEY_NAME,game=>{const k=game.mobile?.inputKind;const menu=k==="xbox"||k==="playstation"?"D-pad Left → Quick Menu → Spellbook":"Menu → Combat → Spellbook";return "Equip the wand and robes from Inventory. Open "+menu+", select Air Dust, and choose Assign to manual spell. That puts it on your combat bar.";}],
    [VEY_NAME,"You can also assign an auto spell in the Spellbook, set a food slot in Combat, and save your gear under Loadouts. For this lesson, just set the manual spell."],
    [VEY_NAME,game=>this.magicPracticeHint(game)]
   ],()=>{

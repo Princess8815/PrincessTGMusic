@@ -43,7 +43,7 @@ test("arrow and D-pad movement reaches every left-wheel combat tile",()=>{
  assert.equal(nextWheelChoice("wiki",1,0,false),"chat");
 });
 
-test("D-pad Left opens Spellbook while Vey is waiting for a practice cast",async()=>{
+test("D-pad Left opens the whole quick menu during and after Vey’s lesson",async()=>{
  const {BUTTON,GamepadControls}=await import("../rpg/script/gamepad-controls.js");
  const old=globalThis.document;
  globalThis.document={querySelectorAll:()=>[]};
@@ -53,7 +53,7 @@ test("D-pad Left opens Spellbook while Vey is waiting for a practice cast",async
   const pad={game,clearFocus(){},help:{},status:{},labels(){return {};}};
   const down=Array(16).fill(false);down[BUTTON.left]=true;
   const press=()=>GamepadControls.prototype.update.call(pad,100,.016,i=>i===BUTTON.left,down,0,0,0,0);
-  press();assert.deepEqual(opened,["spellbook"]);
-  game.tutorial.stage="magicComplete";press();assert.deepEqual(opened,["spellbook","wheel"]);
+  press();assert.deepEqual(opened,["wheel"]);
+  game.tutorial.stage="magicComplete";press();assert.deepEqual(opened,["wheel","wheel"]);
  }finally{globalThis.document=old;}
 });
