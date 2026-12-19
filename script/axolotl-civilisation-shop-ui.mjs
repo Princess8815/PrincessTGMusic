@@ -55,7 +55,7 @@ export function mountShop(root,{now,state,saves,grossRate}) {
     buttons.set(id,{button,help});
   }
   for(const p of COIN_PACKS){
-    const li=el("li",coins.format(p.coins)+" coins · "+money.format(p.priceCents/100)+(p.id?" (planned)":""));
+    const li=el("li",coins.format(p.coins)+" coins · "+money.format(p.priceCents/100));
     q("[data-shop-packs]")?.append(li);
   }
   async function call(action,data={},current=account){
