@@ -63,7 +63,7 @@ import {targetRock,mineRock,rockRestriction} from "./rock-system.js";
 import {MessageCenter} from "./messages.js";
 import {DialogueHUD,loadDialogues} from "./dialogue.js?v=model-head-2";
 import {MapHUD} from "./maps.js?v=coralie-catch-scene";
-import {syncWeaponZone,weaponZone} from "./weapon-zones.js?v=map-safe-1";
+import {nearbyMonster,syncWeaponZone,weaponZone} from "./weapon-zones.js?v=map-safe-1-combat-input-2";
 import {defaultHours,watchBuildingHours,buildingOpen,closedMessage} from "./building-hours.js";
 import { createClock,advanceClock,wakeClock,wakeTime,recoverStamina,bedNear,CalendarHUD } from "./calendar.js";
 import { updateNpcs } from "./npcs.js";
@@ -587,7 +587,7 @@ export class VillageGame {
   toggleWeaponSheath(){if(weaponZone(this.scene,this.player,this.rangeRun)?.kind==="restricted"){this.notify("Weapons must remain sheathed inside the arcade.");return false;}if(this.hallBowling?.holding||this.rangeRun)return false;const p=this.player;if(!this.active||!p||this.paused()||this.developer?.active||p.sprinting||!p.equipment.item("sword"))return false;return p.weaponSheathed?this.unsheatheWeapon():this.sheatheWeapon();}
   unsheatheWeapon(automatic=false,reason="Attacked"){
     const zone=weaponZone(this.scene,this.player,this.rangeRun),p=this.player;
-    if(zone?.kind==="restricted"||automatic&&zone?.kind==="safe"||!p?.weaponSheathed||!p.equipment.item("sword")||p.sprinting||p.climb||p.swimY!=null)return false;
+    if(zone?.kind==="restricted"||automatic&&zone?.kind==="safe"&&!nearbyMonster(this.scene,p,this.canOccupy,3+(this.weaponZoneState?.key===zone.key&&this.weaponZoneState.threat?1:0))||!p?.weaponSheathed||!p.equipment.item("sword")||p.sprinting||p.climb||p.swimY!=null)return false;
     p.weaponSheathed=false;this.tools?.selectType("sword");this.flashHotbar(automatic?"Weapon unsheathed · "+reason:"Weapon unsheathed");void this.saves?.save();return true;
   }
   beginInteraction(source){this.interactionSource=source;try{this.interact();}finally{this.interactionSource=null;}}
@@ -768,7 +768,7 @@ export class VillageGame {
     if(scene.dungeon){const loot=this.dungeonLoot??[],s=loot.length?loot.map(d=>this.world.items[d.id].name+" ×"+d.quantity).join("\n"):"No loot collected yet.";if(bag.textContent!==s)bag.textContent=s;
       const timer=document.getElementById("dungeon-run-time"),best=document.getElementById("dungeon-best-time"),elapsed=formatClearTime(currentDungeonTime(this,scene.id,now)??0),record=formatClearTime(dungeonRecord(this,scene.id));if(timer.textContent!==elapsed)timer.textContent=elapsed;if(best.textContent!==record)best.textContent=record; }
     this.vitals.render(this.player.stats);renderShardHUD(this,now);this.calendarHUD.render(this.clock);this.renderFood();const levelText="Combat level: "+playerCombatLevel(this.player),levelEl=document.getElementById("player-combat-level");if(levelEl.textContent!==levelText)levelEl.textContent=levelText;
-    const zone=this.weaponZoneState,zoneBadge=document.getElementById("rpg-weapon-zone");if(zoneBadge){const safe=zone?.kind==="safe"||zone?.kind==="restricted";zoneBadge.hidden=!safe;}
+    const zone=this.weaponZoneState,zoneBadge=document.getElementById("rpg-weapon-zone");if(zoneBadge){const safe=zone?.kind==="safe"&&!zone.threat||zone?.kind==="restricted";zoneBadge.hidden=!safe;}
     const region=regionAt(scene,this.player.y,this.player.x);
     if(this.location.textContent!==region)this.location.textContent=region;
     const terrain=terrainAt(scene,this.player.x,this.player.y).name;
