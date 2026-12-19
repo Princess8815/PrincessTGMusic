@@ -1,6 +1,6 @@
-import {parkDistrictArt,parkClueArt} from "./theme-park-districts-3d.js?v=whole-park-1";
-import {buildLawFountain,plantLawGarden} from "./law-garden-3d.js?v=law-garden-1-whole-park-1";
-import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1";
+import {parkDistrictArt,parkClueArt} from "./theme-park-districts-3d.js?v=whole-park-1-normal-grade-1";
+import {buildLawFountain,plantLawGarden} from "./law-garden-3d.js?v=law-garden-1-whole-park-1-normal-grade-1";
+import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=boardwalk-access-1-normal-grade-1";
 // Art is built from the same tile-space path and mechanism samples used by the
 // ride runtime, so the moving car and the rails don't drift apart.
 import {PARK_RIDES,parkRideDock,parkRideMechanism,parkRidePose,parkRideTrack} from "./theme-park-rides.js";

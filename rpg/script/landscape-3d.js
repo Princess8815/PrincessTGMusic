@@ -1,3 +1,4 @@
+import {outdoorParkContains,PARK_LEVEL} from "./theme-park-world.js?v=whole-park-1-normal-grade-1";
 import {deepStairSurface} from "./deep-mine-scenery.js";
 import {centralDeckAt,centralGroundGrade,regionalPlatformGround,regionalPlatformDeckAt,terminalTrackGround} from "./terminal-public-layout.js?v=station-sweep-1-full-size-1-level-boarding-1-station-approach-1-east-loop-1-forecourt-1-vestibule-scale-1-extra-trains-1-boardwalk-access-1-boardwalk-guards-1";
 import {roomBed} from "./room-terrain.js";
@@ -317,6 +318,9 @@ const groundCache=new WeakMap();
 // Raised tiled lobby, two shallow steps down to the bowling approach. Arcade floor stays at zero.
 export function arcadeLobbyHeight(world,x,z){if(world.arcadeBar)return .36;if(!world.arcade||z<20||z>=28)return 0;return z<21?.12:z<22?.24:z<26?.36:z<27?.24:.12;}
 export function groundHeight(world,x,z,ignoreExcavation=false){
+ // The Boardwalk is one level building pad. Rail cut/fill, seasonal land
+ // relief and generated banks remain outside; they cannot tilt a game pad.
+ if(world.id==="outside"&&outdoorParkContains(world,x,z))return PARK_LEVEL;
  if(world.parkourSurfaceAt)return world.parkourSurfaceAt(x,z)??0;
  const deep=deepStairSurface(world,x,z);if(deep!==null)return deep;
  if(world.arcade||world.arcadeBar)return arcadeLobbyHeight(world,x,z);

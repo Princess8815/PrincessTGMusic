@@ -58,8 +58,8 @@ export function outdoorParkContains(world,x,z,margin=0){
 }
 export function boardwalkElevation(world,x,z,raw){
  if(!world.outdoorBoardwalk)return raw;
- const dx=Math.max(PARK_ORIGIN.x-x,x-(PARK_ORIGIN.x+PARK_SIZE.width-1),0);
- const dz=Math.max(PARK_ORIGIN.y-z,z-(PARK_ORIGIN.y+PARK_SIZE.height-1),0);
+ const dx=Math.max(PARK_ORIGIN.x-x,x-(PARK_ORIGIN.x+PARK_SIZE.width),0);
+ const dz=Math.max(PARK_ORIGIN.y-z,z-(PARK_ORIGIN.y+PARK_OUTDOOR_HEIGHT),0);
  const d=Math.min(1,Math.hypot(dx,dz)/12),blend=d*d*(3-2*d);
  return PARK_RAW_LEVEL+(raw-PARK_RAW_LEVEL)*blend;
 }

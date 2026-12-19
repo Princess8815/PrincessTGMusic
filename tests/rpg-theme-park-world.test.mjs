@@ -3,7 +3,7 @@ import {prepareWorldAssets} from "../rpg/script/world-assets.js";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,LAW_FOUNTAIN,legacyBoardwalkExit,PARK_ORIGIN,PARK_STATION_APPROACH,themeParkTrailPath,nearestBoardwalkPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
+import {addThemePark,createThemePark,THEME_PARK,PARK_SIZE,PARK_ENTRY,PARK_EXIT,PARK_OUTSIDE_GATE,PARK_OUTSIDE_RETURN,PARK_RIDE_PLOTS,PARK_MIDWAY_BOOTHS,LAW_GARDEN_TILE,LAW_FOUNTAIN,legacyBoardwalkExit,PARK_ORIGIN,PARK_LEVEL,PARK_STATION_APPROACH,themeParkTrailPath,nearestBoardwalkPath,inBoardwalkBasin,BOARDWALK_BASIN,syncBoardwalkRailVisit} from "../rpg/script/theme-park-world.js";
 import {ExpeditionWindow,areaAtGlobal,elevationAtGlobal,sampleTile,toAtlasAxis,HOME_X,HOME_Y} from "../rpg/script/expedition.js";
 import {access} from "../rpg/script/world-atlas.js";
 import {slopeAt,groundHeight} from "../rpg/script/landscape-3d.js";
@@ -41,6 +41,12 @@ test("the actual overworld streams a train-only mountain basin and a dry station
   prepareWorldAssets(w);const stream=new ExpeditionWindow(w);stream.attach(p,{deferLadders:true});
   const park=w.outdoorBoardwalk;
   assert.ok(park&&addThemePark(w)===park);
+  // A flat interior grading grid includes the park-side bridge landing and
+  // pavilion, game and ride footprint tiles, not just the original section.
+  for(let dz=.25;dz<park.height;dz+=.5)for(let dx=.25;dx<park.width;dx+=.5){
+   const actual=groundHeight(w,park.x+dx,park.y+dz);
+   assert.ok(Math.abs(actual-PARK_LEVEL)<1e-6,"park floor varies at "+dx+","+dz+": "+actual);
+  }
   assert.equal(w.interiors[THEME_PARK],undefined);
   assert.ok(!w.portals.some(o=>o.target===THEME_PARK));
   assert.equal(occupied(w,p.x/t,p.y/t),false,"no walking into the Boardwalk station from outside");

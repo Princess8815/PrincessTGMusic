@@ -1,5 +1,5 @@
 import {saltglassBayTile,saltglassBayElevation} from "./saltglass-bay.js";
-import {boardwalkElevation,boardwalkRangeWeight,boardwalkRangeElevation} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1";
+import {boardwalkElevation,boardwalkRangeWeight,boardwalkRangeElevation} from "./theme-park-world.js?v=rail-pass-1-boardwalk-access-1-normal-grade-1";
 import {canCharacterFastTravel} from "./character-modes.js";
 import {assetGroundTile,assetBuildingAt,assetResourceTile} from "./world-assets.js";
 import {planEscapeLadders} from "./escape-ladders.js";
@@ -7,7 +7,7 @@ import {willowfinHeadwaterWater} from "./willowfin-headwaters.js";
 import {willowfinCrossingWater} from "./willowfin-crossing.js";
 import {createWaterField} from "./water-system-3d.js";
 import {createMoonmereReservoir,moonmereNativeWater} from "./moonmere-reservoir.js";
-import {visualElevation,groundHeight} from "./landscape-3d.js?v=boardwalk-access-1-boardwalk-guards-1";
+import {visualElevation,groundHeight} from "./landscape-3d.js?v=boardwalk-access-1-boardwalk-guards-1-normal-grade-1";
 import {treePlacementAllowed,pruneUnsafeTrees} from "./tree-placement.js";
 import {mountainHeight,flatEstateHeight,waterfallTile,waterSurfaceRaw,riverContains,riverBedRaw,summitRoadHeight,riverProfile} from "./mountain-terrain.js";
 import {heightField,boundaryTerrain,outdoorElevation} from "./elevation.js";
