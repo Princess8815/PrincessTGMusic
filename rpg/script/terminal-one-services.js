@@ -1,4 +1,4 @@
-import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js";
+import {RAIL_PREVIEW_SPEED} from "./terminal-rail-preview.js?v=forecourt-1";
 import {formatTime} from "./calendar.js";
 import {centralCivilMinute,worldTimestamp} from "./central-world-clock.js";
 import {TERMINAL_ONE,terminalOneDepartures,terminalFleetAt,fleetNextArrival} from "./terminal-one-schedule.js?v=fleet-1-east-loop-1";

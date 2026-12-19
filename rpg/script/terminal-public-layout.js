@@ -19,7 +19,8 @@ export const STATION_ROOMS=Object.freeze([
  {id:"market",u0:14.50,u1:20,v0:1.2,v1:18,height:4.15}
 ].map(Object.freeze));
 export const STATION_APRON=Object.freeze({u0:8.75,u1:13.65,v0:-7.85,v1:-6});
-const ENTRANCE_APPROACH=Object.freeze({u0:8.65,u1:13.75,v0:-15.5,v1:STATION_APRON.v0});
+// A continuous forecourt replaces the narrow raised strip outside the main door.
+const ENTRANCE_APPROACH=Object.freeze({u0:6.4,u1:20.15,v0:-17.75,v1:-6});
 export const STATION_DESTINATIONS=Object.freeze({
  entrance:[11.12,-7],lobby:[11.12,-1.8],ticket:[5.36,4.55],market:[16.7,9.5],
  waiting:[6.6,13.6],facilities:[16.15,-3.25],platformCorridor:[6.7,-4.1],platformDoor:[2.82,-6.53]
@@ -127,7 +128,7 @@ export function centralSavedTunnel(w,x,z,stored){
  return u>TERMINAL_LOWER.u0+r&&u<TERMINAL_LOWER.u1-r&&v>=TERMINAL_LOWER.v0&&v<TERMINAL_LOWER.v1-r;
 }
 const owned=(u,v,m=0)=>stationOwnedGround(u,v,m)||TRAIN_HALLS.some(h=>inRoom(h,u,v,m))||lowerAt(u,v,m);
-export const terminalStationClearing=(u,v)=>owned(u,v,.81)||inRoom(ENTRANCE_APPROACH,u,v,.65);
+export const terminalStationClearing=(u,v)=>owned(u,v,.81)||inRoom(ENTRANCE_APPROACH,u,v,.18);
 export function centralDeckAt(w,x,z){
  const s=centralStop(w);if(!s)return null;
  const {u,v}=centralLocal(s,x,z);
@@ -147,29 +148,27 @@ export function centralLowerView(w,x,z){
 export function centralGroundGrade(w,x,z,base){
  const s=centralStop(w);if(!s)return base;
  const {u,v}=centralLocal(s,x,z);
- // Ease the natural ground right up to the apron. The old apron-to-ground
- // seam stepped up at the front edge, even though the door itself was open.
- const apron=STATION_APRON,side=Math.max(apron.u0-u,0,u-apron.u1);
- if(v<=apron.v0&&v>=ENTRANCE_APPROACH.v0&&side<1.15){
-  const t=clamp((apron.v0-v)/(apron.v0-ENTRANCE_APPROACH.v0)),fade=clamp(side/1.15);
-  const level=s.height+ROUTE_PLATFORM_TOP,w=(1-t*t*(3-2*t))*(1-fade*fade*(3-2*fade));
-  return base+(level-base)*w;
- }
+ // Grade both shoulders, not just the narrow center path. The feather
+ // is wide enough that it meets the native lawn without leaving a trench.
+ const pad=ENTRANCE_APPROACH,du=Math.max(pad.u0-u,0,u-pad.u1),dv=Math.max(pad.v0-v,0,v-pad.v1);
+ const t0=1-clamp(Math.hypot(du/4.2,dv/8));
+ const blend=t0*t0*(3-2*t0),deck=s.height+ROUTE_PLATFORM_TOP;
+ const grade=y=>y+(deck-y)*blend;
  // Support the open end of the platform with a smooth shoulder instead of a cutout.
  if(v< -8.5&&v> -14.5&&u>-.85&&u<4.6){
   const along=clamp((-v-8.5)/6),side=clamp(Math.max(0,u-3.3,-u-.30)/1.30);
   const fade=(1-along*along*(3-2*along))*(1-side*side*(3-2*side));
-  return base+(s.height-.16-base)*fade;
+  return grade(base+(s.height-.16-base)*fade);
  }
- if(u<-40||u>25||v<-14||v>36||!owned(u,v,4.2))return base;
+ if(u<-40||u>25||v<-14||v>36||!owned(u,v,4.2))return grade(base);
  // Don't change the active alignment or the terrain height under its rails.
  if(Math.abs(u)<.86){
   const h=TRAIN_HALLS[0],d=Math.max(h.v0-v,0,v-h.v1),t=clamp(d/2);
   return s.height-.18+(base-s.height+.18)*t*t*(3-2*t);
  }
- if(owned(u,v,.10))return s.height-.16;
+ if(owned(u,v,.10))return grade(s.height-.16);
  const d=Math.min(...[...STATION_ROOMS,STATION_APRON,...TRAIN_HALLS,TERMINAL_LOWER].map(a=>Math.hypot(Math.max(a.u0-u,0,u-a.u1),Math.max(a.v0-v,0,v-a.v1))));
- const t=clamp((d-.1)/4.1);return s.height-.16+(base-s.height+.16)*t*t*(3-2*t);
+ const t=clamp((d-.1)/4.1);return grade(s.height-.16+(base-s.height+.16)*t*t*(3-2*t));
 }
 export function centralTerrainOpenings(w,x0,z0,x1,z1){
  const s=centralStop(w);if(!s)return [];

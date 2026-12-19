@@ -16,7 +16,7 @@ import {quarterTurn,rotatedSize,rotateTile,rotateFacing,rotateAsset} from "./ass
 import {exteriorDoor} from "./building-access-3d.js";
 // Shared outdoor asset layout, independent of elevation and water generation.
 // An append-only edit log preserves the original map and stable service links.
-import {groundHeight,slopeAt} from "./landscape-3d.js?v=east-loop-1";
+import {groundHeight,slopeAt} from "./landscape-3d.js?v=east-loop-1-forecourt-1";
 import {undergroundMine} from "./mine-sites.js";
 import {initializeRocks} from "./rock-system.js";
 import {applySafeAreaEdit} from "./safe-area-edits.js";

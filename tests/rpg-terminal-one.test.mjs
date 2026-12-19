@@ -142,9 +142,12 @@ test("Willowfin trains take the bypass and loop before arriving westbound",async
 test("one-minute rail test mode never changes the public clock",async()=>{
  const {railPreviewSpeed}=await import("../rpg/script/terminal-rail-preview.js");
  assert.equal(railPreviewSpeed({hostname:"localhost",search:"?railtest=1"}),10);
- assert.equal(railPreviewSpeed({hostname:"feat-test.pages.dev",search:"?railtest=1"}),10);
+ assert.equal(railPreviewSpeed({hostname:"feat-test.project.pages.dev",search:"?railtest=1"}),10);
  assert.equal(railPreviewSpeed({hostname:"princesstg-creations.com",search:"?railtest=1"}),1);
- assert.equal(railPreviewSpeed({hostname:"localhost",search:""}),1);
+ assert.equal(railPreviewSpeed({hostname:"localhost",search:""}),10);
+ assert.equal(railPreviewSpeed({hostname:"feat-test.project.pages.dev",search:""}),10);
+ assert.equal(railPreviewSpeed({hostname:"localhost",search:"?railtest=0"}),1);
+ assert.equal(railPreviewSpeed({hostname:"princesstgcreations.pages.dev",search:"?railtest=1"}),1);
  assert.equal(TERMINAL_HEADWAY/10,1);assert.equal(STATION_DWELL_MINUTES*60/10,12);
 });
 
@@ -490,4 +493,20 @@ test("using the ticket or leaving a coach never triggers farm save protection",a
  assert.deepEqual(farmLoss(old,next),[]);
  assert.ok(farmLoss(old,{...next,features:{}}).includes("feature namespace"));
  assert.ok(farmLoss(old,{...next,position:{...old.position,farmTiles:[]}}).includes("tilled plots"));
+});
+
+test("the reported Willowfin entrance ditch and both lawn shoulders are level with the apron",async()=>{
+ const {world,route}=await makeWorld(),{globalTileFromAddress}=await import("../rpg/script/tile-coordinates.js"),{walkHeight}=await import("../rpg/script/landscape-3d.js");
+ const p=globalTileFromAddress(48,46,20,16),s=route.stops.get("willowfin-central");
+ assert.deepEqual(p,{x:20,z:-32});
+ for(let dx=-3;dx<=3;dx+=.25)for(let dz=-3;dz<=3;dz+=.25)
+  assert.ok(Math.abs(walkHeight(world,p.x+dx,p.z+dz)-s.height-.02)<.02,"forecourt has no depression at "+[p.x+dx,p.z+dz]);
+ const t=world.tileSize,q=createPlayer(world),old=world.assetPlayer;
+ try{
+  world.assetPlayer=q;Object.assign(q,{x:20.5*t,y:-31.5*t,mapId:"outside",facing:"up"});q.stats.stamina=0;
+  for(let i=0;i<90&&q.y/t> -34.38;i++)movePlayer(q,world,new Set(["w"]),.024);
+  assert.ok(q.y/t< -34.30,"walked across the repaired shoulder");
+  for(let i=0;i<140&&q.x/t>13.1;i++)movePlayer(q,world,new Set(["a"]),.024);
+  assert.ok(q.x/t<13.25&&!q.jumpActive&&!q.needsRecovery,"walked from screenshot tile through the main doors with no jump");
+ }finally{world.assetPlayer=old;}
 });
