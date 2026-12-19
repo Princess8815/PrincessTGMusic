@@ -20,6 +20,9 @@ function chatCommand(type,doc){
 export function openRpgWheelChat(doc=document){
  return chatCommand("ptg-rpg-chat-visibility",doc);
 }
+export function endRpgChatMode(doc=document){
+ return chatCommand("ptg-rpg-chat-end",doc);
+}
 export function toggleRpgChatMode(doc=document){
  return chatCommand("ptg-rpg-chat-mode",doc);
 }

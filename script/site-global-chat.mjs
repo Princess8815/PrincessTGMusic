@@ -256,6 +256,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    try{localStorage.setItem(overlayKey(),overlayVisible?"on":"off");}catch{}
    setRpgMode(false);e.preventDefault();
   });
+  panel.addEventListener("ptg-rpg-chat-end",e=>{if(!chatInteractive||setRpgMode(false))e.preventDefault();});
   panel.addEventListener("ptg-rpg-chat-mode",e=>{if(setRpgMode(!chatInteractive))e.preventDefault();});
   panel.addEventListener("ptg-rpg-chat-settings",e=>{
    if(!chatInteractive||!rulesStatus?.accepted||view!=="chat")return;
@@ -424,7 +425,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  });
  form.onsubmit=e=>{
   e.preventDefault();const body=draft.value.trim();if(!body||overLimit())return;
-  mutate(async()=>{const result=await call("/chat",{id:crypto.randomUUID(),body});draft.value="";draft.setCustomValidity("");if(result.held){state.dataset.kind="info";state.textContent=result.autoMuted?"Message held. Repeated targeted harassment: chat posting paused for 15 minutes.":"Message held for moderator review. It hasn’t been posted.";}else notice("Message sent.");await load();draft.focus();});
+  mutate(async()=>{const result=await call("/chat",{id:crypto.randomUUID(),body});draft.value="";draft.setCustomValidity("");if(result.held){state.dataset.kind="info";state.textContent=result.autoMuted?"Message held. Repeated targeted harassment: chat posting paused for 15 minutes.":"Message held for moderator review. It hasn’t been posted.";}else notice("Message sent.");await load();if(!rpgRoom||chatInteractive)draft.focus();});
  };
  direct.onsubmit=e=>{e.preventDefault();const id=pendingDirect,reason=directReason.value.trim();
   if(!id||!reason||!currentStaff)return;

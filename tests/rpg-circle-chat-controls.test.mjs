@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {GamepadControls,rpgChatPadAction,BUTTON} from "../rpg/script/gamepad-controls.js";
-import {openRpgWheelChat,toggleRpgChatMode} from "../rpg/script/quick-wheel.js";
+import {GamepadControls,rpgChatPadAction,rpgChatKeyboardAction,BUTTON} from "../rpg/script/gamepad-controls.js";
+import {endRpgChatMode,openRpgWheelChat,toggleRpgChatMode} from "../rpg/script/quick-wheel.js";
 import {WHEEL_POSITIONS,nextWheelChoice,wheelChoice} from "../rpg/script/quick-wheel-input.js";
 
 test("the original upper-right Chat slot stays in place and opens the existing RPG dialog",()=>{
@@ -68,4 +68,26 @@ test("Skills has one Replay Start button and it uses the combined path",()=>{
  assert.match(js,/onclick=\(\)=>void this.replayStart\(\)/);
  assert.match(js,/await consoleConfirm\("Replay Start\?"[\s\S]+await g.tutorial.restartOpening\(\)[\s\S]+g.tutorial.openStartup\(\)/);
  assert.doesNotMatch(js,/chooseWillowfinOpening/);
+});
+
+
+test("chat keyboard hands controls back with B or Menu while retaining D-pad navigation",()=>{
+ const pressed=(...buttons)=>i=>buttons.includes(i);
+ assert.equal(rpgChatKeyboardAction(pressed(BUTTON.b,BUTTON.y)),"game");
+ assert.equal(rpgChatKeyboardAction(pressed(BUTTON.start)),"game");
+ assert.equal(rpgChatKeyboardAction(pressed(BUTTON.right)),null);
+ assert.equal(rpgChatKeyboardAction(pressed(BUTTON.y)),"send");
+ const old=globalThis.document,panel=new EventTarget();let open=true,resume=0,focus=0,reset=0;
+ panel.addEventListener("ptg-rpg-chat-end",e=>{open=false;e.preventDefault();});
+ globalThis.document={querySelector:()=>panel,getElementById:()=>({focus(){focus++;}})};
+ try{
+  const pad={chatComposerPanel:panel,game:{active:true,paused:()=>open,desktopMouse:{resumeController(){resume++;}}},restoreGameplayFocus(){reset++;}};
+  GamepadControls.prototype.returnFromRpgChat.call(pad);
+  assert.equal(pad.chatComposerPanel,null);
+  assert.equal(open,false);
+  assert.equal(reset,1);
+  assert.equal(resume,1);
+  assert.equal(focus,1);
+  assert.equal(endRpgChatMode(),true);assert.equal(open,false,"repeated close does not reopen chat");
+ }finally{globalThis.document=old;}
 });

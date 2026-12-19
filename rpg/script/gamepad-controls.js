@@ -1,10 +1,13 @@
 import {l3Press} from "./quick-wheel-input.js";
-import {toggleRpgChatMode} from "./quick-wheel.js?v=chat-corner-2";
+import {endRpgChatMode,toggleRpgChatMode} from "./quick-wheel.js?v=chat-corner-2-chat-return-1";
 import {showConsoleKeyboard,showConsoleColor} from "./console-keyboard.js?v=chat-keyboard-4";
 import {rotateFurnitureHotbar} from "./construction.js";
 // Standard Gamepad API layout: Xbox and DualShock/DualSense share these indices.
 export const BUTTON=Object.freeze({a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,start:9,ls:10,rs:11,up:12,down:13,left:14,right:15});
 const CHAT_DIALOG="ptg-global-chat-panel",CHAT_COMPOSE=".gc-form input",CHAT_SEND=".gc-form button[type=submit]";
+export function rpgChatKeyboardAction(edge){
+ return edge(BUTTON.b)||edge(BUTTON.start)?"game":edge(BUTTON.y)?"send":null;
+}
 export function rpgChatPadAction(edge,{composer=false}={}){
  return edge(BUTTON.b)?"back":composer&&edge(BUTTON.up)?"settings":edge(BUTTON.x)||(composer&&edge(BUTTON.a))?"type":edge(BUTTON.y)?"send":null;
 }
@@ -196,7 +199,9 @@ export class GamepadControls{
   if(this.active){try{this.update(now,dt,edge,down,x,y,cx,cy,dpadX,dpadY);}catch(e){console.warn("RPG gamepad input",e);this.keys.clear();}}
   this.previous=down;
  }
- update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){const g=this.game,d=activeDialog();
+ update(now,dt,edge,down,x,y,cx,cy,dpadX=0,dpadY=0){
+  const g=this.game,kb=this.chatKeyboard,d=kb?.dialog.open?kb.dialog:activeDialog();
+  if(kb?.dialog.open&&!this.chatComposerPanel?.open){kb.apply("game");return;}
   if(d?.televisionInput){this.keys.clear();this.clearFocus();this.help.hidden=true;
    if(edge(BUTTON.b))d.televisionInput.close();else{if(edge(BUTTON.a))d.televisionInput.togglePower();if(edge(BUTTON.y))d.televisionInput.toggleRemote();if(edge(BUTTON.x))d.televisionInput.resumeSound?.();if(edge(BUTTON.rs))d.televisionInput.toggleCaptions?.();if(edge(BUTTON.up))d.televisionInput.tune(1);if(edge(BUTTON.down))d.televisionInput.tune(-1);}return;
   }
@@ -233,11 +238,12 @@ export class GamepadControls{
    const root=d??document.querySelector(".home");if(!root)return;
    if(this.scope!==root){this.clearFocus();this.scope=root;this.navKey="";this.nextNav=0;if(d){const slot=d.querySelector(d.querySelector(".trade-layout")?"#store-controller-help":"#lodestone-controller-help");(slot??d).append(this.help);d.append(this.cursorEl);}else{document.body.append(this.help,this.cursorEl);}}
    if(d?.spellbookController?.({edge,focus:button=>{if(this.setFocus)this.setFocus(button,false);else button.focus({preventScroll:true});}})){this.help.hidden=true;return;}
-   if(d?.id===CHAT_DIALOG&&edge(BUTTON.right)){toggleRpgChatMode();this.chatComposerPanel=null;this.clearFocus();return;}
+   if(d?.id===CHAT_DIALOG&&(edge(BUTTON.right)||edge(BUTTON.start))){this.returnFromRpgChat();return;}
    if(d?.id===CHAT_DIALOG&&this.chatControllerShortcut(d,edge,cy,dt,l))return;
    if(d&&d===this.chatKeyboard?.dialog){
 
-    if(edge(BUTTON.y)){this.chatKeyboard.apply("send");return;}
+    const action=rpgChatKeyboardAction(edge);
+    if(action){this.chatKeyboard.apply(action);return;}
     if(edge(BUTTON.up)&&this.focus?.dataset.chatTopRow==="true"){this.chatKeyboard.apply("settings");return;}
    }
    if(d?.id==="achievements-dialog"&&cy){const progress=d.querySelector("#achievement-content");if(progress)progress.scrollTop+=cy*dt*720;}
@@ -422,8 +428,8 @@ export class GamepadControls{
    const menu=root.querySelector(".gc-row-menu[open]");
    if(menu&&visible(menu)){menu.open=false;this.setFocus(menu.querySelector("summary"));return true;}
    root.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
-   if(!root.open)this.chatComposerPanel=null;
-   this.clearFocus();return true;
+   if(!root.open)this.returnFromRpgChat();else this.clearFocus();
+   return true;
   }
   if(!composer)return false;
   if(action==="settings"){this.clearFocus();rpgChatSettings(root);return true;}
@@ -436,12 +442,21 @@ export class GamepadControls{
   }
   this.menuHelp(root,labels);return true;
  }
+ returnFromRpgChat(){
+  this.chatComposerPanel=null;
+  endRpgChatMode();
+  this.restoreGameplayFocus();
+  if(this.game.active&&!this.game.paused()){
+   document.getElementById("world-canvas")?.focus({preventScroll:true});
+   this.game.desktopMouse?.resumeController();
+  }
+ }
  openRpgChatKeyboard(root,field){
   const dock=field.matches(CHAT_COMPOSE);
   const picker=showConsoleKeyboard(field,result=>{
    if(dock)this.chatKeyboard=null;
+   if(result==="game"){this.returnFromRpgChat();return;}
    if(!root.open)return;
-   if(result==="game"){this.chatComposerPanel=null;toggleRpgChatMode();this.clearFocus();return;}
    if(result==="settings"){this.scope=null;this.clearFocus();rpgChatSettings(root);return;}
    this.restoreWardrobeFocus(root,field);
    if(result==="send"){
@@ -515,7 +530,7 @@ export class GamepadControls{
   if(e.matches(".bank-slot,.trade-tile,[data-controller-slot]")){e.dispatchEvent(new Event("rpg-transfer-all",{bubbles:false}));this.restore(root,e.id,e.dataset.slotIndex,e.getAttribute("aria-label"),index);return;}
   if(e.matches(".inventory-slot"))context(e);
  }
- menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(document.querySelector("#rpg-computer-dialog[open][data-pc-internet-active]")){const text=l.a+" Select · D-pad Move · "+l.b+" Shut down computer";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="achievements-dialog"){const text="Right stick scroll · "+l.lb+"/"+l.rb+" Tabs · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id===CHAT_DIALOG){const text=l.a+" Select · "+l.x+" Type · "+l.y+" Send · Right stick scroll · D-pad Up settings · Right game mode · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(calcControllerScope(root)){
+ menuHelp(root,l){if(!root.matches("dialog")){this.help.hidden=true;return;}this.help.hidden=false;if(root===this.chatKeyboard?.dialog){const text=l.a+" Type · "+l.y+" Send · "+l.b+" Save draft & return to game";if(this.help.textContent!==text)this.help.textContent=text;return;}if(document.querySelector("#rpg-computer-dialog[open][data-pc-internet-active]")){const text=l.a+" Select · D-pad Move · "+l.b+" Shut down computer";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id==="achievements-dialog"){const text="Right stick scroll · "+l.lb+"/"+l.rb+" Tabs · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(root.id===CHAT_DIALOG){const text=l.a+" Select · "+l.x+" Type · "+l.y+" Send · Right stick scroll · D-pad Up settings · Right game mode · "+l.b+" Back";if(this.help.textContent!==text)this.help.textContent=text;return;}if(calcControllerScope(root)){
   const picker=root.dataset.calcPadPicker,focused=this.focus,num=calcNumber(focused),select=focused?.tagName==="SELECT";
   const label=focused?.getAttribute("aria-label")??focused?.labels?.[0]?.textContent?.trim()??"";
   const text=picker==="number"?"D-pad Move · "+l.a+" Select · "+l.b+" Cancel"
