@@ -1,7 +1,7 @@
 import {CharacterRoster} from "./character-roster.js?v=character-slots-modes";
 // Main menu: the audio engine is intentionally in its own module.
 import { RpgAudio } from "./audio.js?v=radio-neighborhood-1";
-import { VillageGame } from "./game.js?v=farm-targets-1-idle-1-cutoff-2-fps-1-render-relief-1-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1";
+import { VillageGame } from "./game.js?v=farm-targets-1-idle-1-cutoff-2-fps-1-render-relief-1-year-voice-1-close-talk-1-reward-art-1-catalog-art-2-pc-art-3-grove-visibility-1-full-wheel-1-menu-return-1";
 import {installQuickWheel} from "./quick-wheel.js?v=chat-layout-3-full-wheel-1";
 import {TEST_REENTER_KEY} from "./save-manager.js";
 
