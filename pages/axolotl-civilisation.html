@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-build-tenths-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=village-build-tenths-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-cloud-save-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=village-cloud-save-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -16,6 +16,11 @@
   <header class="civ-heading">
     <a href="idle-games.html">Idle Games</a>
     <h1>Axolotl Civilisation <span class="civ-version">Alpha 0.0.1</span></h1>
+    <div class="civ-save-row">
+      <button type="button" id="civ-save">Save Game</button>
+      <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
+      <span id="civ-save-status" role="status">Saves on this device until you sign in.</span>
+    </div>
   </header>
   <section class="civ-resources" aria-labelledby="resource-heading">
     <div class="civ-gather" role="group" aria-label="Gather one resource">

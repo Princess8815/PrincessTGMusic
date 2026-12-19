@@ -1,10 +1,11 @@
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=1";
 
 export const RESOURCE_CAP = 100;
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
-const SAVE_KEY = "ptg:axolotl-civilisation:resources:v1";
+
 const ECONOMY_VERSION = 3;
 const MAX_BUILDINGS = 1000;
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
@@ -245,7 +246,7 @@ export const startHut = (state, now) => startBuilding(state, "hut", now);
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
-  const state = restoreCivilisation(saved, now());
+  let state = restoreCivilisation(saved, now());
   let buildWake = null, buildDeadline = null;
   const byData = (selector, key) => new Map([...root.querySelectorAll(selector)]
     .filter(el => el.dataset[key]).map(el => [el.dataset[key], el]));
@@ -259,6 +260,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const workerFields = byData("[data-workers]", "workers");
   const jobs = [...root.querySelectorAll("[data-worker-job]")].filter(el => el.dataset.workerJob);
   const tax = root.querySelector?.("#civ-tax");
+  const saveButton = root.querySelector?.("#civ-save");
+  const loadButton = root.querySelector?.("#civ-load-cloud");
+  const saveStatus = root.querySelector?.("#civ-save-status");
   const tabs = [...root.querySelectorAll('.civ-tabs [role="tab"]')].filter(el => el.id);
   const panels = [...root.querySelectorAll(".civ-panel")].filter(el => el.id);
   const text = (el, value) => { if (el && el.textContent !== value) el.textContent = value; };
@@ -284,15 +288,46 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       setTab(tabs[next], true);
     });
   }
-  function save() {
-    try { getStorage().setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Play still works in memory. */ }
+  const saves = createVillageSaves({
+    storage:getStorage,
+    apply(raw) {
+      state = restoreCivilisation(raw, now());
+      render(now());
+    },
+    snapshot() {
+      advanceCivilisation(state, now());
+      return JSON.parse(JSON.stringify(state));
+    },
+    notify({message, saving, loading, conflict}) {
+      text(saveStatus, message);
+      if (saveButton) saveButton.disabled = saving || loading || conflict;
+      if (loadButton) {
+        loadButton.hidden = !conflict;
+        loadButton.disabled = saving || loading;
+      }
+      render(now());
+    },
+  });
+  saveButton?.addEventListener("click", () => void saves.saveNow());
+  loadButton?.addEventListener("click", () => void saves.loadCloud());
+  if (saveButton) {
+    const cdn = "https://www.gstatic.com/firebasejs/13.2.0/";
+    Promise.all([import("./firebase.js"), import(cdn + "firebase-auth.js"), import(cdn + "firebase-firestore.js")])
+      .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
+        const store = firestoreVillageStore(sdk, db);
+        onAuthStateChanged(auth, user => {
+          void saves.select(user && !user.isAnonymous ? {
+            uid:user.uid, scope:app.options.projectId + (usingLocalFirebaseEmulators ? "-preview" : ""), store,
+          } : {});
+        });
+      }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
   }
   function render(time) {
     const perSecond = resourceRates(state);
     for (const [id, output] of counters) {
       const count = state.resources[id], rate = perSecond[id];
       text(output, displayNum(count) + " / " + RESOURCE_CAP);
-      disable(buttons.get(id), count >= RESOURCE_CAP);
+      disable(buttons.get(id), saves.isLoading() || count >= RESOURCE_CAP);
       const rateField = rates.get(id);
       if (rateField) {
         text(rateField, (rate > 0 ? "+" : "") + displayNum(rate) + "/s");
@@ -307,6 +342,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("land"), state.land + " / " + LAND_CAP);
     text(fields.get("tax"), state.taxRate + "%");
     if (tax && Number(tax.value) !== state.taxRate) tax.value = state.taxRate;
+    disable(tax, saves.isLoading());
     const pending = state.construction;
     if (pending?.finishesAt !== buildDeadline) {
       clearTimeout(buildWake);
@@ -321,26 +357,27 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
       text(buildInfo.get(id), quote.seconds.toFixed(1) + "s build · " + owned(state, id) + " owned");
       text(button, BUILDINGS[id].label + (pending?.id === id ? " · " + countdown + "s" : ""));
-      const disabled = String(!canBuild(state, id, quote));
+      const disabled = String(saves.isLoading() || !canBuild(state, id, quote));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
     }
     for (const [id, field] of workerFields) text(field, state.workers[id] + " / " + workerLimit(state, id));
     for (const button of jobs) {
       const id = button.dataset.workerJob;
-      disable(button, button.dataset.direction === "1"
-        ? !free || state.workers[id] >= workerLimit(state, id) : !state.workers[id]);
+      disable(button, saves.isLoading() || (button.dataset.direction === "1"
+        ? !free || state.workers[id] >= workerLimit(state, id) : !state.workers[id]));
     }
   }
   function tick() {
     const time = now();
-    if (advanceCivilisation(state, time)) save();
+    if (!saves.isLoading() && advanceCivilisation(state, time)) saves.cache(state);
     render(time);
   }
   function action(fn) {
+    if (saves.isLoading()) return;
     const time = now();
     const advanced = advanceCivilisation(state, time);
     const applied = fn(time);
-    if (advanced || applied) save();
+    if (advanced || applied) saves.cache(state, applied);
     render(time);
   }
   for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id)));

@@ -51,3 +51,9 @@
 .civ[data-controller] .civ-build-slot:not([data-tooltip-dismissed]):has(button:focus) .civ-build-tooltip{visibility:visible}
 
 .civ-counts .civ-growth{color:var(--civ-accent);font-size:.7rem;white-space:normal}
+
+.civ-save-row{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:0 0 .75rem;font-size:.84rem}
+.civ-save-row button{background:#36415a;border:1px solid #718099;border-radius:.45rem;min-height:34px;padding:.22rem .65rem}
+.civ-save-row button:disabled{opacity:.65;cursor:default}
+.civ-save-row button[hidden]{display:none}
+@media(pointer:coarse){.civ-save-row button{min-height:44px}}

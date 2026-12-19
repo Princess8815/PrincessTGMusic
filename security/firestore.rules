@@ -739,6 +739,62 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
+    // One owner-only Axolotl Civilisation snapshot. No cross-account queries,
+    // public leaderboard, player wallet, or RPG data is stored here.
+    match /users/{uid}/civilisationSaves/{saveId} {
+      function ownsVillage() {
+        return isOwner(uid) && saveId == 'village'
+          && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      function boundedInt(value, maximum) {
+        return value is int && value >= 0 && value <= maximum;
+      }
+      function validStock(value) {
+        return value is number && value >= 0 && value <= 100;
+      }
+      function validResources(r) {
+        return r is map && r.keys().hasOnly(['food','wood','stone','iron','gold'])
+          && validStock(r.food) && validStock(r.wood) && validStock(r.stone)
+          && validStock(r.iron) && validStock(r.gold);
+      }
+      function validCounts(s) {
+        return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine'])
+          && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
+          && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000);
+      }
+      function validBuild(b) {
+        return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
+          && b.id in ['hut','farm','woodcutter','quarry','ironMine']
+          && boundedInt(b.finishesAt, 9007199254740991) && b.finishesAt > 0);
+      }
+      function validVillage(s) {
+        return s is map && s.keys().hasOnly([
+            'economyVersion','landCostVersion','resources','huts','buildings',
+            'population','land','construction','workers','taxRate',
+            'growthSeconds','starvationCarry','lossSeed','lastTickAt'
+          ])
+          && s.economyVersion == 3 && s.landCostVersion == 2
+          && validResources(s.resources) && boundedInt(s.huts, 1000)
+          && validCounts(s.buildings) && validCounts(s.workers)
+          && boundedInt(s.population, s.huts) && boundedInt(s.land, 100)
+          && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine <= s.population
+          && validBuild(s.construction) && boundedInt(s.taxRate, 100)
+          && boundedInt(s.growthSeconds, 59) && boundedInt(s.starvationCarry, 99)
+          && boundedInt(s.lossSeed, 4294967295) && boundedInt(s.lastTickAt, 9007199254740991);
+      }
+      function validSave(d) {
+        return d.keys().hasOnly(['revision','updatedAt','state'])
+          && d.revision is int && d.revision > 0
+          && d.updatedAt == request.time && validVillage(d.state);
+      }
+      allow get: if ownsVillage();
+      allow create: if ownsVillage() && validSave(request.resource.data)
+        && request.resource.data.revision == 1;
+      allow update: if ownsVillage() && validSave(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow list, delete: if false;
+    }
+
     match /users/{uid}/privateGames/{gameId} {
       allow read, write: if false;
     }
