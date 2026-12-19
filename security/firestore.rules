@@ -746,9 +746,6 @@ service cloud.firestore {
         return isOwner(uid) && saveId == 'village'
           && request.auth.token.firebase.sign_in_provider != 'anonymous';
       }
-      function boundedInt(value, maximum) {
-        return value is int && value >= 0 && value <= maximum;
-      }
       function validStock(value) {
         return value is number && value >= 0 && value <= 100;
       }
@@ -759,13 +756,13 @@ service cloud.firestore {
       }
       function validCounts(s) {
         return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine'])
-          && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
-          && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000);
+          && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
+          && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000);
       }
-      function validBuild(b, tech) {
+      function validBuild(b, tech, house) {
         return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
-          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']))
-          && boundedInt(b.finishesAt, 9007199254740991) && b.finishesAt > 0);
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house'))
+          && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
       function validLegacyVillage(s) {
         return s is map && s.keys().hasOnly([
@@ -774,70 +771,84 @@ service cloud.firestore {
             'growthSeconds','starvationCarry','lossSeed','lastTickAt'
           ])
           && s.economyVersion == 3 && s.landCostVersion == 2
-          && validResources(s.resources) && boundedInt(s.huts, 1000)
+          && validResources(s.resources) && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
           && validCounts(s.buildings) && validCounts(s.workers)
-          && boundedInt(s.population, s.huts) && boundedInt(s.land, 100)
+          && (s.population is int && s.population >= 0 && s.population <= s.huts) && (s.land is int && s.land >= 0 && s.land <= 100)
           && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine <= s.population
-          && validBuild(s.construction, false) && boundedInt(s.taxRate, 100)
-          && boundedInt(s.growthSeconds, 59) && boundedInt(s.starvationCarry, 99)
-          && boundedInt(s.lossSeed, 4294967295) && boundedInt(s.lastTickAt, 9007199254740991);
+          && validBuild(s.construction, false, false) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
+          && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
+          && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991);
       }
-      function validNewBuildings(s) {
-        return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine','school','researchFacility'])
-          && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
-          && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000)
-          && boundedInt(s.school, 1000) && boundedInt(s.researchFacility, 1000);
+      function validNewBuildings(s, v5) {
+        return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine','school','researchFacility','house'])
+          && (v5 ? (s.house is int && s.house >= 0 && s.house <= 1000) : !s.keys().hasAny(['house']))
+          && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
+          && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000)
+          && (s.school is int && s.school >= 0 && s.school <= 1000) && (s.researchFacility is int && s.researchFacility >= 0 && s.researchFacility <= 1000);
       }
       function validNewWorkers(s) {
         return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine','researchFacility'])
-          && boundedInt(s.farm, 1000) && boundedInt(s.woodcutter, 1000)
-          && boundedInt(s.quarry, 1000) && boundedInt(s.ironMine, 1000)
-          && boundedInt(s.researchFacility, 1000);
+          && s.farm is int && s.farm >= 0 && s.woodcutter is int && s.woodcutter >= 0
+          && s.quarry is int && s.quarry >= 0 && s.ironMine is int && s.ironMine >= 0
+          && s.researchFacility is int && s.researchFacility >= 0;
       }
-      function validTechnology(t) {
-        return t is map && t.keys().hasOnly(['agriculture','forestry','stoneworking','metallurgy','landManagement'])
-          && boundedInt(t.agriculture, 10) && boundedInt(t.forestry, 10)
-          && boundedInt(t.stoneworking, 10) && boundedInt(t.metallurgy, 10)
-          && boundedInt(t.landManagement, 10)
+      function houseReady(t) {
+        return t.forestry > 0 && t.stoneworking > 0 && t.metallurgy > 0;
+      }
+      function validTechnology(t, v5) {
+        return t is map && t.keys().hasOnly(['agriculture','forestry','stoneworking','metallurgy','landManagement','house'])
+          && (v5 ? ((t.house is int && t.house >= 0 && t.house <= 1) && (t.house == 0 || houseReady(t))) : !t.keys().hasAny(['house']))
+          && t.agriculture is int && t.forestry is int && t.stoneworking is int
+          && t.metallurgy is int && t.landManagement is int
+          && t.values().hasOnly([0,1,2,3,4,5,6,7,8,9,10])
           && (t.agriculture > 0 || t.forestry + t.stoneworking + t.metallurgy + t.landManagement == 0);
       }
-      function validResearch(r, t) {
+      function validResearch(r, t, v5) {
         return r == null || (r is map && r.keys().hasOnly(['id','finishesAt'])
-          && r.id in ['agriculture','forestry','stoneworking','metallurgy','landManagement']
-          && (r.id == 'agriculture' || t.agriculture > 0) && t[r.id] < 10
-          && boundedInt(r.finishesAt, 9007199254740991) && r.finishesAt > 0);
+          && (r.id == 'house' ? (v5 && t.house == 0 && houseReady(t))
+            : (r.id in ['agriculture','forestry','stoneworking','metallurgy','landManagement']
+            && (r.id == 'agriculture' || t.agriculture > 0) && t[r.id] < 10))
+          && r.finishesAt is int && r.finishesAt > 0 && r.finishesAt <= 9007199254740991);
       }
       function validTechVillage(s) {
+        let v5 = s.economyVersion == 5;
+        let buildings = s.buildings;
+        let workers = s.workers;
+        let tech = s.techLevels;
+        let houses = v5 ? buildings.house : 0;
+        let houseTech = v5 ? tech.house : 0;
         return s is map && s.keys().hasOnly([
             'economyVersion','landCostVersion','resources','huts','buildings',
             'population','land','construction','workers','taxRate',
             'growthSeconds','starvationCarry','lossSeed','lastTickAt',
             'techLevels','acquiredLand','research','techPoints'
           ])
-          && s.economyVersion == 4 && s.landCostVersion == 2
-          && validResources(s.resources) && boundedInt(s.huts, 1000)
-          && validNewBuildings(s.buildings) && validNewWorkers(s.workers)
-          && boundedInt(s.population, s.huts) && boundedInt(s.acquiredLand, 1000000)
-          && boundedInt(s.land, s.acquiredLand + 259)
-          && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine
-            + s.workers.researchFacility <= s.population
-          && validBuild(s.construction, true) && boundedInt(s.taxRate, 100)
-          && boundedInt(s.growthSeconds, 59) && boundedInt(s.starvationCarry, 99)
-          && boundedInt(s.lossSeed, 4294967295) && boundedInt(s.lastTickAt, 9007199254740991)
-          && boundedInt(s.techPoints, 1000000000) && validTechnology(s.techLevels)
-          && validResearch(s.research, s.techLevels);
+          && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
+          && validResources(s.resources) && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
+          && validNewBuildings(buildings, v5) && validNewWorkers(workers)
+          && (s.population is int && s.population >= 0 && s.population <= s.huts + houses * 5) && (s.acquiredLand is int && s.acquiredLand >= 0 && s.acquiredLand <= 1000000)
+          && (s.land is int && s.land >= 0 && s.land <= s.acquiredLand + 259)
+          && workers.farm + workers.woodcutter + workers.quarry + workers.ironMine
+            + workers.researchFacility <= s.population
+          && validBuild(s.construction, true, houseTech == 1) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
+          && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
+          && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991)
+          && (s.techPoints is int && s.techPoints >= 0 && s.techPoints <= 1000000000) && validTechnology(tech, v5)
+          && (houses == 0 || houseTech == 1)
+          && validResearch(s.research, tech, v5);
       }
       function validSave(d) {
+        let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (d.state.economyVersion == 4 ? validTechVillage(d.state) : validLegacyVillage(d.state));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
         && request.resource.data.revision == 1;
-      allow update: if ownsVillage() && validSave(request.resource.data)
-        && request.resource.data.revision == resource.data.revision + 1
-        && request.resource.data.state.economyVersion >= resource.data.state.economyVersion;
+      allow update: if ownsVillage() && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.state.economyVersion >= resource.data.state.economyVersion
+        && validSave(request.resource.data);
       allow list, delete: if false;
     }
 

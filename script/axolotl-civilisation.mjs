@@ -1,6 +1,7 @@
 import {mountResearchTree} from "./axolotl-civilisation-tree.mjs?v=1";
-import {TECH, TECH_IDS, TECH_MAX_LEVEL, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=2";
+import {TECH, TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=2";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=3";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=3";
 
 export const RESOURCE_CAP = 100;
@@ -8,14 +9,16 @@ export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gol
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
 
-const ECONOMY_VERSION = 4;
+const ECONOMY_VERSION = 5;
 const MAX_BUILDINGS = 1000;
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
 const GROWTH_INTERVAL = 60;
+export const OFFLINE_ECONOMY_LIMIT_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_LOSS_SEED = 0x4c92c693;
 const common = {wood: 10, land: 1, seconds: 2, multiplier: 1.01};
 export const BUILDINGS = Object.freeze({
   hut: Object.freeze({...common, label: "Hut", population: 1}),
+  house: Object.freeze({...common, label: "House", wood: 20, resource: "stone", materials: 10, population: 5, requires: "house"}),
   farm: Object.freeze({...common, label: "Farm", resource: "food", materials: 5}),
   woodcutter: Object.freeze({...common, label: "Woodcutter", resource: "wood", materials: 5}),
   quarry: Object.freeze({...common, label: "Quarry", resource: "stone", materials: 5}),
@@ -23,7 +26,7 @@ export const BUILDINGS = Object.freeze({
   school: Object.freeze({...common, label: "School", resource: "stone", materials: 5, passive: true}),
   researchFacility: Object.freeze({...common, label: "Research Facility", resource: "iron", materials: 5, researcher: true}),
 });
-const PRODUCTION_IDS = Object.freeze(Object.keys(BUILDINGS).filter(id => BUILDINGS[id].resource && !BUILDINGS[id].passive && !BUILDINGS[id].researcher));
+const PRODUCTION_IDS = Object.freeze(Object.keys(BUILDINGS).filter(id => BUILDINGS[id].resource && !BUILDINGS[id].population && !BUILDINGS[id].passive && !BUILDINGS[id].researcher));
 const BUILDING_IDS = Object.freeze(Object.keys(BUILDINGS).filter(id => id !== "hut"));
 export const JOB_IDS = Object.freeze([...PRODUCTION_IDS, "researchFacility"]);
 const isBuilding = id => Object.hasOwn(BUILDINGS, id);
@@ -60,7 +63,7 @@ export function hutQuote(huts) {
   return {wood: costs.wood, seconds};
 }
 
-export const populationLimit = state => state.huts * BUILDINGS.hut.population;
+export const populationLimit = state => state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) * BUILDINGS.house.population;
 export const effectivePopulationLimit = state => Math.floor(populationLimit(state) * (100 - state.taxRate) / 100);
 const owned = (state, id) => id === "hut" ? state.huts : state.buildings[id];
 export const workerLimit = (state, id) => JOB_IDS.includes(id)
@@ -135,8 +138,10 @@ export const resourceRates = state => Object.fromEntries(Object.entries(resource
 export function restoreCivilisation(saved, now) {
   const huts = clampInt(saved?.huts, MAX_BUILDINGS);
   const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id, clampInt(saved?.buildings?.[id], MAX_BUILDINGS)]));
-  const techLevels = Object.fromEntries(TECH_IDS.map(id => [id, clampInt(saved?.techLevels?.[id], TECH_MAX_LEVEL)]));
+  const techLevels = Object.fromEntries(TECH_IDS.map(id => [id, clampInt(saved?.techLevels?.[id], techMaxLevel(id))]));
   if (!techLevels.agriculture) for (const id of TECH_IDS.slice(1)) techLevels[id] = 0;
+  if (!techUnlocked({techLevels}, "house")) techLevels.house = 0;
+  if (!techLevels.house) buildings.house = 0;
   const acquiredLand = clampInt(saved?.acquiredLand, ACQUIRED_LAND_LIMIT);
   const landCap = baseLand(techLevels.landManagement) + acquiredLand;
   const researchId = saved?.research?.id;
@@ -149,7 +154,8 @@ export function restoreCivilisation(saved, now) {
   const finishesAt = saved?.construction?.finishesAt ?? saved?.pendingHut?.finishesAt;
   const building = saved?.construction?.id ?? "hut";
   const count = building === "hut" ? huts : buildings[building];
-  const construction = isBuilding(building) && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < MAX_BUILDINGS
+  const construction = isBuilding(building) && (!BUILDINGS[building].requires || techLevels[BUILDINGS[building].requires] > 0)
+    && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < MAX_BUILDINGS
     ? {id: building, finishesAt: Math.min(finishesAt, now + Math.ceil(buildingQuote(building, count).seconds) * 1000)} : null;
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
@@ -158,7 +164,7 @@ export function restoreCivilisation(saved, now) {
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3),
     huts, buildings,
-    population: clampInt(saved?.population, huts * BUILDINGS.hut.population),
+    population: clampInt(saved?.population, populationLimit({huts, buildings})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
     techLevels, acquiredLand, research,
     techPoints: clampInt(saved?.techPoints, TECH_POINT_LIMIT_UNITS),
@@ -247,11 +253,12 @@ function simulateSeconds(state, count) {
 
 export function advanceCivilisation(state, now) {
   let changed = false;
+  const economyUntil = Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
   const events = [["construction",state.construction],["research",state.research]]
     .filter(([,entry])=>entry && entry.finishesAt <= now)
     .sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
   for (const [type,entry] of events) {
-    simulateSeconds(state, Math.max(0, Math.floor((entry.finishesAt - state.lastTickAt) / 1000)));
+    simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
     if (type === "research") finishResearch(state);
     else {
       if (entry.id === "hut") state.huts++;
@@ -260,12 +267,15 @@ export function advanceCivilisation(state, now) {
     }
     changed = true;
   }
-  const elapsed = Math.max(0, Math.floor((now - state.lastTickAt) / 1000));
-  return simulateSeconds(state, elapsed) || changed;
+  const elapsed = Math.max(0, Math.floor((economyUntil - state.lastTickAt) / 1000));
+  changed = simulateSeconds(state, elapsed) || changed;
+  // Consume the whole absence, so repeated ticks cannot claim another window.
+  if (economyUntil < now) { state.lastTickAt = now; changed = true; }
+  return changed;
 }
 
 export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, owned(state, id)) : null) {
-  return !!quote && !state.construction && owned(state, id) < MAX_BUILDINGS
+  return !!quote && (!BUILDINGS[id].requires || state.techLevels[BUILDINGS[id].requires] > 0) && !state.construction && owned(state, id) < MAX_BUILDINGS
     && state.land >= quote.land && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
 export function startBuilding(state, id, now) {
@@ -307,6 +317,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const techLabel = byData("[data-tech-label]", "techLabel");
   const landButton = root.querySelector?.("#civ-acquire-land");
   const tree = mountResearchTree(root);
+  mountMilitary(root);
   const text = (el, value) => { if (el && el.textContent !== value) el.textContent = value; };
   const disable = (el, disabled) => { if (el && el.disabled !== disabled) el.disabled = disabled; };
   const displayNum = value => value.toLocaleString("en-US", {maximumFractionDigits: 2});
@@ -395,14 +406,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const info = TECH[id];
       const level = state.techLevels[id];
       const quote = researchQuote(state, id);
-      text(techLabel.get(id), info.label + " " + level + "/" + TECH_MAX_LEVEL);
+      text(techLabel.get(id), info.label + " " + level + "/" + techMaxLevel(id));
       const active = state.research?.id === id;
       button.dataset.inProgress = String(active);
       button.dataset.locked = String(!techUnlocked(state,id));
-      const effect = info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
+      const effect = id === "house" ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
       const status = active ? durationLabel(Math.ceil((state.research.finishesAt - time) / 1000)) + " left"
-        : !techUnlocked(state,id) ? "Requires Agriculture 1"
-        : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(quote.seconds) : "Max level";
+        : !techUnlocked(state,id) ? (id === "house" ? "Requires Forestry 1, Stoneworking 1 and Metallurgy 1" : "Requires Agriculture 1")
+        : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(quote.seconds) : id === "house" ? "Researched" : "Max level";
       text(techInfo.get(id), effect + " · " + status);
       button.setAttribute("aria-disabled", String(saves.isLoading() || !canResearch(state,id)));
     }
@@ -424,6 +435,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("building"), pending ? "Building " + BUILDINGS[pending.id].label + ": " + countdown + "s left"
       : state.population && !state.resources.food ? "Out of food. Your village is starving." : "");
     for (const [id, button] of builds) {
+      if (id === "house") button.closest(".civ-build-slot").hidden = !state.techLevels.house;
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
       text(buildInfo.get(id), quote.seconds.toFixed(1) + "s build · " + owned(state, id) + " owned");

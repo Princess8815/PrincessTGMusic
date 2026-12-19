@@ -78,7 +78,10 @@ test("weeks-long research finishes offline and accrued points survive both build
   advanceCivilisation(loaded,1814400000);
   assert.equal(loaded.techLevels.agriculture,10);
   assert.equal(loaded.research,null);
-  assert.equal(loaded.techPoints,18143980);
+  assert.equal(loaded.techPoints,71980);
+  assert.equal(advanceCivilisation(loaded,1814400000),false);
+  assert.equal(loaded.techPoints,71980);
+  assert.equal(loaded.lastTickAt,1814400000);
   assert.equal(researchQuote(loaded,"agriculture"),null);
   assert.equal(startResearch(loaded,"agriculture",1814400000),false);
 });

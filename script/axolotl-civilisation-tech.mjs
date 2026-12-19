@@ -5,10 +5,13 @@ export const TECH = Object.freeze({
   forestry: {label:"Forestry", description:"Wood output", resource:"wood", costScale:2},
   stoneworking: {label:"Stoneworking", description:"Stone output", resource:"stone", costScale:2},
   metallurgy: {label:"Metallurgy", description:"Iron output", resource:"iron", costScale:2},
+  house: {label:"House", description:"Unlocks House (+5 max pop per building)", maxLevel:1, cost:5, seconds:60},
   landManagement: {label:"Land Management", description:"Base land and land gained", costScale:2},
 });
 export const TECH_IDS = Object.freeze(Object.keys(TECH));
 export const TECH_MAX_LEVEL = durations.length;
+export const techMaxLevel = id => TECH[id]?.maxLevel ?? TECH_MAX_LEVEL;
+export const HOUSE_PREREQUISITES = Object.freeze(["forestry","stoneworking","metallurgy"]);
 export const TECH_POINT_LIMIT_UNITS = 1_000_000_000;
 export const ACQUIRED_LAND_LIMIT = 1_000_000;
 export const LAND_PURCHASE_GOLD = 20;
@@ -18,12 +21,15 @@ export const landLimit = state => baseLand(state.techLevels.landManagement) + st
 export const landPurchaseGain = state => Math.min(ACQUIRED_LAND_LIMIT - state.acquiredLand,
   Math.floor(10 * techMultiplier(state.techLevels.landManagement) + 1e-9));
 export const techPointRate = state => state.buildings.school * 10 + state.workers.researchFacility * 110;
-export const techUnlocked = (state, id) => TECH_IDS.includes(id) && (id === "agriculture" || state.techLevels.agriculture >= 1);
+export const techUnlocked = (state, id) => TECH_IDS.includes(id) && (id === "agriculture" || (state.techLevels.agriculture >= 1
+  && (id !== "house" || HOUSE_PREREQUISITES.every(parent => state.techLevels[parent] >= 1))));
 
 export function researchQuote(state, id) {
   if (!TECH_IDS.includes(id)) return null;
-  const level = state.techLevels[id];
-  return level < TECH_MAX_LEVEL ? {cost: costs[level] * TECH[id].costScale, seconds: durations[level]} : null;
+  const level = state.techLevels[id] ?? 0;
+  if (level >= techMaxLevel(id)) return null;
+  const tech = TECH[id];
+  return {cost: tech.cost ?? costs[level] * tech.costScale, seconds: tech.seconds ?? durations[level]};
 }
 
 export function canResearch(state, id) {

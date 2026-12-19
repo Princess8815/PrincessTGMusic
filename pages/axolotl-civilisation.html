@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-tech-tree-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=village-tech-tree-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-house-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=village-house-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -45,6 +45,7 @@
   <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
     <button type="button" id="tech-tab" role="tab" aria-selected="false" aria-controls="tech-panel" tabindex="-1">Tech</button>
+    <button type="button" id="military-tab" role="tab" aria-selected="false" aria-controls="military-panel" tabindex="-1">Military</button>
     <button type="button" id="management-tab" role="tab" aria-selected="false" aria-controls="management-panel" tabindex="-1">Management</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
@@ -57,6 +58,10 @@
     <span class="civ-build-slot">
       <button type="button" data-build="hut" aria-disabled="true" aria-describedby="hut-tooltip">Hut</button>
       <span class="civ-build-tooltip" id="hut-tooltip" role="tooltip"><span data-quote="hut">10 wood · 1 Land</span><span data-build-info="hut">2.0s build · 0 owned</span><span>+1 max pop</span></span>
+    </span>
+    <span class="civ-build-slot" hidden>
+      <button type="button" data-build="house" aria-disabled="true" aria-describedby="house-tooltip">House</button>
+      <span class="civ-build-tooltip" id="house-tooltip" role="tooltip"><span data-quote="house">20 wood · 10 stone · 1 Land</span><span data-build-info="house">2.0s build · 0 owned</span><span>+5 max pop</span></span>
     </span>
     </div>
     <div id="resources-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="resources-tab" hidden>
@@ -102,12 +107,21 @@
       <button type="button" class="civ-tech-node" data-tech="metallurgy" aria-disabled="true" aria-labelledby="tech-label-metallurgy" aria-describedby="tech-info-metallurgy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 10-10M5 3c6 0 10 3 14 9l-3 2c-3-5-6-8-11-9V3Zm14 10 3 4M2 22l2-2"/></svg><strong class="civ-sr-only" id="tech-label-metallurgy" data-tech-label="metallurgy">Metallurgy 0/10</strong><span class="civ-sr-only" id="tech-info-metallurgy" data-tech-info="metallurgy">Iron output ×1.00 · Requires Agriculture 1</span></button>
       <button type="button" class="civ-tech-node" data-tech="landManagement" aria-disabled="true" aria-labelledby="tech-label-landManagement" aria-describedby="tech-info-landManagement"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><strong class="civ-sr-only" id="tech-label-landManagement" data-tech-label="landManagement">Land Management 0/10</strong><span class="civ-sr-only" id="tech-info-landManagement" data-tech-info="landManagement">Base land and land gained ×1.00 · Requires Agriculture 1</span></button>
     </div>
+    <div class="civ-tech-house">
+      <svg class="civ-tech-house-links" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M50 0v32h200V0 M150 0v64"/></svg>
+      <button type="button" class="civ-tech-node" data-tech="house" aria-disabled="true" aria-labelledby="tech-label-house" aria-describedby="tech-info-house"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7"/></svg><strong class="civ-sr-only" id="tech-label-house" data-tech-label="house">House 0/1</strong><span class="civ-sr-only" id="tech-info-house" data-tech-info="house">Unlocks House · Requires Forestry 1, Stoneworking 1 and Metallurgy 1</span></button>
+    </div>
         </div>
       </div>
       <div class="civ-tree-tooltip" data-tree-tooltip aria-hidden="true" hidden><strong></strong><span></span></div>
     </div>
     <p class="civ-tree-hint">Drag to pan · Controller: stick to pan, D-pad to select</p>
     <button type="button" id="civ-acquire-land" class="civ-land-purchase" aria-disabled="true">Acquire Land · Requires Land Management 1</button>
+  </section>
+  <section id="military-panel" class="civ-panel civ-military" role="tabpanel" aria-labelledby="military-tab" tabindex="0" hidden>
+    <p class="civ-military-note">Troop roster · Select a unit to inspect its base stats. Training and combat are not active yet.</p>
+    <div class="civ-troops" data-troop-list role="group" aria-label="Troop types"></div>
+    <article class="civ-troop-details" data-troop-detail aria-live="polite"></article>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-tax">
