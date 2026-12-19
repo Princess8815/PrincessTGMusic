@@ -1,3 +1,4 @@
+import {groundLootOffset} from "./ground-loot-3d.js?v=inventory-art-1";
 import {drawSpell2D} from "./spell-visuals.js?v=air-detail-1";
 import {drawFungus} from "./deep-mine-fungi.js";
 import {regionalCityPath} from "./regional-cities.js";
@@ -68,9 +69,11 @@ export class WorldRenderer {
       if(!visibleRect(building))continue;
       foreground.push({y:(building.y+building.height)*t,draw:()=>this.drawFarmhouse(c,building,t)});
     }
+    const lootPileSizes=new Map();
     for(const object of world.objects) {
       if(object.collected||object.type==="service") continue;
-      const p=centerOf(world,object);if(!visible(p.x,p.y))continue;
+      let p=centerOf(world,object);if(!visible(p.x,p.y))continue;
+      if(object.monsterLoot&&!object.arrowRecovery){const key=Math.floor(p.x/t*2)+":"+Math.floor(p.y/t*2),index=lootPileSizes.get(key)??0;lootPileSizes.set(key,index+1);const spread=groundLootOffset(index);p={x:p.x+spread.x*t,y:p.y+spread.z*t};}
       foreground.push({y:p.y+10,draw:()=>this.drawObject(c,world,object,p,time)});
     }
     const sonicLane=(x,y,a,len,fire,locked,progress)=>{
