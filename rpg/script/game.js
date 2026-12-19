@@ -92,12 +92,12 @@ import {worldMinute,syncCentralClock} from "./central-world-clock.js?v=central-1
 import { updateNpcs } from "./npcs.js";
 import { ServicesHUD } from "./services.js";
 import {installTerminalOne} from "./terminal-one-route.js?v=fleet-1-coach-1-graded-ribbon-1-station-sweep-1-full-size-1-level-boarding-1-station-approach-1";
-import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1";
+import {interactRail,tickRail,nearbyStation,tryWalkOnTrain,walkOnHint} from "./railway-travel.js?v=fleet-1-rail-pass-1-coach-1-route-circuit-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-offline-ride-1-ticket-departure-1";
 import { sceneFor,portalNear,moveThroughPortal,walkedEstatePortal,estatePortalArrival,portalMembershipAllowed,isTravelDoor,walkedTravelDoor,planDoorPassage,doorLocal,travelDoorFrame,DOOR_SWING_MS,TRAVEL_DOOR_SWING_MS } from "./house.js";
 import { loadWorld,terrainAt,nearestObject,regionAt,canOccupy } from "./world.js?v=reward-art-1-catalog-art-2-pc-art-3-rail-pass-1-clear-aisle-1-station-approach-1";
 import { createPlayer,movePlayer,MOVE_KEYS,recoverTerrainPlayer } from "./player.js?v=clear-aisle-1-station-approach-1";
 import {ladderNear,ladderDestination,ladderDescending} from "./escape-ladders.js";
-import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-window-projection-1-offline-ride-1";
+import { WorldView,cameraFacing } from "./world-view-3d.js?v=release-main-sync-1-farm-assets-1-tv-power-1-fps-1-render-relief-1-world-picture-3-tv-session-1-handoff-1-acted-scenes-grove-visibility-1-spell-grid-1-ten-bar-slots-1-loot-art-1-dispatch-2-fleet-1-coach-1-graded-ribbon-1-station-sweep-1-chairs-1-walk-on-1-full-size-1-level-boarding-1-clear-aisle-1-window-projection-1-offline-ride-1-ticket-departure-1";
 import {GamepadControls} from "./gamepad-controls.js?v=idle-1-tv-power-1-grove-visibility-1-full-wheel-1-menu-return-1-spell-grid-1-bar-items-1-bottom-combat-1-wheel-relative-1";
 import { Inventory } from "./inventory.js?v=bar-items-1-ten-bar-slots-1";
 import {openRewardChest} from "./reward-chest.js?v=reward-art-1";
@@ -115,8 +115,8 @@ import { ToolSlot } from "./tools.js";
 import {itemRequirement} from "./item-requirements.js";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js";
 import { VitalsHUD } from "./stats.js";
-import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2-offline-ride-1";
-import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1";
+import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2-offline-ride-1-ticket-departure-1";
+import { restoreSave } from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";
 import { SkillsHUD,awardXp,SKILLS } from "./skills.js?v=character-slots-modes";
@@ -969,7 +969,7 @@ export class VillageGame {
     else if(object?.type==="wardrobe")this.prompt.textContent="E · Open wardrobe";
     else if(object?.type==="dirt"){if(object.id==="slime-burrow-dirt"&&this.fisherQuest.stage<3)this.prompt.hidden=true;else this.prompt.textContent="Loose dirt";}
     else if(object?.type==="fire")this.prompt.textContent="E · Cook at fire";
-    else if(this.railRide&&scene.railCar){this.prompt.hidden=false;this.prompt.textContent=this.railRide.arrived?seatKey+" · Leave train":"Walk beside a seat to sit";}
+    else if(this.railRide&&scene.railCar){this.prompt.hidden=false;this.prompt.textContent=this.railRide.arrived?seatKey+" · Leave train":Number.isFinite(this.railRide.ticketCheckAt)?"Ticket required at departure · "+seatKey+" to exit by the door":"Walk beside a seat to sit";}
     else if(scene.railStation){this.prompt.hidden=false;this.prompt.textContent=this.player.y/scene.tileSize<2.2?"E · Leave station":"E · Train departures";}
     else if(walkOnHint(this)){this.prompt.hidden=false;this.prompt.textContent="Walk through the open train door";}
     else if(nearbyStation(this)){const station=nearbyStation(this),key={xbox:"RT",playstation:"R2",touch:"Interact"}[this.mobile?.inputKind]??"E";this.prompt.hidden=false;this.prompt.textContent=key+(station.terminal?" · "+(terminalServiceNear(this,station)?.name??station.stationName+" departures"):" · Enter train station");}

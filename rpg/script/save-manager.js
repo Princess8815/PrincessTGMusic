@@ -2,7 +2,7 @@ import {guestSaveKey,readGuestSlot,rpgSlotId,RPG_SLOT_IDS} from "./character-slo
 import {canCharacterFastTravel,canUsePurchasedStarCoins,characterMode} from "./character-modes.js";
 import {acquireRpgSession} from "../../script/session-handoff.js";
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
-import {captureSave} from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1";
+import {captureSave} from "./save-state.js?v=farm-assets-1-spell-grid-1-bar-items-1-ten-bar-slots-1-rail-pass-1-offline-ride-1-ticket-departure-1";
 import {farmLoss,archiveFarmSnapshot,readFarmSnapshots} from "./save-protection.js";
 import {saveDiagnostics} from "./save-diagnostics.js";
 import {inventoryPrice} from "./inventory-capacity.js";

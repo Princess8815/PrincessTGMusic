@@ -31,7 +31,7 @@ export function railSavePosition(g){return g.railRide?.origin??g.railStationRetu
  const facings=new Set(["up","down","left","right"]);
  export function captureRailRide(g){
   const r=g.railRide,p=g.player;
-  if(!r?.terminal||p?.mapId!==ID||!Number.isInteger(r.fleetIndex)||!TERMINAL_ONE.stationIds.includes(r.from)||!TERMINAL_ONE.stationIds.includes(r.to?.stationId))return null;
+  if(!r?.terminal||Number.isFinite(r.ticketCheckAt)||p?.mapId!==ID||!Number.isInteger(r.fleetIndex)||!TERMINAL_ONE.stationIds.includes(r.from)||!TERMINAL_ONE.stationIds.includes(r.to?.stationId))return null;
   // A sitting player saves the clear approach next to their seat, not the
   // middle of its hitbox. Exterior position remains the legacy-safe fallback.
   const q=p.chairSeat?.origin??p;
@@ -65,18 +65,19 @@ export function boardTerminal(g,from,to,close,fleetIndex=null,walkOrigin=null){
  const ids=TERMINAL_ONE.stationIds,heading=Math.sign(ids.indexOf(to.stationId)-ids.indexOf(from.stationId));
  const boardedAt=clock(g),pose=terminalOneFleet(g.world,boardedAt).find(train=>train.waiting&&train.station===from&&train.schedule.direction===heading&&(fleetIndex==null||fleetIndex===train.fleetIndex));
  const origin=walkOrigin??landing(g,from),exit=landing(g,to);
- if(!walkOrigin&&!terminalPlatformNear(g,from)||!terminalTicketValid(g,from,to)||!pose?.waiting||pose.station!==from||!origin||!exit||(ids.indexOf(to.stationId)-ids.indexOf(from.stationId))*pose.schedule.direction<=0||g.combat.hostile()||g.player.mount||g.player.jumpActive)return false;
- close();consumeTerminalTicket(g,from,to);g.combat.stop();g.workQueue.cancel("");g.clearKeys();
+ const hasTicket=terminalTicketValid(g,from,to);
+ if(!walkOrigin&&(!terminalPlatformNear(g,from)||!hasTicket)||!pose?.waiting||pose.station!==from||!origin||!exit||(ids.indexOf(to.stationId)-ids.indexOf(from.stationId))*pose.schedule.direction<=0||g.combat.hostile()||g.player.mount||g.player.jumpActive)return false;
+ close();if(hasTicket)consumeTerminalTicket(g,from,to);g.combat.stop();g.workQueue.cancel("");g.clearKeys();
  const room=carriage(g.world,true);
  room.name="Route 1 · Starlight Express";room.railPosition=pose;g.world.interiors[ID]=room;
  const camera=g.renderer?.mode;
  g.renderer?.setMode?.("first");if(g.renderer)g.renderer.railCameraLock=true;
- g.railRide={terminal:true,from:from.stationId,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt};
+ g.railRide={terminal:true,from:from.stationId,walkOn:!!walkOrigin,boardingSlot:pose.schedule.slotStart,fleetIndex:pose.fleetIndex,origin,exit,to,camera,seated:false,boardedAt,circuitAt:pose.schedule.slotStart+TERMINAL_ONE.cycle,circuitLast:boardedAt,...(!hasTicket?{ticketCheckAt:boardedAt+pose.remaining}:{})};
  g.railStationReturn=null;
  const entrySide=walkOrigin?.entrySide??0;
  if(g.renderer)g.renderer.yaw=Math.PI+entrySide*.15;
  Object.assign(g.player,{mapId:ID,x:(room.width/2+entrySide*.38)*room.tileSize,y:COACH.doorZ*room.tileSize,facing:"down",weaponSheathed:true,moving:false,jumpHeight:0,railSeated:false});
- g.location.textContent=room.name;g.notify(walkOrigin?"Rail guard: Ticket checked. Get off at any stop.":"Boarded for "+to.stationName+". Look out either window.");
+ g.location.textContent=room.name;g.notify(!hasTicket?"Rail guard: You can look around, but you’ll need a Route 1 ticket to ride. Get one at the "+(from.stationId==="willowfin-central"?"ticket counter":"Rail Dispatch kiosk")+" before we leave.":walkOrigin?"Rail guard: Ticket checked. Get off at any stop.":"Boarded for "+to.stationName+". Look out either window.",!hasTicket);
  void g.saves?.save();return true;
 }
 function doorLanding(g,d){
@@ -96,13 +97,7 @@ function doorLanding(g,d){
   const {station,train}=door,ids=TERMINAL_ONE.stationIds,next=w.terminalOne.stops.get(ids[ids.indexOf(station.stationId)+train.schedule.direction]);
   if(!next)return false;
   const origin={...(doorLanding(g,door)??{x:oldX,y:oldY,mapId:"outside",facing:p.facing}),entrySide:train.schedule.track===2?1:-1};
-  if(terminalTicketValid(g,station,next)&&boardTerminal(g,station,next,()=>{},train.fleetIndex,origin))return true;
-  Object.assign(p,origin,{moving:false,sprinting:false});
-  if(g.railGuardNoticeAt==null||now<g.railGuardNoticeAt||now-g.railGuardNoticeAt>.04){
-   g.railGuardNoticeAt=now;
-   g.notify(terminalTicketValid(g,station,next)?"Rail guard: This train isn't ready for boarding.":"Rail guard: Off you go. Get a free Route 1 ticket at the "+(station.stationId==="willowfin-central"?"ticket counter.":"Rail Dispatch kiosk.") ,true);
-  }
-  return true;
+  return boardTerminal(g,station,next,()=>{},train.fleetIndex,origin);
  }
  export function walkOnHint(g){
   const w=g.world,p=g.player;if(!w?.terminalOne||g.scene!==w||!p||g.railRide)return false;
@@ -150,8 +145,15 @@ export function openRailStation(g,from){
  for(const o of options){const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:8px 0;padding:12px";const leg=o.train.legs[o.legIndex],a=leg.path[0],next=leg.path[1],direction=next.x>a.x?"East":next.x<a.x?"West":next.y>a.y?"South":"North";b.textContent=o.to.stationName+" · "+o.train.name+" · "+direction+" · "+o.fare+" coins · "+(o.boarding?"Board now":"Arrives in "+Math.ceil(o.wait)+"s");b.disabled=!o.boarding;b.onclick=()=>{const current=departures(g.world,from,Date.now()/1000,a=>allowed(g,a)).find(d=>d.train.id===o.train.id&&d.to.stationId===o.to.stationId&&d.boarding),exit=landing(g,o.to);if(!current||!exit||(!g.scene.railStation&&g.scene!==g.world)||g.combat.hostile()){refresh();return;}if(o.fare&&!g.inventory.exchange([{id:"coin",quantity:o.fare}],[])){g.notify("Not enough Village Coins.");return;}close();g.combat.stop();g.workQueue.cancel("");g.clearKeys();const room=carriage(g.world);g.world.interiors[ID]=room;g.railRide={...current,origin,exit,seated:false,boardedAt:Date.now()/1000};g.railStationReturn=null;g.player.mapId=ID;g.player.x=2.5*room.tileSize;g.player.y=3.5*room.tileSize;g.player.weaponSheathed=true;g.player.jumpHeight=0;g.player.moving=false;g.location.textContent=room.name;g.notify("Boarded for "+o.to.stationName+". Interact near a seat to sit.");void g.saves?.save();};list.append(b);}};
  const cancel=document.createElement("button");cancel.textContent="Leave departures";cancel.onclick=close;dialog.append(cancel);dialog.addEventListener("cancel",e=>{e.preventDefault();close();});document.body.append(dialog);dialog.showModal();refresh();timer=setInterval(refresh,500);
 }
-// Same boarding slot, same physical consist, one complete route later.
- // Reopening a save never restores the ride. A clock jump of ten minutes or
+ function leaveTicketPreview(g,r,message){
+  const p=g.player;
+  Object.assign(p,r.origin,{chairSeat:null,railSeated:false,moving:false,sprinting:false,jumpHeight:0,jumpActive:false,stationTunnel:false,needsRecovery:false,recoveryRoute:null,recoveryAnchor:null});
+  if(g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}
+  g.railRide=null;delete g.world.interiors[ID];g.clearKeys();g.expedition?.update?.(g);
+  g.notify(message,true);void g.saves?.save();
+ }
+ // Same boarding slot, same physical consist, one complete route later.
+ // Reopening a save never restores achievement progress. A clock jump of ten minutes or
  // more invalidates the attempt instead of awarding a trip the player missed.
  function checkRailCircuit(g,ride,minute){
   if(!ride.terminal||!Number.isFinite(ride.circuitAt)||!Number.isFinite(minute))return;
@@ -167,7 +169,12 @@ export function openRailStation(g,from){
  if(!g.world)return;
  const w=g.world;
  w.terminalOneClock=w.terminalOneNow=terminalNow(g);
- const r=g.railRide;if(!r)return;if(g.player.mapId!==ID){if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;return;}const now=Date.now()/1000,state=r.terminal?terminalOnePose(g.world,g.world.terminalOneClock,r.fleetIndex):serviceState(r.train,now);if(!state)return;g.scene.railPosition=state;checkRailCircuit(g,r,w.terminalOneClock);
+ const r=g.railRide;if(!r)return;if(g.player.mapId!==ID){if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;return;}if(Number.isFinite(r.ticketCheckAt)&&w.terminalOneClock+1e-7>=r.ticketCheckAt){
+  const from=w.terminalOne.stops.get(r.from);
+  if(!terminalTicketValid(g,from,r.to)){leaveTicketPreview(g,r,"Rail guard: Route 1 departed. You were left on the platform because you didn’t have a ticket.");return;}
+  consumeTerminalTicket(g,from,r.to);delete r.ticketCheckAt;void g.saves?.save();
+ }
+ const now=Date.now()/1000,state=r.terminal?terminalOnePose(g.world,g.world.terminalOneClock,r.fleetIndex):serviceState(r.train,now);if(!state)return;g.scene.railPosition=state;checkRailCircuit(g,r,w.terminalOneClock);
  if(r.walkOn&&state.waiting&&state.station&&state.schedule.slotStart!==r.boardingSlot){
   const door=terminalWalkDoors(w,state.x,state.z,w.terminalOneClock).find(d=>d.train.id===state.id&&d.car===1);
   const exit=door&&doorLanding(g,door);
@@ -175,4 +182,4 @@ export function openRailStation(g,from){
   else if(!r.arrived)return;
  }
  const at=state.waiting&&state.station?.stationId===r.to.stationId&&(!r.walkOn||state.schedule.slotStart!==r.boardingSlot&&state.schedule.turnback!=="turning");if(at&&!r.arrived){r.arrived=true;g.notify("Arrived at "+r.to.stationName+". Interact to leave the train.");}else if(!at&&r.arrived){r.arrived=false;g.notify("Train departed. Remain aboard until the next stop at your destination.");}}
-export function interactRail(g){const r=g.railRide;if(r&&g.player.mapId===ID){if(r.arrived){g.player.boardwalkRailVisit=r.terminal&&r.to.stationId===BOARDWALK_RAIL_STATION;Object.assign(g.player,r.exit,{moving:false,jumpHeight:0,recoveryRoute:null,recoveryAnchor:null});if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;g.clearKeys();g.expedition.update(g);g.notify("Arrived at "+r.to.stationName);void g.saves?.save();return true;}if(!sitOnChair(g))g.notify("Move beside a seat to sit.");return true;}if(g.scene.railStation){const a=stations(g.world).find(s=>s.stationId===g.scene.stationId);if(!a)return false;if(g.player.y/g.scene.tileSize<2.2&&g.railStationReturn){Object.assign(g.player,g.railStationReturn,{moving:false,jumpHeight:0});g.railStationReturn=null;g.clearKeys();g.expedition.update(g);return true;}openRailStation(g,a);return true;}const s=nearbyStation(g);if(s){if(s.terminal){if(!interactStationService(g,s))openTerminalBoard(g,s);return true;}if(g.combat.hostile()||g.player.mount||g.player.jumpActive)return true;const origin=landing(g,s);if(!origin){g.notify("No safe station entrance.");return true;}const room=stationInterior(g.world,s);g.world.interiors[room.id]=room;g.railStationReturn=origin;g.player.mapId=room.id;g.player.x=(room.spawn.x+.5)*room.tileSize;g.player.y=(room.spawn.y+.5)*room.tileSize;g.player.moving=false;g.player.weaponSheathed=true;g.clearKeys();g.notify("Welcome to "+s.stationName+". Interact in the concourse for departures; near the entrance to exit.");return true;}return false;}
+export function interactRail(g){const r=g.railRide;if(r&&g.player.mapId===ID){if(Number.isFinite(r.ticketCheckAt)&&Math.abs(g.player.y/g.world.tileSize-COACH.doorZ)<.85){leaveTicketPreview(g,r,"Get a free Route 1 ticket before departure.");return true;}if(r.arrived){g.player.boardwalkRailVisit=r.terminal&&r.to.stationId===BOARDWALK_RAIL_STATION;Object.assign(g.player,r.exit,{moving:false,jumpHeight:0,recoveryRoute:null,recoveryAnchor:null});if(r.terminal&&g.renderer){g.renderer.railCameraLock=false;if(r.camera)g.renderer.setMode?.(r.camera);}g.railRide=null;g.player.railSeated=false;g.clearKeys();g.expedition.update(g);g.notify("Arrived at "+r.to.stationName);void g.saves?.save();return true;}if(!sitOnChair(g))g.notify("Move beside a seat to sit.");return true;}if(g.scene.railStation){const a=stations(g.world).find(s=>s.stationId===g.scene.stationId);if(!a)return false;if(g.player.y/g.scene.tileSize<2.2&&g.railStationReturn){Object.assign(g.player,g.railStationReturn,{moving:false,jumpHeight:0});g.railStationReturn=null;g.clearKeys();g.expedition.update(g);return true;}openRailStation(g,a);return true;}const s=nearbyStation(g);if(s){if(s.terminal){if(!interactStationService(g,s))openTerminalBoard(g,s);return true;}if(g.combat.hostile()||g.player.mount||g.player.jumpActive)return true;const origin=landing(g,s);if(!origin){g.notify("No safe station entrance.");return true;}const room=stationInterior(g.world,s);g.world.interiors[room.id]=room;g.railStationReturn=origin;g.player.mapId=room.id;g.player.x=(room.spawn.x+.5)*room.tileSize;g.player.y=(room.spawn.y+.5)*room.tileSize;g.player.moving=false;g.player.weaponSheathed=true;g.clearKeys();g.notify("Welcome to "+s.stationName+". Interact in the concourse for departures; near the entrance to exit.");return true;}return false;}

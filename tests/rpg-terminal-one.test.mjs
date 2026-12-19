@@ -344,7 +344,7 @@ test("placed chairs and carriage seats have real sitting positions and release m
  g.player.x=3*t;g.player.y=5.92*t;assert.equal(sitOnChair(g),false,"standing in the aisle while distant does not snap to a seat");
 });
 
-test("walk-on turns away unticketed riders, boards each platform, and preserves manual booking",async()=>{
+test("walk-on warns without a ticket and leaves riders on all six boarding platforms at departure",async()=>{
  const {world,expedition,route}=await makeWorld(),{terminalWalkDoors}=await import("../rpg/script/terminal-boarding.js");
  const t=world.tileSize,seen=new Set();
  for(let now=125.25;now<155;now+=.5){
@@ -363,13 +363,27 @@ test("walk-on turns away unticketed riders, boards each platform, and preserves 
    assert.equal(tryWalkOnTrain(g,step.x*t,step.z*t),false);
    assert.equal(tryWalkOnTrain(g,old.x*t+d.fx*t,old.z*t+d.fz*t),false,"not through the body of the carriage");
    assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t),key);
-   assert.equal(player.mapId,"outside");assert.equal(player.stats.health,15);
-   assert.ok(messages.at(-1).includes("Rail guard"));assert.equal(g.railRide,undefined);
+   assert.equal(player.mapId,"rail-passenger");assert.equal(player.stats.health,15);
+   assert.match(messages.at(-1),/need a Route 1 ticket/);
+   const preview=g.railRide;
+   assert.equal(captureRailRide(g),null,"offline saves cannot turn a preview into a free ride");
+   if(seen.size===1){
+    assert.ok(interactRail(g));assert.equal(player.mapId,"outside","leave voluntarily from the door before departure");
+    Object.assign(player,{x:step.x*t,y:step.z*t});assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t));
+   }
+   g.now=preview.ticketCheckAt-.001;tickRail(g);assert.ok(g.railRide,"allowed to stay up to departure");
+   player.chairSeat={origin:{x:player.x,y:player.y}};player.railSeated=true;
+   g.now=preview.ticketCheckAt;tickRail(g);
+   assert.equal(g.railRide,null);assert.equal(player.mapId,"outside");assert.equal(player.stats.health,15);
+   assert.equal(player.x,preview.origin.x);assert.equal(player.y,preview.origin.y);
+   assert.equal(player.chairSeat,null);assert.equal(player.railSeated,false);assert.match(messages.at(-1),/left on the platform/);
+   g.now=now;
    g.terminalOneTicket={route:"route-1",from:id};
    Object.assign(player,{x:step.x*t,y:step.z*t});
    assert.ok(tryWalkOnTrain(g,old.x*t,old.z*t));assert.ok(g.railRide.walkOn);
    assert.equal(g.railRide.fleetIndex,train.fleetIndex);
    assert.equal(g.terminalOneTicket,null);assert.equal(g.scene.terminalCar,true);
+   assert.ok(captureRailRide(g),"ticketed rider can log out and resume aboard");
    tickRail(g);assert.notEqual(g.railRide.arrived,true,"no immediate exit at the boarding station");
    const nextId=TERMINAL_ONE.stationIds[TERMINAL_ONE.stationIds.indexOf(id)+train.schedule.direction];
    for(let at=now+.25;at<now+12&&!g.railRide.arrived;at+=.25){g.now=at;tickRail(g);}
