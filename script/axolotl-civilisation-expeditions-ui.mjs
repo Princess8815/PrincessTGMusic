@@ -220,6 +220,14 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   });
   const gatherHeading=el("h2","","Gather resources"), gatherDescription=el("p","civ-exp-muted","");
   gatherForm.append(gatherHeading,gatherDescription,gatherUnits,gatherHint,gatherActions);
+  const flagLabel={neutral:"Neutral",ally:"Ally",enemy:"Enemy",barbarian:"Barbarian city",dungeon:"Dungeon"};
+  const makeFlag=kind=>{
+    const flag=el("span","civ-map-flag");flag.dataset.mapFlag=kind;flag.setAttribute("aria-hidden","true");return flag;
+  };
+  const flagKey=el("ul","civ-map-flag-key");flagKey.setAttribute("aria-label","Map flags");
+  for(const [kind,label] of Object.entries(flagLabel)){
+    const entry=el("li","");entry.append(makeFlag(kind),el("span","",label));flagKey.append(entry);
+  }
   const rivalGroup=el("optgroup","");rivalGroup.label="Solo rival cities";directory.append(rivalGroup);
   let rivalsKey="";
   const captureStatus=el("p","civ-exp-muted");captureStatus.hidden=true;
@@ -246,6 +254,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(dx||dy){center={x:localBound(center.x+dx),y:localBound(center.y+dy)};updateMap();}
   });
   mapLegend.append(compass,directory,mapPosition);
+  if(rivalCities)mapLegend.append(flagKey);
   mapBox.append(mapLegend,mapGrid,inspector);
   mapContent.append(mapIntro,mapBox,mapRaid);panels.map.append(mapContent);
 
@@ -429,10 +438,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       const p=worldCity(other);return [coord(p),{...p,id:"owned-"+other.id,label:other.label,kind:"owned-city",level:other.level??1}];
     }));
     const npcMarkers=new Map((rivalCities?.()??[]).filter(r=>!homeMarkers.has(coord(r))).map(r=>[coord(r),{...r,label:r.name,level:Math.min(10,r.tier),kind:"rival-city"}]));
-    const found=[...npcMarkers.values()], menuKey=found.map(r=>r.id+":"+r.label).join(";");
+    const found=[...npcMarkers.values()], menuKey=found.map(r=>r.id+":"+r.label+":"+r.relation).join(";");
     if(menuKey!==rivalsKey){
       rivalsKey=menuKey;
-      rivalGroup.replaceChildren(...found.map(r=>{const option=el("option","",r.label);option.value=r.id;return option;}));
+      rivalGroup.replaceChildren(...found.map(r=>{const option=el("option","",r.label+" · "+flagLabel[r.relation??"neutral"]);option.value=r.id;return option;}));
     }
     rivalGroup.hidden=!found.length;
     if(selectedSite?.kind==="rival-city")selectedSite=npcMarkers.get(coord(selectedSite))??null;
@@ -440,7 +449,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       selectedSite=homeMarkers.get(coord(selectedSite));directory.value="";
       if(raidCity)returnRaidLayout();
     }
-    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";")+"|"+[...npcMarkers].map(([key,marker])=>key+":"+marker.id+":"+marker.level).join(";");
+    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";")+"|"+[...npcMarkers].map(([key,marker])=>key+":"+marker.id+":"+marker.level+":"+marker.relation).join(";");
     if(key!==lastMap){
       for(const option of directory.options)if(option.value){
         const npc=BARBARIAN_TILES.find(t=>t.id===option.value);
@@ -456,10 +465,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         const label=valley?valley.label+", Level "+valley.level+" ("+x+", "+y+")":(site?(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[site.level-1].name+(isBarbarian(site)?", Barbarian City Level ":", Dungeon Level ")+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
         cell.title=owned?.label??label;
         if(rival){
-          cell.dataset.rivalCity=rival.id;cell.title=rival.label+" · Rival city";
+          const relationship=rival.relation??"neutral";
+          cell.dataset.rivalCity=rival.id;cell.dataset.relation=relationship;cell.title=rival.label+" · "+flagLabel[relationship];
           cell.setAttribute("aria-label",cell.title+" at "+coord(rival));
           cell.setAttribute("aria-pressed",String(selectedSite?.id===rival.id));
-          cell.append(createCitySprite(document,rival.level,true),el("small","civ-exp-city-level",String(rival.level)));
+          cell.append(createCitySprite(document,rival.level,relationship==="enemy"),el("small","civ-exp-city-level",String(rival.level)),makeFlag(relationship));
           cell.addEventListener("click",()=>{selectedSite=rival;directory.value=rival.id;clearGatherTeam();updateMap();[...mapGrid.querySelectorAll("[data-rival-city]")].find(node=>node.dataset.rivalCity===rival.id)?.focus({preventScroll:true});});
         }
         if(owned){
@@ -474,6 +484,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         if(site){
           if(isBarbarian(site))cell.dataset.barbarianCity=site.id;
           else cell.dataset.dungeonSite=site.id;
+          cell.append(makeFlag(isBarbarian(site)?"barbarian":"dungeon"));
           cell.setAttribute("aria-label",label);
           cell.setAttribute("aria-pressed",String(selectedSite?.id===site.id));
           cell.addEventListener("click",()=>{
@@ -556,7 +567,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         txt(gatherHint,gatherError||blocker||format(q.quantity)+" "+valleyOutputs[resource]+" · "+secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops");
       }
     }else if(selectedSite?.kind==="rival-city"){
-      txt(siteDetails,selectedSite.label+" · Solo rival · Town Hall "+selectedSite.level+" · "+coord(selectedSite));
+      txt(siteDetails,selectedSite.label+" · "+flagLabel[selectedSite.relation??"neutral"]+" · Town Hall "+selectedSite.level+" · "+coord(selectedSite));
       if(!gatherForm.hidden){
         const team=resourceTeam(), qty=count(team), cap=marchCapacity(state);
         let invalid=false;

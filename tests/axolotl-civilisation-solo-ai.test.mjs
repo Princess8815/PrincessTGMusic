@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
 const game=id=>restoreSoloAi(null,id,started);
@@ -62,9 +62,10 @@ test("Normal and Hard can conquer only after multiple failed defenses and game o
 
 test("joining checks a real standing and strength threshold; leader offers claimable tasks",()=>{
   const a=game("normal"), options={id:"reed-pact"};
-  assert.match(soloAllianceAction(a,"join",options,{stats:{prestige:10,townHall:3},now:started}).message,/90 Prestige/);
-  assert.match(soloAllianceAction(a,"join",options,{stats:{prestige:200},now:started}).message,/Town Hall/);
-  assert.ok(soloAllianceAction(a,"join",options,{stats:{prestige:200,townHall:2},now:started}).ok);
+  assert.match(soloAllianceAction(a,"join",options,{stats:{prestige:200,townHall:3},now:started}).message,/Embassy at level 1/);
+  assert.match(soloAllianceAction(a,"join",options,{stats:{prestige:10,townHall:3,embassyLevel:1},now:started}).message,/90 Prestige/);
+  assert.match(soloAllianceAction(a,"join",options,{stats:{prestige:200,embassyLevel:1},now:started}).message,/Town Hall/);
+  assert.ok(soloAllianceAction(a,"join",options,{stats:{prestige:200,townHall:2,embassyLevel:1},now:started}).ok);
   assert.equal(a.playerAlliance,"reed-pact");
   const task=a.tasks[0];
   const stats={[task.kind]:task.target};
@@ -76,8 +77,9 @@ test("joining checks a real standing and strength threshold; leader offers claim
 
 test("a player alliance recruits occasionally, stays at ten members, and performs actual orders",()=>{
   const a=game("normal");
-  assert.ok(soloAllianceAction(a,"found",{name:"Gilled Guard"},{now:started}).ok);
-  const stats={prestige:5000,townHall:5,troops:500};
+  assert.match(soloAllianceAction(a,"found",{name:"Gilled Guard"},{stats:{embassyLevel:1},now:started}).message,/level 2/);
+  const stats={prestige:5000,townHall:5,troops:500,embassyLevel:10};
+  assert.ok(soloAllianceAction(a,"found",{name:"Gilled Guard"},{now:started,stats}).ok);
   for(let t=1;t<=24;t++)advanceSoloAi(a,started+t*60*min,{stats,cities:[]});
   const alliance=a.alliances.find(row=>row.id===a.playerAlliance);
   assert.ok(alliance.members.length>0);
@@ -155,4 +157,33 @@ test("NPC defenders call on ready alliance members, not neutral factions",()=>{
  assert.ok(a2.readyAt>time);
  assert.equal(soloRivalDefense(a,"rival-1",{at:time,reinforce:true}).support,undefined);
  assert.equal(soloRivalDefense(a,neutral.id,{at:time,reinforce:true}).support,undefined);
+});
+
+test("the alliance founder counts as one slot and Embassy upgrades unlock more slots",()=>{
+ const ai=game("peaceful"), stats={prestige:5000,townHall:3,embassyLevel:2};
+ assert.ok(soloAllianceAction(ai,"found",{name:"Embassy Test"},{now:started,stats}).ok);
+ const own=ai.alliances.find(a=>a.owner==="player");
+ for(let i=1;i<=20;i++)advanceSoloAi(ai,started+i*60*min,{stats});
+ assert.equal(soloAllianceCapacity(own,stats),2);
+ assert.equal(own.members.length+1,2);
+ stats.embassyLevel=3;
+ for(let i=21;i<=36;i++)advanceSoloAi(ai,started+i*60*min,{stats});
+ assert.equal(soloAllianceCapacity(own,stats),3);
+ assert.equal(own.members.length+1,3);
+});
+
+test("joining uses the NPC leader's Embassy size, and neutral ally enemy flags follow diplomacy",()=>{
+ const ai=game("normal"), stats={prestige:1000,townHall:4,embassyLevel:1};
+ const pact=ai.alliances.find(a=>a.id==="reed-pact");
+ const leader=ai.rivals.find(r=>r.id==="rival-1");
+ assert.equal(soloRivalRelation(ai,leader),"neutral");
+ pact.members.push("rival-13");
+ assert.match(soloAllianceAction(ai,"join",{id:pact.id},{now:started,stats:{...stats,embassyLevel:10}}).message,/full/);
+ pact.members.pop();
+ assert.equal(soloAllianceCapacity(pact,stats),4);
+ assert.ok(soloAllianceAction(ai,"join",{id:pact.id},{now:started,stats}).ok);
+ assert.equal(soloRivalRelation(ai,leader),"ally");
+ pact.wars.push("river-league");
+ assert.equal(soloRivalRelation(ai,ai.rivals.find(r=>r.id==="rival-3")),"enemy");
+ assert.equal(soloRivalRelation(ai,ai.rivals.find(r=>r.id==="rival-11")),"neutral");
 });

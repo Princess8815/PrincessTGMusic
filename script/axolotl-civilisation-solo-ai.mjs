@@ -12,9 +12,9 @@ const names=["Marshwatch","Moonfen","Riverwatch","Coppergill","Reedguard","Dawnp
 const roster=names.map((name,i)=>({id:"rival-"+(i+1),name}));
 const rivalIds=new Set(roster.map(r=>r.id));
 const builtIns=[
-  {id:"reed-pact",name:"Reed Pact",members:["rival-1","rival-2","rival-5"],prestige:90},
-  {id:"river-league",name:"River League",members:["rival-3","rival-4","rival-6"],prestige:180},
-  {id:"dawn-council",name:"Dawn Council",members:["rival-7","rival-8","rival-9"],prestige:320}
+  {id:"reed-pact",name:"Reed Pact",members:["rival-1","rival-2","rival-5"],prestige:90,embassyLevel:4},
+  {id:"river-league",name:"River League",members:["rival-3","rival-4","rival-6"],prestige:180,embassyLevel:5},
+  {id:"dawn-council",name:"Dawn Council",members:["rival-7","rival-8","rival-9"],prestige:320,embassyLevel:6}
 ];
 const baseAlliances=()=>builtIns.map(a=>({...a,members:[...a.members],wars:[],owner:"npc"}));
 const obj=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
@@ -60,11 +60,33 @@ function syncMembership(ai){
   }
   for(const r of ai.rivals)r.allianceId=ai.alliances.find(a=>a.members.includes(r.id))?.id??null;
 }
+export function soloAllianceCapacity(alliance,stats={}){
+  if(!alliance)return 0;
+  return int(alliance.owner==="player"?stats.embassyLevel:alliance.embassyLevel,0,SOLO_ALLIANCE_CAP,alliance.owner==="player"?0:4);
+}
+export function soloJoinRequirement(ai,alliance,stats={}){
+  if(ai.playerAlliance)return "Leave your current alliance first.";
+  if(!alliance||alliance.owner!=="npc")return "Choose an NPC alliance.";
+  if(stat(stats,"embassyLevel")<1)return "Build an Embassy at level 1 to join.";
+  if(alliance.members.length>=soloAllianceCapacity(alliance,stats))return "That alliance is full.";
+  if(stat(stats,"prestige")<alliance.prestige)return "Requires "+alliance.prestige+" Prestige.";
+  if(stat(stats,"townHall")<2&&stat(stats,"troops")<8)return "Requires Town Hall level 2 or at least 8 troops.";
+  return "";
+}
+export function soloRivalRelation(ai,rival){
+  if(!ai||!rival)return "neutral";
+  const own=playersAlliance(ai);
+  if(ai.incoming.some(order=>order.attacker===rival.id))return "enemy";
+  if(own&&rival.allianceId===own.id)return "ally";
+  const alliance=allianceFor(ai,rival.allianceId);
+  if(own&&(own.wars.includes(alliance?.id)||alliance?.wars.includes(own.id)))return "enemy";
+  return ai.events.some(e=>["playerAttack","raid","siege","lost"].includes(e.type)&&e.attackerName===rival.name)?"enemy":"neutral";
+}
 function restoreAlliance(value){
   const id=recordKey(value?.id),name=text(value?.name,40);
   if(!id||!name)return null;
   return {id,name,members:[...new Set(list(value.members).filter(id=>rivalIds.has(id)))].slice(0,SOLO_ALLIANCE_CAP),
-    owner:id==="player-alliance"?"player":"npc",prestige:int(value.prestige,0,1_000_000),wars:[...new Set(list(value.wars).filter(recordKey))].slice(0,11)};
+    owner:id==="player-alliance"?"player":"npc",embassyLevel:int(value.embassyLevel,2,SOLO_ALLIANCE_CAP,builtIns.find(a=>a.id===id)?.embassyLevel??4),prestige:int(value.prestige,0,1_000_000),wars:[...new Set(list(value.wars).filter(recordKey))].slice(0,11)};
 }
 function restoreOrder(value,peaceful){
   const cityId=cityKey(value?.cityId),attacker=rivalIds.has(value?.attacker)?value.attacker:null;
@@ -253,12 +275,12 @@ function tickAlliance(ai,stats,at){
   if(ai.alliances.length<7&&free.length>=4&&random(ai)<.30){
     const id="coalition-"+idOf(ai);
     const group=free.slice(0,3);
-    const a={id,name:group[0].name+" Compact",members:group.map(r=>r.id),owner:"npc",prestige:140+group[0].tier*25,wars:[]};
+    const a={id,name:group[0].name+" Compact",members:group.map(r=>r.id),owner:"npc",embassyLevel:Math.min(SOLO_ALLIANCE_CAP,Math.max(4,group[0].tier)),prestige:140+group[0].tier*25,wars:[]};
     ai.alliances.push(a);
     syncMembership(ai);
     emit(ai,"alliance",at,a.name+" formed.");
   }
-  if(player?.owner==="player"&&free.length&&player.members.length<SOLO_ALLIANCE_CAP-1&&stat(stats,"prestige")>=70+player.members.length*30&&random(ai)<.44){
+  if(player?.owner==="player"&&free.length&&player.members.length+1<soloAllianceCapacity(player,stats)&&stat(stats,"prestige")>=70+player.members.length*30&&random(ai)<.44){
     const recruit=free[Math.floor(random(ai)*free.length)];
     if(!recruit.allianceId){
       player.members.push(recruit.id);
@@ -363,6 +385,7 @@ export function soloAllianceAction(ai,action,options={},context={}){
   if(action==="found"){
     const name=text(options.name,32);
     if(own)return no("Leave your current alliance first.");
+    if(stat(stats,"embassyLevel")<2)return no("Upgrade your Embassy to level 2 to found an alliance.");
     if(!name||name.length<3)return no("Enter an alliance name of at least 3 characters.");
     if(ai.alliances.some(a=>a.name.toLowerCase()===name.toLowerCase()))return no("Choose a different alliance name.");
     const a={id:"player-alliance",name,members:[],owner:"player",prestige:0,wars:[]};
@@ -371,12 +394,8 @@ export function soloAllianceAction(ai,action,options={},context={}){
     return success("You founded "+name+". NPC leaders can apply as you gain Prestige.");
   }
   if(action==="join"){
-    if(own)return no("Leave your current alliance first.");
-    const a=allianceFor(ai,options.id);
-    if(!a||a.owner!=="npc")return no("Choose an NPC alliance.");
-    if(a.members.length>=SOLO_ALLIANCE_CAP)return no("That alliance is full.");
-    if(stat(stats,"prestige")<a.prestige)return no("Requires "+a.prestige+" Prestige.");
-    if(stat(stats,"townHall")<2&&stat(stats,"troops")<8)return no("Requires Town Hall level 2 or at least 8 troops.");
+    const a=allianceFor(ai,options.id), blocker=soloJoinRequirement(ai,a,stats);
+    if(blocker)return no(blocker);
     ai.playerAlliance=a.id;ai.tasks=[];
     emit(ai,"joined",now,"You joined "+a.name+".",{allianceId:a.id});
     offerTask(ai,stats,now);

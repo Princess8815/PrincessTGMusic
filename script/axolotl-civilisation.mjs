@@ -1,7 +1,7 @@
-import {SOLO_DIFFICULTIES,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack} from "./axolotl-civilisation-solo-ai.mjs";
+import {SOLO_DIFFICULTIES,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation} from "./axolotl-civilisation-solo-ai.mjs?v=embassy-1";
 import {SOLO_CONTINUE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs";
-import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
 import {resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {admitWounded,splitCasualties,recoveryPercent} from "./axolotl-civilisation-hospital.mjs";
@@ -35,12 +35,12 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyFoodPerSecond,TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=civic-singletons-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=solo-campaign-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=embassy-flags-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
-import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
+import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hall-capacity-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
@@ -173,7 +173,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const aiCities=()=>roster().map(city=>({...city,id:cityId(city),name:city.label,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state}));
   const aiStats=()=>{
     const cities=aiCities(), stats=totals();
-    return {...stats,cityCount:cities.length,troops:cities.reduce((sum,c)=>sum+Object.values(c.state?.troops??{}).reduce((n,x)=>n+x,0),0),
+    return {...stats,embassyLevel:Math.max(0,...cities.map(c=>cityLevel(c.state??{},"embassy"))),cityCount:cities.length,troops:cities.reduce((sum,c)=>sum+Object.values(c.state?.troops??{}).reduce((n,x)=>n+x,0),0),
       attacksWon:campaign?.attacksWon??0};
   };
   function campaignSnapshot(view=realm){
@@ -564,9 +564,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     soloReports:()=>ai?{incoming:ai.incoming,events:ai.events,cityId:cityId(currentPlace()),difficulty:ai.difficulty,rivalMarch:ownRivalMarch()}:null,
     fightRival:startRivalMarch,rivalQuote,
     rivalCities:()=>!ai?[]:[
-      ...(currentPlace().region===1?ai.rivals:[]),
+      ...(currentPlace().region===1?ai.rivals.map(r=>({...r,relation:soloRivalRelation(ai,r)})):[]),
       ...ai.events.filter(e=>e.type==="lost"&&Math.floor((e.cityId-1)/25600)+1===currentPlace().region).map(e=>({
-        id:"occupied-"+e.cityId,name:e.attackerName+" Outpost",tier:townHallLevel(state),x:(e.cityId-1)%160,y:Math.floor((e.cityId-1)/160)%160,
+        id:"occupied-"+e.cityId,name:e.attackerName+" Outpost",relation:soloRivalRelation(ai,ai.rivals.find(r=>r.name===e.attackerName)),tier:townHallLevel(state),x:(e.cityId-1)%160,y:Math.floor((e.cityId-1)/160)%160,
       })),
     ],
     canSend:()=>!saves.isLoading() && !saves.isShopBusy()&&!ownRivalMarch(),

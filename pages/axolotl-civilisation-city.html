@@ -8,14 +8,14 @@
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=city-loyalty-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=counts-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=embassy-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=embassy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=solo-campaign-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=embassy-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -24,7 +24,7 @@
     <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
       <button type="button" id="civ-view-reports" data-civ-view="reports" role="tab" aria-controls="civ-reports-view" aria-selected="false" tabindex="-1">Reports</button>
-    <button type="button" class="ptg-theme-exempt" data-solo-alliance>Alliance</button>
+    <button type="button" class="ptg-theme-exempt" data-solo-alliance aria-haspopup="dialog" aria-controls="solo-alliance-dialog">Alliance</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-quests" data-civ-view="quests" role="tab" aria-controls="civ-quests-view" aria-selected="false" tabindex="-1">Quests</button>
   </nav>
 
@@ -105,7 +105,7 @@
       <audio data-radio-audio preload="none"></audio>
     </section>
   </header>
-  <dialog class="civ-panel civ-solo-menu" data-solo-alliance-dialog aria-labelledby="solo-alliance-heading">
+  <dialog class="civ-panel civ-solo-menu" id="solo-alliance-dialog" data-solo-alliance-dialog aria-labelledby="solo-alliance-heading">
     <h2 id="solo-alliance-heading">Alliances</h2>
     <p data-solo-alliance-status role="status"></p>
     <div data-solo-alliance-body></div>

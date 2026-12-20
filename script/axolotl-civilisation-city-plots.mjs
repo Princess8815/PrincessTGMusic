@@ -28,7 +28,7 @@ const catalog={
   stable:["Stable","🐎","Military","Speeds up mounted troop training.",10],
   hospital:["Hospital","✚","Military","Adds 100 wounded troop beds per level.",Number.MAX_SAFE_INTEGER,true],
   beaconTower:["Beacon Tower","🗼","Military","Lookout for future incoming-attack alerts.",10],
-  embassy:["Embassy","🏰","Government","Reserved for alliances and reinforcements in multiplayer.",10],
+  embassy:["Embassy","🏰","Government","In Solo, level 1 lets you apply to alliances. Level 2 lets you found one. The leader’s Embassy level sets the size.",10],
   reliefStation:["Relief Station","✦","Government","Reserved for allied transport in multiplayer.",10],
 };
 export const CITY_CATALOG=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,[label,icon,group,description,cap,opens]])=>[id,{label,icon,group,description,cap,opens}])));
