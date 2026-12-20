@@ -18,7 +18,8 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=relief-riding-1"></script>
+<style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=firebase-first-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -47,6 +48,7 @@
   <div id="auth-container"></div>
 </header>
 <div class="civ-world-spacer" aria-hidden="true"></div>
+<section class="civ civ-panel" data-firebase-solo-gate hidden aria-labelledby="civ-firebase-solo-title"><h1 id="civ-firebase-solo-title">Solo campaign</h1><p data-firebase-solo-message role="status"></p><button type="button" class="ptg-theme-exempt">Retry</button> <a href="axolotl-civilisation.html?solo=1">Solo Menu</a></section>
 <main class="civ" id="civilisation" data-solo-campaign>
   <header class="civ-heading civ-city-heading">
     <nav class="civ-city-shortcuts" aria-label="City shortcuts">
@@ -198,7 +200,7 @@
   </dialog>
   <dialog class="civ-panel civ-solo-menu" data-solo-defeat aria-labelledby="solo-defeat-heading">
     <h2 id="solo-defeat-heading">Game Over</h2>
-    <p>Your last city fell. Start again or load an earlier .axociv file by choosing Solo from the Server List.</p>
+    <p data-solo-defeat-copy>Your last city fell. Start again or load an earlier .axociv file by choosing Solo from the Server List.</p>
     <button data-solo-save-final type="button">Save final game file</button>
     <p data-solo-defeat-status role="status"></p>
     <a class="civ-back-server ptg-theme-exempt" href="axolotl-civilisation.html">Server List</a>

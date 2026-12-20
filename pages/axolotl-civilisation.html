@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=solo-menu-2">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=player-count-2"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=firebase-first-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -48,6 +48,8 @@
         <button class="ptg-theme-exempt" type="button" data-solo-account-load hidden>Continue from Firebase</button>
         <button class="ptg-theme-exempt" type="button" data-solo-load>Load game file</button>
         <input type="file" accept=".axociv,application/json" data-solo-file hidden>
+        <button class="ptg-theme-exempt" type="button" data-solo-migrate hidden>Move my browser save to Firebase</button>
+        <button class="ptg-theme-exempt" type="button" data-solo-previous-cloud hidden>Restore previous Firebase game</button>
       </div>
       <p data-solo-title-status role="status"></p>
     </section>

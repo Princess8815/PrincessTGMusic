@@ -8,8 +8,11 @@ import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 
+import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=1";
+
 const root=document.querySelector("#civ-launcher");
 const accountSavesEnabled=soloCloudHost(location.hostname);
+const firebaseOnly=useFirebaseSolo(location.hostname);
 const presence=mountCivilisationPresence(root,{isPlaying:()=>false});
 const options=[...root.querySelectorAll("[data-server]")].filter(option=>!option.closest("[hidden]"));
 const status=root.querySelector("[data-server-status]");
@@ -28,11 +31,14 @@ const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelect
 const removeLocal=menu.querySelector("[data-remove-local-solo]");
 const accountLoad=menu.querySelector("[data-solo-account-load]");
 let session=0, legacyAccess={}, cloudUser=null, backup=null;
+const newGame=menu.querySelector("[data-solo-new] button[type=submit]"), moveBrowser=menu.querySelector("[data-solo-migrate]"), previousCloud=menu.querySelector("[data-solo-previous-cloud]");
+let firebaseAccess=null, firebaseAuth=null, firebaseReady=false, foundCloud=null, foundPrevious=null, browserMigration=null, menuRun=0, cloudMenuBusy=false;
 for(const [key,mode] of Object.entries(SOLO_DIFFICULTIES))select.append(new Option(mode.name,key));
 select.value="normal";
 const describe=()=>{root.querySelector("#solo-mode-description").textContent=SOLO_DIFFICULTIES[select.value].description;};
 select.addEventListener("change",describe);describe();
 function openSolo(){
+  if(firebaseOnly){if(!menu.open)menu.showModal();void openFirebaseMenu();return;}
   const latest=currentCampaign(localStorage);
   resume.disabled=!latest;
   resume.textContent=latest?"Continue · "+SOLO_DIFFICULTIES[latest.difficulty??"normal"].name+(latest.clock?.pausedAt!=null?" (paused)":""):"Continue";
@@ -69,6 +75,7 @@ restore.addEventListener("click",()=>{const prior=readSoloContinue(localStorage,
 cloud.after(restore);
 root.querySelector('[data-server="solo"]').addEventListener("click",event=>{event.preventDefault();openSolo();});
 resume.addEventListener("click",()=>{
+  if(firebaseOnly){if(foundCloud)location.assign(SOLO_CITY);return;}
   const latest=currentCampaign(localStorage);
   if(!latest)return;
   try{writeSoloContinue(localStorage,SOLO_CONTINUE,latest);location.assign(SOLO_CITY);}
@@ -83,10 +90,85 @@ pick.addEventListener("change",async()=>{
 });
 menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
   event.preventDefault();
+  if(firebaseOnly){
+    if(newGame.disabled||!firebaseSoloUser(firebaseAuth?.currentUser))return;
+    const current=foundCloud;
+    if(current&&!confirm("Start a new Solo game? Your current Firebase campaign will be kept as the previous game."))return;
+    void firebaseMenuAction(uid=>firebaseAccess.start(uid,select.value,!!current,current));return;
+  }
   const latest=currentCampaign(localStorage);
   if(latest&&!confirm("Start a new game with your saved city layout? Continue will switch to it. The current game will be kept under Resume previous campaign."))return;
   switchTo(freshCampaign(select.value,Date.now(),savedSoloPlan(localStorage,{latest,key:legacyAccess.key})),{newGame:true});
 });
+if(firebaseOnly){
+  accountLoad.hidden=true;
+  menu.querySelector("[data-solo-load]").hidden=true;
+  menu.querySelector(".civ-solo-save-options").hidden=true;
+  root.querySelector("[data-server=solo] span").textContent="Original city, world map, and campaign. Continue or start a game using your Firebase account.";
+  moveBrowser.addEventListener("click",()=>{
+    if(moveBrowser.disabled||!browserMigration)return;
+    const current=foundCloud;
+    if(current&&!confirm("Move this newer copy into your account? The current Firebase copy will be kept as the previous game."))return;
+    void firebaseMenuAction(uid=>firebaseAccess.moveLegacy(uid,localStorage,current));
+  });
+  previousCloud.addEventListener("click",async()=>{
+    if(previousCloud.disabled||!foundCloud||!foundPrevious)return;
+    if(!confirm("Restore the previous Firebase campaign? Your current game becomes the previous save."))return;
+    const now=foundCloud,previous=foundPrevious;
+    void firebaseMenuAction(async uid=>{
+      const prior=await firebaseAccess.previous.load(uid);
+      if(!prior||prior.manifest.revision!==previous.revision)throw Error("The previous game changed. Reopen Solo and try again.");
+      await firebaseAccess.restorePrevious(uid,now,prior);
+    });
+  });
+}
+async function openFirebaseMenu(){
+  const run=++menuRun;
+  resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=true;
+  moveBrowser.hidden=previousCloud.hidden=true;foundCloud=foundPrevious=browserMigration=null;
+  resume.textContent="Continue from Firebase";
+  if(!firebaseReady){message.textContent="Checking your account…";return;}
+  const owner=firebaseAuth?.currentUser;
+  if(!firebaseSoloUser(owner)){message.textContent="Sign in to start or continue a Solo game. All progress is stored in Firebase.";return;}
+  if(!firebaseAccess){message.textContent="Firebase is unavailable here. No game was started.";return;}
+  message.textContent="Checking your Firebase save…";
+  try{
+    const [loaded,prior]=await Promise.all([firebaseAccess.load(owner.uid),firebaseAccess.previous.head(owner.uid).catch(()=>null)]);
+    if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid||!menu.open)return;
+    foundCloud=loaded;foundPrevious=prior;
+    if(loaded){
+      resume.disabled=false;newGame.disabled=false;
+      if(prior){previousCloud.hidden=false;previousCloud.disabled=false;}
+      message.textContent="Firebase save: "+describeSolo(loaded.snapshot);
+      try{
+        const olderLocal=currentCampaign(localStorage);
+        if(olderLocal?.id===loaded.snapshot.id&&olderLocal.savedAt>loaded.snapshot.savedAt){
+          browserMigration=olderLocal;moveBrowser.hidden=moveBrowser.disabled=false;
+          moveBrowser.textContent="Move newer browser copy to Firebase";
+          message.textContent+=" This browser has newer progress in the same campaign you can move to Firebase.";
+        }
+      }catch{}
+      return;
+    }
+    try{browserMigration=currentCampaign(localStorage);}catch{}
+    if(browserMigration){
+      moveBrowser.hidden=moveBrowser.disabled=false;moveBrowser.textContent="Move my browser save to Firebase";
+      message.textContent="Move your existing game to Firebase first: "+describeSolo(browserMigration);
+    }else{newGame.disabled=false;message.textContent="No Solo game in your Firebase account. You can start a new one.";}
+  }catch(error){
+    if(run===menuRun)message.textContent=(error?.message||"Firebase could not load your game.")+" Nothing was replaced. Close and reopen Solo to retry.";
+  }
+}
+async function firebaseMenuAction(action){
+  const owner=firebaseAuth?.currentUser;
+  if(cloudMenuBusy||!firebaseAccess||!firebaseSoloUser(owner))return;
+  const run=++menuRun;cloudMenuBusy=true;
+  resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=true;
+  message.textContent="Saving to Firebase…";
+  try{await action(owner.uid);if(run===menuRun&&firebaseAuth.currentUser?.uid===owner.uid)location.assign(SOLO_CITY);}
+  catch(error){if(run===menuRun)message.textContent=(error?.message||"Firebase did not confirm the save.")+" Close and reopen Solo to check your account save.";}
+  finally{cloudMenuBusy=false;}
+}
 if(new URLSearchParams(location.search).has("solo"))openSolo();
 cloud.addEventListener("click",async()=>{
   const token=session;
@@ -128,6 +210,11 @@ accountLoad.addEventListener("click",async()=>{
 });
 const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
 Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")]).then(([{auth,db,app,usingLocalFirebaseEmulators},{onAuthStateChanged,onIdTokenChanged},sdk])=>{
+  if(firebaseOnly){
+    firebaseAuth=auth;firebaseAccess=usingLocalFirebaseEmulators?null:firebaseSoloAccess(sdk,db,auth);
+    onIdTokenChanged(auth,user=>{presence.connect(user);firebaseReady=true;if(menu.open&&!cloudMenuBusy)void openFirebaseMenu();});
+    return;
+  }
   if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>{
     presence.connect(user);
     cloudUser=accountSavesEnabled&&canUseSoloCloud(user)?user:null;
@@ -141,7 +228,7 @@ Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"
     legacyAccess=user&&!user.isAnonymous?{key:SAVE_KEY+":"+scope+":"+encodeURIComponent(user.uid),
       ...(!usingLocalFirebaseEmulators?{loadCloud:()=>store.load(user.uid)}:{})}:{};
   });
-}).catch(()=>{});
+}).catch(()=>{if(firebaseOnly){firebaseReady=true;message.textContent="Could not connect to Firebase. Reload to retry; no game was started.";}});
 if(navigator.getGamepads){
   const read=createPadReader();
   const leave=()=>delete root.dataset.controller;

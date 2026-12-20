@@ -82,7 +82,7 @@ export function raidLootFact(event){
 }
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -109,7 +109,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   const tabs=[...nav.querySelectorAll("[data-civ-view]")];
   const reportTab=tabs.find(tab=>tab.dataset.civView==="reports");
   const restockBadge=nav.querySelector("[data-dungeon-restock]");
-  const reportLog=createReportLog({getScope:reportsKey,getStorage:()=>document.defaultView?.localStorage});
+  const reportLog=createReportLog({getScope:reportsKey,getStorage:reportsStorage??(()=>document.defaultView?.localStorage)});
   let view="city", selected=DUNGEONS[0]?.level ?? 1, state, currentTime, error="", raidCity=null;
   const form=el("form","civ-exp-card civ-exp-order");
   const fields=new Map();

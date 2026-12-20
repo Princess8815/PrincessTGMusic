@@ -9,10 +9,12 @@ function fixture(){
   assert(soloAllianceAction(ai,"join",{id:"reed-pact"},{now,stats:{embassyLevel:1,prestige:999,townHall:2}}).ok);
   return {ai,now,origin:{id:1,x:16,y:16,region:1},city:{city:{levels:{reliefStation:1}},resources:{food:1200,wood:800}},relief:normalizeRelief(),targetId:"rival-1",resource:"food",amount:500};
 }
-test("all Relief Station levels start with Stable 1 and use the classic speed bands",()=>{
+test("all Relief Station levels require Stable 1 and Horseback Riding and use the classic speed bands",()=>{
   const state={economyVersion:ACADEMY_VERSION,city:{levels:{}}};
   for(const level of [1,2,4,8,10])assert(classicBuildGate(state,"reliefStation",level,1).missing.includes("Stable level 1"));
   state.city.levels.stable=1;
+  assert.deepEqual(classicBuildGate(state,"reliefStation",1).missing,["Horseback Riding level 1"]);
+  state.techLevels={horsebackRiding:1};
   assert.deepEqual(classicBuildGate(state,"reliefStation",1).missing,[]);
   assert.deepEqual(Array.from({length:11},(_,i)=>reliefSpeed(i)),[1,2,2,2,3,4,4,4,5,5,6]);
 });

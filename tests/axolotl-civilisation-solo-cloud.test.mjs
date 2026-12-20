@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {firestoreSoloBackup,bindSoloCloud,soloCloudBinding,canUseSoloCloud} from "../script/axolotl-civilisation-solo-cloud.mjs";
 import {freshCampaign,currentCampaign,SOLO_CONTINUE} from "../script/axolotl-civilisation-solo-campaign.mjs";
+import {firebaseSoloAccess,firebaseSoloSession,firebaseSoloUser,memorySoloStorage} from "../script/axolotl-civilisation-firebase-session.mjs";
 import {decodeSoloImport,decodeSoloFile,encodeSoloFile,loadSoloFile} from "../script/axolotl-civilisation-solo-files.mjs";
 
 const at=1_800_000_000_000;
@@ -16,7 +17,7 @@ function storeFixture(){
    for(const [k,v] of changes)data.set(k,v);
    return result;
   }};
- return {cloud:firestoreSoloBackup(sdk,{}),data};
+ return {cloud:firestoreSoloBackup(sdk,{}),data,sdk};
 }
 test("the complete original Solo campaign and long Unicode reports make a lossless cloud round trip",async()=>{
  const {cloud,data}=storeFixture(), old=freshCampaign("easy",at,{hall:8,roads:[0,1,7,21,27]});
@@ -66,7 +67,44 @@ test("autosave binding is scoped to the verified account and original campaign",
  assert.equal(canUseSoloCloud({uid:"one",emailVerified:true,isAnonymous:false}),true);
  const rules=readFileSync(new URL("../security/firestore.rules",import.meta.url),"utf8");
  assert.ok(rules.includes("match /users/{uid}/civilisationSoloBackups/{slot}"));
- assert.ok(rules.includes("isOwner(uid) && slot == 'continue' && request.auth.token.email_verified == true"));
+ assert.ok(rules.includes("isOwner(uid) && slot in ['continue', 'previous']"));
+ assert.ok(rules.includes(".get('sign_in_provider', 'anonymous') != 'anonymous'"));
  assert.ok(rules.includes("header.updatedAt == request.time"));
  assert.ok(rules.includes("match /civilisationVerified/{uid}"));
+});
+
+test("Firebase-only launch never overwrites an existing account when migrating a browser game",async()=>{
+ const {sdk}=storeFixture(), auth={currentUser:{uid:"owner",emailVerified:false,isAnonymous:false}};
+ assert.equal(firebaseSoloUser(auth.currentUser),true);assert.equal(firebaseSoloUser({...auth.currentUser,isAnonymous:true}),false);
+ const access=firebaseSoloAccess(sdk,{},auth), memory=memorySoloStorage(), legacy=freshCampaign("easy",at);
+ memory.setItem(SOLO_CONTINUE,JSON.stringify(legacy));
+ assert.equal(await access.load("owner"),null);
+ await access.moveLegacy("owner",memory);
+ const loaded=await access.load("owner");assert.equal(loaded.snapshot.id,legacy.id);
+ await assert.rejects(access.moveLegacy("owner",memory),{code:"solo-cloud-conflict"});
+ assert.equal(memory.getItem(SOLO_CONTINUE),JSON.stringify(legacy));
+ const newGame=await access.start("owner","hard",true,loaded);
+ assert.equal((await access.load("owner")).snapshot.id,newGame.id);
+ const previous=await access.previous.load("owner");assert.equal(previous.snapshot.id,legacy.id);
+ const current=await access.load("owner");
+ await access.restorePrevious("owner",current,previous);
+ assert.equal((await access.load("owner")).snapshot.id,legacy.id);
+ assert.equal((await access.previous.load("owner")).snapshot.id,newGame.id);
+ await assert.rejects(access.start("owner","easy",true,current),{code:"solo-cloud-conflict"});
+ assert.equal((await access.previous.load("owner")).snapshot.id,newGame.id);
+});
+test("Firebase autosave keeps staged progress when offline and blocks stale tabs",async()=>{
+ const {cloud}=storeFixture(), game=freshCampaign("normal",at);
+ await cloud.save("owner",game,0);
+ const loaded=await cloud.load("owner");
+ let offline=true;const statuses=[];
+ const session=firebaseSoloSession({store:{save:(...args)=>{if(offline)throw Error("offline");return cloud.save(...args);}},uid:"owner",loaded,onStatus:x=>statuses.push(x)});
+ const draft=structuredClone(game);draft.capital.prestige=746;
+ assert.ok(session.queue(draft));assert.equal(await session.save(),false);assert.ok(session.pending&&session.failed);
+ assert.equal((await cloud.load("owner")).snapshot.capital.prestige,game.capital.prestige);
+ offline=false;assert.equal(await session.save(),true);assert.equal(session.pending,false);
+ assert.equal((await cloud.load("owner")).snapshot.capital.prestige,746);
+ const other=firebaseSoloSession({store:cloud,uid:"owner",loaded});
+ assert.ok(other.queue(game));assert.equal(await other.save(),false);assert.ok(other.blocked&&other.pending);
+ assert.equal((await cloud.load("owner")).snapshot.capital.prestige,746);assert.deepEqual(statuses,["dirty","saving","retry","saving","saved"]);
 });

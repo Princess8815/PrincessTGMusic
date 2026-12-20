@@ -66,7 +66,7 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=hourly-upkeep-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=attack-commanders-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=firebase-first-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
@@ -77,15 +77,19 @@ import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hi
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=relief-riding-1";
 export * from "./axolotl-civilisation-core.mjs?v=relief-riding-1";
+import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=1";
 
-export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
+export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now, accountSession = null) {
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY+":fresh-solo")??getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
   const fileMode=!!root.hasAttribute?.("data-solo-campaign");
   let campaign=null;
   if(fileMode){
-    try{const storage=getStorage();campaign=repairFreshSoloPlan(storage,currentCampaign(storage));}catch{}
-    campaign??=freshCampaign("normal",realNow());
+    if(accountSession)campaign=structuredClone(accountSession.loaded.snapshot);
+    else{
+      try{const storage=getStorage();campaign=repairFreshSoloPlan(storage,currentCampaign(storage));}catch{}
+      campaign??=freshCampaign("normal",realNow());
+    }
     campaign.id??=globalThis.crypto?.randomUUID?.()??("solo-"+realNow());
     migrateSharedResearch(campaign);
     saved=campaign.capital;
@@ -255,7 +259,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const mapCities=()=>roster().filter(city=>city.region===currentPlace().region).map(city=>({...city,level:city.ancient?ancientCity(city.ancient)?.level:townHallLevel(city.id===realm.active?state:city.state??capitalRaw)}));
   const isOwnCityTile=tile=>mapCities().some(city=>{const place=worldCity(city);return place.x===tile?.x&&place.y===tile?.y;});
   const totals=()=>empireTotals(realm,state,capitalRaw);
-  const busy=()=>paused()||saves.isLoading()||saves.isShopBusy();
+  const busy=()=>paused()||leavingCloud||firebaseSession?.blocked||firebaseSession?.failed||saves.isLoading()||saves.isShopBusy();
   const catchingUp=()=>!!ai&&now()-ai.updatedAt>15000;
   const cityId=cityWorldId;
   const lostSites=region=>(ai?.events??[]).filter(e=>e.type==="lost").flatMap(e=>{
@@ -298,8 +302,22 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   let switchingSoloTab=false, soloCloudOwner=null, soloCloudStore=null, soloCloudBusy=false;
   const accountSave=root.querySelector("[data-solo-account-save]");
   const accountStatus=root.querySelector("[data-solo-account-status]");
-  let cloudSavedAt=0, cloudBlocked=false;
+  let cloudSavedAt=0, cloudBlocked=false, leavingCloud=false, cloudTimer=null;
+  const firebaseSession=accountSession?firebaseSoloSession({...accountSession,onStatus:status=>{
+    const labels={dirty:"Changes waiting to save to Firebase.",saving:"Saving to Firebase…",saved:"Saved to Firebase.",retry:"Firebase save failed. Keep this tab open and use Save to Firebase to retry.",conflict:"Another session or account change blocked saving. No Firebase save was overwritten."};
+    text(accountStatus,labels[status]);text(root.querySelector("[data-paused-status]"),labels[status]);text(root.querySelector("[data-solo-defeat-status]"),labels[status]);
+  }}):null;
+  function queueFirebase(view,immediate){
+    if(!firebaseSession.queue(structuredClone(campaignSnapshot(view))))return false;
+    if(immediate){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>void firebaseSession.save(),300);}
+    return true;
+  }
   async function saveSoloAccount(interactive=false,initialize=false){
+    if(firebaseSession){
+      clearTimeout(cloudTimer);
+      if(interactive&&!firebaseSession.pending&&!queueFirebase(realm,false))return false;
+      return firebaseSession.save();
+    }
     const owner=soloCloudOwner, store=soloCloudStore;
     if(!owner||!store||soloCloudBusy||switchingSoloTab||!campaign?.id)return false;
     let rev=soloCloudBinding(globalThis.sessionStorage,owner.uid,campaign.id);
@@ -345,7 +363,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function retainCampaign(force=false,view=realm){
     if(switchingSoloTab)return false;
     const time=wallNow();
-    if(!force&&time-lastLocalSave<3000)return true;
+    if(!force&&time-lastLocalSave<(firebaseSession?30_000:3000))return true;
+    if(firebaseSession){
+      if(!queueFirebase(view,force))return false;
+      lastLocalSave=time;return true;
+    }
     try{
       const storage=getStorage(), latest=JSON.parse(storage.getItem(SOLO_CONTINUE)??"null");
       const newDungeonClaim=Array.isArray(latest?.empire?.claims)&&
@@ -1052,6 +1074,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     return changed;
   }
   async function saveCampaign(){
+    if(firebaseSession){await saveSoloAccount(true);return;}
     if(fileBusy)return;
     const snapshot=campaignSnapshot();
     const report=value=>{text(saveStatus,value);text(root.querySelector("[data-solo-defeat-status]"),value);text(root.querySelector("[data-paused-status]"),value);};
@@ -1552,6 +1575,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   });
   const prestige=mountVerifiedRankings(root);
   const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
+    reportsStorage:firebaseSession?getStorage:undefined,
     send:(level,troops,hero,target)=>!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(target)&&!npcCityAt(ai,{region:currentPlace().region,x:target?.x,y:target?.y})&&action(time=>{
       if(battleTile(target?.x,target?.y)?.kind==="barbarian"){
         const states=[realm.active!==1?capitalRaw:null,...realm.cities.filter(c=>c.id!==realm.active&&c.region===currentPlace().region).map(c=>c.state)];
@@ -1747,7 +1771,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(ai.gameOver||ai.updatedAt<gameAt){render(now());return;}
       const before=campaign.clock;
       campaign.clock=pauseSoloClock(before,realAt);
-      if(!retainCampaign(true)){campaign.clock=before;text(saveStatus,"Pause couldn't be saved in this browser.");}
+      if(!retainCampaign(true)){campaign.clock=before;text(saveStatus,"Pause couldn't be saved.");}
       render(now());
     });
     pauseDialog?.querySelector("[data-solo-resume]")?.addEventListener("click",()=>{
@@ -1776,6 +1800,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     defeat?.addEventListener("cancel",event=>event.preventDefault());
     allianceUi=mountSoloAlliance(root,{state:()=>ai,stats:aiStats,cities:aiCities,action:(kind,args)=>{
       if(paused())return {ok:false,message:"Resume Solo before issuing orders."};
+      if(firebaseSession&&(firebaseSession.blocked||firebaseSession.failed||leavingCloud))return {ok:false,message:"Restore the Firebase connection before issuing orders."};
       if(ai.gameOver)return {ok:false,message:"This campaign has ended."};
       if(kind==="attack"&&!confirmProtectionAttack())return {ok:false,message:"Attack cancelled. Beginner truce is still active."};
       advanceForOrder(now());
@@ -1783,7 +1808,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(result.ok){if(kind==="attack")advanceProtectionOnAttack();if(result.reward)addPrestige(state,result.reward);retainCampaign(true);render(now());}
       return result;
     }});
-    globalThis.addEventListener?.("pagehide",()=>retainCampaign(true));
+    if(!firebaseSession)globalThis.addEventListener?.("pagehide",()=>retainCampaign(true));
     text(root.querySelector("[data-solo-mode]"),modeText());
   }
   root.querySelector("[data-reset-solo]")?.addEventListener("click",()=>{
@@ -1805,12 +1830,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       let control;
       control=mountPortableCampaignItem(button,{
         item:id,campaignId:()=>campaign.id,
-        canBuy:()=>!paused()&&!ai.gameOver&&!switchingSoloTab&&!portableButtons.some(other=>other!==control&&other.busy())&&(id!=="wheelTicket"||(realm.soloItems?.wheelTicket??0)+(campaign.prizeWheel?.paid??0)<WHEEL_PAID_CAP),
-        status,onBalance:showBalance,grant:receipt=>{
+        canBuy:()=>!paused()&&!firebaseSession?.blocked&&!firebaseSession?.failed&&!leavingCloud&&!ai.gameOver&&!switchingSoloTab&&!portableButtons.some(other=>other!==control&&other.busy())&&(id!=="wheelTicket"||(realm.soloItems?.wheelTicket??0)+(campaign.prizeWheel?.paid??0)<WHEEL_PAID_CAP),
+        status,onBalance:showBalance,grant:async receipt=>{
           if(switchingSoloTab||receipt.campaignId!==campaign.id)return false;
           const next=restoreEmpire(realm);
           if(!applyPortableCampaignReceipt(campaign.id,next,receipt)||!retainCampaign(true,next))return false;
-          realm=next;render(now());return true;
+          realm=next;render(now());return !firebaseSession||await saveSoloAccount(true);
         },
       });
       portableButtons.push(control);
@@ -1828,7 +1853,22 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         });
       }).catch(()=>text(status,"Account connection unavailable."));
   }
-  if(fileMode&&accountSave&&soloCloudHost(location.hostname)){
+  if(firebaseSession){
+    root.querySelector("#civ-save").hidden=true;
+    accountSave.hidden=false;accountSave.addEventListener("click",()=>void saveSoloAccount(true));
+    for(const button of root.querySelectorAll("[data-paused-save],[data-solo-save-final]"))text(button,"Save to Firebase");
+    text(saveStatus,"This campaign only saves and loads through Firebase.");
+    text(accountStatus,"Loaded from Firebase. Autosave is on.");
+    text(root.querySelector("[data-solo-defeat-copy]"),"Your last city fell. Manage your Firebase campaigns from the Server List.");
+    globalThis.setInterval(()=>{if(!firebaseSession.failed)void saveSoloAccount();},15_000);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&firebaseSession.pending)void saveSoloAccount();});
+    globalThis.addEventListener("beforeunload",event=>{if(firebaseSession.pending){event.preventDefault();event.returnValue="";}});
+    for(const link of root.querySelectorAll(".civ-back-server"))link.addEventListener("click",async event=>{
+      if(!firebaseSession.pending)return;
+      event.preventDefault();if(leavingCloud)return;leavingCloud=true;
+      if(await saveSoloAccount())globalThis.location.assign(link.href);else leavingCloud=false;
+    });
+  }else if(fileMode&&accountSave&&soloCloudHost(location.hostname)){
     accountSave.addEventListener("click",()=>void saveSoloAccount(true));
     Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
       .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
@@ -2138,10 +2178,15 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
 const root = globalThis.document?.getElementById("civilisation");
 if (root && new URLSearchParams(globalThis.location.search).get("server") !== "solo") {
   globalThis.location.replace("axolotl-civilisation.html");
+} else if(root?.hasAttribute("data-solo-campaign")&&useFirebaseSolo(globalThis.location.hostname)){
+  void openFirebaseGame(root);
 } else if (root?.hasAttribute("data-solo-campaign")&&!currentCampaign(globalThis.localStorage)) {
   globalThis.location.replace(SOLO_TITLE);
 } else if (root) {
-  const tick = mountCivilisation(root);
+  startCivilisationUI(root);
+}
+function startCivilisationUI(root,accountSession){
+  const tick = accountSession?mountCivilisation(root,()=>accountSession.memory,Date.now,accountSession):mountCivilisation(root);
   mountController(root);
   const route=new URL(globalThis.location.href);
   if(route.searchParams.get("shop")==="1"){
@@ -2154,6 +2199,44 @@ if (root && new URLSearchParams(globalThis.location.search).get("server") !== "s
   const setCadence=()=>{clearInterval(cadence);cadence=setInterval(()=>tick({paint:!document.hidden}),phone?.matches?1000:200);};
   setCadence();phone?.addEventListener?.("change",setCadence);
   // Returning via browser Back must rehydrate the purchase or relocated city.
-  globalThis.addEventListener("pageshow", event => { if(event.persisted) globalThis.location.reload(); });
+  if(!accountSession)globalThis.addEventListener("pageshow", event => { if(event.persisted) globalThis.location.reload(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+}
+
+async function openFirebaseGame(root){
+  root.hidden=true;
+  const panel=document.querySelector("[data-firebase-solo-gate]"),status=panel.querySelector("[data-firebase-solo-message]");
+  panel.hidden=false;
+  status.textContent="Loading your Solo campaign from Firebase…";
+  panel.querySelector("button").addEventListener("click",()=>globalThis.location.reload());
+  try{
+    const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
+    const [{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk]=await Promise.all([
+      import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")
+    ]);
+    if(usingLocalFirebaseEmulators)throw Error("Live Firebase is required for this game.");
+    let working=false,playedUid=null;
+    onIdTokenChanged(auth,async owner=>{
+      if(playedUid){
+        const unchanged=firebaseSoloUser(owner)&&owner.uid===playedUid;
+        root.hidden=!unchanged;panel.hidden=unchanged;
+        if(!unchanged)status.textContent="The Firebase account changed. Return to Solo Menu to load that account’s game.";
+        return;
+      }
+      if(working)return;
+      if(!firebaseSoloUser(owner)){status.textContent="Sign in to load your Firebase game. No local game was started.";return;}
+      working=true;
+      try{
+        const access=firebaseSoloAccess(sdk,db,auth),loaded=await access.load(owner.uid);
+        if(!loaded){status.textContent="This account doesn’t have a Firebase campaign yet. Return to Solo Menu to move an existing game or start a new one.";return;}
+        const memory=memorySoloStorage();
+        root.hidden=false;panel.hidden=true;
+        startCivilisationUI(root,{loaded,uid:owner.uid,store:access.store,accountMatches:()=>auth.currentUser?.uid===owner.uid&&firebaseSoloUser(auth.currentUser),memory});
+        playedUid=owner.uid;
+      }catch(error){
+        root.hidden=true;panel.hidden=false;
+        status.textContent=(error?.message||"Could not load from Firebase.")+" No new game was started.";
+      }finally{working=false;}
+    });
+  }catch(error){status.textContent=(error?.message||"Could not connect to Firebase.")+" No new game was started.";}
 }

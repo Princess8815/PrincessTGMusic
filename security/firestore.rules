@@ -7,8 +7,8 @@ service cloud.firestore {
     // verified progression, shared rewards, or wallet changes.
     match /users/{uid}/civilisationSoloBackups/{slot} {
       function ownBackup() {
-        return isOwner(uid) && slot == 'continue' && request.auth.token.email_verified == true
-          && request.auth.token.firebase.sign_in_provider != 'anonymous';
+        return isOwner(uid) && slot in ['continue', 'previous']
+          && request.auth.token.get('firebase', {}).get('sign_in_provider', 'anonymous') != 'anonymous';
       }
       function validHeader() {
         let d = request.resource.data;

@@ -1,6 +1,6 @@
 import {encodeSoloFile,decodeSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
 
-const LENGTH=125_000, MAX_PARTS=80, SLOT="continue";
+const LENGTH=125_000, MAX_PARTS=80;
 const format="axolotl-solo-cloud-1";
 const marker="ptg:civ:solo-cloud-binding";
 export const SOLO_NEW_BACKUP="ptg:civ:solo-new-backup";
@@ -40,15 +40,33 @@ export function bindSoloCloud(storage,uid,campaignId,revision){
   }catch{return false;}
 }
 /** Opaque private snapshots. This store is intentionally not an authoritative game engine. */
-export function firestoreSoloBackup(sdk,db){
-  const headerRef=uid=>sdk.doc(db,"users",uid,"civilisationSoloBackups",SLOT);
-  const partRef=(uid,i)=>sdk.doc(db,"users",uid,"civilisationSoloBackups",SLOT,"parts",String(i).padStart(2,"0"));
+export function firestoreSoloBackup(sdk,db,slot="continue"){
+  if(!["continue","previous"].includes(slot))throw Error("Invalid Solo account slot.");
+  const headerRef=(uid,key=slot)=>sdk.doc(db,"users",uid,"civilisationSoloBackups",key);
+  const partRef=(uid,i,key=slot)=>sdk.doc(db,"users",uid,"civilisationSoloBackups",key,"parts",String(i).padStart(2,"0"));
   const checkUid=uid=>{
     if(typeof uid!=="string"||!uid||uid.length>128||uid.includes("/"))throw Error("Sign in with a verified account.");
   };
   const head=async uid=>{checkUid(uid);return headerOf(await sdk.getDocFromServer(headerRef(uid)));};
+  const put=(tx,uid,key,snapshot,parts,expected)=>{
+    const revision=expected+1;
+    tx.set(headerRef(uid,key),{format,campaignId:snapshot.id,revision,parts:parts.length,updatedAt:sdk.serverTimestamp()});
+    for(const [i,text] of parts.entries())tx.set(partRef(uid,i,key),{revision,text});
+    return {campaignId:snapshot.id,revision,parts:parts.length};
+  };
+  async function replace(uid,active,next,knownPrevious){
+    checkUid(uid);
+    if(slot!=="continue"||!idOk(active?.snapshot?.id)||!idOk(next?.id)||!positive(active.manifest?.revision))throw Error("The account save needs to be refreshed.");
+    const front=split(encodeSoloFile(next)),archive=split(encodeSoloFile(active.snapshot));
+    return sdk.runTransaction(db,async tx=>{
+      const current=headerOf(await tx.get(headerRef(uid,"continue"))), prior=headerOf(await tx.get(headerRef(uid,"previous")));
+      if(current?.revision!==active.manifest.revision||(knownPrevious!==undefined&&prior?.revision!==knownPrevious))throw soloCloudConflict();
+      put(tx,uid,"previous",active.snapshot,archive,prior?.revision??0);
+      return put(tx,uid,"continue",next,front,current.revision);
+    });
+  }
   return {
-    head,
+    head,replace,swap:(uid,active,previous)=>replace(uid,active,previous.snapshot,previous.manifest.revision),
     async load(uid){
       checkUid(uid);
       for(let attempt=0;attempt<2;attempt++){
@@ -69,10 +87,7 @@ export function firestoreSoloBackup(sdk,db){
       return sdk.runTransaction(db,async tx=>{
         const current=headerOf(await tx.get(doc));
         if((current?.revision??0)!==expectedRevision)throw soloCloudConflict();
-        const revision=expectedRevision+1;
-        tx.set(doc,{format,campaignId:snapshot.id,revision,parts:parts.length,updatedAt:sdk.serverTimestamp()});
-        for(const [i,text] of parts.entries())tx.set(partRef(uid,i),{revision,text});
-        return {campaignId:snapshot.id,revision,parts:parts.length};
+        return put(tx,uid,slot,snapshot,parts,expectedRevision);
       });
     },
   };

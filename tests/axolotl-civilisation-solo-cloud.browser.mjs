@@ -1,5 +1,6 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
+const firebaseOnly=process.env.CIV_TEST_FIREBASE_ONLY==="1";
 const pause=(ms=100)=>new Promise(r=>setTimeout(r,ms));
 const root=process.cwd(), dir=fs.mkdtempSync(path.join(os.tmpdir(),"civ-fields-test-"));
 const main='/pages/axolotl-civilisation-city.html';
@@ -24,9 +25,9 @@ const server=http.createServer(async(req,res)=>{
  }
  if(route==="/script/firebase.js"||route.startsWith("/__mock/")){
    const scripts={
-    "/script/firebase.js":"export const auth={},db={},app={options:{projectId:'fixture'}},usingLocalFirebaseEmulators=false;",
-    "/__mock/firebase-auth.js":"export function onIdTokenChanged(a,fn){fn({uid:'fixture',emailVerified:true,isAnonymous:false,getIdToken:async()=> localStorage.testRole||'owner-token'});} export const onAuthStateChanged=onIdTokenChanged;",
-    "/__mock/firebase-firestore.js":"export const doc=(_,...keys)=>keys.join(\"/\");\nconst nx=async data=>{const response=await fetch(\"/__mockdata\",{method:\"POST\",body:JSON.stringify(data)});return response.json();};\nexport const serverTimestamp=()=>Date.now();\nexport async function getDocFromServer(key){const value=await nx({op:\"get\",key});return {exists:()=>value!==null,data:()=>value};}\nexport async function runTransaction(_,run){\n const rows=[];const result=await run({get:getDocFromServer,set:(key,value)=>rows.push([key,value])});await nx({op:\"set\",rows});return result;\n}",
+    "/script/firebase.js":"export const fixtureUser={uid:'fixture',emailVerified:"+(!firebaseOnly)+",isAnonymous:false,getIdToken:async()=>localStorage.testRole||'owner-token'};export const auth={get currentUser(){return fixtureUser}},db={},app={options:{projectId:'fixture'}},usingLocalFirebaseEmulators=false;",
+    "/__mock/firebase-auth.js":"export function onIdTokenChanged(a,fn){fn(a.currentUser);} export const onAuthStateChanged=onIdTokenChanged;",
+    "/__mock/firebase-firestore.js":"export const doc=(_,...keys)=>keys.join(\"/\");\nconst nx=async data=>{const response=await fetch(\"/__mockdata\",{method:\"POST\",body:JSON.stringify(data)});return response.json();};\nexport const serverTimestamp=()=>Date.now();\nexport async function getDocFromServer(key){if(localStorage.cloudUnavailable==='1')throw Error('Fixture offline');const value=await nx({op:\"get\",key});return {exists:()=>value!==null,data:()=>value};}\nexport async function runTransaction(_,run){\n const rows=[];const result=await run({get:getDocFromServer,set:(key,value)=>rows.push([key,value])});await nx({op:\"set\",rows});return result;\n}",
    };
    return res.writeHead(200,{"Content-Type":"text/javascript"}).end(scripts[route]??"");
  }
@@ -36,6 +37,7 @@ const server=http.createServer(async(req,res)=>{
   const ext=path.extname(filename);const type={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml'}[ext]||'application/octet-stream';
   let body=fs.readFileSync(filename);
   if(filename.endsWith('axolotl-civilisation.mjs')||filename.endsWith('axolotl-civilisation-launcher.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replaceAll('"princesstg-creations.com","www.princesstg-creations.com"','"127.0.0.1"');
+  if(firebaseOnly&&filename.endsWith("axolotl-civilisation-firebase-session.mjs"))body=body.toString().replace("hostname=>[","hostname=>[\"127.0.0.1\",");
   if(filename.endsWith("axolotl-civilisation-presence.mjs"))body=body.toString().replace("https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation","/__presence");
   if(ext==='.html'&&filename.endsWith('city.html')){
    body=body.toString().replace('<div id="auth-container"></div>','<div id="auth-container"><div class="auth-bar"><span>Welcome, Preview!</span><div class="auth-bar-actions"><button>Log Out</button></div></div></div>').replace('<head>', '<head><script>window.ts=Math.max(Date.now(), JSON.parse(localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")||"null")?.savedAt||0);Date.now=()=>window.ts; if(!sessionStorage.seed){localStorage.setItem("ptg:axolotl-civilisation:resources:v1:fresh-solo",JSON.stringify({...'+JSON.stringify(seed)+',lastTickAt:ts}));sessionStorage.seed="1";}</script><link rel="stylesheet" href="../styles/site-theme.css">');
@@ -72,6 +74,37 @@ try {
 
 
  const key="ptg:axolotl-civilisation:resources:v1:campaign"; const oldKey=key+":previous";
+ if(firebaseOnly){
+  await c("Page.navigate",{url:title});
+  await ready('document.querySelector("[data-solo-title-status]").textContent.includes("No Solo game in your Firebase account")');
+  const cloudPath="users/fixture/civilisationSoloBackups/continue";
+  const {freshCampaign}=await import("../script/axolotl-civilisation-solo-campaign.mjs");
+  const {encodeSoloFile,decodeSoloFile}=await import("../script/axolotl-civilisation-solo-files.mjs");
+  const cloud=freshCampaign("easy",Date.now());cloud.capital.prestige=746;cloud.capital.resources.gold=3000;
+  docs.set(cloudPath,{format:"axolotl-solo-cloud-1",campaignId:cloud.id,parts:1,revision:1});
+  docs.set(cloudPath+"/parts/00",{revision:1,text:encodeSoloFile(cloud)});
+  const local=freshCampaign("easy",Date.now());const sentinel=encodeSoloFile(local);
+  await v("localStorage.setItem("+JSON.stringify(key)+","+JSON.stringify(sentinel)+")");
+  await c("Page.reload");
+  await ready('document.querySelector("[data-solo-title-status]").textContent.includes("746 Prestige")');
+  await click("[data-solo-continue]");
+  try{await ready('document.querySelector("#civilisation")?.textContent.includes("Prestige 746") && !document.querySelector("#civilisation").hidden');}catch(e){throw Error(e.message+" | "+await v('JSON.stringify({url:location.href,gate:document.querySelector("[data-firebase-solo-message]")?.textContent,save:document.querySelector("[data-solo-account-status]")?.textContent})'));}
+  await ready('document.querySelector("#civilisation").textContent.includes("Prestige 746")');
+  assert.ok(await v('document.querySelector("#civ-save").hidden'));
+  await v('(()=>{const el=document.querySelector("#civ-tax");el.value="13";el.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await click("[data-solo-account-save]");
+  await ready('document.querySelector("[data-solo-account-status]").textContent==="Saved to Firebase."');
+  const persisted=decodeSoloFile(docs.get(cloudPath+"/parts/00").text);
+  assert.equal(persisted.id,cloud.id);assert.equal(persisted.capital.taxRate,13);
+  assert.equal(await v("localStorage.getItem("+JSON.stringify(key)+")"),sentinel);
+  await v('localStorage.cloudUnavailable="1"');await c("Page.reload");
+  await ready('!document.querySelector("[data-firebase-solo-gate]").hidden && document.querySelector("[data-firebase-solo-message]").textContent.includes("No new game was started")');
+  assert.equal(await v('document.querySelector("#civilisation").hidden'),true);
+  assert.equal(decodeSoloFile(docs.get(cloudPath+"/parts/00").text).id,cloud.id);
+  await v('delete localStorage.cloudUnavailable');await c("Page.reload");
+  await ready('document.querySelector("#civilisation").hidden===false && document.querySelector("#civ-tax").value==="13"');
+  console.log("Firebase-only launch uses the account city, commits changes, leaves browser saves untouched, and fails closed offline.");
+ }else{
  await c("Page.navigate",{url:title});
  await ready('document.querySelector("[data-solo-account-load]")?.hidden===false');
  const plan={hall:8,roads:[0,7,21,28]};
@@ -362,4 +395,5 @@ try {
  console.log("Star Coin shop and daily wheel share the usable Solo inventory.");
  console.log("Dungeon Quest: a saved real clear qualifies, claiming grants one Cross Medal, and reload cannot claim it again.");
  console.log("Original Solo: raw old save opens, account save uploads, and a browser with no local copy recovers the same roads, Town Hall location, House, and resources.");
+ }
 } finally {ws?.close();chrome.kill();server.close();}
