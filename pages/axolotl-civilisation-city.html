@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-level-2">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-wheel-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=beta-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=cloud-backup-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -94,11 +94,13 @@
     <aside class="civ-player-counts" data-civ-player-counts hidden aria-label="Civilisation player counts (owner only)"></aside>
     <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span> <span data-village="prestige">Prestige 0</span></p>
     <div class="civ-save-row">
-      <button type="button" id="civ-save">Save Game</button>
+      <button type="button" id="civ-save">Download Save</button>
+      <button type="button" data-solo-account-save hidden>Save to Firebase</button>
+      <span data-solo-account-status role="status"></span>
       <button type="button" data-civ-attack-alert hidden aria-pressed="false">Attack beep: Off</button>
       <button type="button" data-solo-pause hidden aria-pressed="false" aria-haspopup="dialog" aria-controls="solo-pause-dialog">Pause</button>
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
-      <span id="civ-save-status" role="status">Continue is saved in this browser. Save Game writes a file.</span>
+      <span id="civ-save-status" role="status">Continue also keeps a copy in this browser.</span>
       <span data-solo-mode></span><span data-solo-objective></span><span data-solo-truce hidden></span>
       <output data-solo-territory-bonuses hidden></output>
       <button type="button" data-open-mayor-prison hidden aria-haspopup="dialog" aria-controls="civ-mayor-prison">Prisoners</button>

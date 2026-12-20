@@ -90,10 +90,28 @@ export function decodeSoloFile(text){
   checkTree(data);
   return normalizedSnapshot(data);
 }
+// Only the original Solo launcher uses this compatibility path. A migrated
+// client save is never accepted by server-verified campaigns.
+export function decodeSoloImport(text){
+  try{return decodeSoloFile(text);}catch(cause){
+    checkSize(text);
+    let value;
+    try{value=JSON.parse(text.replace(/^\uFEFF/,""));}catch{throw cause;}
+    if(!record(value)||Object.hasOwn(value,"format")||Object.hasOwn(value,"server"))throw cause;
+    checkTree(value);
+    const capital=value.capital??value.state??value;
+    if(!record(capital)||!int(capital.economyVersion,3,100)||!record(capital.resources))throw cause;
+    const savedAt=value.savedAt??capital.lastTickAt;
+    if(!int(savedAt,0,8.64e15))throw cause;
+    const snapshot=value.capital?{...value,capital,savedAt,empire:value.empire??{},ai:value.ai??{}}:
+      {capital,savedAt,empire:record(value.empire)?value.empire:{},ai:{},difficulty:"normal"};
+    return decodeSoloFile(encodeSoloFile(snapshot));
+  }
+}
 export async function loadSoloFile(file){
   if(!file||typeof file.text!=="function")throw error("Choose an .axociv Solo save file.");
   if(file.size>MAX_BYTES)throw error("That Solo save file is too large.");
-  return decodeSoloFile(await file.text());
+  return decodeSoloImport(await file.text());
 }
 export function readSoloContinue(storage,key){
   try{const raw=storage.getItem(key);return raw===null?null:decodeSoloFile(raw);}catch{return null;}

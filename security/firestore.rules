@@ -739,6 +739,43 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
+    // Opaque account backups for original Solo only. These never authorize
+    // verified progression, shared rewards, or wallet changes.
+    match /users/{uid}/civilisationSoloBackups/{slot} {
+      function ownBackup() {
+        return isOwner(uid) && slot == 'continue' && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      function validHeader() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['format','campaignId','revision','parts','updatedAt'])
+          && d.keys().hasOnly(['format','campaignId','revision','parts','updatedAt'])
+          && d.format == 'axolotl-solo-cloud-1' && d.campaignId is string
+          && d.campaignId.matches('^[A-Za-z0-9-]{1,80}$')
+          && d.revision is int && d.revision > 0 && d.revision <= 9007199254740991
+          && d.parts is int && d.parts >= 1 && d.parts <= 80
+          && d.updatedAt == request.time;
+      }
+      allow get: if ownBackup();
+      allow create: if ownBackup() && validHeader() && request.resource.data.revision == 1;
+      allow update: if ownBackup() && validHeader() && request.resource.data.revision == resource.data.revision + 1;
+      allow list, delete: if false;
+
+      match /parts/{id} {
+        function validPart() {
+          let header = getAfter(/databases/$(database)/documents/users/$(uid)/civilisationSoloBackups/$(slot)).data;
+          let d = request.resource.data;
+          return id.matches('^[0-7][0-9]$')
+            && d.keys().hasAll(['revision','text']) && d.keys().hasOnly(['revision','text'])
+            && d.revision == header.revision && header.updatedAt == request.time
+            && d.text is string && d.text.size() >= 1 && d.text.size() <= 125000;
+        }
+        allow get: if ownBackup();
+        allow create, update: if ownBackup() && validPart();
+        allow list, delete: if false;
+      }
+    }
+
     // Server-verified campaigns are read and written only by the game service.
     // Firebase ID tokens go to the API, never directly to this collection.
     match /civilisationVerified/{uid} {
@@ -1174,7 +1211,7 @@ service cloud.firestore {
         return h == null || (h is map && h.keys().hasOnly(['role','xp','baseLevel','points','rollSeed'])
           && (!h.keys().hasAny(['rollSeed']) || (h.baseLevel == 1 && wholeIn(h.rollSeed, 0, 4294967295)))
           && h.role in ['idle','mayor','military'] && wholeIn(h.xp, 0, 9007199254740991)
-          && (!h.keys().hasAny(['baseLevel','points']) || (wholeIn(h.baseLevel, 1, 18981254) && validHeroPoints(h.points, h.baseLevel, h.xp)));
+          && (!h.keys().hasAny(['baseLevel','points']) || (wholeIn(h.baseLevel, 1, 18981254) && validHeroPoints(h.points, h.baseLevel, h.xp))));
       }
       function validHeroPoints(p, level, xp) {
         let investedRanks = level - 1 + p.politics + p.attack + p.intelligence;

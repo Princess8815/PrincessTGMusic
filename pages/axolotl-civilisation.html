@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=verified-1"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=cloud-backup-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -22,7 +22,7 @@
   </header>
   <section class="civ-launch-panel" aria-labelledby="civ-server-title">
     <h2 id="civ-server-title">Select a server</h2>
-    <p>Solo saves to your computer. Multiplayer servers are still locked.</p>
+    <p>Keep playing your existing Solo game. Save to your Firebase account or download a backup.</p>
     <ul class="civ-launch-options" data-server-options>
       <li><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-city.html?server=solo" data-server="solo">
         <small>Server 1 · Open</small><strong>Solo</strong><span>Continue, load a game file, or start a new campaign.</span>
@@ -39,9 +39,10 @@
   </section>
   <dialog class="civ-panel civ-solo-menu" data-solo-menu aria-labelledby="solo-title">
     <h2 id="solo-title">Solo campaign</h2>
-    <p>Save Game creates an .axociv file on your computer. Keep that file if you change browsers or devices.</p>
+    <p>You can continue an account save, use this browser’s copy, or load an older save file.</p>
     <div class="civ-solo-actions">
       <button type="button" data-solo-continue>Continue</button>
+      <button type="button" data-solo-account-load hidden>Continue from Firebase</button>
       <button type="button" data-solo-load>Load Game</button>
       <button type="button" data-solo-cloud>Find older Solo saves</button>
       <input type="file" accept=".axociv,application/json" data-solo-file hidden>

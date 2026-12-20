@@ -15,3 +15,7 @@ Offline Solo and its .axociv files are unchanged. The verified API never accepts
 3. The service is disabled unless CIVILISATION_VERIFIED=yes is explicitly configured. Do not publish the starter test as the complete game. Create a scoped release from current remote main after passing the gates; don't include unrelated RPG/audio work or new global paid SKUs. Apply only the needed Firebase and owner-count/UID presence changes (D1 migration 0006 if missing), verify the production URL, and keep offline saves non-transferable into verified gameplay.
 
 Run the command tests with node --test workers/cd-store/tests/civilisation-verified.test.mjs. Run the Windows Chrome test with node tests/axolotl-civilisation-verified.browser.mjs.
+
+## Original Solo account backups
+
+The original game now has Save to Firebase and Continue from Firebase. Old portable files and compatible raw exports open in the original game. The private Firebase backup copies the complete campaign, including roads, plots, queues and resources; it does not grant verified progress. One verified account owns an isolated backup slot. Autosave is enabled in a tab after an explicit upload or cloud restore and stops on revision conflicts. No old save is deleted by this workflow. Firebase compiled the rules in dry-run; the original-game round trip was tested in Chrome with simulated storage, not against a live player account.

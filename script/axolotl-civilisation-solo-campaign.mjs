@@ -1,7 +1,7 @@
 import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
 import {hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs";
-import {readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";
+import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
 import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs";
 
 export const SOLO_CONTINUE=SAVE_KEY+":campaign";
@@ -99,7 +99,13 @@ export function freshCampaign(difficulty,now,layout=DEFAULT_SOLO_PLAN){
   return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,worldVersion:2,difficulty,capital:serializeCivilisation(state),empire:{},ai:createSoloAi(difficulty,now)};
 }
 export function currentCampaign(storage){
-  return readSoloContinue(storage,SOLO_CONTINUE)??legacySolo(storage);
+  const saved=readSoloContinue(storage,SOLO_CONTINUE);
+  if(saved)return saved;
+  try{
+    const value=storage.getItem(SOLO_CONTINUE);
+    if(value)return decodeSoloImport(value);
+  }catch{}
+  return legacySolo(storage);
 }
 export function replaceCampaign(storage,snapshot){
   const before=currentCampaign(storage);

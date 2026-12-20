@@ -2,9 +2,10 @@
 import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
 
 import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
-import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=rival-recon-1";
+import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=cloud-backup-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
+import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud} from "./axolotl-civilisation-solo-cloud.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 
 const root=document.querySelector("#civ-launcher");
@@ -24,7 +25,8 @@ for(const option of options){
 const menu=root.querySelector("[data-solo-menu]"), message=menu.querySelector("[data-solo-title-status]");
 const select=menu.querySelector("[data-solo-difficulty]"), resume=menu.querySelector("[data-solo-continue]"), pick=menu.querySelector("[data-solo-file]");
 const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelector("[data-solo-recovery]");
-let session=0, legacyAccess={};
+const accountLoad=menu.querySelector("[data-solo-account-load]");
+let session=0, legacyAccess={}, cloudUser=null, backup=null;
 for(const [key,mode] of Object.entries(SOLO_DIFFICULTIES))select.append(new Option(mode.name,key));
 select.value="normal";
 const describe=()=>{root.querySelector("#solo-mode-description").textContent=SOLO_DIFFICULTIES[select.value].description;};
@@ -86,9 +88,32 @@ cloud.addEventListener("click",async()=>{
     message.textContent=list.length?"Found earlier saves. Nothing has been changed.":cloudError?"The older cloud save could not be reached. Nothing was changed.":legacyAccess.loadCloud?"No older Solo save found. You can still load a game file.":"No older browser save found. Sign in to check your earlier account city, or load a game file.";
   }finally{cloud.disabled=false;}
 });
+accountLoad.addEventListener("click",async()=>{
+  const owner=cloudUser, store=backup, token=session;
+  if(!owner||!store)return;
+  accountLoad.disabled=true;message.textContent="Checking your Firebase save…";
+  try{
+    const result=await store.load(owner.uid);
+    if(token!==session||!menu.open)return;
+    if(!result){message.textContent="No Firebase backup yet. Open your existing game and choose Save to Firebase.";return;}
+    const latest=currentCampaign(localStorage);
+    if(latest&&!confirm("Open the Firebase copy? This browser’s current campaign will be kept under Resume previous campaign.")){
+      message.textContent="Your current game and account backup are unchanged.";return;
+    }
+    replaceCampaign(localStorage,result.snapshot);
+    bindSoloCloud(sessionStorage,owner.uid,result.manifest.campaignId,result.manifest.revision);
+    location.assign(SOLO_CITY);
+  }catch(e){if(token===session)message.textContent=e.message||"Couldn’t load your Firebase backup. The local game is unchanged.";}
+  finally{if(token===session)accountLoad.disabled=false;}
+});
 const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
 Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")]).then(([{auth,db,app,usingLocalFirebaseEmulators},{onAuthStateChanged,onIdTokenChanged},sdk])=>{
-  if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>presence.connect(user));
+  if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>{
+    presence.connect(user);
+    cloudUser=canUseSoloCloud(user)?user:null;
+    backup=cloudUser?firestoreSoloBackup(sdk,db):null;
+    accountLoad.hidden=!cloudUser;accountLoad.disabled=false;
+  });
   const store=firestoreVillageStore(sdk,db);
   onAuthStateChanged(auth,user=>{
     ++session;candidates.replaceChildren();cloud.disabled=false;

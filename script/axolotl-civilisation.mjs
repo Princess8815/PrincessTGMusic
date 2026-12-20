@@ -6,11 +6,12 @@ import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyB
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=2";
 import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
+import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud} from "./axolotl-civilisation-solo-cloud.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=rival-recon-1";
-import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=cloud-backup-1";
+import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs";
@@ -290,7 +291,42 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }catch{}
     return {...campaign,capital,empire,ai,reports,difficulty:ai.difficulty,gameOver:!!ai.gameOver,savedAt:wallNow()};
   }
-  let switchingSoloTab=false;
+  let switchingSoloTab=false, soloCloudOwner=null, soloCloudStore=null, soloCloudBusy=false;
+  const accountSave=root.querySelector("[data-solo-account-save]");
+  const accountStatus=root.querySelector("[data-solo-account-status]");
+  let cloudSavedAt=0, cloudBlocked=false;
+  async function saveSoloAccount(interactive=false){
+    const owner=soloCloudOwner, store=soloCloudStore;
+    if(!owner||!store||soloCloudBusy||switchingSoloTab||!campaign?.id)return false;
+    let rev=soloCloudBinding(globalThis.sessionStorage,owner.uid,campaign.id);
+    if(!interactive&&(rev===null||cloudBlocked||wallNow()-cloudSavedAt<60_000||lastLocalSave<=cloudSavedAt))return false;
+    soloCloudBusy=true;accountSave.disabled=true;
+    if(interactive)text(accountStatus,"Saving to Firebase…");
+    try{
+      if(interactive){
+        const current=await store.head(owner.uid);
+        if(owner!==soloCloudOwner||switchingSoloTab)return false;
+        if(current&&current.revision!==rev&&!globalThis.confirm("Replace the Firebase backup with this browser’s current city? You can continue the existing Firebase backup from Solo Menu instead.")){
+          text(accountStatus,"Firebase backup unchanged.");return false;
+        }
+        rev=current?.revision??0;
+      }
+      if(rev===null)return false;
+      const snapshot=campaignSnapshot();
+      const saved=await store.save(owner.uid,snapshot,rev);
+      if(owner!==soloCloudOwner||switchingSoloTab)return false;
+      bindSoloCloud(globalThis.sessionStorage,owner.uid,campaign.id,saved.revision);
+      cloudSavedAt=snapshot.savedAt;cloudBlocked=false;
+      text(accountStatus,"Saved to Firebase. Continue on another device from Solo Menu.");
+      return true;
+    }catch(e){
+      if(owner===soloCloudOwner){
+        if(e?.code==="solo-cloud-conflict")cloudBlocked=true;
+        text(accountStatus,cloudBlocked?"A newer Firebase save exists. No backup was overwritten.":"Firebase unavailable. Your browser copy is unchanged.");
+      }
+      return false;
+    }finally{soloCloudBusy=false;accountSave.disabled=!soloCloudOwner;}
+  }
   const truceEndedInAnotherTab=latest=>soloProtectionActive(ai)&&
     ["townHall","attack"].includes(latest?.ai?.protectionEndedBy)&&Number.isSafeInteger(latest?.ai?.protectionEndedAt);
   const shopReceiptIds=value=>normalizePortableCampaignReceipts(value?.portableShopReceipts??value?.builderScriptReceipts);
@@ -1669,6 +1705,22 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
             .catch(()=>{if(account===verified)text(balance,"Star Coin balance unavailable.");});
         });
       }).catch(()=>text(status,"Account connection unavailable."));
+  }
+  if(fileMode&&accountSave){
+    accountSave.addEventListener("click",()=>void saveSoloAccount(true));
+    Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
+      .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
+        if(usingLocalFirebaseEmulators)return;
+        onIdTokenChanged(auth,user=>{
+          const next=canUseSoloCloud(user)?user:null;
+          if(next?.uid===soloCloudOwner?.uid)return;
+          soloCloudOwner=next;soloCloudStore=next?firestoreSoloBackup(sdk,db):null;
+          accountSave.hidden=!next;accountSave.disabled=soloCloudBusy||!next;cloudBlocked=false;
+          cloudSavedAt=wallNow();
+          text(accountStatus,next&&soloCloudBinding(globalThis.sessionStorage,next.uid,campaign.id)?"Firebase autosave on for this game.":"");
+        });
+      }).catch(()=>{});
+    globalThis.setInterval(()=>void saveSoloAccount(),15_000);
   }
   // Preview tabs aren’t real players. The Worker still enforces verified identity and owner access.
   if(fileMode&&["princesstg-creations.com","www.princesstg-creations.com"].includes(globalThis.location?.hostname)){
