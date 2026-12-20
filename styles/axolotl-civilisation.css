@@ -290,3 +290,13 @@
 .civ-prestige-actions button{min-height:36px}
 .civ-prestige table:not([hidden]){width:100%;border-collapse:collapse;text-align:left;font-size:.88rem}
 .civ-prestige th,.civ-prestige td{padding:.43rem .35rem;border-bottom:1px solid #637085;overflow-wrap:anywhere}
+
+.civ-hospital{margin-top:.85rem;padding-top:.7rem;border-top:1px solid var(--civ-border)}
+.civ-hospital h3{margin:0;font-size:1rem}
+.civ-hospital p{margin:.4rem 0;font-size:.86rem;color:#cbd5e7}
+.civ-hospital-controls:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;gap:.4rem}
+.civ-hospital-controls label{display:grid;gap:.2rem;font-size:.84rem}
+.civ-hospital-controls p{flex-basis:100%}
+.civ-hospital select,.civ-hospital input{max-width:100%;min-width:0;box-sizing:border-box;background:#202d40;color:#f5f2ff;border:1px solid #687793;border-radius:.35rem;padding:.38rem .45rem}
+.civ-hospital input{width:7rem}
+.civ-hospital-controls button{min-height:34px}

@@ -1,3 +1,4 @@
+import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
 import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
@@ -98,16 +99,16 @@ export function restoreExpeditions(saved, now) {
       clears:count(item.clears,1_000_000)};
   }
   const m=saved?.march, f=saved?.fortJob, last=saved?.lastBattle;
-  const marching=roster(m?.troops);
+  const marching=roster(m?.troops), woundedReturning=roster(m?.wounded);
   const route=restoreRoute(m?.route,m?.level,m?.arrivesAt);
-  let march=m && Number.isInteger(m.level) && DUNGEONS[m.level-1] && stamp(m.arrivesAt) && Object.keys(marching).length
-    ? {level:m.level,arrivesAt:Math.min(m.arrivesAt,now+(route?.travelMs??MARCH_MS)),troops:marching,...(route?{route}:{}),...(HERO_IDS.includes(m.hero)?{hero:m.hero}:{})} : null;
+  let march=m && Number.isInteger(m.level) && DUNGEONS[m.level-1] && stamp(m.arrivesAt) && (Object.keys(marching).length || stamp(m.returnsAt)&&Object.keys(woundedReturning).length)
+    ? {level:m.level,arrivesAt:Math.min(m.arrivesAt,now+(route?.travelMs??MARCH_MS)),troops:marching,...(route?{route}:{}),...(HERO_IDS.includes(m.hero)?{hero:m.hero}:{}),...(Object.keys(woundedReturning).length?{wounded:woundedReturning}:{})} : null;
   const fortCount=count(f?.count,FORT_SPACE_LIMIT);
   const fortJob=f && Object.hasOwn(FORTS,f.id) && fortCount && stamp(f.finishesAt)
     ? {id:f.id,count:fortCount,finishesAt:Math.min(f.finishesAt,now+FORTS[f.id].seconds*fortCount*1000)} : null;
   const lastBattle=last && Number.isInteger(last.level) && DUNGEONS[last.level-1] && stamp(last.at) ? {
     level:last.level,won:last.won===true,at:Math.min(last.at,now),returned:roster(last.returned),
-    losses:roster(last.losses),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:count(last.rounds,100),
+    losses:roster(last.losses),...(last.wounded?{wounded:roster(last.wounded),recoveryPercent:count(last.recoveryPercent,65)}:{}),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:count(last.rounds,100),
     ...(HERO_IDS.includes(last.hero)?{hero:last.hero,heroXp:count(last.heroXp,60025)}:{})
   } : null;
   if(lastBattle && Number.isSafeInteger(last.capacity)) {
@@ -123,8 +124,9 @@ export function restoreExpeditions(saved, now) {
   }
   if(march && stamp(m.returnsAt)) {
     if(lastBattle?.level===march.level && lastBattle.at===m.arrivesAt && lastBattle.homeAt===m.returnsAt &&
-      m.returnsAt===m.arrivesAt+(route?.travelMs??RETURN_MS) && Object.keys(lastBattle.returned).length) {
+      m.returnsAt===m.arrivesAt+(route?.travelMs??RETURN_MS) && (Object.keys(lastBattle.returned).length||Object.keys(lastBattle.wounded??{}).length)) {
       march.troops={...lastBattle.returned};
+      if(Object.keys(lastBattle.wounded??{}).length)march.wounded={...lastBattle.wounded};
       march.returnsAt=m.returnsAt;
     } else march=null;
   }
@@ -201,11 +203,13 @@ export function finishExpedition(state) {
   const stock=tile?defense.stock:target.loot;
   const battle=resolveDungeonBattle({attackers:troops,defenders:defense.troops,
     attackerTech:state.techLevels,heroAttack:heroStats(state,hero)?.attack ?? 0,defenderTech:target.tech,wallHp:defense.wallHp,forts:defense.forts});
-  const returned=roster(battle.attackers), enemyAfter=roster(battle.defenders), losses={};
-  for(const [id,quantity] of Object.entries(troops)) if(quantity>(returned[id]??0)) losses[id]=quantity-(returned[id]??0);
+  const returned=roster(battle.attackers), enemyAfter=roster(battle.defenders), casualties={};
+  for(const [id,quantity] of Object.entries(troops)) if(quantity>(returned[id]??0)) casualties[id]=quantity-(returned[id]??0);
+  const {losses,wounded}=splitCasualties(state,casualties);
+  const hasWounded=Object.keys(wounded).length>0;
   const capacity=lootCapacity(state,returned);
   const loot=battle.won ? splitLoot(stock,capacity) : {};
-  const homeAt=Object.keys(returned).length ? arrivesAt+(route?.travelMs??RETURN_MS) : 0;
+  const homeAt=Object.keys(returned).length||hasWounded ? arrivesAt+(route?.travelMs??RETURN_MS) : 0;
   const land=battle.won && homeAt && !defense.captured ? Math.min(ACQUIRED_LAND_LIMIT-state.acquiredLand,
     Math.floor(target.land*1.1**(state.techLevels.landManagement??0))) : 0;
   state.economyVersion=Math.max(state.economyVersion,8);
@@ -233,15 +237,24 @@ export function finishExpedition(state) {
   if(battle.won&&battle.rounds>0&&!defense.captured)addPrestige(state,(barbarian?40:25)*level+Math.min(2000,Math.floor(defeated/10)));
   const heroXp=awardHeroBattleXp(state,hero,defeated,battle.won&&!defense.captured);
   state.expeditions.lastBattle={level,won:battle.won,at:arrivesAt,homeAt,returned,losses,land,loot,capacity,
+    ...(state.buildings.hospital?{wounded,recoveryPercent:NPC_RECOVERY_PERCENT}:{}),
     enemyBefore:defense.troops,enemyAfter,wallBefore:defense.wallHp,wallAfter:Math.max(0,Math.floor(battle.wallHp)),
     rounds:battle.rounds,...(route?{route,stockLeft:lootTotal(remaining)}:{}),...(hero?{hero,heroXp}:{})};
-  state.expeditions.march=homeAt ? {level,arrivesAt,returnsAt:homeAt,troops:{...returned},...(route?{route}:{}),...(hero?{hero}:{})} : null;
+  state.expeditions.march=homeAt ? {level,arrivesAt,returnsAt:homeAt,troops:{...returned},...(hasWounded?{wounded}:{}),...(route?{route}:{}),...(hero?{hero}:{})} : null;
 }
 
 export function finishReturn(state) {
   const march=state.expeditions.march, report=state.expeditions.lastBattle;
   if(!march?.returnsAt || report?.homeAt!==march.returnsAt) return;
   for(const [id,n] of Object.entries(march.troops)) state.troops[id]=Math.min(TROOP_MAX,state.troops[id]+n);
+  if(march.wounded){
+    const overflow=admitWounded(state,march.wounded);
+    for(const [id,n] of Object.entries(overflow)){
+      report.losses[id]=(report.losses[id]??0)+n;
+      report.wounded[id]-=n;
+      if(!report.wounded[id])delete report.wounded[id];
+    }
+  }
   if(report.won) {
     for(const [id,n] of Object.entries(report.loot)) {
       const delivered=Math.min(n,Math.max(0,Math.floor(MAX_STORAGE-state.resources[id])));

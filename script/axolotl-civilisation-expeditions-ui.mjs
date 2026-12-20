@@ -126,10 +126,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const resultTitle=el("h2");
   const resultLand=el("p");
   const resultReturned=el("p");
-  const resultLosses=el("p");
+  const resultLosses=el("p"),resultWounded=el("p");
   const heroResult=el("p"), resultTime=el("p","civ-exp-muted"), cargoSummary=el("p"), walls=el("p");
   const own=el("div"), enemy=el("div"), enemyBefore=el("p"), enemyAfter=el("p"), playerBefore=el("p");
-  own.append(el("h3","","Your army"),playerBefore,resultReturned,resultLosses);
+  own.append(el("h3","","Your army"),playerBefore,resultReturned,resultLosses,resultWounded);
   enemy.append(el("h3","","Defenders"),enemyBefore,enemyAfter,walls);
   const armies=el("div","civ-report-armies");
   armies.append(own,enemy);
@@ -341,7 +341,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));
       const route=(march.returnsAt?"Returning from ":"Marching to ")+(cityMarch?"Barbarian City Level ":"Level "), due=march.returnsAt ?? march.arrivesAt;
       const destination=march.returnsAt?" · Home in ":" · Arrives in ";
-      txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+destination+secondsLabel(due-currentTime)+
+      txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+(march.wounded?" · "+format(count(march.wounded))+" wounded":"")+destination+secondsLabel(due-currentTime)+
         (march.hero?" · Commander: "+HEROES[march.hero].name:""));
     }
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
@@ -376,10 +376,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       txt(resultTime,(battle.route?"Site "+battle.route.toX+", "+battle.route.toY+" · ":"")+"Battle: "+clock(battle.at)+(pending?" · ETA "+clock(battle.homeAt)+" ("+secondsLabel(battle.homeAt-currentTime)+")":
         battle.homeAt?" · Returned at "+clock(battle.homeAt):modern?" · No troops returned":""));
       const sent={};
-      for(const id of Object.keys(names)) sent[id]=(battle.returned[id]??0)+(battle.losses[id]??0);
+      for(const id of Object.keys(names)) sent[id]=(battle.returned[id]??0)+(battle.losses[id]??0)+(battle.wounded?.[id]??0);
       txt(playerBefore,"Sent: "+(positive(sent,names)||"None"));
       txt(resultReturned,(pending?"Returning: ":"Survived: ")+(positive(battle.returned,names)||"None"));
       txt(resultLosses,"Lost: "+(positive(battle.losses,names)||"None"));
+      resultWounded.hidden=!battle.wounded;
+      if(battle.wounded)txt(resultWounded,(pending?"Wounded en route: ":"Admitted to Hospital: ")+(positive(battle.wounded,names)||"None")+" · "+battle.recoveryPercent+"% eligible before bed limits");
       enemy.hidden=!modern;
       txt(enemyBefore,"At start: "+(positive(battle.enemyBefore,names)||"None"));
       txt(enemyAfter,"Remaining: "+(positive(battle.enemyAfter,names)||"None"));

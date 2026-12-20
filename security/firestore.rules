@@ -766,7 +766,7 @@ service cloud.firestore {
       }
       function validBuild(b, tech, house, v6) {
         return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
-          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern','workshop','townHall']))
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern','workshop','townHall','hospital']))
           && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
       function validLegacyVillage(s) {
@@ -788,7 +788,7 @@ service cloud.firestore {
         let base = ['farm','woodcutter','quarry','ironMine','school','researchFacility','house'];
         let storehouses = s.get('storehouse', 0);
         let rally = s.get('rallyStation', 0);
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern','workshop','townHall']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern','workshop','townHall','hospital']) : base)
           && (!v6 || (storehouses is int && storehouses >= 0 && storehouses <= 1000
             && rally is int && rally >= 0 && rally <= 10
             && wholeIn(s.get('bigHouse', 0), 0, 1000) && wholeIn(s.get('tavern', 0), 0, 10)))
@@ -992,10 +992,11 @@ service cloud.firestore {
         return '1' in s && s['1'].clears > 0;
       }
       function validMarch(m) {
-        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero','returnsAt','route']) && (m.get('hero', '') == '' || m.hero in heroIds())
+        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero','returnsAt','route','wounded']) && (m.get('hero', '') == '' || m.hero in heroIds())
           && wholeIn(m.level, 1, 10) && expeditionTime(m.arrivesAt, 1)
           && (!m.keys().hasAny(['returnsAt']) || (expeditionTime(m.returnsAt, 1) && m.returnsAt == m.arrivesAt + m.get('route', {}).get('travelMs', 60000)))
-          && rosterShape(m.troops) && m.troops.size() > 0
+          && rosterShape(m.troops) && (m.troops.size() > 0 || m.get('wounded', {}).size() > 0)
+          && (!m.keys().hasAny(['wounded']) || (m.keys().hasAny(['returnsAt']) && validHospitalRoster(m.wounded)))
           && (!m.keys().hasAny(['route']) || validMapRoute(m.route, m.level, m.arrivesAt)));
       }
       function validBattleLoot(r) {
@@ -1005,17 +1006,18 @@ service cloud.firestore {
           && validStock(r.get('gold', 0), 1000000000000);
       }
       function validLastBattle(b) {
-        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp','capacity','homeAt','enemyBefore','enemyAfter','wallBefore','wallAfter','route','stockLeft'])
+        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp','capacity','homeAt','enemyBefore','enemyAfter','wallBefore','wallAfter','route','stockLeft','wounded','recoveryPercent'])
           && (b.keys().hasAny(['hero']) ? (b.hero in heroIds() && wholeIn(b.heroXp, 0, 60025)) : !b.keys().hasAny(['heroXp']))
           && wholeIn(b.level, 1, 10) && b.won is bool && expeditionTime(b.at, 1)
           && rosterShape(b.returned) && rosterShape(b.losses) && wholeIn(b.land, 0, 1000000)
+          && (b.keys().hasAny(['wounded']) ? (wholeIn(b.recoveryPercent, 10, 65) && validHospitalRoster(b.wounded)) : !b.keys().hasAny(['recoveryPercent']))
           && validBattleLoot(b.loot) && wholeIn(b.rounds, b.keys().hasAny(['route']) ? 0 : 1, 100)
           && (!b.keys().hasAny(['homeAt','capacity','enemyBefore','enemyAfter','wallBefore','wallAfter']) || validReturnReport(b)));
       }
       function validReturnReport(b) {
         let loot = b.loot;
         return wholeIn(b.capacity, 0, 1000000000) && expeditionTime(b.homeAt, 0)
-          && (b.returned.size() == 0 ? b.homeAt == 0 : b.homeAt == b.at + b.get('route', {}).get('travelMs', 60000))
+          && (b.returned.size() + b.get('wounded', {}).size() == 0 ? b.homeAt == 0 : b.homeAt == b.at + b.get('route', {}).get('travelMs', 60000))
           && rosterShape(b.enemyBefore) && rosterShape(b.enemyAfter)
           && wholeIn(b.wallBefore, 0, 1000000000) && wholeIn(b.wallAfter, 0, 1000000000)
           && b.wallAfter <= b.wallBefore
@@ -1028,10 +1030,12 @@ service cloud.firestore {
         let b = e.get('lastBattle', null);
         return (version < 8 ? ((m == null || !m.keys().hasAny(['returnsAt'])) && (b == null || !b.keys().hasAny(['capacity'])))
           : (m == null || !m.keys().hasAny(['returnsAt']) || (b != null && b.get('homeAt', 0) == m.returnsAt
-            && b.level == m.level && b.at == m.arrivesAt && b.returned == m.troops && b.get('hero', '') == m.get('hero', '') && b.get('route', null) == m.get('route', null))))
+            && b.level == m.level && b.at == m.arrivesAt && b.returned == m.troops && b.get('hero', '') == m.get('hero', '') && b.get('route', null) == m.get('route', null)
+            && b.get('wounded', {}) == m.get('wounded', {}))))
           && (version >= 10 || (!e.keys().hasAny(['sites']) && (m == null || !m.keys().hasAny(['route'])) && (b == null || !b.keys().hasAny(['route']))))
           && (version >= 11 || (!e.keys().hasAny(['barbarians']) && (m == null || oldRoute(m.get('route', null)))
-            && (b == null || oldRoute(b.get('route', null)))));
+            && (b == null || oldRoute(b.get('route', null)))))
+          && (version >= 13 || ((m == null || !m.keys().hasAny(['wounded'])) && (b == null || !b.keys().hasAny(['wounded','recoveryPercent']))));
       }
       function validMapRoute(r, level, at) {
         let primary = [[86,85],[82,71],[70,82],[82,98],[101,63],[110,82],[82,115],[46,82],[82,35],[133,32]];
@@ -1178,8 +1182,25 @@ service cloud.firestore {
             && wholeIn(p.food, 0, 100) && wholeIn(p.wood, 0, 100) && wholeIn(p.stone, 0, 100) && wholeIn(p.iron, 0, 100)
             && (id != 'workshop' || b.workshop == 0) && (id != 'townHall' || townConstructionReady(s, hall)));
       }
+      function validHospitalRoster(w) {
+        return rosterShape(w) && validRosterCount(w.get('worker', 0)) && validRosterCount(w.get('warrior', 0)) && validRosterCount(w.get('scout', 0)) && validRosterCount(w.get('pikeman', 0)) && validRosterCount(w.get('swordsman', 0)) && validRosterCount(w.get('archer', 0)) && validRosterCount(w.get('cavalry', 0)) && validRosterCount(w.get('cataphract', 0)) && validRosterCount(w.get('transporter', 0)) && validRosterCount(w.get('ballista', 0)) && validRosterCount(w.get('batteringRam', 0)) && validRosterCount(w.get('catapult', 0));
+      }
+      function bedCount(w) {
+        return w.get('worker', 0) + w.get('warrior', 0) + w.get('scout', 0) + w.get('pikeman', 0) + w.get('swordsman', 0) + w.get('archer', 0) + w.get('cavalry', 0) + w.get('cataphract', 0) + w.get('transporter', 0) + w.get('ballista', 0) + w.get('batteringRam', 0) + w.get('catapult', 0);
+      }
+      function validHospitalSave(s) {
+        let level = s.buildings.get('hospital', 0);
+        let pending = s.get('construction', null);
+        let medical = s.get('hospital', {});
+        return s.economyVersion < 13 ? (!s.keys().hasAny(['hospital']) && !s.buildings.keys().hasAny(['hospital'])
+            && (pending == null || pending.id != 'hospital'))
+          : (wholeIn(s.buildings.hospital, 0, 9007199254740991)
+            && medical is map && medical.keys().hasOnly(['honor','wounded'])
+            && wholeIn(medical.honor, 0, 1000000000) && validHospitalRoster(medical.wounded)
+            && bedCount(medical.wounded) <= level * 100);
+      }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8,9,10,11,12];
+        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1192,7 +1213,7 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
@@ -1218,13 +1239,13 @@ service cloud.firestore {
           && (!v6 || (s.economyVersion >= 10 || buildings.get('tavern', 0) <= 1))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) < (s.economyVersion >= 10 ? 10 : 1))
           && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s)
-          && (s.economyVersion == 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige']));
+          && (s.economyVersion >= 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige'])) && validHospitalSave(s);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
@@ -1247,7 +1268,7 @@ service cloud.firestore {
           && d.alias is string && d.alias.matches('^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$')
           && d.prestige is int && d.prestige > 0 && d.prestige <= 1000000000
           && d.townHall is int && d.townHall >= 1 && d.townHall <= 10
-          && d.updatedAt == request.time && village.economyVersion == 12
+          && d.updatedAt == request.time && village.economyVersion in [12,13]
           && d.prestige == village.prestige && d.townHall == village.buildings.townHall;
       }
       allow get: if signedInPlayer();

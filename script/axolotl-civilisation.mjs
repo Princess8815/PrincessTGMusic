@@ -1,3 +1,5 @@
+import {healTroops} from "./axolotl-civilisation-hospital.mjs";
+import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountPrestige,firestorePrestigeBoard} from "./axolotl-civilisation-rankings.mjs";
 import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
@@ -10,16 +12,16 @@ import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=prestige-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=hospital-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=prestige-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=hospital-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=fixed-world-tabs-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=prestige-1";
-export * from "./axolotl-civilisation-core.mjs?v=prestige-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=hospital-1";
+export * from "./axolotl-civilisation-core.mjs?v=hospital-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -75,6 +77,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     assign:(id,role)=>action(()=>assignHero(state,id,role)),
     invest:(id,attribute)=>action(()=>investHeroPoint(state,id,attribute)),
   });
+  const hospital=mountHospital(root,{heal:(id,n)=>action(()=>healTroops(state,id,n))});
   const military = mountMilitary(root,{
     state:()=>state, free:()=>freePopulation(state), busy:()=>saves.isLoading() || saves.isShopBusy(),
     train:(id,qty,target)=>action(time=>startTraining(state,id,qty,target,time)),
@@ -216,6 +219,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(trend, batch ? "Next " + (batch.count > 0 ? "+" : "−") + Math.abs(batch.count) + " in " + batch.seconds + "s" : "Stable");
     if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
     military.render(time);
+    hospital.render(state,saves.isLoading()||saves.isShopBusy());
     text(fields.get("free"), String(free));
     text(fields.get("land"), state.land + " / " + landLimit(state));
     text(fields.get("tech-points"), displayNum(state.techPoints / 100));
@@ -278,6 +282,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
       const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
         id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") :
+        id==="hospital"&&state.buildings.hospital ? "Upgrade Hospital to "+displayNum(state.buildings.hospital+1) :
         id==="tavern"&&heroCapacity(state) ? (heroCapacity(state)===10?"Tavern · Max level":"Upgrade Tavern to "+(heroCapacity(state)+1)) : BUILDINGS[id].label;
       text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
       if(id==="townHall") {

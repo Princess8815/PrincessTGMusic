@@ -1,3 +1,4 @@
+import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs";
@@ -27,6 +28,7 @@ export const BUILDINGS = Object.freeze({
   hut: Object.freeze({...common, label: "Hut", population: 1}),
   house: Object.freeze({...common, label: "House", wood: 20, resource: "stone", materials: 10, population: 5, requires: "house"}),
   bigHouse: Object.freeze({...common,label:"Big House",wood:55,resource:"stone",materials:25,seconds:30,population:10,requires:"bigHouse"}),
+  hospital: Object.freeze({label:"Hospital",max:Number.MAX_SAFE_INTEGER}),
   townHall: Object.freeze({label:"Town Hall",max:TOWN_HALL_MAX}),
   workshop: Object.freeze({...common,label:"Workshop",wood:50,supplies:{stone:25,iron:15},seconds:20,max:1}),
   tavern: Object.freeze({...common,label:"Tavern",wood:30,supplies:{stone:15},seconds:15,multiplier:1.55,timeMultiplier:1.75,max:10,onePlot:true}),
@@ -66,6 +68,7 @@ export function gather(resources, id, cap = RESOURCE_CAP) {
 export function buildingQuote(id, owned) {
   if (!isBuilding(id)) return null;
   if(id==="townHall")return hallQuote(owned);
+  if(id==="hospital")return hospitalQuote(owned);
   const {wood, land, seconds, multiplier, timeMultiplier, resource, materials, supplies, onePlot} = BUILDINGS[id];
   // Persist the count, never the displayed rounded price.
   const level = clampInt(owned,buildingMax(id));
@@ -230,8 +233,8 @@ export function restoreCivilisation(saved, now) {
     row.points={politics:0,attack:0,intelligence:0};
   }
   const state = {
-    expeditions, heroes, legacyFields, production:restoreProduction(saved?.production),
-    economyVersion: hired ? ([10,11,PRESTIGE_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
+    economyVersion: hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
@@ -262,13 +265,20 @@ export function restoreCivilisation(saved, now) {
   if ((saved?.populationTrend ?? state.populationTrend) !== state.populationTrend) state.growthSeconds = 0;
   for (const id of JOB_IDS) state.workers[id] = clampInt(saved?.workers?.[id], workerLimit(state, id));
   trimWorkers(state);
-  state.prestige=Number.isSafeInteger(saved?.prestige)&&saved?.economyVersion===PRESTIGE_VERSION ? clampInt(saved.prestige,MAX_PRESTIGE) : legacyPrestige(state,TROOPS,FORTS);
+  state.prestige=Number.isSafeInteger(saved?.prestige)&&saved?.economyVersion>=PRESTIGE_VERSION ? clampInt(saved.prestige,MAX_PRESTIGE) : legacyPrestige(state,TROOPS,FORTS);
   return state;
 }
 
 export function serializeCivilisation(state) {
-  if(state.economyVersion>=PRESTIGE_VERSION)return state;
-  const {prestige,...withoutPrestige}=state;
+  if (state.economyVersion===HOSPITAL_VERSION||state.buildings.hospital||state.construction?.id==="hospital"||state.hospital.honor) {
+    state.economyVersion=HOSPITAL_VERSION;
+    return state;
+  }
+  const {hospital,...preHospital}=state;
+  const {hospital:hospitalBuilding,...preHospitalBuildings}=state.buildings;
+  preHospital.buildings=preHospitalBuildings;
+  if(state.economyVersion>=PRESTIGE_VERSION)return preHospital;
+  const {prestige,...withoutPrestige}=preHospital;
   if(state.economyVersion>=10)return withoutPrestige;
   if (state.economyVersion === TOWN_VERSION || state.legacyFields || state.buildings.townHall>1 ||
       state.buildings.workshop || ["townHall","workshop"].includes(state.construction?.id) ||
@@ -444,6 +454,7 @@ export function startBuilding(state, id, now, boost = null) {
     state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100,MAX_STORAGE);
   }
   state.land -= quote.land;
+  if(id==="hospital")state.economyVersion=HOSPITAL_VERSION;
   if(id==="tavern"&&owned(state,id)>0)state.economyVersion=Math.max(state.economyVersion,10);
   state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};
   return true;

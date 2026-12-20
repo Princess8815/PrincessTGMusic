@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=prestige-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=hospital-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=prestige-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=prestige-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=hospital-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -264,6 +264,22 @@
       <p data-training-note></p>
       <div class="civ-training-queues" data-training-queues aria-label="Active training orders"></div>
     </form>
+    <section class="civ-hospital" data-civ-hospital aria-label="Military hospital">
+      <h3>Hospital</h3>
+      <p data-hospital-summary>Build a Hospital to recover wounded troops.</p>
+      <span class="civ-build-slot">
+        <button type="button" data-build="hospital" aria-disabled="true" aria-describedby="hospital-tooltip">Hospital</button>
+        <span class="civ-build-tooltip" id="hospital-tooltip" role="tooltip"><span data-quote="hospital"></span><span data-build-info="hospital"></span><span>+100 beds per upgrade</span></span>
+      </span>
+      <p data-hospital-honor></p>
+      <p data-hospital-stock></p>
+      <form class="civ-hospital-controls" hidden>
+        <label>Wounded troops <select data-hospital-unit></select></label>
+        <label>Quantity <input data-hospital-quantity type="number" min="1" value="1" required></label>
+        <button type="submit" data-hospital-heal>Heal</button>
+        <p data-hospital-detail></p>
+      </form>
+    </section>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-town-hall">
