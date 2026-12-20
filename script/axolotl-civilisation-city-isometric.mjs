@@ -33,18 +33,18 @@ function solid(doc,g,u,v,w,d,h,colors,z=0){
 const stone=["#c1b49a","#7f7b6b","#9a9582"], pillar=["#ccbf9f","#777262","#a39c83"];
 export const COURTYARD_LINES=Object.freeze([1.42,2.31,3.20,4.72,5.61,6.50]);
 export const LOT_WIDTH=.74;
-const hallCol=3,hallRow=0;
-const hallU=COURTYARD_LINES[hallCol],hallV=COURTYARD_LINES[hallRow];
+// Town Hall stands separately on the vertical centerline in the rear plaza.
+const hallU=1.16,hallV=1.16;
 export const HALL_PLAZA=Object.freeze({width:LOT_WIDTH,depth:LOT_WIDTH});
 const [hallX,hallY]=point(hallU,hallV);
 export const TOWN_HALL_SITE=Object.freeze({x:hallU,y:hallV,px:hallX,py:hallY});
 // Closed-over absolute cells in the reference. Array order is the existing save-slot
 // order; do not regenerate or sort it by geography. The coordinates never depend on
 // viewport width, building level, construction or how full a city is.
-export const TOWN_WALL_RESERVES=Object.freeze([[0,0],[1,0],[3,0],[3,1]].map(Object.freeze));
+export const TOWN_WALL_RESERVES=Object.freeze([[0,0],[0,2],[4,0],[5,0]].map(Object.freeze));
 export const TOWN_SITE_CELLS=Object.freeze([
-  [2,1],[2,0],[3,2],[4,0],[0,1],[1,1],[0,5],[5,5],
-  [4,1],[5,1],[0,2],[1,2],[2,2],[5,0],[4,2],[5,2],
+  [2,1],[2,0],[3,2],[3,0],[0,1],[1,1],[0,5],[5,5],
+  [4,1],[5,1],[1,0],[1,2],[2,2],[3,1],[4,2],[5,2],
   [0,3],[1,3],[2,3],[3,3],[4,3],[5,3],[0,4],[1,4],
   [2,4],[3,4],[4,4],[5,4],[1,5],[2,5],[3,5],[4,5],
 ].map(Object.freeze));
@@ -118,6 +118,7 @@ export function makeTownScene(doc){
       tile(doc,ground,x+n*.18,y+j*.18,.175,.175,.03,["#c5b694","#cfbf9b","#d0c2a0","#bdaf8c"][(n*5+j*3+n*j)%4]);
     }
   }
+  tile(doc,ground,hallU-.48,hallV-.48,.96,.96,.1,"#cfbd98","#ab9a7b");
   for(const s of TOWN_SITES){
     tile(doc,ground,s.x-LOT_WIDTH/2,s.y-LOT_WIDTH/2,LOT_WIDTH,LOT_WIDTH,.2,"#9ba56e");
     tile(doc,ground,s.x-.34,s.y-.34,.68,.68,.35,"#a3ab73");
@@ -126,8 +127,8 @@ export function makeTownScene(doc){
   }
   const back=layer();
   wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
-  tower(doc,back,.04,.04);tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
-  for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.68,.69],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
+  tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
+  for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.65,1.43],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
   const front=layer();
   wall(doc,front,7.67,.37,.20,7.36);
   wall(doc,front,.37,7.67,2.66,.20);wall(doc,front,4.85,7.67,2.86,.20);
