@@ -75,3 +75,13 @@
 .civ-town-art{float:right;width:clamp(58px,12vw,96px);height:auto;pointer-events:none}
 .civ-town-art svg{width:100%;height:auto}
 .civ-town-hall::after{content:"";display:block;clear:both}
+
+.civ-exp-world-tile[data-valley]{position:relative;min-inline-size:0;padding:0;cursor:pointer;color:#fff4d3;border:1px solid transparent}
+.civ-exp-world-tile[data-terrain=desert]{background:#775b3e}
+.civ-exp-world-tile[data-terrain=lake]{background:#365879}
+.civ-exp-world-tile[data-terrain=swamp]{background:#405541}
+.civ-exp-world-tile[data-terrain=grassland]{background:#526747}
+.civ-exp-world-tile[data-terrain=plains]{background:#666747}
+.civ-exp-world-tile[data-valley][aria-pressed=true]{border-color:#ffe59b;box-shadow:inset 0 0 0 1px #ffe59b}
+.civ-exp-valley-icon{font-size:clamp(.63rem,3.1vw,1.24rem);line-height:1}
+.civ-exp-valley-level{position:absolute;inset:auto .12rem .04rem auto;font-size:.59rem;line-height:1;color:#fff;text-shadow:0 1px 2px #000}

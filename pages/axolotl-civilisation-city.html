@@ -8,8 +8,8 @@
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=prestige-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=field-economy-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=city-loyalty-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=city-loyalty-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -292,6 +292,7 @@
       <label for="civ-tax">Gold Tax</label><output for="civ-tax" data-village="tax">0%</output>
       <input type="range" id="civ-tax" min="0" max="100" step="1" value="0">
     </div>
+    <p class="civ-city-loyalty"><strong>Loyalty:</strong> <span data-village="loyalty">100%</span> · <strong>Public Grievance:</strong> <span data-village="grievance">0</span><br><small data-village="loyalty-target"></small><br><small>Taxes and grievance lower your loyalty target. Loyalty shifts by one point each minute.</small></p>
     <details class="civ-town-production">
       <summary>Field labor &amp; production limits</summary>
       <p>Fields automatically use free villagers. Lower a limit to release workers for training or research.</p>

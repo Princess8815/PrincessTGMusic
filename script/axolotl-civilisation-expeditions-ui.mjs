@@ -1,11 +1,13 @@
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,marchQuote} from "./axolotl-civilisation-world-map.mjs";
+import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,marchQuote} from "./axolotl-civilisation-world-map.mjs";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
 import {DUNGEONS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
 
+const valleyIcons = {"forest":"🌲","hills":"⛰","desert":"▧","grassland":"🌾","lake":"≈","swamp":"🌿","plains":"◇"};
+const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
 const names = Object.fromEntries(TROOPS.map(t => [t.id,t.name]));
 const fortNames = {trap:"Traps",abatis:"Abatis",archerTower:"Archer towers",rollingLog:"Rolling logs",trebuchet:"Trebuchets"};
 const format = n => Number(n ?? 0).toLocaleString("en-US");
@@ -144,7 +146,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const mapContent=el("div","civ-exp-content");
   const mapIntro=el("div","civ-exp-intro");
   mapIntro.append(el("span","civ-exp-eyebrow","Server 1 · Solo"),el("h1","","World map"),
-    el("p","","Explore in five-tile steps. Purple marks dungeons; red marks barbarian cities."));
+    el("p","","Explore in five-tile steps. Select a valley or plains tile to inspect it. Purple marks dungeons; red marks barbarian cities."));
   const mapBox=el("div","civ-exp-card civ-exp-mapcard"), mapLegend=el("div","civ-exp-map-legend");
   const mapPosition=el("p"), mapGrid=el("div","civ-exp-world-grid");
   mapGrid.setAttribute("role","group");mapGrid.setAttribute("aria-label","Visible world tiles");
@@ -258,9 +260,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       const grid=[];
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
         const x=center.x+col-5,y=center.y+row-5,site=battleTile(x,y),home=x===city.x&&y===city.y;
-        const cell=site?button(String(site.level),"civ-exp-world-tile"):el("div","civ-exp-world-tile",home?"★":"");
+        const valley=!site&&!home?resourceTile(x,y,cityTile?.()):null;
+        const cell=site||valley?button(site?String(site.level):"","civ-exp-world-tile"):el("div","civ-exp-world-tile");
         cell.dataset.terrain=terrainAt(x,y);
-        const label=(site?(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[site.level-1].name+(isBarbarian(site)?", Barbarian City Level ":", Dungeon Level ")+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
+        const label=valley?valley.label+", Level "+valley.level+" ("+x+", "+y+")":(site?(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[site.level-1].name+(isBarbarian(site)?", Barbarian City Level ":", Dungeon Level ")+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
         cell.title=label;
         if(site){
           if(isBarbarian(site))cell.dataset.barbarianCity=site.id;
@@ -270,6 +273,33 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
           cell.addEventListener("click",()=>{
             selectedSite=site;directory.value=site.id;
             updateMap();mapGrid.querySelector('['+(isBarbarian(site)?'data-barbarian-city':'data-dungeon-site')+'="'+site.id+'"]')?.focus({preventScroll:true});
+          });
+        }
+        if(valley){
+          cell.dataset.valley=valley.type;
+          cell.dataset.valleyX=x;
+          cell.dataset.valleyY=y;
+          cell.tabIndex=selectedSite?.id===valley.id || (!grid.some(t=>t.hasAttribute("data-valley")&&t.tabIndex===0)&&selectedSite?.kind!=="resource")?0:-1;
+          cell.setAttribute("aria-label",label);
+          cell.setAttribute("aria-pressed",String(selectedSite?.id===valley.id));
+          const icon=el("span","civ-exp-valley-icon",valleyIcons[valley.type]);
+          icon.setAttribute("aria-hidden","true");
+          cell.append(icon,el("small","civ-exp-valley-level",String(valley.level)));
+          cell.addEventListener("focus",()=>{
+            for(const peer of mapGrid.querySelectorAll("[data-valley]"))peer.tabIndex=peer===cell?0:-1;
+          });
+          cell.addEventListener("click",()=>{
+            selectedSite=valley;directory.value="";updateMap();
+            mapGrid.querySelector('[data-valley-x="'+x+'"][data-valley-y="'+y+'"]')?.focus({preventScroll:true});
+          });
+          cell.addEventListener("keydown",event=>{
+            const step={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[event.key];
+            if(!step)return;
+            event.preventDefault();
+            for(let i=1;i<size;i++){
+              const peer=mapGrid.querySelector('[data-valley-x="'+(x+i*step[0])+'"][data-valley-y="'+(y+i*step[1])+'"]');
+              if(peer){peer.focus();break;}
+            }
           });
         }
         if(home||isBarbarian(site)){
@@ -286,11 +316,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     }
     txt(mapPosition,"City "+coord(city)+" · View "+coord(center));
     inspector.hidden=!selectedSite;
-    if(selectedSite){
+    openLevel.hidden=selectedSite?.kind==="resource";
+    if(selectedSite?.kind==="resource"){
+      const {label,level,resource}=selectedSite;
+      txt(siteDetails,label+" · Level "+level+" · "+coord(selectedSite)+" · "+
+        (resource?valleyOutputs[resource]+" valley":"Open land for future settlements")+" · Occupation not available yet");
+    }else if(selectedSite){
       const barb=isBarbarian(selectedSite), site=expeditionSiteStatus(state,selectedSite,currentTime), stock=lootTotal(site.stock);
       txt(openLevel,barb?"Plan city raid":"Open this dungeon level");
       txt(siteDetails,(barb?BARBARIAN_CITIES:DUNGEONS)[selectedSite.level-1].name+(barb?" · Barbarian City Level ":" · Dungeon Level ")+selectedSite.level+" · "+coord(selectedSite)+" · "+
-        (!site.unlocked?"Locked":site.ready?format(stock)+" resources remaining":"Restocking in "+secondsLabel(site.readyAt-currentTime)));
+        (!site.unlocked?"Locked":site.ready?format(stock)+" resources remaining":"Restocking in "+secondsLabel(site.readyAt-currentTime))+
+        (barb?" · Loyalty "+site.loyalty.value+"% · Public Grievance "+site.loyalty.grievance:""));
     }
   }
   function update(){

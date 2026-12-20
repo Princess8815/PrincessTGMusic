@@ -14,21 +14,22 @@ import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=field-economy-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=city-loyalty-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=hospital-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-loyalty-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=field-economy-1";
-export * from "./axolotl-civilisation-core.mjs?v=field-economy-1";
+import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
+import {effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=city-loyalty-1";
+export * from "./axolotl-civilisation-core.mjs?v=city-loyalty-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
-  let state = restoreCivilisation(saved, now(),{upgradeFields:true});
+  let state = restoreCivilisation(saved, now(),{upgradeLoyalty:true});
   let buildWake = null, buildDeadline = null;
   for (const toggle of root.querySelectorAll("[data-resource-toggle]")) {
     const panel=root.querySelector("#"+toggle.getAttribute("aria-controls"));
@@ -151,7 +152,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const saves = createVillageSaves({
     storage:getStorage,
     apply(raw) {
-      state = restoreCivilisation(raw, now(),{upgradeFields:true});
+      state = restoreCivilisation(raw, now(),{upgradeLoyalty:true});
       render(now());
     },
     snapshot() {
@@ -273,6 +274,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       disable(input,saves.isLoading()||saves.isShopBusy());
     }
     text(fields.get("tax"), state.taxRate + "%");
+    if(state.loyalty){
+      const target=targetLoyalty(state.loyalty,state.taxRate);
+      text(fields.get("loyalty"), state.loyalty.value+"%");
+      text(fields.get("grievance"), String(state.loyalty.grievance));
+      text(fields.get("loyalty-target"),"Target "+target+"% · Population settles at "+displayNum(effectivePopulationLimit(state))+"/"+displayNum(populationLimit(state))+".");
+    }
     if (tax && Number(tax.value) !== state.taxRate) tax.value = state.taxRate;
     disable(tax, saves.isLoading());
     const pending = state.construction;

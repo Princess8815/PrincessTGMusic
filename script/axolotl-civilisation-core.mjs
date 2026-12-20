@@ -1,3 +1,4 @@
+import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
@@ -94,7 +95,7 @@ export function hutQuote(huts) {
 export const populationLimit = state => state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) *
   (BUILDINGS.house.population + (state.techLevels?.homeExtensions ?? 0) + 2*(state.techLevels?.upperStories ?? 0))
   + (state.buildings?.bigHouse ?? 0)*BUILDINGS.bigHouse.population;
-export const effectivePopulationLimit = state => Math.floor(populationLimit(state) * (100 - state.taxRate) / 100);
+export const effectivePopulationLimit = state => Math.floor(populationLimit(state) * (state.loyalty?.value ?? (100 - state.taxRate)) / 100);
 export const owned = (state, id) => id === "hut" ? state.huts : state.buildings[id];
 export const workerLimit = (state, id) => state.economyVersion>=FIELDS_VERSION && isField(id) ? fieldCapacity(state,id) : JOB_IDS.includes(id)
   ? Math.floor(owned(state, id) * (10 + owned(state, id)) / 10) : 0;
@@ -198,8 +199,9 @@ export const resourceRates = state => {
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false}={}) {
-  const modern=upgradeFields||saved?.economyVersion===FIELDS_VERSION;
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false}={}) {
+  const loyal=upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
+  const modern=loyal||upgradeFields||saved?.economyVersion===FIELDS_VERSION;
   const huts = clampInt(saved?.huts,buildingMax("hut",modern));
   const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id,clampInt(saved?.buildings?.[id],buildingMax(id,modern))]));
   const fieldLevels=restoreFieldLevels(saved?.fieldLevels,buildings);
@@ -236,7 +238,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false}={}) {
     ? {id:building,finishesAt:Math.min(finishesAt, now + Math.ceil(pendingQuote.seconds)*1000),...(modern&&field!==undefined?{field}:{})} : null;
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
-  const expeditions = restoreExpeditions(saved?.expeditions,now);
+  const expeditions = restoreExpeditions(saved?.expeditions,now,loyal);
   const grandfathered=Math.max(0,fieldsUsed(buildings)+Number(FIELD_BUILDINGS.includes(construction?.id)&&construction.field===undefined)-(10+3*buildings.townHall));
   const legacyFields = saved?.economyVersion>=TOWN_VERSION ? clampInt(saved?.legacyFields,4000,grandfathered) : grandfathered;
   const heroes = restoreHeroes(saved?.heroes,buildings.tavern);
@@ -249,7 +251,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false}={}) {
   }
   const state = {
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
-    economyVersion: modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    economyVersion: loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
@@ -260,6 +262,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false}={}) {
     construction,
     workers: {},
     taxRate: clampInt(saved?.taxRate, 100),
+    ...(loyal?{loyalty:restoreLoyalty(saved?.loyalty,clampInt(saved?.taxRate,100))}:{}),
     growthSeconds: clampInt(saved?.growthSeconds, GROWTH_INTERVAL - 1),
     starvationCarry: modern ? 0 : clampInt(saved?.starvationCarry, 99),
     lossSeed: clampInt(saved?.lossSeed, 0xffffffff, DEFAULT_LOSS_SEED),
@@ -285,7 +288,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false}={}) {
 }
 
 export function serializeCivilisation(state) {
-  if(state.economyVersion===FIELDS_VERSION)return state;
+  if(state.economyVersion>=FIELDS_VERSION)return state;
   if (state.economyVersion===HOSPITAL_VERSION||state.buildings.hospital||state.construction?.id==="hospital"||state.hospital.honor) {
     state.economyVersion=HOSPITAL_VERSION;
     const {fieldLevels,...medical}=state;
@@ -332,7 +335,7 @@ export function serializeCivilisation(state) {
 }
 
 function simulateSecond(state, armyUpkeep) {
-  let changed = false;
+  let changed = advanceLoyalty(state.loyalty,state.taxRate);
   const rates = resourceRateUnits(state), cap = resourceCap(state);
   rates.food -= armyUpkeep * 100;
   for (const id of RESOURCE_IDS) {
@@ -386,6 +389,7 @@ function simulateSeconds(state, count) {
   for (let i = 0; i < count; i++) {
     if (seen && seen.size < 10000) {
       const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed,
+        state.loyalty?.value,state.loyalty?.grievance,state.loyalty?.seconds,
         ...RESOURCE_IDS.map(id => state.resources[id]), ...JOB_IDS.map(id => state.workers[id])].join(",");
       const previous = seen.get(key);
       if (previous !== undefined) {

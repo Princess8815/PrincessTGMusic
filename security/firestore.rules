@@ -1055,7 +1055,8 @@ service cloud.firestore {
         return r == null || !([r.toX,r.toY] in barbarianCoords());
       }
       function validBarbarianCity(s) {
-        return s == null || (s is map && s.keys().hasOnly(['troops','forts','wallHp','reserveAt','defenseAt','clears','stock'])
+        return s == null || (s is map && s.keys().hasOnly(['troops','forts','wallHp','reserveAt','defenseAt','clears','stock','loyalty','loyaltyAt'])
+          && (!s.keys().hasAny(['loyalty','loyaltyAt']) || (validCivicLoyalty(s.loyalty) && expeditionTime(s.loyaltyAt, 1)))
           && wholeIn(s.clears, 0, 1000000) && expeditionTime(s.reserveAt, 0) && expeditionTime(s.defenseAt, 0)
           && wholeIn(s.wallHp, 0, 100000) && rosterShape(s.troops) && fortShape(s.forts)
           && s.stock is map && s.stock.keys().hasOnly(['food','wood','stone','iron','gold'])
@@ -1213,8 +1214,12 @@ service cloud.firestore {
             && levels.ironMine is map && levels.ironMine.size() <= s.buildings.ironMine
             && (!isUpgrade || (job.id in fields && wholeIn(job.field, 0, s.buildings[job.id] - 1))));
       }
+      function validCivicLoyalty(l) {
+        return l is map && l.keys().hasOnly(['value','grievance','seconds'])
+          && wholeIn(l.value, 0, 100) && wholeIn(l.grievance, 0, 100) && wholeIn(l.seconds, 0, 59);
+      }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13,14];
+        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13,14,15];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1227,7 +1232,7 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital','fieldLevels']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital','fieldLevels','loyalty']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
@@ -1253,13 +1258,14 @@ service cloud.firestore {
           && (!v6 || (s.economyVersion >= 10 || buildings.get('tavern', 0) <= 1))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) < (s.economyVersion >= 10 ? 10 : 1))
           && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s)
-          && (s.economyVersion >= 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige'])) && validHospitalSave(s) && validResourceFields(s);
+          && (s.economyVersion >= 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige'])) && validHospitalSave(s) && validResourceFields(s)
+          && (s.economyVersion >= 15 ? validCivicLoyalty(s.loyalty) : !s.keys().hasAny(['loyalty']));
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13,14] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13,14,15] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
@@ -1282,7 +1288,7 @@ service cloud.firestore {
           && d.alias is string && d.alias.matches('^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$')
           && d.prestige is int && d.prestige > 0 && d.prestige <= 1000000000
           && d.townHall is int && d.townHall >= 1 && d.townHall <= 10
-          && d.updatedAt == request.time && village.economyVersion in [12,13,14]
+          && d.updatedAt == request.time && village.economyVersion in [12,13,14,15]
           && d.prestige == village.prestige && d.townHall == village.buildings.townHall;
       }
       allow get: if signedInPlayer();

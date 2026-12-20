@@ -1,3 +1,4 @@
+import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
@@ -68,7 +69,7 @@ export function splitLoot(stock, capacity) {
   for(const row of shares) if(left>0){row.share++;left--;}
   return Object.fromEntries(shares.filter(row=>row.share>0).map(row=>[row.id,row.share]));
 }
-export function restoreExpeditions(saved, now) {
+export function restoreExpeditions(saved, now, keepLoyalty=false) {
   const stages={};
   for (const stage of DUNGEONS) {
     const row=saved?.stages?.[stage.level];
@@ -96,7 +97,8 @@ export function restoreExpeditions(saved, now) {
       stock:Object.fromEntries(Object.entries(stage.loot).map(([key,max])=>[key,count(item.stock?.[key],max)])),
       reserveAt:Math.min(stamp(item.reserveAt),now+BARBARIAN_RESERVE_MS),
       defenseAt:Math.min(stamp(item.defenseAt),now+BARBARIAN_DEFENSE_MS),
-      clears:count(item.clears,1_000_000)};
+      clears:count(item.clears,1_000_000),
+      ...(keepLoyalty&&item.loyalty&&stamp(item.loyaltyAt)?{loyalty:restoreLoyalty(item.loyalty),loyaltyAt:Math.min(now,item.loyaltyAt)}:{})};
   }
   const m=saved?.march, f=saved?.fortJob, last=saved?.lastBattle;
   const marching=roster(m?.troops), woundedReturning=roster(m?.wounded);
@@ -158,7 +160,10 @@ export function barbarianCityStatus(state,tile,now){
   const restocking=row?.reserveAt>now, recovering=row?.defenseAt>now;
   const stock=restocking?row.stock:city.loot;
   const troops=recovering?row.troops:city.troops;
-  return {stock,troops,wallHp:recovering?row.wallHp:city.wallHp,forts:recovering?row.forts:city.forts,
+  const loyalty=restoreLoyalty(row?.loyalty);
+  const elapsed=row?.loyaltyAt?Math.max(0,Math.floor((now-row.loyaltyAt)/1000)):0;
+  advanceLoyalty(loyalty,0,elapsed);
+  return {stock,troops,loyalty,wallHp:recovering?row.wallHp:city.wallHp,forts:recovering?row.forts:city.forts,
     captured:recovering&&!row.wallHp&&!row.forts.archerTower&&!Object.values(troops).some(Boolean),unlocked:true,ready:lootTotal(stock)>0,
     readyAt:restocking?row.reserveAt:0, defenseAt:recovering?row.defenseAt:0,clears:row?.clears??0};
 }
@@ -219,10 +224,13 @@ export function finishExpedition(state) {
   if(barbarian){
     state.economyVersion=Math.max(state.economyVersion,11);
     state.expeditions.barbarians??={};
+    const tracksLoyalty=state.economyVersion>=LOYALTY_VERSION;
+    if(tracksLoyalty&&battle.won&&(battle.rounds>0||lootTotal(loot)>0))applyRaidGrievance(defense.loyalty);
     state.expeditions.barbarians[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
       reserveAt:defense.readyAt||(lootTotal(loot)>0?arrivesAt+BARBARIAN_RESERVE_MS:0),
       defenseAt:defense.defenseAt||(battle.rounds>0?arrivesAt+BARBARIAN_DEFENSE_MS:0),
-      clears:Math.min(1_000_000,defense.clears+Number(battle.won&&!defense.captured))};
+      clears:Math.min(1_000_000,defense.clears+Number(battle.won&&!defense.captured)),
+      ...(tracksLoyalty?{loyalty:defense.loyalty,loyaltyAt:arrivesAt}:{})};
   }else if(tile){
     state.expeditions.sites??={};
     state.expeditions.sites[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
