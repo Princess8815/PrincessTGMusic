@@ -2,7 +2,7 @@
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
   research:["id"],train:["id","qty","slot"],claim:["id"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],
   selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
-  tax:["rate"],production:["resource","rate"],pause:[],resume:[]});
+  tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const difficulties=new Set(["peaceful","easy","normal","hard"]);
 const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
@@ -21,7 +21,7 @@ function encodeArguments(command,args){
       const entries=Object.entries(value).sort(([a],[b])=>a.localeCompare(b));
       if(!entries.length||!entries.every(([id,n])=>/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(id)&&Number.isSafeInteger(n)&&n>=0))return null;
       output[key]=Object.fromEntries(entries);
-    }else if(["plot","index","qty","slot","level","x","y","rate"].includes(key)||key==="id"&&command==="selectCity"){
+    }else if(["plot","index","qty","quantity","slot","level","x","y","rate"].includes(key)||key==="id"&&command==="selectCity"){
       if(!(Number.isSafeInteger(value)||(key==="index"&&value===null)))return null;
       output[key]=value;
     }else if(key==="open"){

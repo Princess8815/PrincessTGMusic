@@ -17,6 +17,7 @@ import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mj
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
+import {deliverVerifiedMarket,nextVerifiedMarketDelivery,restoreVerifiedMarkets} from "./civilisation-verified-market.mjs";
 
 export const VERIFIED_CITY_OPTIONS={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
 const MAX_WINDOW=3*60*60*1000, MAX_STEPS=30;
@@ -164,7 +165,9 @@ export function serializeVerifiedWorld(progress){
     empire:{cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
       cityCapacity:progress.capacity,medals:progress.medals},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
-    ai:progress.ai};
+    ai:progress.ai,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+      .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
+      .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
 function placeMeta({uid,label,x,y,region,worldX,worldY,settlement}){
   return {uid,label,x,y,region,...(worldX!==undefined?{worldX,worldY}:{}),...(settlement?{settlement:true}:{})};
@@ -185,11 +188,22 @@ export function advanceVerifiedWorld(record,now){
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
+    markets:restoreVerifiedMarkets(record.markets,cities),
     settlement:record.settlement?structuredClone(record.settlement):null,
     rivalMarch:record.rivalMarch?structuredClone(record.rivalMarch):null};
   const target=Math.min(requested,ai.updatedAt+MAX_WINDOW);
   if(soloProtectionActive(ai)&&verifiedTotals(cities).townHall>=5)endSoloProtection(ai,"townHall",ai.updatedAt);
-  const settle=when=>{for(const city of cities)advanceCivilisation(city.state,when,{unlimitedOffline:true});mergeTech(cities);};
+  const settle=when=>{
+    for(const city of cities){
+      advanceCivilisation(city.state,when,{unlimitedOffline:true});
+      deliverVerifiedMarket(progress,city,when);
+    }
+    mergeTech(cities);
+  };
+  // A shipment previously held at the absolute resource ceiling can settle now
+  // without forcing the clock to loop on a deadline already in the past.
+  if(!ai.gameOver)for(const city of cities)deliverVerifiedMarket(progress,city,floor);
   function step(horizon){
     const totals=verifiedTotals(cities);
     advanceSoloAi(ai,horizon,{cities:cities.map(c=>({...c,id:c.uid,name:c.label})),
@@ -214,11 +228,12 @@ export function advanceVerifiedWorld(record,now){
     const researchDue=Math.min(Infinity,...cities.map(({state})=>state.research?.finishesAt??Infinity));
     const march=progress.rivalMarch, marchDue=march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;
     const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
-    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue);
+    const marketDue=nextVerifiedMarketDelivery(progress,ai.updatedAt);
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue);
     if(ai.updatedAt<next)step(next);
     else if(researchDue<=ai.updatedAt)settle(ai.updatedAt);
     if(ai.updatedAt<next||ai.gameOver)break;
-    let changed=researchDue<=ai.updatedAt;
+    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt;
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
     if(progress.rivalMarch&&marchDue<=ai.updatedAt){
       const origin=cities.find(city=>city.uid===(march.origin??1));

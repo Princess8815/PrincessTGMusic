@@ -17,6 +17,10 @@ import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
 
 import {recallMarch} from "../../script/axolotl-civilisation-march-recall.mjs";
+import {HERO_IDS,HERO_ATTRIBUTES} from "../../script/axolotl-civilisation-heroes.mjs";
+import {verifiedHeroView,applyVerifiedHeroCommand} from "./civilisation-verified-heroes.mjs";
+import {MARKET_ORDER_CAP} from "../../script/axolotl-civilisation-marketplace.mjs";
+import {orderVerifiedMarket,verifiedMarketView} from "./civilisation-verified-market.mjs";
 
 const fail=(message,status)=>{throw Object.assign(new Error(message),{status});};
 const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -33,7 +37,10 @@ const building=value=>typeof value==="string"&&Object.hasOwn(CITY_CATALOG,value)
 const quests=STARTER_QUESTS;
 const troops=value=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length<=Object.keys(TROOP_BY_ID).length&&
   Object.entries(value).every(([id,n])=>Object.hasOwn(TROOP_BY_ID,id)&&bounded(n,0,TROOP_MAX))&&Object.values(value).some(n=>n>0);
+const heroId=id=>HERO_IDS.includes(id);
 const commandShapes={
+  "hire-hero":{id:heroId},"assign-hero":{id:heroId,role:role=>role==="idle"||role==="mayor"},
+  "invest-hero-point":{id:heroId,attribute:attribute=>HERO_ATTRIBUTES.includes(attribute)},"reward-hero":{id:heroId},
   gather:{resource},build:{plot,id:building},downgrade:{plot,id:building},
   field:{id:id=>typeof id==="string"&&isField(id),index:n=>n===null||bounded(n,0,39)},
   research:{id:id=>typeof id==="string"&&Object.hasOwn(TECH,id)},
@@ -46,7 +53,8 @@ const commandShapes={
   diplomacy:{command:v=>["join","found","leave","claim","war","attack","defend"].includes(v),value:v=>typeof v==="string"&&v.length<=40},
   gates:{open:v=>typeof v==="boolean"},
   fort:{id:id=>typeof id==="string"&&Object.hasOwn(FORTS,id),qty:n=>bounded(n,1,5000)},
-  tax:{rate:n=>bounded(n,0,100)},production:{resource,rate:n=>bounded(n,0,100)},pause:{},resume:{}
+  tax:{rate:n=>bounded(n,0,100)},production:{resource,rate:n=>bounded(n,0,100)},pause:{},resume:{},
+  marketOrder:{offerId:id=>typeof id==="string"&&/^offer-[a-z0-9]{1,10}-[0-9]{1,12}-(buy|sell)-(food|wood|stone|iron)$/.test(id),quantity:n=>bounded(n,1,MARKET_ORDER_CAP)}
 };
 function request(input){
   if(!input||typeof input!=="object"||Array.isArray(input))fail("Invalid campaign request.",400);
@@ -65,14 +73,21 @@ function request(input){
   return JSON.stringify([input.command,Object.fromEntries(names.map(key=>[key,args[key]]))]);
 }
 const nextQuest=record=>nextStarterQuest(record.claims);
-function view(record,now,progress=null){
+function heroCommandContext(progress,uid){
+  const cityId=progress.active.uid;
+  return {state:progress.state,accountId:uid,cityId,at:progress.gameNow,
+    loyalty:progress.heroLoyalty[cityId]??=(Object.create(null)),rivalMarch:progress.rivalMarch};
+}
+function view(record,now,progress=null,uid){
   if(!record)return {campaign:null,serverNow:now};
   const current=progress??advanceVerifiedWorld(record,now);
   const {state:shown,ai,gameNow,catchingUp,rivalMarch}=current;
   const quest=nextQuest(record), empire={cities:current.cities.slice(1)}, capital=current.cities[0].state;
   return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
-    crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities),city:serializeCivilisation(shown)},serverNow:now};
+    crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
+    heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
+    gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities),city:serializeCivilisation(shown)},serverNow:now};
 }
 function parse(doc){
   if(!doc)return null;
@@ -87,7 +102,7 @@ function allowAccount(account){
   if(!account?.updateTime||(account.fields?.status?.stringValue||"active")!=="active"||
      account.fields?.role?.stringValue==="banned")fail("An active verified account is required.",403);
 }
-function command(record,progress,action,args,t,now){
+function command(record,progress,action,args,t,now,uid){
   const {state,active}=progress;
   if(action==="resume"){
     if(!soloPaused(record.clock))return false;
@@ -137,6 +152,13 @@ function command(record,progress,action,args,t,now){
     case "fort":return startFort(state,args.id,args.qty,t);
     case "tax":return setTaxRate(state,args.rate);
     case "production":return setFieldProduction(state,args.resource,args.rate);
+    case "hire-hero":case "assign-hero":case "invest-hero-point":case "reward-hero":
+      return applyVerifiedHeroCommand(heroCommandContext(progress,uid),action,args);
+    case "marketOrder":{
+      const result=orderVerifiedMarket(progress,active,args,t);
+      if(!result.ok)fail(result.reason,409);
+      return true;
+    }
     case "claim":{
       const quest=nextQuest(record);
       const capital=progress.cities[0].state;
@@ -178,7 +200,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
     if(input.action==="verified-read"||(input.action==="verified-start"&&record)){
       if(!record)return view(null,now);
       progress=advanceVerifiedWorld(record,now);
-      if(!progress.catchingUp&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress);
+      if(!progress.catchingUp&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
       next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch};
     }else if(input.action==="verified-start"){
       const capital=freshCampaign(input.difficulty,now).capital;
@@ -189,13 +211,13 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       const requestId=input.requestId.toLowerCase();
       if(record.last?.id===requestId){
         if(record.last.fingerprint!==fingerprint)fail("This command ID was already used.",409);
-        return view(record,now);
+        return view(record,now,null,uid);
       }
       if(input.revision!==record.revision)fail("This campaign changed in another tab. Refresh and try again.",409);
       progress=advanceVerifiedWorld(record,now);
       if(progress.catchingUp)fail("Reopen the campaign to finish offline activity before issuing an order.",409);
       next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch,last:{id:requestId,fingerprint}};
-      if(!command(next,progress,input.command,input.args,progress.gameNow,now))fail("That command is not available in the current city.",409);
+      if(!command(next,progress,input.command,input.args,progress.gameNow,now,uid))fail("That command is not available in the current city.",409);
     }
     next.updatedAt=now;
     Object.assign(next,serializeVerifiedWorld(progress));
@@ -204,7 +226,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
     if(await commit([
       {verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},
       {update:{name:root+"/"+path,fields:{payload:{stringValue:payload}}},currentDocument:doc?{updateTime:doc.updateTime}:{exists:false}},
-    ]))return view(next,now,progress);
+    ]))return view(next,now,progress,uid);
   }
   fail("The verified campaign changed. Refresh and try again.",409);
 }

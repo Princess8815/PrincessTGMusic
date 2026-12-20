@@ -319,3 +319,24 @@ test("server rejects a new field when the active Town Hall has no plots left",as
  const upgrade=await f.cmd(1,366,"field",{id:"farm",index:0});
  assert.equal(upgrade.campaign.city.construction.field,0);
 });
+
+test("verified hero orders use the live offer, debit gold once, and persist assignment and loyalty",async()=>{
+ const f=fixture();await f.start("alice","peaceful");
+ const d=f.docs.get(path), record=JSON.parse(d.fields.payload.stringValue);
+ record.city.city.base.tavern=1;record.city.buildings.tavern=1;record.city.city.levels.feastingHall=1;record.city.resources.gold=5000;
+ d.fields.payload.stringValue=JSON.stringify(record);
+ const before=(await f.load()).campaign, offer=before.heroRoster.candidates[0];assert.ok(offer);
+ await assert.rejects(f.cmd(before.revision,390,"hire-hero",{id:offer.id,xp:500}),{status:400});
+ const hired=(await f.cmd(before.revision,391,"hire-hero",{id:offer.id})).campaign;
+ assert.equal(hired.city.resources.gold,before.city.resources.gold-offer.gold);
+ const retry=(await f.cmd(before.revision,391,"hire-hero",{id:offer.id})).campaign;
+ assert.equal(retry.city.resources.gold,hired.city.resources.gold);
+ const mayor=(await f.cmd(hired.revision,392,"assign-hero",{id:offer.id,role:"mayor"})).campaign;
+ assert.equal(mayor.city.heroes[offer.id].role,"mayor");
+ const reward=(await f.cmd(mayor.revision,393,"reward-hero",{id:offer.id})).campaign;
+ assert.ok(reward.city.resources.gold<mayor.city.resources.gold);
+ await assert.rejects(f.cmd(reward.revision,394,"reward-hero",{id:offer.id}),{status:409});
+ const restored=(await f.load()).campaign;
+ assert.equal(restored.city.heroes[offer.id].role,"mayor");
+ assert.equal(restored.heroRoster.heroes[0].reward.loyalty,75);
+});
