@@ -17,6 +17,7 @@ import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mj
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
+import {advanceReliefAid,normalizeRelief,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
 import {recordDungeonClears} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {deliverVerifiedMarket,nextVerifiedMarketDelivery,restoreVerifiedMarkets} from "./civilisation-verified-market.mjs";
 
@@ -171,7 +172,7 @@ export function serializeVerifiedWorld(progress){
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
-    ai:progress.ai,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
@@ -194,6 +195,7 @@ export function advanceVerifiedWorld(record,now){
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    relief:normalizeRelief(record.relief),
     questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},
     heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
     markets:restoreVerifiedMarkets(record.markets,cities),
@@ -207,6 +209,7 @@ export function advanceVerifiedWorld(record,now){
       deliverVerifiedMarket(progress,city,when);
     }
     mergeTech(cities);
+    advanceReliefAid({relief:progress.relief,ai,now:when,getCity:(id,order)=>cities.find(city=>city.uid===id&&reliefOriginMatches({...city,id},order))?.state});
   };
   // A shipment previously held at the absolute resource ceiling can settle now
   // without forcing the clock to loop on a deadline already in the past.
@@ -236,11 +239,12 @@ export function advanceVerifiedWorld(record,now){
     const march=progress.rivalMarch, marchDue=march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;
     const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
     const marketDue=nextVerifiedMarketDelivery(progress,ai.updatedAt);
-    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue);
+    const reliefDue=Math.min(Infinity,...progress.relief.orders.filter(row=>!row.refundPending&&row.arrivesAt>ai.updatedAt).map(row=>row.arrivesAt));
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue);
     if(ai.updatedAt<next)step(next);
     else if(researchDue<=ai.updatedAt)settle(ai.updatedAt);
     if(ai.updatedAt<next||ai.gameOver)break;
-    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt;
+    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt;
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
     if(progress.rivalMarch&&marchDue<=ai.updatedAt){
       const origin=cities.find(city=>city.uid===(march.origin??1));
@@ -265,7 +269,13 @@ export function verifiedExpansionView(progress){
 export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[]){
   const size=n=>n<25?"fewer than 25":n<100?"25–99":n<500?"100–499":n<2500?"500–2,499":"2,500 or more";
   return {protected:soloProtectionActive(ai),gameOver:ai.gameOver,rivalMarch,
-    playerAlliance:ai.playerAlliance,alliances:ai.alliances.map(a=>({id:a.id,name:a.name,owner:a.owner,members:a.members.length,
+    playerAlliance:ai.playerAlliance,
+    alliancePanel:{alliances:ai.alliances.map(({id,name,owner,members,wars,prestige,embassyLevel})=>({id,name,owner,members,wars,prestige,embassyLevel})),
+      tasks:ai.playerAlliance?ai.tasks.map(({id,name,kind,target,reward,claimed})=>({id,name,kind,target,reward,claimed})):[],
+      plans:ai.plans.filter(p=>p.source===ai.playerAlliance).map(({source,target,arrivesAt})=>({source,target,arrivesAt})),
+      events:ai.events.slice(-8).map(({message})=>({message})),
+      attacksWon:ai.events.filter(e=>e.type==="playerAttack"&&e.won).length},
+    alliances:ai.alliances.map(a=>({id:a.id,name:a.name,owner:a.owner,members:a.members.length,
       needs:soloJoinRequirement(ai,a,{prestige:state.prestige,embassyLevel:cityLevel(state,"embassy"),townHall:townHallLevel(state),troops:total(state.troops)})})),
     tasks:ai.tasks.map(t=>({id:t.id,name:t.name,claimed:t.claimed})),
     rivals:ai.rivals.map(r=>({id:r.id,name:r.name,tier:r.tier,x:r.x,y:r.y,prestige:r.prestige,honor:r.honor??0,relation:soloRivalRelation(ai,r)})),

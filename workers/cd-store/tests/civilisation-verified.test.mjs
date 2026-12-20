@@ -395,3 +395,28 @@ test("public verified Prestige sums committed cities, regardless of active city"
  const score=await f.rank({action:"verified-rank-publish",alias:"Alice Axolotl"});
  assert.equal(score.prestige,120);assert.equal(score.townHall,2);assert.equal(score.difficulty,"easy");
 });
+
+test("normal city relief and recovery use the server-owned roster and balances",async()=>{
+ const f=fixture();await f.start("alice","peaceful");
+ patchServer(f,record=>{
+   record.ai.playerAlliance="reed-pact";
+   record.city.city.levels.reliefStation=1;
+   record.city.buildings.hospital=1;record.city.hospital={wounded:{warrior:4}};
+   record.city.troops.warrior=10;record.city.resources.wood=500;record.city.resources.gold=300;
+ });
+ const initial=(await f.load()).campaign;
+ const target=initial.relief.targets[0];assert.ok(target);
+ await assert.rejects(f.cmd(1,431,"relief",{targetId:target.id,resource:"wood",amount:10,arrivesAt:0}),{status:400});
+ const sent=(await f.cmd(1,432,"relief",{targetId:target.id,resource:"wood",amount:10})).campaign;
+ assert.equal(sent.city.resources.wood,initial.city.resources.wood-10);
+ assert.ok(sent.relief.orders[0].arrivesAt>f.now());
+ const healed=(await f.cmd(sent.revision,433,"heal",{id:"warrior",qty:2})).campaign;
+ assert.equal(healed.city.troops.warrior,12);assert.equal(healed.city.resources.gold,296);
+ const dismissed=(await f.cmd(healed.revision,434,"dismiss",{id:"warrior",qty:1})).campaign;
+ assert.equal(dismissed.city.troops.warrior,11);
+ f.move(sent.relief.orders[0].arrivesAt-f.now()-1);
+ assert.equal((await f.load()).campaign.relief.history.length,0);
+ f.move(1);
+ const after=(await f.load()).campaign;
+ assert.equal(after.relief.orders.length,0);assert.equal(after.relief.history[0].status,"delivered");
+});

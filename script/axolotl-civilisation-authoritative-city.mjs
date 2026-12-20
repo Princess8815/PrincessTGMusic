@@ -14,6 +14,13 @@ import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
 import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs";
 import {buildExtraTrees,mountResearchTree} from "./axolotl-civilisation-tree.mjs";
+import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs";
+import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
+import {cityLoyaltyQuote} from "./axolotl-civilisation-loyalty.mjs";
+import {FORTS} from "./axolotl-civilisation-battle.mjs";
+import {fortQuote} from "./axolotl-civilisation-expeditions.mjs";
+import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs";
@@ -77,7 +84,9 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     hire:id=>order("hire-hero",{id}),assign:(id,role)=>order("assign-hero",{id,role}),
     invest:(id,attribute)=>order("invest-hero-point",{id,attribute}),reward:id=>order("reward-hero",{id}),
     loyalty:id=>ownedHero(id)?.reward,away:id=>ownedHero(id)?.away});
-  const military=mountMilitary(root,{state:()=>state,free:()=>freePopulation(state),busy:blocked,train:(id,qty,slot)=>order("train",{id,qty,slot:Number(slot)})});
+  const hospital=mountHospital(root,{heal:(id,qty)=>order("heal",{id,qty})});
+  const military=mountMilitary(root,{state:()=>state,free:()=>freePopulation(state),busy:blocked,train:(id,qty,slot)=>order("train",{id,qty,slot:Number(slot)}),
+    dismiss:(id,qty)=>order("dismiss",{id,qty})});
   const availableMarket=()=>current?.market??{level:0,orders:[],offers:[]};
   const market=mountMarketplace(get("#marketplace-panel"),{quote:({offerId,quantity})=>{
     const {offers,orders,level}=availableMarket(), offer=offers.find(row=>row.id===offerId);
@@ -93,7 +102,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   for(const button of researchButtons)button.addEventListener("click",()=>order("research",{id:button.dataset.tech}));
   function open(id){
     const key={townHall:"management",school:"tech",walls:"defenses",workshop:"defenses",rallyStation:"defenses",barracks:"military",
-      hospital:"military",storehouse:"storage",tavern:"tavern",feastingHall:"tavern",marketplace:"marketplace"}[id];
+      hospital:"military",reliefStation:"relief",storehouse:"storage",tavern:"tavern",feastingHall:"tavern",marketplace:"marketplace"}[id];
     const dialog=key&&get("#"+key+"-panel");
     if(!dialog?.showModal)return false;
     if(id==="marketplace"){market.open();render();return true;}
@@ -113,7 +122,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const fields=mountFields(root,{scripts:()=>limits().scripts,
     canBuild:id=>!blocked()&&canBuild(state,id),canUpgrade:(id,i)=>!blocked()&&canUpgradeField(state,id,i),
     duration:q=>durationLabel(Math.ceil(constructionMillis(state,q)/1000)),
-    place:id=>order("field",{id,index:null}),upgrade:(id,index)=>order("field",{id,index})});
+    place:id=>order("field",{id,index:null}),upgrade:(id,index)=>order("field",{id,index}),teardown:(id,index)=>order("fieldDowngrade",{id,index})});
 
   const activePlace=()=>current?.expansion?.cities.find(city=>city.uid===current.expansion.active);
   const ownRival=()=>current?.world?.rivalMarch?.origin===activePlace()?.uid?current.world.rivalMarch:null;
@@ -160,6 +169,42 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       operations.setView("city");
       if(target==="fields")get("#resources-tab")?.click();else if(target==="hall")open("townHall");
     }});
+  const alliance=mountSoloAlliance(root,{
+    state:()=>({playerAlliance:current.world.playerAlliance,gameOver:current.world.gameOver,rivals:current.world.rivals,
+      ...current.world.alliancePanel,incoming:incoming()}),
+    stats:()=>({...current.totals,embassyLevel:state.city.levels.embassy??0,
+      troops:Object.values(state.troops).reduce((a,b)=>a+b,0),attacksWon:current.world.alliancePanel.attacksWon}),
+    cities:()=>current.expansion.cities.map(city=>({id:city.uid,name:city.label})),
+    action:async(command,args)=>{
+      if(blocked())return {ok:false,message:"Finish the current order first."};
+      const ok=await exchange(()=>session.command("diplomacy",{command,value:args.name??args.target??args.id??""}));
+      return {ok,message:ok?"Order confirmed.":status?.textContent??"The server did not accept the order."};
+    }});
+  const reliefDialog=get("#relief-panel"),reliefForm=get("[data-relief-aid]");
+  const reliefChoice=get("[data-relief-target]"),reliefResource=get("[data-relief-resource]"),reliefAmount=get("[data-relief-quantity]");
+  let targetKey="",orderKey="";
+  function renderRelief(t){
+    if(!reliefDialog?.open)return;
+    const {targets,orders}=current.relief, keys=targets.map(target=>target.id).join(",");
+    if(keys!==targetKey||reliefChoice.options.length!==targets.length){
+      const before=reliefChoice.value;reliefChoice.replaceChildren(...targets.map(target=>new Option(target.name,target.id)));
+      if(targets.some(target=>target.id===before))reliefChoice.value=before;targetKey=keys;
+    }
+    const resource=reliefResource.value,amount=Number(reliefAmount.value);
+    const allowed=targets.some(target=>target.id===reliefChoice.value)&&orders.length<5&&Number.isSafeInteger(amount)&&amount>0&&
+      amount<=RELIEF_MAX_AMOUNT&&state.resources[resource]>=amount;
+    get("[data-relief-send]").disabled=blocked()||!allowed;
+    text(get("[data-relief-summary]"),"Convoys travel at "+reliefSpeed(cityLevel(state,"reliefStation"))+"× normal speed.");
+    text(get("[data-relief-preview]"),!targets.length?"No eligible NPC alliance members in this region.":!allowed?"Check the amount, supplies, and active convoys.":"Send supplies to the selected NPC ally.");
+    const lines=orders.map(row=>row.targetName+" · "+row.amount+" "+row.resource+" · "+(row.refundPending?"Refund pending":durationLabel(Math.max(0,Math.ceil((row.arrivesAt-t)/1000)))));
+    if(lines.join("|")!==orderKey){orderKey=lines.join("|");get("[data-relief-orders]").replaceChildren(...lines.map(line=>{const li=root.ownerDocument.createElement("li");li.textContent=line;return li;}));}
+  }
+  reliefForm?.addEventListener("input",()=>renderRelief(now()));
+  reliefForm?.addEventListener("submit",async event=>{
+    event.preventDefault();if(get("[data-relief-send]").disabled)return;
+    const ok=await exchange(()=>session.command("relief",{targetId:reliefChoice.value,resource:reliefResource.value,amount:Number(reliefAmount.value)}));
+    text(get("[data-relief-status]"),ok?"Aid convoy confirmed.":status?.textContent??"Aid was not sent.");
+  });
   const recall=get("[data-rally-recall]");
   recall?.addEventListener("click",()=>order("recall",{}));
   get("[data-rally-refresh]")?.addEventListener("click",()=>void exchange(()=>session.read()));
@@ -183,6 +228,19 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   }
   for(const button of root.querySelectorAll("[data-build=townHall]"))button.addEventListener("click",()=>order("build",{plot:0,id:"townHall"}));
   for(const range of root.querySelectorAll("[data-production-limit]"))range.addEventListener("change",()=>order("production",{resource:range.dataset.productionLimit,rate:Number(range.value)}));
+  const gates=get("[data-open-city-gates]");
+  if(get("[data-city-gates]"))get("[data-city-gates]").hidden=false;
+  gates?.addEventListener("change",()=>order("gates",{open:gates.checked}));
+  const fort=get("[data-fort-form]"),fortType=fort?.querySelector("[data-fort-type]"),fortQty=fort?.querySelector("[data-fort-quantity]");
+  if(fortType)for(const [id,info] of Object.entries(FORTS))fortType.add(new Option(info.label,id));
+  fort?.addEventListener("input",()=>render());
+  fort?.addEventListener("submit",event=>{event.preventDefault();order("fort",{id:fortType.value,qty:Number(fortQty.value)});});
+  const levy=get("[data-levy]"), comfort=get("[data-comfort]"), levyChoice=get("[data-levy-resource]");
+  const loyaltyOptions=()=>({resource:levyChoice?.value??"gold",populationLimit:populationLimit(state),resourceCapacity:resourceCap(state,levyChoice?.value??"gold")});
+  if(get("[data-hall-loyalty-actions]"))get("[data-hall-loyalty-actions]").hidden=false;
+  levyChoice?.addEventListener("change",()=>render());
+  levy?.addEventListener("click",()=>order("levy",{resource:levyChoice.value}));
+  comfort?.addEventListener("click",()=>order("comfort",{}));
   const tax=get("#civ-tax");
   tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
   const refreshButton=get("[data-solo-account-save]");
@@ -214,7 +272,12 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       range.disabled=blocked();
     }
     if(refreshButton){refreshButton.disabled=busy;text(refreshButton,session.awaitingConfirmation?"Confirm last order":"Refresh from Firebase");}
-    tavern.render(state,blocked(),t);military.render(t);
+    tavern.render(state,blocked(),t);military.render(t);hospital.render(state,blocked());
+    if(gates){gates.disabled=blocked();gates.checked=state.gatesOpen!==false;}
+    if(fort){const quote=fortQuote(state,fortType.value,Number(fortQty.value),t);fort.querySelector("[data-build-fort]").disabled=blocked()||!quote?.allowed;}
+    for(const [button,kind] of [[levy,"levy"],[comfort,"comfort"]])if(button){
+      const q=cityLoyaltyQuote(state,kind,t,loyaltyOptions());button.disabled=blocked()||!q.allowed;button.title=q.reason;
+    }
     const shop=availableMarket();market.render({level:shop.level,slots:shop.level,shipments:shop.orders,offers:shop.offers,
       now:t,stock:state.resources,cap:MARKET_ORDER_CAP,expressItems:0,blocked:blocked()});
     for(const button of researchButtons){const id=button.dataset.tech;
@@ -235,7 +298,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(recall)recall.disabled=blocked()||!march||!!march.returnsAt||march.arrivesAt<=t;
     text(get("[data-rally-march]"),march?(march.returnsAt?"Returning":"Marching")+" · "+durationLabel(Math.max(0,Math.ceil(((march.returnsAt??march.arrivesAt)-t)/1000))):"No active march from this city.");
     queues.render(state,t,{march,incoming:incoming()});
-    operations.render(state,t);
+    operations.render(state,t);alliance.render();renderRelief(t);
   }
   apply(session.snapshot);render();
   const paint=setInterval(()=>{if(!root.ownerDocument.hidden)render();},500);

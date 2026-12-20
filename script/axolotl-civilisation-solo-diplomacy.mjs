@@ -11,8 +11,8 @@ export function mountSoloAlliance(root,{state,stats,cities,action}){
   };
   let key="",nameDraft="";
   button.addEventListener("click",()=>{if(!dialog.open)dialog.showModal();render();});
-  const run=(kind,args)=>{
-    const result=action(kind,args);
+  const run=async(kind,args)=>{
+    const result=await action(kind,args);
     status.textContent=result.message;
     if(result.ok)render();
   };

@@ -171,6 +171,8 @@ try {
  await click("[data-rank-publish]");
  await ready('document.querySelector("[data-verified-rankings] tbody").textContent.includes("Bob Axolotl (you)")');
  assert.ok(database.has("civilisationVerifiedPrestige/solo-board-easy"));
+ await click("[data-solo-alliance]");
+ await ready('document.querySelector("[data-solo-alliance-dialog]").open && document.querySelector("[data-solo-alliance-body]").textContent.includes("Rival alliances")');
  assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
  console.log("Original Solo City, Resource Fields, and Prestige controls complete server commands and publish to the matching difficulty in an isolated fixture.");
  console.log("Chrome through actual command service with test storage: campaign starts, server charges for House, only server time completes it, reload carries it and a second account sees its own empty slot. Scout report precedes incoming combat and no strength is shown without the Observation Tower.");

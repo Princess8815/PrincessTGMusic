@@ -1,10 +1,13 @@
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
 import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
-import {GATHER_IDS,serializeCivilisation,gather,resourceCap,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
+import {GATHER_IDS,serializeCivilisation,gather,resourceCap,populationLimit,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
 import {CITY_WALL_INDEX,CITY_CATALOG,cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
 import {isField,plotQuote,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
 import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
-import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX} from "../../script/axolotl-civilisation-training.mjs";
+import {RELIEF_MAX_AMOUNT,RELIEF_RESOURCES,sendReliefAid,reliefTargets,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
+import {healTroops} from "../../script/axolotl-civilisation-hospital.mjs";
+import {applyCityLoyaltyAction} from "../../script/axolotl-civilisation-loyalty.mjs";
+import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX,dismissTroops} from "../../script/axolotl-civilisation-training.mjs";
 import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
 import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {achievementRows} from "../../script/axolotl-civilisation-achievements.mjs";
@@ -43,7 +46,12 @@ const troops=value=>value&&typeof value==="object"&&!Array.isArray(value)&&Objec
   Object.entries(value).every(([id,n])=>Object.hasOwn(TROOP_BY_ID,id)&&bounded(n,0,TROOP_MAX))&&Object.values(value).some(n=>n>0);
 const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
+const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  relief:{targetId:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),resource:id=>RELIEF_RESOURCES.includes(id),amount:n=>bounded(n,1,RELIEF_MAX_AMOUNT)},
+  heal:troopChange,dismiss:troopChange,
+  levy:{resource:id=>resource(id)||id==="gold"},comfort:{},
+  fieldDowngrade:{id:id=>typeof id==="string"&&isField(id),index:n=>bounded(n,0,Number.MAX_SAFE_INTEGER)},
   ageQuest:{id:id=>ageQuestIds.has(id)},
   "hire-hero":{id:heroId},"assign-hero":{id:heroId,role:role=>role==="idle"||role==="mayor"},
   "invest-hero-point":{id:heroId,attribute:attribute=>HERO_ATTRIBUTES.includes(attribute)},"reward-hero":{id:heroId},
@@ -103,6 +111,9 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
+    relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
+      orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
+      history:current.relief.history.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row))},
     builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),claims,medals:current.medals,
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
@@ -156,10 +167,10 @@ function command(record,progress,action,args,t,now,uid){
     case "diplomacy":{
       const {command:verb,value}=args;
       const options=verb==="found"?{name:value}:verb==="war"||verb==="attack"?{target:value}:verb==="leave"?{}:{id:value};
-      const stats={prestige:state.prestige,townHall:state.buildings.townHall,embassyLevel:cityLevel(state,"embassy"),
-        troops:Object.values(state.troops).reduce((sum,n)=>sum+n,0),
+      const stats={...verifiedTotals(progress.cities),embassyLevel:Math.max(...progress.cities.map(city=>cityLevel(city.state,"embassy"))),
+        troops:progress.cities.reduce((sum,city)=>sum+Object.values(city.state.troops).reduce((n,x)=>n+x,0),0),
         attacksWon:record.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length};
-      const result=soloAllianceAction(record.ai,verb,options,{now:t,stats,cities:[{id:1,name:"City 1",region:0,state}]});
+      const result=soloAllianceAction(record.ai,verb,options,{now:t,stats,cities:progress.cities.map(city=>({...city,id:city.uid,name:city.label}))});
       if(!result.ok)fail(result.message,409);
       if(result.reward)addPrestige(state,result.reward);
       return true;
@@ -176,6 +187,16 @@ function command(record,progress,action,args,t,now,uid){
       state.gatesOpen=args.open;return true;
     }
     case "fort":return startFort(state,args.id,args.qty,t);
+    case "relief":{
+      const result=sendReliefAid({...args,relief:progress.relief,ai:progress.ai,city:state,origin:{...active,id:active.uid},now:t});
+      if(!result.ok)fail(result.message,409);
+      return true;
+    }
+    case "heal":return Boolean(healTroops(state,args.id,args.qty));
+    case "dismiss":return dismissTroops(state,args.id,args.qty);
+    case "fieldDowngrade":return startBuildingDowngrade(state,args.id,args.index,t,true);
+    case "levy":case "comfort":return Boolean(applyCityLoyaltyAction(state,action,t,{resource:args.resource??"gold",
+      populationLimit:populationLimit(state),resourceCapacity:resourceCap(state,args.resource??"gold")}));
     case "tax":return setTaxRate(state,args.rate);
     case "production":return setFieldProduction(state,args.resource,args.rate);
     case "hire-hero":case "assign-hero":case "invest-hero-point":case "reward-hero":
