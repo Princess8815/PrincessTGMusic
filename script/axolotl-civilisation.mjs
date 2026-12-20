@@ -8,10 +8,10 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=expedition-returns-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=expedition-returns-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=fixed-world-tabs-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=dungeons-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=fixed-world-tabs-1";
 
 import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=expedition-returns-1";
 export * from "./axolotl-civilisation-core.mjs?v=expedition-returns-1";
@@ -98,7 +98,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   let shop;
-  const hall = root.querySelector("[data-civ-world]") ? mountExpeditions(root,{
+  const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
     send:(level,troops,hero)=>action(time=>dispatchDungeon(state,level,troops,time,hero)),
     canSend:()=>!saves.isLoading() && !saves.isShopBusy(),
     onView:view=>{ const header=root.querySelector(".civ-city-heading"); if(header)header.inert=view!=="city"; },

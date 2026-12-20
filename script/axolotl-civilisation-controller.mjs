@@ -45,6 +45,9 @@ export function directionalTarget(source, options, direction) {
 export function mountController(root) {
   if (!navigator.getGamepads) return;
   const document = root.ownerDocument;
+  const worldNav = root.id==="civilisation" ? document.querySelector("[data-civ-world-header] [data-civ-world]") : null;
+  const worldScope = worldNav ?? root;
+  const belongs = el => root.contains(el) || !!worldNav?.contains(el);
   const hint = root.querySelector("[data-controller-hint]");
   let read = createPadReader(), previousIndex = null, lastFocused = null, lastFrame = 0;
   const trees = [...root.querySelectorAll("[data-tech-viewport]")];
@@ -56,6 +59,7 @@ export function mountController(root) {
   };
   const leaveController = () => { delete root.dataset.controller; };
   root.addEventListener("pointerdown", leaveController);
+  worldNav?.addEventListener("pointerdown",leaveController);
   root.addEventListener("keydown", event => { if (event.isTrusted) leaveController(); });
   function frame(time) {
     requestAnimationFrame(frame);
@@ -92,15 +96,15 @@ export function mountController(root) {
     }
     const action = read(panTree ? {buttons:pad.buttons,axes:[]} : pad, time);
     if (!action) return;
-    if (!root.contains(active) && active?.matches("a, button, input, select, textarea, [contenteditable], [tabindex]")) return;
+    if (!belongs(active) && active?.matches("a, button, input, select, textarea, [contenteditable], [tabindex]")) return;
     root.dataset.controller = "";
     const modal=root.querySelector("dialog[open]");
     const worldView = root.dataset.civWorldView ?? "city";
-    const worldTab = root.querySelector("[data-civ-view][aria-selected=true]");
+    const worldTab = worldScope.querySelector("[data-civ-view][aria-selected=true]");
     const tab = worldView !== "city" || active?.hasAttribute("data-civ-view") ? worldTab : root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
     if (action === "back") {
       if(modal){modal.close();return;}
-      if(worldView !== "city"){const city=root.querySelector("[data-civ-view=city]");city?.click();focus(city);return;}
+      if(worldView !== "city"){const city=worldScope.querySelector("[data-civ-view=city]");city?.click();focus(city);return;}
       const panel = active?.closest(".civ-subpanel");
       const back=root.querySelector("[data-shop-back]");
       if(back&&!tab){focus(back);back.click();return;}
@@ -109,7 +113,7 @@ export function mountController(root) {
     }
     if (action === "previousTab" || action === "nextTab") {
       if(modal)return;
-      const tabs = [...root.querySelectorAll(tab === worldTab && worldTab ? '[data-civ-view]' : '.civ-tabs [role="tab"]')];
+      const tabs = tab===worldTab && worldTab ? [...worldScope.querySelectorAll("[data-civ-view]")] : [...root.querySelectorAll('.civ-tabs [role="tab"]')];
       if(!tabs.length)return;
       const index = tabs.indexOf(tab);
       const target = tabs[(index + (action === "nextTab" ? 1 : -1) + tabs.length) % tabs.length];
@@ -119,8 +123,9 @@ export function mountController(root) {
     }
     const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select:is([data-radio-station],[data-training-destination],[data-fort-type])')]
       .filter(el => !el.disabled && el.getClientRects().length);
+    if(worldNav && !modal)controls.push(...worldNav.querySelectorAll("button:not(:disabled)"));
     if (!controls.includes(active)) {
-      if (lastFocused && root.contains(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {
+      if (lastFocused && belongs(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {
         const options = controls.map(el => [el, el.getBoundingClientRect()]);
         focus(directionalTarget(lastFocused.getBoundingClientRect(), options, action) ?? tab);
       } else focus((modal?null:tab) ?? controls[0]);

@@ -15,7 +15,13 @@ const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const boundedTile = n => Number.isFinite(Number(n)) ? Math.max(0,Math.min(31,Math.trunc(Number(n)))) : 16;
 
 export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
-  const nav=root.querySelector("[data-civ-world]");
+  const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
+  const toolbar=nav?.closest("[data-civ-world-header]");
+  if(toolbar) {
+    const measure=()=>root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");
+    measure();
+    if(globalThis.ResizeObserver) new ResizeObserver(measure).observe(toolbar);
+  }
   const panels=Object.fromEntries([...root.querySelectorAll("[data-civ-view-panel]")].map(el=>[el.dataset.civViewPanel,el]));
   if(!nav || !panels.city || !panels.map || !panels.dungeon) return {render(){},setView(){}};
   const document=root.ownerDocument;
@@ -149,7 +155,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       const active=tab.dataset.civView===next;
       tab.setAttribute("aria-selected",String(active));
       tab.tabIndex=active?0:-1;
-      if(active && focus) tab.focus();
+      if(active && focus) tab.focus({preventScroll:true});
     }
     update();
     onView?.(next);
@@ -164,9 +170,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       event.preventDefault();setView(tabs[index].dataset.civView,true);
     });
   }
-  root.addEventListener("keydown",event=>{
+  const escape=event=>{
     if(event.key==="Escape" && view!=="city" && !event.defaultPrevented) {event.preventDefault();setView("city",true);}
-  });
+  };
+  root.addEventListener("keydown",escape);
+  if(toolbar)nav.addEventListener("keydown",escape);
   function picked(){
     return Object.fromEntries([...fields].flatMap(([id,{input}])=>{
       const value=Number(input.value);

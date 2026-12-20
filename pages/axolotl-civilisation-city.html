@@ -8,11 +8,19 @@
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-heroes-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=3">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=expedition-returns-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=4">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=fixed-world-tabs-1"></script>
 </head>
-<body>
-<div id="auth-container"></div>
+<body class="civ-world-page">
+<header class="civ-world-header" data-civ-world-header>
+  <nav class="civ-world-tabs" data-civ-world role="tablist" aria-label="Play area">
+    <button type="button" class="ptg-theme-exempt" id="civ-view-city" data-civ-view="city" role="tab" aria-selected="true" aria-controls="civ-city-view">City</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
+  </nav>
+  <div id="auth-container"></div>
+</header>
+<div class="civ-world-spacer" aria-hidden="true"></div>
 <main class="civ" id="civilisation">
   <header class="civ-heading civ-city-heading">
     <nav class="civ-city-shortcuts" aria-label="City shortcuts">
@@ -82,11 +90,6 @@
     <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
     <button type="button" data-speedup-close>Close</button>
   </dialog>
-  <nav class="civ-world-tabs" data-civ-world role="tablist" aria-label="Play area">
-    <button type="button" class="ptg-theme-exempt" id="civ-view-city" data-civ-view="city" role="tab" aria-selected="true" aria-controls="civ-city-view">City</button>
-    <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
-    <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
-  </nav>
   <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
   <section class="civ-resources" aria-label="Resources">
     <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="gather" aria-expanded="true" aria-controls="civ-resource-gather">Gather resources</button></h2>
