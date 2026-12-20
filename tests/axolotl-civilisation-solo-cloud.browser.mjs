@@ -94,8 +94,11 @@ try {
   await c('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await ready('window.innerWidth==='+width);
   await pause(200);
-  const geometry=await v("(()=>{const bound=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right,r.top]};return {client:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,city:bound(\".civ-planner-board\"),res:bound(\"[data-city-resources]\"),queue:bound(\"[data-city-queues]\"),shop:bound(\".civ-cart-link\"),radio:bound(\".civ-radio-link\")}})()");
+  const geometry=await v("(()=>{const bound=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right,r.top]};return {client:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,city:bound(\".civ-planner-board\"),res:bound(\"[data-city-resources]\"),queue:bound(\"[data-city-queues]\"),shop:bound(\".civ-cart-link\"),radio:bound(\".civ-radio-link\"),servers:bound(\".civ-back-server\"),nav:bound(\".civ-city-shortcuts\")}})()");
   assert.ok(geometry.body<=geometry.client+1,JSON.stringify({width,geometry}));
+  assert.ok(Math.abs(geometry.shop[2]-geometry.radio[2])<=1,JSON.stringify(geometry));
+  assert.ok(Math.abs(geometry.shop[0]-geometry.nav[0])<=1&&Math.abs(geometry.radio[1]-geometry.nav[1])<=1,JSON.stringify(geometry));
+  assert.ok(geometry.shop[1]<geometry.servers[0]&&geometry.radio[0]>geometry.servers[1],JSON.stringify(geometry));
   for(const r of [geometry.city,geometry.res,geometry.queue,geometry.shop,geometry.radio])assert.ok(r[0]>=-1&&r[1]<=geometry.client+1,JSON.stringify({width,geometry}));
  }
  for(const page of ["map","dungeon","reports","quests","city"]){
@@ -107,7 +110,13 @@ try {
  await v('document.querySelector("#solo-alliance-dialog").close()');
  await click('[data-plan-cell="1"]');
  await ready('!!document.querySelector("dialog.civ-building-dialog[open]")');
- await c("Page.navigate",{url:title});
+ await v('document.querySelector("dialog.civ-building-dialog[open]").close()');
+ await click(".civ-city-shortcuts .civ-back-server");
+ await ready('document.querySelector("[data-solo-difficulty]")?.options.length===4');
+ assert.equal(await v('location.search'),"");
+ assert.equal(await v('document.querySelector("[data-solo-menu]").open'),false);
+ assert.equal(await v('document.querySelectorAll("[data-server]").length'),3);
+ await click('[data-server="solo"]');
  await ready('document.querySelector("[data-solo-menu]")?.open');
  docs.clear();
  await v("localStorage.clear(); window.confirm=()=>true;");
