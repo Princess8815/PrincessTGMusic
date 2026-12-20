@@ -24,6 +24,22 @@ const secondsLabel = ms => {
   const mins=Math.floor(seconds/60);
   return mins ? mins+"m "+seconds%60+"s" : seconds+"s";
 };
+export function dungeonRestockCountdown(state,now){
+  const sites=state.expeditions?.sites;
+  let next=Infinity, level=0;
+  for(const tile of DUNGEON_TILES){
+    const row=sites?.[tile.id];
+    if(!row)continue;
+    const site=dungeonSiteStatus(state,tile,now);
+    if(site.unlocked&&site.resetAt>now&&site.resetAt<next){
+      next=site.resetAt;
+      level=tile.level;
+    }
+  }
+  if(!level)return null;
+  const seconds=Math.ceil((next-now)/1000);
+  return {level,label:Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")};
+}
 const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
 const coord=tile=>tile.x+", "+tile.y;
@@ -89,6 +105,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   };
   const tabs=[...nav.querySelectorAll("[data-civ-view]")];
   const reportTab=tabs.find(tab=>tab.dataset.civView==="reports");
+  const restockBadge=nav.querySelector("[data-dungeon-restock]");
   const reportLog=createReportLog({getScope:reportsKey,getStorage:()=>document.defaultView?.localStorage});
   let view="city", selected=DUNGEONS[0]?.level ?? 1, state, currentTime, error="", raidCity=null;
   const form=el("form","civ-exp-card civ-exp-order");
@@ -885,6 +902,16 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   function update(){
     if(view==="map")updateMap();
     if(!state)return;
+    if(restockBadge){
+      const restock=dungeonRestockCountdown(state,currentTime);
+      const hidden=!restock;
+      if(restockBadge.hidden!==hidden)restockBadge.hidden=hidden;
+      if(restock){
+        txt(restockBadge,restock.label);
+        const tip="Next dungeon restock: Level "+restock.level;
+        if(restockBadge.title!==tip)restockBadge.title=tip;
+      }
+    }
     const exp=state.expeditions??{};
     observeBattle(exp.lastBattle);
     const solo=soloReports?.();

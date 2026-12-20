@@ -7,6 +7,12 @@
 [data-civ-world]{display:flex;gap:.45rem;align-items:center;margin:0}
 [data-civ-world] :is([data-civ-view],[data-solo-alliance]){color:inherit;background:#232344;border:1px solid #57527a;border-radius:.55rem;padding:.48rem clamp(.62rem,1.2vw,1rem);min-height:40px;font:650 .94rem/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 [data-civ-world] [aria-selected=true]{background:#7565d3;color:white;border-color:#9c91f5}
+.civ-dungeon-restock{display:inline-block;min-width:4.7ch;margin-inline-start:.1rem;padding:.08em .23em;border:1px solid #ebc878;border-radius:.3rem;background:#2b2438;color:#ffe4a2;text-align:center;font-size:.75em;font-variant-numeric:tabular-nums}
+.civ-dungeon-restock[hidden]{display:none}
+@media(max-width:600px){
+  #civ-view-dungeon:has(.civ-dungeon-restock:not([hidden])){padding-block:.18rem}
+  .civ-dungeon-restock:not([hidden]){display:block;width:max-content;margin:.12rem auto 0}
+}
 [data-civ-view-panel][hidden],.civ-exp-mapcard [hidden],.civ-exp-content [hidden]{display:none!important}
 [data-civ-view-panel=map]:not([hidden]),[data-civ-view-panel=dungeon]:not([hidden]){box-sizing:border-box;position:fixed;z-index:960;inset:calc(var(--civ-shell-top) + var(--civ-toolbar-height)) 0 0 var(--civ-shell-left);overflow:auto;overscroll-behavior:contain;padding:1.25rem clamp(1rem,4vw,3rem) 2rem;background:radial-gradient(ellipse at 12% 0%,#292346 0,transparent 56%),#141326;color:#f2efff;text-align:left}
 @media(max-width:850px){.civ-world-page.ptg-shell-ready{--civ-shell-top:var(--ptg-bar-height,62px)}}

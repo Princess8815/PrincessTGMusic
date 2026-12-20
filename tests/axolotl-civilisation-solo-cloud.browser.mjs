@@ -177,6 +177,8 @@ try {
  await c("Page.addScriptToEvaluateOnNewDocument",{source:"window.confirmCount=0;window.confirm=()=>{window.confirmCount++;return false;};"});
  await c("Page.reload");
  await ready(protectedUi);
+ const badge='document.querySelector("[data-dungeon-restock]")';
+ assert.ok(await v(badge+".hidden"));
  await click("[data-civ-view=dungeon]");
  await ready('document.querySelectorAll(".civ-exp-map-legend optgroup")[0].children.length===10');
  await ready('document.querySelector(".civ-exp-encounter").textContent.includes("1 hour after the last attack, or 5 minutes after being fully looted")');
@@ -191,8 +193,12 @@ try {
  const dungeonReturn=await v('(()=>{const m=JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march;return m.arrivesAt+m.route.travelMs+2000;})()');
  await v('window.ts='+(dungeonReturn-30000));
  await ready('document.querySelector("[data-march-heading]").textContent==="Returning"');
+ await click("[data-civ-view=city]");
+ await ready(badge+'.textContent==="59:28"&& !'+badge+'.hidden');
  await v('window.ts='+dungeonReturn);
  await ready('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march===null');
+ await ready(badge+'.textContent==="58:58"');
+ assert.match(await v(badge+".title"),/Level 1/);
  assert.ok(await v(protectedUi));
 
  await click("[data-civ-view=dungeon]");
@@ -293,6 +299,9 @@ try {
  await ready('document.querySelector("[data-incoming-marches]").hidden');
  await c("Page.navigate",{url:origin+"/pages/axolotl-civilisation-shop.html?server=solo"});
  await ready('location.pathname.endsWith("axolotl-civilisation-city.html")&&document.querySelector("[data-solo-shop]")?.open');
+ await v('window.ts+=3_600_000');
+ await ready(badge+".hidden");
+ console.log("The Dungeon tab counts down a real restock from City and clears at expiry.");
  console.log("Star Coin shop and daily wheel share the usable Solo inventory.");
  console.log("Dungeon Quest: a saved real clear qualifies, claiming grants one Cross Medal, and reload cannot claim it again.");
  console.log("Original Solo: raw old save opens, account save uploads, and a browser with no local copy recovers the same roads, Town Hall location, House, and resources.");
