@@ -1,4 +1,4 @@
-import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=classic-parity-1";
+import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=npc-build-boost-1";
 import {DEFAULT_SOLO_PLAN,OLD_SOLO_PLAN,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs?v=saved-city-1";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
 import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=classic-parity-1";

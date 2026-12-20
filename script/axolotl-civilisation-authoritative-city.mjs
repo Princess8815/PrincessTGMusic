@@ -13,7 +13,7 @@ import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisatio
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
-import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=classic-parity-1";
+import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=npc-build-boost-1";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=saved-standings-1";
 import {buildExtraTrees,mountResearchTree,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=classic-parity-1";
 import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs?v=classic-parity-1";
@@ -27,7 +27,7 @@ import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-so
 import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mjs?v=classic-parity-1";
 import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs?v=classic-parity-1";
-import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=classic-parity-1";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=npc-build-boost-1";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=classic-parity-1";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=classic-parity-1";

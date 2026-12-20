@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createSoloAi,restoreSoloAi,advanceSoloAi,endSoloProtection,recordSoloScoutReport,soloProtectionActive} from "../script/axolotl-civilisation-solo-ai.mjs";
 import {startNpcWorld,npcCities,npcCityAt,npcCityCount,npcCityProduction,npcSlotOpen,npcSiegeVictory,transferNpcCity,nextNpcWorldStep} from "../script/axolotl-civilisation-npc-world.mjs";
 import {advanceNpcEconomy,NPC_FOUNDING_COST,npcOutpostUpgradeCost,restoreNpcTreasury} from "../script/axolotl-civilisation-npc-economy.mjs";
-import {npcConstructionRate} from "../script/axolotl-civilisation-npc-pacing.mjs";
+import {npcBuildRequirement,npcConstructionRate} from "../script/axolotl-civilisation-npc-pacing.mjs";
 import {BARBARIAN_TILES,resourceTile} from "../script/axolotl-civilisation-world-map.mjs";
 import {abandonedCity} from "../script/axolotl-civilisation-abandoned.mjs";
 
@@ -193,6 +193,8 @@ test("new NPC outposts use their owner's own build cadence and retain next upgra
   assert.ok(transferNpcCity(ai,b.id,two,at));
   const oneDue=npcCityAt(ai,one).nextBuildAt,twoDue=npcCityAt(ai,two).nextBuildAt;
   assert.notEqual(oneDue,twoDue);
+  assert.equal(oneDue-at,Math.ceil(4*60*minute*10000/npcConstructionRate(a.id)));
+  assert.equal(twoDue-at,Math.ceil(4*60*minute*10000/npcConstructionRate(b.id)));
   const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,at+minute);
   assert.equal(npcCityAt(copy,one).nextBuildAt,oneDue);
   assert.equal(npcCityAt(copy,two).nextBuildAt,twoDue);
@@ -242,4 +244,25 @@ test("an extra controlled city builds faster without cloning stock; eliminated f
   assert.ok(founder.treasury.food>0);
   assert.equal(loser.power,900);
   assert.deepEqual(loser.treasury,victimStock);
+});
+
+test("the speed boost advances a funded capital sooner without increasing army growth or removing truce",()=>{
+  const ai=createSoloAi("easy",at), [rival]=ai.rivals;
+  assert.equal(npcBuildRequirement(175),117);
+  // Rival 1 already paid for 116 growth. A funded next tick now crosses
+  // the construction threshold, but must still earn its next army point.
+  rival.power=116;
+  rival.treasury={food:0,wood:0,stone:0,iron:0};
+  advanceSoloAi(ai,at+minute,{territory:empty});
+  assert.equal(rival.tier,1);
+  assert.equal(rival.power,116);
+  rival.treasury={food:1000,wood:1000,stone:1000,iron:1000};
+  const expected=structuredClone(rival);
+  const next=Array.from({length:6},(_,i)=>i+2).find(m=>advanceNpcEconomy(expected,{difficulty:"easy",minute:m,capacity:100,legacyGrowth:null})>0);
+  assert.ok(next);
+  advanceSoloAi(ai,at+next*minute,{territory:empty});
+  assert.equal(rival.tier,2);
+  assert.equal(rival.power,117);
+  assert.deepEqual(rival.treasury,expected.treasury);
+  assert.ok(soloProtectionActive(ai));
 });

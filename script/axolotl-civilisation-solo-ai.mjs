@@ -1,6 +1,7 @@
-import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs";
+import {npcBuildRequirement} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
+import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs?v=npc-build-boost-1";
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
-import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=classic-parity-1";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=npc-build-boost-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=classic-parity-1";
@@ -593,7 +594,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
         const previous=r.power;
         r.power=Math.min(240_000,r.power+growth);
         r.prestige=Math.min(1_000_000_000,(r.prestige??0)+r.power-previous);
-        const threshold=ai.pacingVersion===1?175*r.tier*r.tier:r.tier*88;
+        const threshold=npcBuildRequirement(ai.pacingVersion===1?175*r.tier*r.tier:r.tier*88);
         if(growth>0&&r.tier<40&&r.power>=threshold){r.tier++;r.prestige=Math.min(1_000_000_000,r.prestige+r.tier*40);}
       }
       ai.nextTick=at+MINUTE;

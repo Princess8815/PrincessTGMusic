@@ -1,4 +1,4 @@
-import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs";
+import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
 
 const CAP=750_000;
 const MATERIALS=["food","wood","stone","iron"];

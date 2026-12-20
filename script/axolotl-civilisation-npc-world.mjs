@@ -1,5 +1,5 @@
-import {NPC_FOUNDING_COST,npcOutpostUpgradeCost,npcCanPay,spendNpcMaterials} from "./axolotl-civilisation-npc-economy.mjs";
-import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs";
+import {NPC_FOUNDING_COST,npcOutpostUpgradeCost,npcCanPay,spendNpcMaterials} from "./axolotl-civilisation-npc-economy.mjs?v=npc-build-boost-1";
+import {npcBuildDuration,npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
 import {BARBARIAN_TILES,battleTile,resourceTile,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
@@ -9,7 +9,7 @@ const key=({region=1,x,y})=>region+"-"+x+"-"+y;
 const clamp=(n,a,b,d)=>Number.isSafeInteger(n)?Math.max(a,Math.min(n,b)):d;
 const safePoint=p=>worldCoordinate(p?.x)&&worldCoordinate(p?.y)&&Number.isSafeInteger(p?.region)&&p.region>0;
 const rank=r=>Math.min(10,r?.tier??1);
-const buildInterval=id=>Math.ceil(6*60*MINUTE*10000/npcConstructionRate(id));
+const buildInterval=id=>npcBuildDuration(6*60*MINUTE*10000/npcConstructionRate(id));
 const idOf=p=>"npc-city-"+key(p);
 const same=(p,q)=>key(p)===key(q);
 const dummy={worldX:-1,worldY:-1};

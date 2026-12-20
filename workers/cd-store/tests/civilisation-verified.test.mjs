@@ -727,8 +727,8 @@ test("older Firebase cities publish to their own difficulty with saved provenanc
  assert.equal(f.docs.has("civilisationVerified/alice"),false);
 });
 
-test("a fresh verified Solo capital reaches Academy, Agriculture, Barracks and a Warrior at original prices",async()=>{
- const f=fixture();await f.start("alice","peaceful");
+test("fresh Easy rivals keep pace with a slow city through Academy, Barracks and its first Warrior",async t=>{
+ const f=fixture();await f.start("alice","easy");
  let next=2000;
  const read=async()=>(await f.load()).campaign;
  async function act(command,args){
@@ -739,7 +739,7 @@ test("a fresh verified Solo capital reaches Academy, Agriculture, Barracks and a
    const ordered=await act(kind,args);
    const ends=ordered.city.construction?.finishesAt??ordered.city.research?.finishesAt??Object.values(ordered.city.training)[0]?.finishesAt;
    assert.ok(ends>f.now(),kind);
-   f.move(ends-f.now()+1000);
+   f.move(ends-f.now()+35*60_000); // A leisurely player returns 35 minutes after each order.
  }
  const claim=id=>act("claim",{id});
  const open=async id=>{
@@ -759,6 +759,13 @@ test("a fresh verified Solo capital reaches Academy, Agriculture, Barracks and a
  }
  await finish("build",{plot:await open("storehouse"),id:"storehouse"});await claim("first-storage");
  await finish("build",{plot:0,id:"townHall"});await claim("first-hall-upgrade");
+ const atHall=await read();
+ const advanced=atHall.world.rivals.filter(r=>r.tier>=2).length;
+ assert.equal(atHall.city.buildings.townHall,2);
+ assert.ok(advanced>=36,"at least half the rivals should reach level 2 by this slow player's Town Hall 2");
+ assert.ok(atHall.world.protected);
+ assert.equal(atHall.world.incoming.length,0);
+ t.diagnostic(advanced+" of "+atHall.world.rivals.length+" rivals reached level 2 when the player finished Town Hall 2");
  await finish("build",{plot:await open("school"),id:"school"});await claim("first-academy");
  await finish("research",{id:"agriculture"});await claim("first-research");
  await finish("build",{plot:await open("rallyStation"),id:"rallyStation"});await claim("first-rally");
@@ -768,5 +775,9 @@ test("a fresh verified Solo capital reaches Academy, Agriculture, Barracks and a
  await act("production",{resource:"stone",rate:0});
  await act("production",{resource:"iron",rate:0});
  await finish("train",{id:"warrior",qty:1,slot:"split"});await claim("first-training");
- assert.equal((await read()).city.troops.warrior,1);
+ const final=await read();
+ assert.equal(final.city.troops.warrior,1);
+ assert.ok(final.world.rivals.every(r=>r.tier>=2&&r.tier<=3));
+ assert.ok(final.world.protected);
+ assert.equal(final.world.incoming.length,0);
 });
