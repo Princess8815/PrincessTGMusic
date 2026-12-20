@@ -1,3 +1,5 @@
+import {TECH_IDS,techMaxLevel} from "./axolotl-civilisation-tech.mjs";
+
 // Classic Age I NPC scouting tables: https://w.atwiki.jp/evony/pages/49.html
 const roster=[
  [50,40,30,10,8,1000,0,0,0,0],
@@ -27,12 +29,13 @@ export function applyBarbarianSiege(loyalty){
  loyalty.grievance=Math.min(100,loyalty.grievance+10);
  loyalty.seconds=0;
 }
+export const fullNpcResearch=(level)=>Object.freeze(Object.fromEntries(TECH_IDS.map(id=>[id,Math.min(level,techMaxLevel(id))])));
 export const BARBARIAN_CITIES=Object.freeze(roster.map((row,i)=>{
  const level=i+1,[food,material,gold]=reserves[i];
  return Object.freeze({level,name:labels[i],description:"Barbarian City "+level+" · Classic Evony Age I garrison and stockpile.",
    troops:keyed(["warrior","pikeman","swordsman","archer","cavalry"],row.slice(0,5)),
    forts:keyed(["trap","abatis","archerTower","rollingLog","trebuchet"],row.slice(5)),
-   tech:Object.freeze({}),wallHp:1000*level**2,land:0,
+   tech:fullNpcResearch(level),wallHp:1000*level**2,land:0,
    loot:Object.freeze({food,wood:material,stone:material,iron:material,gold})});
 }));
 export const isBarbarian=tile=>tile?.kind==="barbarian";

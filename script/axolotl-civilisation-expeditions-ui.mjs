@@ -4,11 +4,11 @@ import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs?v=tile-popup-1";
 import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=2";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
-import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
+import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs?v=garrison-research-1";
 import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-reset-2";
+import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=garrison-research-1";
 
 const valleyIcons = {"forest":"🌲","hills":"⛰","desert":"▧","grassland":"🌾","lake":"≈","swamp":"🌿","plains":"◇"};
 const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
@@ -956,13 +956,13 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     txt(description,stage.description??"");
     txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Nearest available site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
     const hiddenGarrison=scoutingEnabled&&!!raidCity;
-    txt(guards,hiddenGarrison?"Scout this city on the map to learn about its defenders.":"Defenders: "+(positive(current.troops,names)||"None remaining"));
+    txt(guards,hiddenGarrison?"Scout this city on the map to learn about its defenders.":"Defenders: "+format(count(current.troops))+" total · "+(positive(current.troops,names)||"None remaining"));
     defenses.hidden=hiddenGarrison;research.hidden=hiddenGarrison;
     const fortLine=positive(current.forts,fortNames);
     txt(defenses,hiddenGarrison?"":current.wallHp||fortLine?"Wall: "+format(current.wallHp)+" HP"+(fortLine?" · "+fortLine:""):"No walls or fortifications");
     const tech=Object.entries(stage.tech ?? {}).filter(([,level])=>level>0)
       .map(([key,level])=>key.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+level).join(" · ");
-    txt(research,hiddenGarrison?"":tech?"Defender tech: "+tech:"No defender technology");
+    txt(research,hiddenGarrison?"":!raidCity&&stage.level===10?"Defender tech: all research maxed":tech?"Defender tech: "+tech:"No defender technology");
     const lootLine=positive(target?current.stock:stage.loot);
     txt(loot,hiddenGarrison?"Scout to estimate available loot.":(raidCity||current.captured?"Remaining loot: ":"Victory loot: ")+(lootLine||"None"));
     txt(clearCount,raidCity?"Every 6 minutes: +10% garrison and defenses, +3 Loyalty. Stock fully refills in 8 hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). "+restockRule);

@@ -3,7 +3,7 @@ import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
+import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian,fullNpcResearch} from "./axolotl-civilisation-barbarian-cities.mjs?v=garrison-research-1";
 import {DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "./axolotl-civilisation-heroes.mjs";
 
@@ -57,20 +57,17 @@ const roster = (raw = {},max = TROOP_MAX) => Object.fromEntries(rosterIds
   .flatMap(id => count(raw?.[id],max) ? [[id,count(raw[id],max)]] : []));
 const fortRoster = raw => Object.fromEntries(Object.keys(FORTS).map(id=>[id,count(raw?.[id],FORT_SPACE_LIMIT)]));
 const lootTable = raw => Object.fromEntries(MATERIALS.flatMap(id=>count(raw?.[id],MAX_STORAGE) ? [[id,count(raw[id],MAX_STORAGE)]] : []));
-const tech = (militaryScience,militaryTradition,ironWorking,medicine,archery=0) => Object.freeze({
-  militaryScience,militaryTradition,ironWorking,medicine,archery
-});
 export const DUNGEONS = Object.freeze([
   ["The Mudgate", "Two Warriors guard the old entrance. No tech, no walls.", {warrior:2}, {}, 0, {}, 2, [450,250,140,100,30]],
-  ["Root Cellar", "Pikemen wait under the old roots.", {warrior:8,pikeman:3},tech(0,1,0,0),0,{},3,[850,500,300,220,55]],
-  ["Lantern Cavern", "Archers cover the narrow approach.", {warrior:18,pikeman:9,archer:5},tech(1,2,1,0,1),0,{},4,[1500,950,580,450,110]],
-  ["Floodgate Keep", "The first stone wall protects a mixed garrison.", {warrior:38,swordsman:15,archer:12},tech(2,2,2,1,2),3500,{trap:12,archerTower:3},6,[1300,1900,1000,800,140]],
-  ["Reed Bastion", "Abatis and archers guard the causeway.", {pikeman:50,swordsman:25,archer:40,cavalry:8},tech(3,3,3,2,3),14000,{trap:28,abatis:18,archerTower:12},8,[2900,3700,2400,1800,310]],
-  ["Echo Ramparts", "Cavalry screen towers and rolling logs.", {pikeman:110,swordsman:70,archer:90,cavalry:35},tech(4,4,4,3,4),36000,{trap:50,abatis:40,archerTower:35,rollingLog:20},11,[6500,7200,4800,3600,550]],
-  ["Ironpool Citadel", "Heavy riders defend a reinforced gate.", {swordsman:250,archer:180,cavalry:80,cataphract:35,ballista:15},tech(5,5,5,4,5),84000,{trap:100,abatis:90,archerTower:85,rollingLog:40,trebuchet:10},15,[12800,16000,10000,8300,1100]],
-  ["Blackwater Vault", "Siege engines and deep defenses guard the vault.", {swordsman:500,archer:420,cavalry:140,cataphract:90,ballista:70},tech(6,6,6,5,6),200000,{trap:200,abatis:160,archerTower:170,rollingLog:95,trebuchet:30},20,[29000,35000,24000,18500,2000]],
-  ["Sunken Crown", "All five fortification types cover the inner wall.", {swordsman:1100,archer:850,cavalry:320,cataphract:180,ballista:145,batteringRam:40},tech(7,8,8,7,8),420000,{trap:420,abatis:330,archerTower:400,rollingLog:220,trebuchet:85},28,[65000,75000,53000,39000,4500]],
-  ["Heart of the Deep", "A full siege garrison holds the final wall.", {swordsman:2300,archer:1600,cavalry:640,cataphract:410,ballista:300,batteringRam:120,catapult:90},tech(10,10,10,10,10),950000,{trap:900,abatis:650,archerTower:950,rollingLog:500,trebuchet:240},40,[140000,175000,130000,90000,9800]],
+  ["Root Cellar", "Pikemen wait under the old roots.", {warrior:18,pikeman:8}, {militaryTradition:1}, 0,{},3,[2600,1700,850,650,210]],
+  ["Lantern Cavern", "Archers cover the narrow approach.", {warrior:60,pikeman:35,archer:25}, {militaryScience:1,militaryTradition:2,ironWorking:1,archery:1}, 0,{},4,[14000,9200,5500,4300,1100]],
+  ["Floodgate Keep", "The first stone wall protects a mixed garrison.", {warrior:230,swordsman:100,archer:160}, {militaryScience:2,militaryTradition:3,ironWorking:2,medicine:1,archery:2,engineering:1},3500,{trap:18,archerTower:5},6,[78000,51000,34000,26000,5200]],
+  ["Reed Bastion", "Abatis and archers guard the causeway.", {pikeman:650,swordsman:450,archer:650,cavalry:210}, {militaryScience:3,militaryTradition:3,ironWorking:4,medicine:3,archery:4,horsebackRiding:2},14000,{trap:48,abatis:38,archerTower:24},8,[340000,220000,150000,115000,24000]],
+  ["Echo Ramparts", "Cavalry screen towers and rolling logs.", {pikeman:2000,swordsman:1700,archer:2100,cavalry:800}, {militaryScience:5,ironWorking:5,militaryTradition:4,medicine:4,archery:6,horsebackRiding:4,compass:3,engineering:3,logistics:2},36000,{trap:140,abatis:120,archerTower:90,rollingLog:65},11,[1250000,880000,630000,520000,115000]],
+  ["Ironpool Citadel", "Heavy riders defend a reinforced gate.", {swordsman:5500,archer:6200,cavalry:3100,cataphract:1900,ballista:1200}, {militaryScience:6,militaryTradition:6,ironWorking:7,medicine:5,archery:6,horsebackRiding:6,compass:5,engineering:5,logistics:4,metalCasting:5,construction:3},84000,{trap:300,abatis:250,archerTower:240,rollingLog:130,trebuchet:45},15,[4700000,3600000,2400000,2000000,540000]],
+  ["Blackwater Vault", "Siege engines and deep defenses guard the vault.", {warrior:25000,pikeman:6500,swordsman:8000,archer:7000,cavalry:3000,cataphract:1900,ballista:1600}, {militaryScience:7,militaryTradition:8,ironWorking:7,medicine:7,archery:9,horsebackRiding:6,compass:6,engineering:7,logistics:6,metalCasting:7,construction:5,machinery:4,informatics:5},200000,{trap:600,abatis:500,archerTower:550,rollingLog:350,trebuchet:140},20,[14000000,10000000,6900000,5700000,1700000]],
+  ["Sunken Crown", "All five fortification types cover the inner wall.", {warrior:62000,pikeman:20000,swordsman:16000,archer:12000,cavalry:8000,cataphract:5000,ballista:4000,batteringRam:2500,catapult:1500}, {militaryScience:9,militaryTradition:9,ironWorking:10,medicine:8,archery:9,horsebackRiding:8,compass:8,engineering:9,logistics:8,metalCasting:9,construction:8,machinery:8,informatics:8,fortifications:9,privateering:6},420000,{trap:1200,abatis:900,archerTower:1100,rollingLog:680,trebuchet:300},28,[35000000,27000000,18000000,15500000,4600000]],
+  ["Heart of the Deep", "350,000 defenders and fully researched defenses guard the final vault.", {warrior:192500,pikeman:55000,swordsman:55000,archer:23000,cavalry:12000,cataphract:5000,ballista:4000,batteringRam:2500,catapult:1000},fullNpcResearch(10),950000,{trap:2500,abatis:1850,archerTower:2600,rollingLog:1400,trebuchet:730},40,[80000000,55000000,35000000,78000000,12000000]],
 ].map(([name,description,troops,tech,wallHp,forts,land,stock],i)=>Object.freeze({
   level:i+1,name,description,troops:Object.freeze(troops),tech:Object.freeze(tech),wallHp,
   forts:Object.freeze(fortRoster(forts)),land,loot:Object.freeze(Object.fromEntries(MATERIALS.map((id,i)=>[id,stock[i]]))),
@@ -225,7 +222,7 @@ export function barbarianCityStatus(state,target,now){
   if(classic&&row?.loyaltyAt){loyalty.value=Math.min(100,loyalty.value+defense.ticks*NPC_LOYALTY_RECOVERY);loyalty.grievance=Math.max(0,loyalty.grievance-defense.ticks);}
   else advanceLoyalty(loyalty,0,row?.loyaltyAt?Math.max(0,Math.floor((now-row.loyaltyAt)/1000)):0);
   const defeated=!wallHp&&!forts.archerTower&&!Object.values(troops).some(Boolean);
-  return {stock,troops,loyalty,wallHp,forts,captured:defeated,unlocked:true,ready:lootTotal(stock)>0||(classic&&loyalty.value<100),
+  return {stock,troops,tech:city.tech,loyalty,wallHp,forts,captured:defeated,unlocked:true,ready:lootTotal(stock)>0||(classic&&loyalty.value<100),
     readyAt:restocking?row.reserveAt:0, defenseAt:recovering?row.defenseAt:0, stockTickAt:reserve.at,defenseTickAt:defense.at,clears:row?.clears??0};
 }
 export const expeditionSiteStatus=(state,tile,now)=>isBarbarian(tile)||/^b\d+$/.test(tile?.id??"")?barbarianCityStatus(state,tile,now):dungeonSiteStatus(state,tile,now);

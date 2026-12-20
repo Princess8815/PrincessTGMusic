@@ -155,6 +155,11 @@ try {
  await ready(protectedUi);
  await click("[data-civ-view=dungeon]");
  await ready('document.querySelector(".civ-exp-encounter").textContent.includes("1 hour after the last attack, or 5 minutes after being fully looted")');
+ await click(".civ-exp-level:last-child");
+ await ready('document.querySelector(".civ-exp-encounter").textContent.includes("Defenders: 350,000 total")');
+ assert.ok(await v('document.querySelector(".civ-exp-encounter").textContent.includes("all research maxed")'));
+ await click(".civ-exp-level:first-child");
+ await ready('document.querySelector(".civ-exp-encounter").textContent.includes("No defender technology")');
  await sendExpedition(20);
  await c("Page.reload");
  await ready(protectedUi);
