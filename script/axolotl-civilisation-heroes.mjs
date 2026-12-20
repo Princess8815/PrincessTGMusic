@@ -56,7 +56,7 @@ export function hireHero(state,id) {
   state.resources.gold = (Math.round(state.resources.gold * 100) - HEROES[id].gold * 100) / 100;
   const level=startingLevel(state,id);
   state.heroes[id] = {xp:heroThreshold(level),role:"idle",baseLevel:level,points:{politics:0,attack:0,intelligence:0}};
-  state.economyVersion=10;
+  state.economyVersion=Math.max(state.economyVersion,10);
   return true;
 }
 export function assignHero(state,id,role) {

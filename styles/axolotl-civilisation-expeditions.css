@@ -63,3 +63,8 @@
 .civ-exp-map-legend{margin:0 0 .6rem}.civ-exp-map-legend select{max-width:100%;min-width:0}
 .civ-exp-site-info{margin-top:.5rem}
 .civ-exp-site-info[hidden]{display:none!important}
+
+.civ-exp-world-tile[data-barbarian-city]{background:#833f44;color:#fff0e7;border:1px solid #efaa95;cursor:pointer}
+.civ-exp-world-tile[data-barbarian-city][aria-pressed=true]{background:#aa514f;border-color:#fff2d1}
+.civ-exp-map-raid{margin-top:1rem}
+.civ-exp-map-raid > button{margin-bottom:.65rem}

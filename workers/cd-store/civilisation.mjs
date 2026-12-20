@@ -59,7 +59,7 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
       return {balance,meta,village,serverNow:now,message:receipt.fields.message.stringValue};
     }
     if(!village||village.revision!==input.revision||
-      ![3,4,5,6,7,8,9,10].includes(village.state?.economyVersion))fail("Save your latest village before buying.",409);
+      ![3,4,5,6,7,8,9,10,11].includes(village.state?.economyVersion))fail("Save your latest village before buying.",409);
     const state=restoreCivilisation(village.state,now);
     advanceCivilisation(state,now);
     const offer=itemOffer(state,meta,input,now,grossProductionRate);

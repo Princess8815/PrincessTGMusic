@@ -1,4 +1,5 @@
-import {DUNGEON_TILES,dungeonTile,marchQuote,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
+import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 
 import {FORTS,emptyForts,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
@@ -85,6 +86,16 @@ export function restoreExpeditions(saved, now) {
       stock:Object.fromEntries(Object.entries(stage.loot).map(([key,max])=>[key,count(item.stock?.[key],max)])),
     };
   }
+  const barbarians={};
+  for(const tile of BARBARIAN_TILES){
+    const item=saved?.barbarians?.[tile.id], stage=BARBARIAN_CITIES[tile.level-1];
+    if(!item)continue;
+    barbarians[tile.id]={troops:roster(item.troops),forts:fortRoster(item.forts),wallHp:count(item.wallHp,stage.wallHp),
+      stock:Object.fromEntries(Object.entries(stage.loot).map(([key,max])=>[key,count(item.stock?.[key],max)])),
+      reserveAt:Math.min(stamp(item.reserveAt),now+BARBARIAN_RESERVE_MS),
+      defenseAt:Math.min(stamp(item.defenseAt),now+BARBARIAN_DEFENSE_MS),
+      clears:count(item.clears,1_000_000)};
+  }
   const m=saved?.march, f=saved?.fortJob, last=saved?.lastBattle;
   const marching=roster(m?.troops);
   const route=restoreRoute(m?.route,m?.level,m?.arrivesAt);
@@ -116,8 +127,8 @@ export function restoreExpeditions(saved, now) {
       march.returnsAt=m.returnsAt;
     } else march=null;
   }
-  return {stages,...(Object.keys(sites).length?{sites}:{}),march,lastBattle,forts:fortRoster(saved?.forts),fortJob,
-    hasPlunder:saved?.hasPlunder===true && Object.values(stages).some(stage=>stage.clears>0)};
+  return {stages,...(Object.keys(sites).length?{sites}:{}),...(Object.keys(barbarians).length?{barbarians}:{}),march,lastBattle,forts:fortRoster(saved?.forts),fortJob,
+    hasPlunder:saved?.hasPlunder===true && [...Object.values(stages),...Object.values(barbarians)].some(stage=>stage.clears>0)};
 }
 export function dungeonStatus(state, level, now) {
   const dungeon = DUNGEONS[level-1];
@@ -139,6 +150,16 @@ export function dungeonSiteStatus(state,tile,now){
   const current=refreshed?{...stage,stock:stage.loot,captured:false}:row;
   return {...current,unlocked,ready:unlocked&&(refreshed||readyAt===0)&&lootTotal(current.stock)>0,readyAt:refreshed?0:readyAt};
 }
+export function barbarianCityStatus(state,tile,now){
+  const city=BARBARIAN_CITIES[tile.level-1], row=state.expeditions?.barbarians?.[tile.id];
+  const restocking=row?.reserveAt>now, recovering=row?.defenseAt>now;
+  const stock=restocking?row.stock:city.loot;
+  const troops=recovering?row.troops:city.troops;
+  return {stock,troops,wallHp:recovering?row.wallHp:city.wallHp,forts:recovering?row.forts:city.forts,
+    captured:recovering&&!row.wallHp&&!row.forts.archerTower&&!Object.values(troops).some(Boolean),unlocked:true,ready:lootTotal(stock)>0,
+    readyAt:restocking?row.reserveAt:0, defenseAt:recovering?row.defenseAt:0,clears:row?.clears??0};
+}
+export const expeditionSiteStatus=(state,tile,now)=>isBarbarian(tile)?barbarianCityStatus(state,tile,now):dungeonSiteStatus(state,tile,now);
 export function nearestDungeonSite(state,level,now,city, availableOnly=true){
   const origin=worldCity(city);
   return DUNGEON_TILES.filter(tile=>tile.level===level && (!availableOnly||dungeonSiteStatus(state,tile,now).ready))
@@ -146,8 +167,8 @@ export function nearestDungeonSite(state,level,now,city, availableOnly=true){
 }
 export function dispatchDungeon(state, level, raw, now, hero = "", target = null, city = null) {
   if (!Number.isSafeInteger(level) || state.expeditions.march) return false;
-  const site=target?dungeonTile(target.x,target.y):null;
-  if(target ? (!site||site.level!==level||!dungeonSiteStatus(state,site,now).ready) : !dungeonStatus(state,level,now).ready)return false;
+  const site=target?battleTile(target.x,target.y):null;
+  if(target ? (!site||site.level!==level||!expeditionSiteStatus(state,site,now).ready) : !dungeonStatus(state,level,now).ready)return false;
   if (hero && !canLeadArmy(state,hero)) return false;
   const troops={};
   let total=0;
@@ -160,21 +181,22 @@ export function dispatchDungeon(state, level, raw, now, hero = "", target = null
   if (!total || total > marchCapacity(state)) return false;
   let route=null;
   if(target){
-    const tile=dungeonTile(target.x,target.y);
+    const tile=site;
     if(tile?.level!==level)return false;
     const origin=worldCity(city??undefined),quote=marchQuote(state,troops,origin,tile);
     if(!quote)return false;
     route={fromX:origin.x,fromY:origin.y,toX:tile.x,toY:tile.y,departedAt:now,travelMs:quote.travelMs};
   }
   for(const [id,quantity] of Object.entries(troops)) state.troops[id]-=quantity;
-  state.economyVersion=Math.max(state.economyVersion,route?10:8);
+  state.economyVersion=Math.max(state.economyVersion,isBarbarian(site)?11:route?10:8);
   state.expeditions.march={level,arrivesAt:now+(route?.travelMs??MARCH_MS),troops,...(route?{route}:{}),...(hero?{hero}:{})};
   return true;
 }
 export function finishExpedition(state) {
   const {level,arrivesAt,troops,hero,route}=state.expeditions.march;
-  const target=DUNGEONS[level-1], tile=route&&dungeonTile(route.toX,route.toY);
-  const defense=tile ? dungeonSiteStatus(state,tile,arrivesAt) : dungeonStatus(state,level,arrivesAt);
+  const tile=route&&battleTile(route.toX,route.toY), barbarian=isBarbarian(tile);
+  const target=(barbarian?BARBARIAN_CITIES:DUNGEONS)[level-1];
+  const defense=tile ? expeditionSiteStatus(state,tile,arrivesAt) : dungeonStatus(state,level,arrivesAt);
   const stock=tile?defense.stock:target.loot;
   const battle=resolveDungeonBattle({attackers:troops,defenders:defense.troops,
     attackerTech:state.techLevels,heroAttack:heroStats(state,hero)?.attack ?? 0,defenderTech:target.tech,wallHp:defense.wallHp,forts:defense.forts});
@@ -189,7 +211,14 @@ export function finishExpedition(state) {
   const wallHp=Math.max(0,Math.floor(battle.wallHp));
   const priorClears=state.expeditions.stages[level]?.clears??0;
   const remaining=Object.fromEntries(MATERIALS.map(id=>[id,(stock[id]??0)-(loot[id]??0)]));
-  if(tile){
+  if(barbarian){
+    state.economyVersion=11;
+    state.expeditions.barbarians??={};
+    state.expeditions.barbarians[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
+      reserveAt:defense.readyAt||(lootTotal(loot)>0?arrivesAt+BARBARIAN_RESERVE_MS:0),
+      defenseAt:defense.defenseAt||(battle.rounds>0?arrivesAt+BARBARIAN_DEFENSE_MS:0),
+      clears:Math.min(1_000_000,defense.clears+Number(battle.won&&!defense.captured))};
+  }else if(tile){
     state.expeditions.sites??={};
     state.expeditions.sites[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
       captured:battle.won||defense.captured,readyAt:lootTotal(remaining)===0?arrivesAt+DUNGEON_REGEN_MS:0};

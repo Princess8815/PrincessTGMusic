@@ -223,13 +223,13 @@ export function restoreCivilisation(saved, now) {
   const hired=Object.keys(heroes).length;
   if(hired>buildings.tavern)buildings.tavern=hired; // grandfather previously hired heroes
   if (expeditions.march?.hero && (!heroes[expeditions.march.hero] || heroes[expeditions.march.hero].role==="mayor")) delete expeditions.march.hero;
-  if(hired && saved?.economyVersion!==10)for(const row of Object.values(heroes)){
+  if(hired && !(saved?.economyVersion>=10))for(const row of Object.values(heroes)){
     row.baseLevel=heroLevel(row.xp);
     row.points={politics:0,attack:0,intelligence:0};
   }
   const state = {
     expeditions, heroes, legacyFields, production:restoreProduction(saved?.production),
-    economyVersion: hired ? 10 : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    economyVersion: hired ? (saved?.economyVersion===11?11:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
@@ -264,7 +264,7 @@ export function restoreCivilisation(saved, now) {
 }
 
 export function serializeCivilisation(state) {
-  if(state.economyVersion===10)return state;
+  if(state.economyVersion>=10)return state;
   if (state.economyVersion === TOWN_VERSION || state.legacyFields || state.buildings.townHall>1 ||
       state.buildings.workshop || ["townHall","workshop"].includes(state.construction?.id) ||
       Object.values(state.production).some(n=>n!==100)) {
@@ -430,7 +430,7 @@ export function startBuilding(state, id, now, boost = null) {
     state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100,MAX_STORAGE);
   }
   state.land -= quote.land;
-  if(id==="tavern"&&owned(state,id)>0)state.economyVersion=10;
+  if(id==="tavern"&&owned(state,id)>0)state.economyVersion=Math.max(state.economyVersion,10);
   state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};
   return true;
 }

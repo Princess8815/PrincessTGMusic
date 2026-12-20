@@ -33,7 +33,7 @@ export function firestoreVillageStore(sdk, db, server = "solo") {
 
 const safeRevision = value => Number.isSafeInteger(value) && value >= 0;
 const validRemote = data => data != null && safeRevision(data.revision) && data.revision > 0
-  && [3,4,5,6,7,8,9,10].includes(data.state?.economyVersion) && typeof data.state === "object";
+  && [3,4,5,6,7,8,9,10,11].includes(data.state?.economyVersion) && typeof data.state === "object";
 
 function withLoadDeadline(promise, ms = 4500) {
   let timer;

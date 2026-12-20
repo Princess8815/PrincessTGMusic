@@ -21,9 +21,13 @@ export function worldCity(tile=DEFAULT_CITY) {
   return {x:(valid(x)?x:16)*CITY_SECTOR_SIZE+2,y:(valid(y)?y:16)*CITY_SECTOR_SIZE+2};
 }
 export const dungeonTile=(x,y)=>DUNGEON_TILES.find(tile=>tile.x===x&&tile.y===y);
+const cityPoints=[[76,77],[94,83],[86,67],[58,77],[95,100],[105,64],[76,118],[121,104],[49,49],[144,130]];
+export const BARBARIAN_TILES=Object.freeze(cityPoints.map(([x,y],i)=>
+  Object.freeze({id:"b"+(i+1),kind:"barbarian",level:i+1,x,y})));
+export const battleTile=(x,y)=>dungeonTile(x,y)??BARBARIAN_TILES.find(tile=>tile.x===x&&tile.y===y);
 export const worldDistance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
 export function marchQuote(state,troops,origin,target) {
-  if(!dungeonTile(target?.x,target?.y)||!worldCoordinate(origin?.x)||!worldCoordinate(origin?.y))return null;
+  if(!battleTile(target?.x,target?.y)||!worldCoordinate(origin?.x)||!worldCoordinate(origin?.y))return null;
   const moving=TROOPS.filter(t=>(troops[t.id]??0)>0).map(t=>({troop:t,speed:troopStats(state,t).speed})).sort((a,b)=>a.speed-b.speed);
   if(!moving.length)return null;
   const {troop,speed}=moving[0],distance=worldDistance(origin,target);
@@ -32,7 +36,8 @@ export function marchQuote(state,troops,origin,target) {
   return {distance,slowest:troop.id,speed,travelMs};
 }
 export function restoreRoute(raw,level,arrivesAt) {
-  if(!raw||!dungeonTile(raw.toX,raw.toY)||dungeonTile(raw.toX,raw.toY).level!==level||
+  const tile=raw&&battleTile(raw.toX,raw.toY);
+  if(!tile||tile.level!==level||
     !worldCoordinate(raw.fromX)||!worldCoordinate(raw.fromY)||!Number.isSafeInteger(raw.departedAt)||raw.departedAt<=0||
     !Number.isSafeInteger(raw.travelMs)||raw.travelMs<1000||raw.travelMs>MAX_ROUTE_MS||raw.departedAt+raw.travelMs!==arrivesAt)return null;
   const {fromX,fromY,toX,toY,departedAt,travelMs}=raw;

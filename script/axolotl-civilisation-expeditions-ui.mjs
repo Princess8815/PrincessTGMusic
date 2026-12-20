@@ -1,7 +1,8 @@
-import {DUNGEON_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,dungeonTile,terrainAt,marchQuote} from "./axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
+import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,marchQuote} from "./axolotl-civilisation-world-map.mjs";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,dungeonStatus,dungeonSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
 
 const names = Object.fromEntries(TROOPS.map(t => [t.id,t.name]));
 const fortNames = {trap:"Traps",abatis:"Abatis",archerTower:"Archer towers",rollingLog:"Rolling logs",trebuchet:"Trebuchets"};
@@ -41,7 +42,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     return node;
   };
   const tabs=[...nav.querySelectorAll("[data-civ-view]")];
-  let view="city", selected=DUNGEONS[0]?.level ?? 1, state, currentTime, error="";
+  let view="city", selected=DUNGEONS[0]?.level ?? 1, state, currentTime, error="", raidCity=null;
   const form=el("form","civ-exp-card civ-exp-order");
   const fields=new Map();
   for(const troop of TROOPS) {
@@ -112,8 +113,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     event.preventDefault();
     if(dispatch.disabled) return;
     const troops=picked();
-    const tile=nearestDungeonSite(state,selected,currentTime,cityTile?.());
-    if(!tile || !send?.(selected,troops,heroSelect.value,tile)) error="The army could not leave. Check your troops and try again.";
+    const tile=raidCity??nearestDungeonSite(state,selected,currentTime,cityTile?.());
+    if(!tile || !send?.(tile.level,troops,heroSelect.value,tile)) error="The army could not leave. Check your troops and try again.";
     else {error="";for(const {input} of fields.values()) input.value="0";}
     update();
   });
@@ -141,15 +142,20 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const mapContent=el("div","civ-exp-content");
   const mapIntro=el("div","civ-exp-intro");
   mapIntro.append(el("span","civ-exp-eyebrow","Server 1 · Solo"),el("h1","","World map"),
-    el("p","","Explore the 160 × 160 world in five-tile steps. Each dungeon level has two real sites."));
+    el("p","","Explore in five-tile steps. Purple marks dungeons; red marks barbarian cities."));
   const mapBox=el("div","civ-exp-card civ-exp-mapcard"), mapLegend=el("div","civ-exp-map-legend");
   const mapPosition=el("p"), mapGrid=el("div","civ-exp-world-grid");
   mapGrid.setAttribute("role","group");mapGrid.setAttribute("aria-label","Visible world tiles");
-  const directory=el("select");directory.setAttribute("aria-label","Find a dungeon site");
-  const blank=el("option","","Find a dungeon site");blank.value="";directory.append(blank);
-  for(const tile of [...DUNGEON_TILES].sort((a,b)=>a.level-b.level)){
-    const option=el("option","","Level "+tile.level+" · "+DUNGEONS[tile.level-1].name+" ("+coord(tile)+")");
-    option.value=tile.id;directory.append(option);
+  const directory=el("select");directory.setAttribute("aria-label","Find a map site");
+  const blank=el("option","","Find a map site");blank.value="";directory.append(blank);
+  for(const [label,tiles] of [["Dungeons",DUNGEON_TILES],["Barbarian cities",BARBARIAN_TILES]]){
+    const group=el("optgroup");group.label=label;
+    for(const tile of [...tiles].sort((a,b)=>a.level-b.level)){
+      const details=(isBarbarian(tile)?BARBARIAN_CITIES:DUNGEONS)[tile.level-1];
+      const option=el("option","","Level "+tile.level+" · "+details.name+" ("+coord(tile)+")");
+      option.value=tile.id;group.append(option);
+    }
+    directory.append(group);
   }
   let center=null,lastMap="",selectedSite=null,pointer=null;
   const size=11;
@@ -164,10 +170,24 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   }
   const inspector=el("div","civ-exp-site-info"),siteDetails=el("p");
   const openLevel=button("Open this dungeon level");
-  openLevel.addEventListener("click",()=>{if(selectedSite){selected=selectedSite.level;setView("dungeon",true);}});
+  const mapRaid=el("div","civ-exp-map-raid");
+  const closeRaid=button("Close raid planner");
+  mapRaid.hidden=true;mapRaid.append(closeRaid);
+  function returnRaidLayout(){
+    raidCity=null;mapRaid.hidden=true;dungeonContent.append(marchStatus,layout,results);
+  }
+  closeRaid.addEventListener("click",()=>{returnRaidLayout();openLevel.focus({preventScroll:true});updateMap();});
+  openLevel.addEventListener("click",()=>{
+    if(!selectedSite)return;
+    if(isBarbarian(selectedSite)){
+      raidCity=selectedSite;error="";
+      mapRaid.append(marchStatus,layout,results);mapRaid.hidden=false;
+      update();mapRaid.scrollIntoView({block:"nearest"});closeRaid.focus({preventScroll:true});
+    }else{selected=selectedSite.level;setView("dungeon",true);}
+  });
   inspector.append(siteDetails,openLevel);
   directory.addEventListener("change",()=>{
-    selectedSite=DUNGEON_TILES.find(site=>site.id===directory.value)??null;
+    selectedSite=[...DUNGEON_TILES,...BARBARIAN_TILES].find(site=>site.id===directory.value)??null;
     if(selectedSite)center={x:localBound(selectedSite.x),y:localBound(selectedSite.y)};
     updateMap();
   });
@@ -186,11 +206,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   });
   mapLegend.append(compass,directory,mapPosition);
   mapBox.append(mapLegend,mapGrid,inspector);
-  mapContent.append(mapIntro,mapBox);panels.map.append(mapContent);
+  mapContent.append(mapIntro,mapBox,mapRaid);panels.map.append(mapContent);
 
   function setView(next,focus=false) {
     if(!Object.hasOwn(panels,next)) return false;
     if(next!==view) error="";
+    if(next!=="map"&&raidCity)returnRaidLayout();
     view=next;
     root.dataset.civWorldView=next;
     for(const [id,panel] of Object.entries(panels)) panel.hidden=id!==next;
@@ -232,18 +253,19 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     if(key!==lastMap){
       const grid=[];
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
-        const x=center.x+col-5,y=center.y+row-5,site=dungeonTile(x,y),home=x===city.x&&y===city.y;
+        const x=center.x+col-5,y=center.y+row-5,site=battleTile(x,y),home=x===city.x&&y===city.y;
         const cell=site?button(String(site.level),"civ-exp-world-tile"):el("div","civ-exp-world-tile",home?"★":"");
         cell.dataset.terrain=terrainAt(x,y);
-        const label=(site?DUNGEONS[site.level-1].name+", Dungeon Level "+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
+        const label=(site?(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[site.level-1].name+(isBarbarian(site)?", Barbarian City Level ":", Dungeon Level ")+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
         cell.title=label;
         if(site){
-          cell.dataset.dungeonSite=site.id;
+          if(isBarbarian(site))cell.dataset.barbarianCity=site.id;
+          else cell.dataset.dungeonSite=site.id;
           cell.setAttribute("aria-label",label);
           cell.setAttribute("aria-pressed",String(selectedSite?.id===site.id));
           cell.addEventListener("click",()=>{
             selectedSite=site;directory.value=site.id;
-            updateMap();mapGrid.querySelector('[data-dungeon-site="'+site.id+'"]')?.focus({preventScroll:true});
+            updateMap();mapGrid.querySelector('['+(isBarbarian(site)?'data-barbarian-city':'data-dungeon-site')+'="'+site.id+'"]')?.focus({preventScroll:true});
           });
         }
         if(home)cell.dataset.city="";
@@ -255,16 +277,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     txt(mapPosition,"City "+coord(city)+" · View "+coord(center));
     inspector.hidden=!selectedSite;
     if(selectedSite){
-      const site=dungeonSiteStatus(state,selectedSite,currentTime), stock=lootTotal(site.stock);
-      txt(siteDetails,DUNGEONS[selectedSite.level-1].name+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · "+
+      const barb=isBarbarian(selectedSite), site=expeditionSiteStatus(state,selectedSite,currentTime), stock=lootTotal(site.stock);
+      txt(openLevel,barb?"Plan city raid":"Open this dungeon level");
+      txt(siteDetails,(barb?BARBARIAN_CITIES:DUNGEONS)[selectedSite.level-1].name+(barb?" · Barbarian City Level ":" · Dungeon Level ")+selectedSite.level+" · "+coord(selectedSite)+" · "+
         (!site.unlocked?"Locked":site.ready?format(stock)+" resources remaining":"Restocking in "+secondsLabel(site.readyAt-currentTime)));
     }
   }
   function update(){
-    if(view==="map"){updateMap();return;}
-    if(view!=="dungeon"||!state) return;
+    if(view==="map")updateMap();
+    if(!state||(view!=="dungeon"&&!raidCity)) return;
     const exp=state.expeditions??{};
-    const stage=DUNGEONS.find(d=>d.level===selected) ?? DUNGEONS[0];
+    const stage=raidCity?BARBARIAN_CITIES[raidCity.level-1]:(DUNGEONS.find(d=>d.level===selected) ?? DUNGEONS[0]);
     if(!stage) return;
     for(const [level,{control,status}] of stageButtons){
       const tile=nearestDungeonSite(state,level,currentTime,cityTile?.());
@@ -273,9 +296,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       control.setAttribute("aria-pressed",String(selectedState));
       txt(status,!preview.unlocked?"Locked":!tile?"Restocking":preview.captured?"Loot available":"Ready");
     }
-    const target=nearestDungeonSite(state,stage.level,currentTime,cityTile?.());
-    locate.hidden=!target;
-    const current=target ? dungeonSiteStatus(state,target,currentTime) : dungeonStatus(state,stage.level,currentTime);
+    const target=raidCity??nearestDungeonSite(state,stage.level,currentTime,cityTile?.());
+    locate.hidden=!target||!!raidCity;
+    const current=target ? expeditionSiteStatus(state,target,currentTime) : dungeonStatus(state,stage.level,currentTime);
     const march=exp.march;
     const eligible=HERO_IDS.filter(id=>canLeadArmy(state,id));
     const key=eligible.map(id=>id+":"+heroStats(state,id).level).join(",");
@@ -291,9 +314,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     }
     heroPicker.hidden=!eligible.length;
     heroSelect.disabled=!!march;
-    txt(heading,"Level "+stage.level+" · "+stage.name);
+    txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
-    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":"Nearest available site: "+coord(target));
+    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":raidCity?(current.ready?"Raid target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Nearest available site: "+coord(target));
     txt(guards,"Defenders: "+(positive(current.troops,names)||"None remaining"));
     const fortLine=positive(current.forts,fortNames);
     txt(defenses,current.wallHp||fortLine?"Wall: "+format(current.wallHp)+" HP"+(fortLine?" · "+fortLine:""):"No walls or fortifications");
@@ -301,11 +324,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       .map(([key,level])=>key.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+level).join(" · ");
     txt(research,tech?"Defender tech: "+tech:"No defender technology");
     const lootLine=positive(target?current.stock:stage.loot);
-    txt(loot,(current.captured?"Remaining loot: ":"Victory rewards: "+format(stage.land)+" land · ")+(lootLine||"None"));
-    txt(clearCount,"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
+    txt(loot,(raidCity||current.captured?"Remaining loot: ":"Victory rewards: "+format(stage.land)+" land · ")+(lootLine||"None"));
+    txt(clearCount,raidCity?"Garrison rebuilds in one hour; stockpile refills in eight hours. Raids do not award land.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
     marchStatus.hidden=!march;
     if(march) {
-      const route=march.returnsAt?"Returning from Level ":"Marching to Level ", due=march.returnsAt ?? march.arrivesAt;
+      const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));
+      const route=(march.returnsAt?"Returning from ":"Marching to ")+(cityMarch?"Barbarian City Level ":"Level "), due=march.returnsAt ?? march.arrivesAt;
       const destination=march.returnsAt?" · Home in ":" · Arrives in ";
       txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+destination+secondsLabel(due-currentTime)+
         (march.hero?" · Commander: "+HEROES[march.hero].name:""));
@@ -323,7 +347,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       if((owned||input.value!=="0")&&!input.validity.valid) bad=true;
     }
     unitList.hidden=!home && [...fields.values()].every(({label})=>label.hidden);
-    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!target?"No stocked site of this level is available.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
+    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!target||!current.ready?"No stocked site is available.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
     txt(projectedCargo,qty?"Carrying capacity before battle: "+format(lootCapacity(state,troops))+" resources. Casualties reduce it.":"");
     txt(total,format(qty)+" / "+format(cap)+" troops selected");
     txt(validation,error || blocker);
@@ -334,7 +358,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     if(battle){
       heroResult.hidden=!battle.hero;
       if(battle.hero)txt(heroResult,HEROES[battle.hero].name+": +"+format(battle.heroXp)+" XP");
-      txt(resultTitle,(battle.won?battle.rounds?"Victory":"Loot run":"Defeat")+" · Level "+battle.level+(battle.rounds?" · "+format(battle.rounds)+" rounds":""));
+      const cityBattle=battle.route&&isBarbarian(battleTile(battle.route.toX,battle.route.toY));
+      txt(resultTitle,(battle.won?battle.rounds?"Victory":"Loot run":"Defeat")+(cityBattle?" · Barbarian City Level ":" · Level ")+battle.level+(battle.rounds?" · "+format(battle.rounds)+" rounds":""));
       const modern=Number.isFinite(battle.capacity);
       const pending=march?.returnsAt && march.returnsAt===battle.homeAt;
       const clock=ms=>new Date(ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"});
@@ -351,7 +376,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       walls.hidden=!battle.wallBefore;
       txt(walls,"Wall HP: "+format(battle.wallBefore)+" → "+format(battle.wallAfter));
       const gathered=positive(battle.loot);
-      txt(resultLand,battle.won?(pending?"In transit: ":"Delivered: ")+format(battle.land)+" land"+(gathered?" · "+gathered:""):
+      txt(resultLand,battle.won?(pending?"In transit: ":"Delivered: ")+(cityBattle?(gathered||"No loot"):format(battle.land)+" land"+(gathered?" · "+gathered:"")):
         "No loot or land. Surviving defenders remain for the next attempt.");
       cargoSummary.hidden=!(modern&&battle.won);
       if(!cargoSummary.hidden){
