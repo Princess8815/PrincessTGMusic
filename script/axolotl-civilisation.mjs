@@ -1,14 +1,14 @@
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=speedups-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
-import {mountResearchTree} from "./axolotl-civilisation-tree.mjs?v=speedups-1";
-import {TECH, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=3";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=4";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=5";
+import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=military-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=military-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=military-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=military-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=military-1";
 
-import {RESOURCE_CAP, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate} from "./axolotl-civilisation-core.mjs";
-export * from "./axolotl-civilisation-core.mjs";
+import {RESOURCE_CAP, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=military-1";
+export * from "./axolotl-civilisation-core.mjs?v=military-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -46,12 +46,17 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const loadButton = root.querySelector?.("#civ-load-cloud");
   const saveStatus = root.querySelector?.("#civ-save-status");
   const tabGroups = [...root.querySelectorAll("[data-civ-tabs]")].filter(group => group.querySelectorAll);
+  buildExtraTrees(root,TECH,techRequirements);
+  const techRank = byData("[data-tech-rank]", "techRank");
   const techButtons = byData("[data-tech]", "tech");
   const techInfo = byData("[data-tech-info]", "techInfo");
   const techLabel = byData("[data-tech-label]", "techLabel");
   const landButton = root.querySelector?.("#civ-acquire-land");
-  const tree = mountResearchTree(root);
-  mountMilitary(root);
+  const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
+  const military = mountMilitary(root,{
+    state:()=>state, free:()=>freePopulation(state), busy:()=>saves.isLoading() || saves.isShopBusy(),
+    train:(id,qty,target)=>action(time=>startTraining(state,id,qty,target,time)),
+  });
   const text = (el, value) => { if (el && el.textContent !== value) el.textContent = value; };
   const disable = (el, disabled) => { if (el && el.disabled !== disabled) el.disabled = disabled; };
   const displayNum = value => value.toLocaleString("en-US", {maximumFractionDigits: 2});
@@ -90,7 +95,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     },
     snapshot() {
       advanceCivilisation(state, now());
-      return JSON.parse(JSON.stringify(state));
+      return JSON.parse(JSON.stringify(serializeCivilisation(state)));
     },
     notify({message, saving, loading, conflict}) {
       text(saveStatus, message);
@@ -133,7 +138,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const free = freePopulation(state);
     text(fields.get("population"), state.population + " / " + populationLimit(state));
     const batch = nextPopulationBatch(state);
-    text(fields.get("growth"), batch ? "Next +" + batch.count + " in " + batch.seconds + "s" : "No growth");
+    const trend = fields.get("growth");
+    text(trend, batch ? "Next " + (batch.count > 0 ? "+" : "−") + Math.abs(batch.count) + " in " + batch.seconds + "s" : "Stable");
+    if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
+    military.render(time);
     text(fields.get("free"), String(free));
     text(fields.get("land"), state.land + " / " + landLimit(state));
     text(fields.get("tech-points"), displayNum(state.techPoints / 100));
@@ -145,17 +153,18 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const level = state.techLevels[id];
       const quote = researchQuote(state, id);
       text(techLabel.get(id), info.label + " " + level + "/" + techMaxLevel(id));
+      text(techRank.get(id), level + "/" + techMaxLevel(id));
       const active = state.research?.id === id;
       button.dataset.inProgress = String(active);
       button.dataset.locked = String(!techUnlocked(state,id));
-      const effect = id === "house" ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
+      const effect = (id === "house" || info.tree || ["construction","stockpile"].includes(id)) ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
       const status = active ? durationLabel(Math.ceil((state.research.finishesAt - time) / 1000)) + " left"
-        : !techUnlocked(state,id) ? (id === "house" ? "Requires Forestry 1, Stoneworking 1 and Metallurgy 1" : "Requires Agriculture 1")
+        : !techUnlocked(state,id) ? "Requires " + researchRequirementLabel(state,id)
         : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,quote.seconds * 1000)/1000)) : id === "house" ? "Researched" : "Max level";
       text(techInfo.get(id), effect + " · " + status + (active?" · Select to use a speedup.":""));
       button.setAttribute("aria-disabled", String(saves.isLoading() || (!active && !canResearch(state,id))));
     }
-    tree.update();
+    for (const tree of trees) tree.update();
     if (landButton) {
       text(landButton, state.techLevels.landManagement ? "Acquire +" + landPurchaseGain(state) + " Land · " + LAND_PURCHASE_GOLD + " Gold" : "Acquire Land · Requires Land Management 1");
       landButton.setAttribute("aria-disabled",String(saves.isLoading() || !canAcquireLand(state)));
@@ -176,7 +185,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (id === "house") button.closest(".civ-build-slot").hidden = !state.techLevels.house;
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
-      text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,quote.seconds*1000)/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
+      text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
       text(button, BUILDINGS[id].label + (pending?.id === id ? " · " + countdown + "s" : ""));
       const disabled = String(saves.isLoading() || (pending?.id!==id && !canBuild(state, id, quote)));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);

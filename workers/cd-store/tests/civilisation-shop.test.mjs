@@ -76,3 +76,18 @@ test("existing Stripe checkout uses the new 5k pack's authoritative price and wa
  const order=JSON.parse(f.docs.get("digitalOrders/"+one).fields.payload.stringValue);
  assert.equal(order.pack.coins,5000);
 });
+
+test("shop round trip preserves an upgraded village and its active troop order", async () => {
+ const f=fixture();
+ const village=restoreCivilisation({economyVersion:6, huts:4, population:3, techLevels:{musterGrounds:1,garrisonNetwork:1},
+  troops:{worker:5}, training:{1:{id:"warrior",count:1,finishesAt:at+25000}}},at);
+ f.docs.set(v,{updateTime:"1",fields:fields({state:village,revision:1})});
+ const result=await f.call(speed);
+ assert.equal(result.village.state.economyVersion,6);
+ assert.equal(result.village.state.troops.worker,5);
+ assert.deepEqual(result.village.state.training,village.training);
+ assert.equal(result.village.state.population,3);
+ assert.equal(result.village.state.techLevels.garrisonNetwork,1);
+ const again=await f.call(speed);
+ assert.deepEqual(again.village.state,result.village.state);
+});

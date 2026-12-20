@@ -7,6 +7,23 @@ export const TECH = Object.freeze({
   stoneworking: {label:"Stoneworking", description:"Stone output", resource:"stone", costScale:2},
   metallurgy: {label:"Metallurgy", description:"Iron output", resource:"iron", costScale:2},
   house: {label:"House", description:"Unlocks House (+5 max pop per building)", maxLevel:1, cost:5, seconds:60},
+  stockpile: {academy:6, label:"Stockpile", description:"Protects another 10% of stored resources per level when raids are enabled", costScale:2, requires:{forestry:3}},
+  construction: {academy:5, label:"Construction", description:"Buildings finish faster: +10% construction speed per level", costScale:2, requires:{forestry:5,metalCasting:2}},
+  musterGrounds: {label:"Muster Grounds", description:"Raises barracks level by 1 and unlocks higher-tier troops", costScale:1, tree:"military"},
+  garrisonNetwork: {label:"Garrison Network", description:"Adds one independent troop training queue per level", costScale:1, tree:"military", requires:{musterGrounds:1}},
+  militaryScience: {academy:1, label:"Military Science", description:"Cuts training time by 10% per level (compounding)", costScale:1, tree:"military"},
+  militaryTradition: {academy:2, label:"Military Tradition", description:"Adds 5% troop attack per level", costScale:2, tree:"military", requires:{militaryScience:1}},
+  ironWorking: {academy:3, label:"Iron Working", description:"Adds 5% troop defense per level", costScale:2, tree:"military"},
+  archery: {academy:4, label:"Archery", description:"Adds 5% ranged attack distance per level", costScale:2, tree:"military", requires:{militaryScience:4}},
+  horsebackRiding: {academy:5, label:"Horseback Riding", description:"Adds 5% mounted and siege movement speed per level", costScale:2, tree:"military", requires:{militaryScience:5}},
+  compass: {academy:4, label:"Compass", description:"Adds 10% infantry movement speed per level", costScale:2, tree:"military", requires:{militaryScience:3}},
+  medicine: {academy:6, label:"Medicine", description:"Adds 5% troop HP per level", costScale:2, tree:"military", requires:{logistics:3}},
+  machinery: {academy:9, label:"Machinery", description:"Improves fortification repairs when battles are enabled", costScale:3, tree:"military", requires:{metalCasting:4}},
+  engineering: {academy:8, label:"Engineering", description:"Strengthens walls when battles are enabled", costScale:3, tree:"military", requires:{construction:3}},
+  metalCasting: {academy:3, label:"Metal Casting", description:"Unlocks advanced troops and reduces siege and transporter training time", costScale:2, tree:"military"},
+  informatics: {academy:3, label:"Informatics", description:"Unlocks Scouts and improves reconnaissance when battles are enabled", costScale:1, tree:"military"},
+  privateering: {academy:10, label:"Privateering", description:"Improves plunder when battles are enabled", costScale:3, tree:"military", requires:{informatics:5,militaryScience:8}},
+  logistics: {academy:4, label:"Logistics", description:"Adds 10% troop carrying capacity per level", costScale:2, tree:"military"},
   landManagement: {label:"Land Management", description:"Base land and land gained", costScale:2},
 });
 export const TECH_IDS = Object.freeze(Object.keys(TECH));
@@ -22,8 +39,23 @@ export const landLimit = state => baseLand(state.techLevels.landManagement) + st
 export const landPurchaseGain = state => Math.min(ACQUIRED_LAND_LIMIT - state.acquiredLand,
   Math.floor(10 * techMultiplier(state.techLevels.landManagement) + 1e-9));
 export const techPointRate = state => state.buildings.school * 10 + state.workers.researchFacility * 110;
-export const techUnlocked = (state, id) => TECH_IDS.includes(id) && (id === "agriculture" || (state.techLevels.agriculture >= 1
-  && (id !== "house" || HOUSE_PREREQUISITES.every(parent => state.techLevels[parent] >= 1))));
+export const EXTENDED_TECH_IDS = Object.freeze(TECH_IDS.filter(id =>
+  !["agriculture","forestry","stoneworking","metallurgy","house","landManagement"].includes(id)));
+export const techRequirements = id => {
+  const tech = Object.hasOwn(TECH,id) ? TECH[id] : null;
+  if (!tech) return {};
+  if (id === "house") return Object.fromEntries(HOUSE_PREREQUISITES.map(parent => [parent,1]));
+  if (tech.requires) return tech.requires;
+  return tech.tree === "military" || id === "agriculture" ? {} : {agriculture:1};
+};
+export const techUnlocked = (state,id) => Object.hasOwn(TECH,id)
+  && (!TECH[id].academy || (state.buildings?.school ?? 0) >= TECH[id].academy)
+  && Object.entries(techRequirements(id)).every(([parent,level]) => (state.techLevels[parent] ?? 0) >= level);
+export const researchRequirementLabel = (state,id) => [
+  ...((TECH[id].academy ?? 0) > (state.buildings?.school ?? 0) ? [TECH[id].academy + " Schools"] : []),
+  ...Object.entries(techRequirements(id)).filter(([parent,level]) => (state.techLevels[parent] ?? 0) < level)
+    .map(([parent,level]) => TECH[parent].label + " " + level),
+].join(", ");
 
 export function researchQuote(state, id) {
   if (!TECH_IDS.includes(id)) return null;

@@ -47,7 +47,7 @@ export function mountController(root) {
   const document = root.ownerDocument;
   const hint = root.querySelector("[data-controller-hint]");
   let read = createPadReader(), previousIndex = null, lastFocused = null, lastFrame = 0;
-  const tree = root.querySelector("[data-tech-viewport]");
+  const trees = [...root.querySelectorAll("[data-tech-viewport]")];
   const focus = el => {
     if (!el) return;
     lastFocused = el;
@@ -83,7 +83,8 @@ export function mountController(root) {
       if (hint) hint.hidden = false;
     }
     const active = document.activeElement;
-    const panTree = tree?.getClientRects().length && (tree.contains(active) || active?.id === "tech-tab");
+    const tree = trees.find(view => view.getClientRects().length);
+    const panTree = tree && (tree.contains(active) || ["tech-tab","economy-tree-tab","military-tree-tab"].includes(active?.id));
     if (panTree) {
       const [x=0,y=0] = pad.axes;
       if (Math.abs(x) > .2) tree.scrollLeft += Math.sign(x) * Math.ceil(Math.abs(x) * 580 * seconds);
@@ -113,7 +114,7 @@ export function mountController(root) {
       focus(target);
       return;
     }
-    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select[data-radio-station]')]
+    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select:is([data-radio-station],[data-training-destination])')]
       .filter(el => !el.disabled && el.getClientRects().length);
     if (!controls.includes(active)) {
       if (lastFocused && root.contains(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {
@@ -123,7 +124,7 @@ export function mountController(root) {
       return;
     }
     lastFocused = active;
-    if (active.matches("select[data-radio-station]") && (action === "left" || action === "right")) {
+    if (active.localName === "select" && (action === "left" || action === "right")) {
       const options=[...active.options].filter(option=>!option.disabled);
       const index=options.findIndex(option=>option.value===active.value);
       const next=options[(index+(action==="right"?1:-1)+options.length)%options.length];

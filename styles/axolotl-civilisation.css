@@ -103,18 +103,51 @@
 .civ-tech-house{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;padding-top:64px}
 .civ-tech-house-links{position:absolute;top:0;width:100%;height:64px;fill:none;stroke:#6f8790;stroke-width:2;pointer-events:none}
 .civ-tech-house [data-tech=house]{grid-column:2;color:#f6c38f}
-.civ-military-note{margin:0 0 .7rem;font-size:.84rem}
-.civ-troops{display:flex;flex-wrap:wrap;gap:.4rem}
-.civ-troops button{background:#27364a;border:1px solid #718099;border-radius:.5rem;padding:.44rem .64rem;font-size:.84rem;text-align:left;max-width:100%;white-space:normal}
-.civ-troops button[aria-pressed=true]{background:#394662;border-color:var(--civ-accent);color:var(--civ-accent)}
-.civ-troop-details{margin-top:.8rem;border-top:1px solid var(--civ-border);padding-top:.65rem}
-.civ-troop-details h3{margin:0;font-size:1rem}
-.civ-troop-details p{margin:.2rem 0 .55rem;font-size:.8rem;color:#dedff0}
-.civ-troop-details dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));gap:.35rem}
-.civ-troop-details dl div{background:#141d2c;border-radius:.35rem;padding:.4rem .5rem}
-.civ-troop-details dt{font-size:.75rem;color:#dedff0}
-.civ-troop-details dd{margin:.2rem 0 0;font-variant-numeric:tabular-nums;color:#f4cf83}
-@media(pointer:coarse){.civ-troops button{min-height:44px}}
+
+.civ-research-tabs{margin:0 0 .7rem}
+.civ-research-tabs button[aria-selected=true]{color:var(--civ-accent);border-color:var(--civ-accent)}
+[data-extra-economy-tree]{display:flex;align-items:center;justify-content:center;gap:1rem;margin:1.5rem auto 0;padding:.75rem 1rem;width:max-content;max-width:100%;border-top:1px solid var(--civ-border);color:#c9d0e2;font-size:.83rem}
+.civ-war-tree{padding:0;position:relative;min-width:max(100%,760px);min-height:350px;background:radial-gradient(ellipse at top,#303044,#151e2d 72%)}
+.civ-war-tree>svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#718799;stroke-width:1.5;opacity:.75;pointer-events:none}
+.civ-war-tree .civ-tech-node{position:absolute;transform:translate(-50%,-50%)}
+.civ-tech-node:has(.civ-tech-symbol){padding:.2rem;grid-template-rows:1fr auto}
+.civ-tech-symbol{font-size:1.72rem;line-height:1}
+.civ-tech-node[data-locked=true] .civ-tech-symbol{opacity:.55}
+.civ-tech-node small{color:#d5d8eb;font-size:.62rem;font-variant-numeric:tabular-nums}
+.civ-counts .civ-growth[data-sign=positive]{color:#84e7aa}
+.civ-counts .civ-growth[data-sign=negative]{color:#ff9b9b}
+.civ-counts .civ-growth[data-sign=neutral]{color:#b8c4d8}
+.civ-military-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.3rem 1rem;margin:0 0 .55rem}
+.civ-military-header h2,.civ-training h3{font-size:1rem;margin:0}
+.civ-military-header p,.civ-training p{margin:0;color:#c4cfe3;font-size:.78rem}
+.civ-troops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem .52rem}
+.civ-troop-cell{min-width:0;position:relative}
+.civ-troop{width:100%;min-height:2rem;box-sizing:border-box;display:grid;grid-template-columns:1.7rem 1fr auto;align-items:center;gap:.36rem;border:1px solid #344257;border-radius:.43rem;background:#192434;color:#f4eff9;padding:.2rem .4rem;text-align:left;font-size:.78rem}
+.civ-troop[aria-pressed=true]{background:#30364e;border-color:#d297c3}
+.civ-troop strong{color:#f6d487;font-variant-numeric:tabular-nums}
+.civ-troop-icon{position:relative;width:1.6rem;height:1.45rem;color:#ffabd1;display:grid;align-items:center}
+.civ-troop-icon[data-role=infantry]{color:#9bc3ed}
+.civ-troop-icon[data-role=ranged]{color:#a8dfab}
+.civ-troop-icon[data-role=mounted]{color:#f4d69a}
+.civ-troop-icon[data-role=siege]{color:#cbaef8}
+.civ-troop-icon svg{width:1.42rem}
+.civ-troop-badge{position:absolute;right:-.12rem;bottom:-.12rem;display:grid;place-items:center;min-width:.76rem;height:.8rem;font-size:.65rem;line-height:1;background:#111b2d;border-radius:.2rem}
+.civ-troop-cell[data-locked=true] .civ-troop-icon{opacity:.57}
+.civ-troop-tooltip{display:none;position:absolute;bottom:calc(100% + 5px);inset-inline-start:0;z-index:10;box-sizing:border-box;gap:.2rem;width:min(15rem,100%);padding:.45rem .52rem;font-size:.73rem;background:#101826;color:#e2eafa;border:1px solid #697a95;border-radius:.42rem;pointer-events:none}
+.civ-troop-tooltip strong{color:#f5cde6}
+.civ-troop-tooltip span:last-child{color:#f6d487}
+.civ-troop-cell:not([data-dismissed]):hover .civ-troop-tooltip,.civ-troop-cell:not([data-dismissed]):not([data-pointer-focus]):focus-within .civ-troop-tooltip{display:grid}
+.civ-training{border-top:1px solid var(--civ-border);margin-top:.8rem;padding-top:.6rem;display:grid;gap:.45rem}
+.civ-training-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.4rem}
+.civ-training-controls label{display:grid;gap:.16rem;color:#cad7ec;font-size:.75rem;max-width:100%}
+.civ-training-controls input,.civ-training-controls select,.civ-training-controls button{box-sizing:border-box;background:#222e43;border:1px solid #647591;border-radius:.37rem;color:#f7effb;padding:.28rem .45rem;font:inherit;font-size:.8rem;min-height:2rem;max-width:100%}
+.civ-training-controls input{width:5rem}
+.civ-training-controls button:not(:disabled){background:#493855;color:#ffe4f6}
+.civ-training-controls button:disabled{opacity:.57}
+.civ-training-queues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.24rem .48rem;color:#cfddf1;font-size:.75rem}
+.civ-training-queues div{background:#172032;padding:.3rem .45rem;border-radius:.3rem}
+@media(pointer:coarse){.civ-troop,.civ-training-controls input,.civ-training-controls select,.civ-training-controls button{min-height:44px}}
+
 
 .civ-shop p{margin:.35rem 0;font-size:.82rem}
 .civ-shop-controls,.civ-shop-packs{display:flex;flex-wrap:wrap;gap:.4rem}

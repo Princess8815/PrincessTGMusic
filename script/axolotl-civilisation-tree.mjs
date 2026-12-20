@@ -1,11 +1,14 @@
 export function mountResearchTree(root) {
   const viewport = root.querySelector?.("[data-tech-viewport]");
   if (!viewport) return {update() {}};
-  const tooltip = root.querySelector("[data-tree-tooltip]");
+  const tooltip = viewport.closest(".civ-tree-frame").querySelector("[data-tree-tooltip]");
+  let mouseFocused = null;
   let hover = null, focused = null, pointer = null, suppressed = false, centered = false;
   const nodeFor = target => target?.closest?.("[data-tech]");
   const update = () => {
-    const node = pointer?.dragging ? null : hover || focused;
+    const active = viewport.ownerDocument.activeElement;
+    const keyboardNode = viewport.contains(active) && active !== mouseFocused ? nodeFor(active) : null;
+    const node = pointer?.dragging ? null : hover || focused || keyboardNode;
     if (!node || !viewport.getClientRects().length) {
       tooltip.hidden = true;
       return;
@@ -26,18 +29,20 @@ export function mountResearchTree(root) {
   function center() {
     if (!centered && viewport.clientWidth && viewport.clientHeight) {
       viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
-      viewport.scrollTop = 24;
+      viewport.scrollTop = 0;
       centered = true;
     }
     update();
   }
-  root.querySelector("#tech-tab")?.addEventListener("click", center);
-  viewport.addEventListener("focusin", event => { focused = nodeFor(event.target); center(); });
-  viewport.addEventListener("focusout", event => { focused = nodeFor(event.relatedTarget); update(); });
+  (viewport.closest("[aria-labelledby]")?.getAttribute("aria-labelledby") ? viewport.ownerDocument.getElementById(viewport.closest("[aria-labelledby]").getAttribute("aria-labelledby")) : null)?.addEventListener("click", center);
+  viewport.ownerDocument.getElementById("tech-tab")?.addEventListener("click", center);
+  viewport.addEventListener("focusin", event => { focused = pointer?.kind === "mouse" ? null : nodeFor(event.target); center(); });
+  viewport.addEventListener("focusout", () => { focused = null; mouseFocused = null; queueMicrotask(update); });
   viewport.addEventListener("pointerover", event => { if (event.pointerType !== "touch") { hover = nodeFor(event.target); update(); } });
   viewport.addEventListener("pointerout", event => { if (event.pointerType !== "touch") { hover = nodeFor(event.relatedTarget); update(); } });
   viewport.addEventListener("scroll", update, {passive:true});
   viewport.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") { focused = null; mouseFocused = nodeFor(event.target); }
     if (event.button !== 0 || !event.isPrimary || pointer) return;
     suppressed = false;
     pointer = {id:event.pointerId, x:event.clientX, y:event.clientY,
@@ -83,6 +88,73 @@ export function mountResearchTree(root) {
       suppressed = false;
     }
   }, true);
+  viewport.addEventListener("keydown", () => { mouseFocused = null; update(); });
   if (globalThis.ResizeObserver) new ResizeObserver(center).observe(viewport);
   return {update};
+}
+
+const glyphs = {
+  stockpile:"▤", construction:"⚒", musterGrounds:"⚑", garrisonNetwork:"▥", militaryScience:"⚔",
+  militaryTradition:"★", ironWorking:"⬡", archery:"➶", horsebackRiding:"♞", compass:"✥",
+  medicine:"✚", machinery:"⚙", engineering:"♜", metalCasting:"♨", informatics:"◉", privateering:"☸", logistics:"▦"
+};
+export function buildExtraTrees(root, tech, requirements) {
+  const doc = root.ownerDocument, svgNs = "http://www.w3.org/2000/svg";
+  if (!doc?.createElement) return;
+  function node(id) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "civ-tech-node ptg-theme-exempt";
+    button.dataset.tech = id;
+    button.setAttribute("aria-labelledby","tech-label-"+id);
+    button.setAttribute("aria-describedby","tech-info-"+id);
+    button.setAttribute("aria-disabled","true");
+    const icon = doc.createElement("span");
+    icon.textContent = glyphs[id]; icon.className = "civ-tech-symbol"; icon.setAttribute("aria-hidden","true");
+    const level = doc.createElement("small");
+    level.dataset.techRank = id; level.setAttribute("aria-hidden","true");
+    const label = doc.createElement("strong"), info = doc.createElement("span");
+    label.className = info.className = "civ-sr-only";
+    label.id = "tech-label-"+id; label.dataset.techLabel = id;
+    info.id = "tech-info-"+id; info.dataset.techInfo = id;
+    button.append(icon,level,label,info);
+    return button;
+  }
+  const economy = root.querySelector("[data-extra-economy-tree]");
+  if (economy) {
+    const heading = doc.createElement("span");
+    heading.textContent = "Advanced economy";
+    economy.append(heading,node("stockpile"),node("construction"));
+  }
+  const military = root.querySelector("[data-military-tree]");
+  if (!military) return;
+  const rows = [
+    ["musterGrounds","militaryScience","militaryTradition","ironWorking","metalCasting","informatics","logistics"],
+    ["garrisonNetwork","compass","archery","horsebackRiding","machinery","privateering","medicine"],
+    ["engineering"]
+  ];
+  const columns = [1,2,3,4,5,6,7];
+  const positions = Object.fromEntries(rows.flatMap((row,y)=>row.map((id,x)=>[id,{x:columns[x] - 0.5,y:y+0.5}])));
+  positions.militaryTradition = {x:1.5,y:2.5};
+  positions.engineering = {x:4.5,y:2.5};
+  const lines = doc.createElementNS(svgNs,"svg");
+  lines.setAttribute("viewBox","0 0 700 300");
+  lines.setAttribute("preserveAspectRatio","none");
+  lines.setAttribute("aria-hidden","true");
+  for (const [id,point] of Object.entries(positions)) for(const parent of Object.keys(requirements(id))) {
+    if (!positions[parent]) continue;
+    const p=positions[parent];
+    const path=doc.createElementNS(svgNs,"path");
+    const x=p.x*100,y=p.y*100,X=point.x*100,Y=point.y*100;
+    path.setAttribute("d", "M"+x+","+y+" V"+((y+Y)/2)+" H"+X+" V"+Y);
+    path.setAttribute("vector-effect","non-scaling-stroke");
+    lines.append(path);
+  }
+  military.append(lines);
+  for (const [id,point] of Object.entries(positions)) {
+    const button=node(id);
+    button.style.left=(point.x/7*100)+"%"; button.style.top=(point.y/3*100)+"%";
+    if (tech[id].tree !== "military") continue;
+    military.append(button);
+  }
 }

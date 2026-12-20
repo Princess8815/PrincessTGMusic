@@ -1,53 +1,116 @@
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=2";
 
-// Classic Evony Age I figures; roster values are not applied to the village economy.
-export const TROOPS = Object.freeze([
-  ["Worker","Support",5,10,100,180,10,200,2,1,50],
-  ["Warrior","Infantry",50,50,200,200,20,20,3,1,25],
-  ["Scout","Support",20,20,100,3000,20,5,5,1,100],
-  ["Pikeman","Infantry",150,150,300,300,50,40,6,1,150],
-  ["Swordsman","Infantry",100,250,350,275,30,30,7,1,225],
-  ["Archer","Ranged",120,50,250,250,1200,25,9,2,350],
-  ["Cavalry","Mounted",250,180,500,1000,100,100,18,3,500],
-  ["Cataphract","Mounted",350,350,1000,750,80,80,35,6,1500],
-  ["Transporter","Support",10,60,700,150,10,5000,10,4,1000],
-  ["Ballista","Siege",450,160,320,100,1400,35,50,5,3000],
-  ["Battering Ram","Siege",250,160,5000,120,600,45,100,10,4500],
-  ["Catapult","Siege",600,200,480,80,1500,75,250,8,6000]
-].map(([name,role,attack,defense,hp,speed,range,load,food,population,seconds]) =>
-  Object.freeze({name:"Axolotl " + name,role,attack,defense,hp,speed,range,load,food,population,seconds})));
+import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=military-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, troopRequirement, troopStats, trainingQuote, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=1";
+export {TROOPS};
 
-export function mountMilitary(root) {
+export function mountMilitary(root,{state,free,train,busy} = {}) {
   const list = root.querySelector?.("[data-troop-list]");
-  const details = root.querySelector?.("[data-troop-detail]");
-  if (!list || !details) return;
+  const form = root.querySelector?.("[data-training-form]");
+  if (!list || !form) return {render() {}};
   const doc = root.ownerDocument;
   const el = (tag, text) => {
     const node = doc.createElement(tag);
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const number = new Intl.NumberFormat("en-US");
-  const buttons = TROOPS.map((troop, index) => {
-    const button = el("button",troop.name);
+  const fmt = n => n.toLocaleString("en-US");
+  const text = (node,value) => { if (node.textContent !== value) node.textContent = value; };
+  const input = form.querySelector("[data-training-quantity]");
+  const destination = form.querySelector("[data-training-destination]");
+  const heading = form.querySelector("[data-training-heading]");
+  const submit = form.querySelector("[data-train]");
+  const note = form.querySelector("[data-training-note]");
+  const queues = form.querySelector("[data-training-queues]");
+  const barracks = root.querySelector("[data-barracks-status]");
+  let chosen = TROOPS[0].id, clock = 0, queueOptions = "";
+  const cards = TROOPS.map(troop => {
+    const cell = el("div");
+    cell.className="civ-troop-cell";
+    const button = el("button");
     button.type = "button";
-    button.addEventListener("click",() => select(index));
-    return button;
+    button.className = "civ-troop ptg-theme-exempt";
+    const icon = el("span");
+    icon.className="civ-troop-icon";
+    icon.dataset.role = troop.role.toLowerCase();
+    icon.setAttribute("aria-hidden","true");
+    icon.innerHTML='<svg viewBox="0 0 42 34"><path fill="currentColor" opacity=".88" d="M9 15 3 11 2 6l5 2 4 4L9 5l3-4 3 5 1 6h10l1-6 3-5 3 4-2 7 4-4 5-2-1 5-6 4c4 4 2 12-4 15-4 2-12 2-16 0-6-3-8-11-4-15z"/><path stroke="#101827" fill="none" stroke-width="2" stroke-linecap="round" d="M14 21h.1m13.8 0h.1m-10 4q3 3 6 0"/></svg>';
+    const badge=el("span",troop.icon);badge.className="civ-troop-badge";icon.append(badge);
+    const count = el("strong","0");
+    const caption = el("span",troop.name.replace("Axolotl ",""));
+    const tip = el("div"), role = el("strong",troop.name), stats = el("span"), requirements = el("span");
+    tip.className="civ-troop-tooltip";tip.id="civ-troop-"+troop.id;tip.setAttribute("role","tooltip");
+    button.setAttribute("aria-describedby",tip.id);
+    tip.append(role,stats,requirements);
+    button.append(icon,caption,count);
+    cell.append(button,tip);
+    button.addEventListener("pointerdown",event => { if (event.pointerType === "mouse") cell.dataset.pointerFocus = ""; });
+    button.addEventListener("blur",() => { delete cell.dataset.pointerFocus; delete cell.dataset.dismissed; });
+    button.addEventListener("pointerenter",() => { delete cell.dataset.dismissed; });
+    button.addEventListener("keydown",event => {
+      delete cell.dataset.pointerFocus;
+      if (event.key === "Escape") cell.dataset.dismissed = "";
+    });
+    button.addEventListener("click",() => { chosen = troop.id; render(clock); });
+    return {troop,cell,button,count,stats,requirements};
   });
-  function select(index) {
-    const unit = TROOPS[index], stats = el("dl");
-    for (const [label, value] of [
-      ["Attack",unit.attack],["Defense",unit.defense],["HP",unit.hp],["Speed",unit.speed],
-      ["Range",unit.range],["Load",unit.load],["Food upkeep",unit.food],["Population",unit.population],
-      ["Base train time",durationLabel(unit.seconds)],
-    ]) {
-      const entry = el("div");
-      entry.append(el("dt",label),el("dd", typeof value === "number" ? number.format(value) : value));
-      stats.append(entry);
+  list.replaceChildren(...cards.map(card=>card.cell));
+  input.addEventListener("input",()=>render(clock));
+  destination.addEventListener("change",()=>render(clock));
+  form.addEventListener("submit",event => {
+    event.preventDefault();
+    if (!busy()) train(chosen,Number(input.value),destination.value);
+  });
+  function render(now) {
+    clock = now;
+    const village = state();
+    const count = barracksCount(village);
+    const selected = destination.value;
+    const slots = Array.from({length:count},(_,i)=>i+1);
+    const key = slots.map(slot => village.training[slot] ? "x" : "o").join("");
+    if (key !== queueOptions || !destination.options.length) {
+      queueOptions = key;
+      const options = slots.map(slot=>{
+        const option=el("option","Queue "+slot+(village.training[slot] ? " · busy" : ""));
+        option.value=String(slot);
+        option.disabled=!!village.training[slot];
+        return option;
+      });
+      const split=el("option",count ? "Split across all free queues" : "No queues unlocked");
+      split.value="split"; split.disabled=!count;
+      destination.replaceChildren(split,...options);
+      if (selected && [...destination.options].some(o=>o.value===selected && !o.disabled)) destination.value=selected;
+      else destination.value="split";
     }
-    buttons.forEach((button,i)=>button.setAttribute("aria-pressed",String(i === index)));
-    details.replaceChildren(el("h3",unit.name),el("p",unit.role),stats);
+    for (const {troop,cell,button,count,stats,requirements} of cards) {
+      const item = troopStats(village,troop);
+      const gate = troopRequirement(village,troop);
+      const missing = [gate.barracks && ("Muster Grounds "+troop.barracks),...gate.tech.map(([id,level])=>TECH[id].label+" "+level)].filter(Boolean);
+      button.setAttribute("aria-pressed",String(troop.id === chosen));
+      cell.dataset.locked = String(!!missing.length);
+      text(count,fmt(village.troops[troop.id]));
+      button.setAttribute("aria-label",troop.name + ": " + count.textContent + " trained" + (missing.length ? ", locked" : ""));
+      text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
+        "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
+        "Food upkeep "+fmt(item.food)+" (combat stat)",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
+      text(requirements,missing.length?"Requires "+missing.join(", "):"Unlocked");
+    }
+    const troop = TROOP_BY_ID[chosen];
+    text(barracks,"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
+    text(heading,"Train "+troop.name);
+    const quantity = Number(input.value);
+    input.max = String(Math.max(1,Math.min(MAX_TRAIN_BATCH,Math.floor(free()/troop.population))));
+    const quote = trainingQuote(village,chosen,quantity,destination.value,free());
+    submit.disabled = busy() || !!quote.error;
+    text(note,quote.error ?? (quote.population+" free pop · finishes in "+
+      durationLabel(Math.max(...quote.jobs.map(job=>job.seconds)))+
+      (quote.jobs.length > 1 ? " · uses "+quote.jobs.length+" queues" : "")));
+    const lines = slots.map(slot => {
+      const job = village.training[slot];
+      return job ? "Queue "+slot+" · "+fmt(job.count)+" × "+TROOP_BY_ID[job.id].name.replace("Axolotl ","")+" · "+durationLabel(Math.max(0,Math.ceil((job.finishesAt-now)/1000)))+" left"
+        : "Queue "+slot+" · Ready";
+    });
+    if (queues.children.length !== lines.length) queues.replaceChildren(...lines.map(line=>el("div",line)));
+    else lines.forEach((line,index)=>text(queues.children[index],line));
   }
-  list.replaceChildren(...buttons);
-  select(0);
+  return {render};
 }

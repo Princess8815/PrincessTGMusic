@@ -1,6 +1,6 @@
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
-import {advanceCivilisation,restoreCivilisation,grossProductionRate} from "../../script/axolotl-civilisation-core.mjs";
+import {advanceCivilisation,restoreCivilisation,grossProductionRate,serializeCivilisation} from "../../script/axolotl-civilisation-core.mjs";
 import {applyItem,emptyShop,itemOffer,serverFor,ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
 
 const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
@@ -59,7 +59,7 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
       return {balance,meta,village,serverNow:now,message:receipt.fields.message.stringValue};
     }
     if(!village||village.revision!==input.revision||
-      ![3,4,5].includes(village.state?.economyVersion))fail("Save your latest village before buying.",409);
+      ![3,4,5,6].includes(village.state?.economyVersion))fail("Save your latest village before buying.",409);
     const state=restoreCivilisation(village.state,now);
     advanceCivilisation(state,now);
     const offer=itemOffer(state,meta,input,now,grossProductionRate);
@@ -74,14 +74,14 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
       {verify:root+"/"+user,currentDocument:pre(account)},
       ...(price?[{update:{name:root+"/"+walletPath,fields:{currency:str("starCoins"),balance:integer(nextBalance)}},
         updateMask:{fieldPaths:["balance","currency"]},currentDocument:pre(walletDoc)}]:[]),
-      {update:{name:root+"/"+villagePath,fields:{state:encode(state),revision:integer(revision)}},
+      {update:{name:root+"/"+villagePath,fields:{state:encode(serializeCivilisation(state)),revision:integer(revision)}},
         updateMask:{fieldPaths:["state","revision"]},
         updateTransforms:[{fieldPath:"updatedAt",setToServerValue:"REQUEST_TIME"}],currentDocument:pre(villageDoc)},
       {update:{name:root+"/"+shopPath,fields:{payload:str(JSON.stringify(meta))}},currentDocument:pre(shopDoc)},
       {update:{name:root+"/"+receiptPath,fields:{item:str(input.item),server:str(input.server),message:str(message),price:integer(price),action:str(input.action),...(input.action==="use"?{target:str(input.target),job:str(input.job)}:{})}},
         currentDocument:{exists:false}},
     ];
-    if(await commit(writes))return {balance:nextBalance,meta,village:{state,revision},serverNow:now,message};
+    if(await commit(writes))return {balance:nextBalance,meta,village:{state:serializeCivilisation(state),revision},serverNow:now,message};
   }
   fail("Purchase could not be confirmed. Reopen Shop before trying again.",409);
 }

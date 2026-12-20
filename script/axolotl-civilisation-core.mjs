@@ -1,12 +1,14 @@
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
-import {TECH, TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
+import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=1';
+import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=military-1";
 
 export const RESOURCE_CAP = 100;
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
 
-const ECONOMY_VERSION = 5;
+const LEGACY_ECONOMY_VERSION = 5;
+const ECONOMY_VERSION = 6;
 const MAX_BUILDINGS = 1000;
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
 const GROWTH_INTERVAL = 60;
@@ -78,11 +80,12 @@ function trimWorkers(state) {
   }
 }
 
-function applyStarvationLoss(state, deaths) {
+function applyPopulationLoss(state, deaths, capDecline = false) {
   const unassigned = Math.min(deaths, freePopulation(state));
   state.population -= unassigned;
   for (let left = deaths - unassigned; left > 0; left--) {
     const jobs = JOB_IDS.filter(id => id !== "farm" && state.workers[id] > 0);
+    if (!jobs.length && capDecline && state.workers.farm > 0) jobs.push("farm");
     if (!jobs.length) break;
     // Persist this sequence so live and offline ticks apply the same losses.
     if (jobs.length > 1) state.lossSeed = (Math.imul(state.lossSeed, 1664525) + 1013904223) >>> 0;
@@ -92,10 +95,28 @@ function applyStarvationLoss(state, deaths) {
   }
 }
 
+const populationDirection = state => Math.sign(effectivePopulationLimit(state) - state.population);
+function syncPopulationTrend(state) {
+  const trend = populationDirection(state);
+  if (trend !== state.populationTrend) {
+    state.growthSeconds = 0;
+    state.populationTrend = trend;
+    return true;
+  }
+  return false;
+}
+
+export function startTraining(state,id,quantity,destination,now) {
+  if (!queueTroops(state,id,quantity,destination,now,freePopulation(state))) return false;
+  syncPopulationTrend(state);
+  return true;
+}
+
 export function nextPopulationBatch(state) {
   const remaining = effectivePopulationLimit(state) - state.population;
-  return remaining <= 0 ? null : {
-    count: Math.min(remaining, Math.max(1, Math.floor(remaining / 100))),
+  const distance = Math.abs(remaining);
+  return !remaining ? null : {
+    count: Math.sign(remaining) * Math.min(distance, Math.max(1, Math.floor(distance / 100))),
     seconds: GROWTH_INTERVAL - state.growthSeconds,
   };
 }
@@ -117,7 +138,7 @@ export function setTaxRate(state, rate) {
   const next = clampInt(rate, 100, state.taxRate);
   if (state.taxRate === next) return false;
   state.taxRate = next;
-  if (state.population >= effectivePopulationLimit(state)) state.growthSeconds = 0;
+  syncPopulationTrend(state);
   return true;
 }
 
@@ -140,14 +161,21 @@ export function restoreCivilisation(saved, now) {
   const huts = clampInt(saved?.huts, MAX_BUILDINGS);
   const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id, clampInt(saved?.buildings?.[id], MAX_BUILDINGS)]));
   const techLevels = Object.fromEntries(TECH_IDS.map(id => [id, clampInt(saved?.techLevels?.[id], techMaxLevel(id))]));
-  if (!techLevels.agriculture) for (const id of TECH_IDS.slice(1)) techLevels[id] = 0;
-  if (!techUnlocked({techLevels}, "house")) techLevels.house = 0;
+  // A prerequisite can itself be invalid in old/malformed imports. Resolve transitively.
+  let unlinked;
+  do {
+    unlinked = false;
+    for (const id of TECH_IDS) if (techLevels[id] && !techUnlocked({techLevels,buildings}, id)) {
+      techLevels[id] = 0;
+      unlinked = true;
+    }
+  } while (unlinked);
   if (!techLevels.house) buildings.house = 0;
   const acquiredLand = clampInt(saved?.acquiredLand, ACQUIRED_LAND_LIMIT);
   const landCap = baseLand(techLevels.landManagement) + acquiredLand;
   const researchId = saved?.research?.id;
   const researchTime = saved?.research?.finishesAt;
-  const research = techUnlocked({techLevels}, researchId) && researchQuote({techLevels},researchId)
+  const research = techUnlocked({techLevels,buildings}, researchId) && researchQuote({techLevels},researchId)
     && Number.isSafeInteger(researchTime) && researchTime > 0
     ? {id:researchId, finishesAt:Math.min(researchTime, now + researchQuote({techLevels},researchId).seconds * 1000)} : null;
   const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
@@ -161,7 +189,7 @@ export function restoreCivilisation(saved, now) {
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
   const state = {
-    economyVersion: ECONOMY_VERSION,
+    economyVersion: saved?.economyVersion === ECONOMY_VERSION ? ECONOMY_VERSION : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3),
     huts, buildings,
@@ -176,10 +204,34 @@ export function restoreCivilisation(saved, now) {
     starvationCarry: clampInt(saved?.starvationCarry, 99),
     lossSeed: clampInt(saved?.lossSeed, 0xffffffff, DEFAULT_LOSS_SEED),
     lastTickAt,
+    populationTrend: 0,
+    troops: Object.fromEntries(TROOPS.map(({id}) => [id,clampInt(saved?.troops?.[id],TROOP_MAX)])),
+    training: {},
   };
+  for (let slot=1; slot<=barracksCount(state); slot++) {
+    const job = saved?.training?.[slot];
+    if (job && Object.hasOwn(TROOP_BY_ID,job.id) && Number.isSafeInteger(job.count) && job.count >= 1 &&
+        job.count <= MAX_TRAIN_BATCH && Number.isSafeInteger(job.finishesAt) && job.finishesAt > 0) {
+      state.training[slot] = {id:job.id,count:job.count,finishesAt:Math.min(job.finishesAt,
+        now + TROOP_BY_ID[job.id].seconds * MAX_TRAIN_BATCH * 1000)};
+    }
+  }
+  state.populationTrend = populationDirection(state);
+  if ((saved?.populationTrend ?? state.populationTrend) !== state.populationTrend) state.growthSeconds = 0;
   for (const id of JOB_IDS) state.workers[id] = clampInt(saved?.workers?.[id], workerLimit(state, id));
   trimWorkers(state);
   return state;
+}
+
+export function serializeCivilisation(state) {
+  const military = state.economyVersion === ECONOMY_VERSION || EXTENDED_TECH_IDS.some(id => state.techLevels[id])
+    || EXTENDED_TECH_IDS.includes(state.research?.id) || Object.keys(state.training).length || Object.values(state.troops).some(Boolean);
+  if (military) {
+    state.economyVersion = ECONOMY_VERSION; // Never downgrade an upgraded cloud village.
+    return state;
+  }
+  const {troops,training,populationTrend,techLevels,...legacy} = state;
+  return {...legacy,techLevels:Object.fromEntries(Object.entries(techLevels).filter(([id])=>!EXTENDED_TECH_IDS.includes(id)))};
 }
 
 function simulateSecond(state) {
@@ -195,15 +247,18 @@ function simulateSecond(state) {
   }
   if (state.population && state.resources.food === 0) {
     const loss = state.starvationCarry + state.population;
-    applyStarvationLoss(state, Math.floor(loss / 100));
+    applyPopulationLoss(state, Math.floor(loss / 100));
     state.starvationCarry = state.population ? loss % 100 : 0;
     changed = true;
   }
+  changed = syncPopulationTrend(state) || changed;
   const batch = nextPopulationBatch(state);
   if (batch) {
     if (++state.growthSeconds >= GROWTH_INTERVAL) {
-      state.population += batch.count;
+      if (batch.count < 0) applyPopulationLoss(state,-batch.count,true);
+      else state.population += batch.count;
       state.growthSeconds = 0;
+      syncPopulationTrend(state);
     }
     changed = true;
   } else if (state.growthSeconds) {
@@ -227,7 +282,7 @@ function simulateSeconds(state, count) {
   const seen = count > 120 ? new Map() : null;
   for (let i = 0; i < count; i++) {
     if (seen && seen.size < 10000) {
-      const key = [state.population, state.growthSeconds, state.starvationCarry, state.lossSeed,
+      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed,
         ...RESOURCE_IDS.map(id => state.resources[id]), ...JOB_IDS.map(id => state.workers[id])].join(",");
       const previous = seen.get(key);
       if (previous !== undefined) {
@@ -255,17 +310,18 @@ function simulateSeconds(state, count) {
 export function advanceCivilisation(state, now) {
   let changed = false;
   const economyUntil = Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
-  const events = [["construction",state.construction],["research",state.research]]
+  const events = [["construction",state.construction],["research",state.research],...Object.entries(state.training)]
     .filter(([,entry])=>entry && entry.finishesAt <= now)
     .sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
   for (const [type,entry] of events) {
     simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
     if (type === "research") finishResearch(state);
-    else {
+    else if (type === "construction") {
       if (entry.id === "hut") state.huts++;
       else state.buildings[entry.id]++;
       state.construction = null;
-    }
+      syncPopulationTrend(state);
+    } else finishTraining(state,type);
     changed = true;
   }
   const elapsed = Math.max(0, Math.floor((economyUntil - state.lastTickAt) / 1000));
@@ -279,6 +335,7 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
   return !!quote && (!BUILDINGS[id].requires || state.techLevels[BUILDINGS[id].requires] > 0) && !state.construction && owned(state, id) < MAX_BUILDINGS
     && state.land >= quote.land && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
+export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 / (1 + (state.techLevels.construction ?? 0) / 10));
 export function startBuilding(state, id, now, boost = null) {
   if (!isBuilding(id)) return false;
   const quote = buildingQuote(id, owned(state, id));
@@ -287,7 +344,7 @@ export function startBuilding(state, id, now, boost = null) {
     state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100);
   }
   state.land -= quote.land;
-  state.construction = {id, finishesAt: now + timedJobDuration(boost,now,Math.round(quote.seconds * 1000))};
+  state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};
   return true;
 }
 export const startHut = (state, now) => startBuilding(state, "hut", now);

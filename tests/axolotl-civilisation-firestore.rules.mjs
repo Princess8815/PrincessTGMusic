@@ -3,13 +3,14 @@ import {test,after,before} from "node:test";
 import assert from "node:assert/strict";
 import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
 import * as sdk from "firebase/firestore";
-import {restoreCivilisation} from "../script/axolotl-civilisation.mjs";
+import {restoreCivilisation,serializeCivilisation} from "../script/axolotl-civilisation-core.mjs";
+const savedVillage = (data,time) => serializeCivilisation(restoreCivilisation(data,time));
 import {cloudSavePath,firestoreVillageStore,SaveConflict} from "../script/axolotl-civilisation-saves.mjs";
 let env;
 const checkpoint = (name,promise) => promise.catch(err=>{throw new Error(name + ": " + err.message,{cause:err});});
 const uid="village-owner";
 const auth=(id,provider="password")=>env.authenticatedContext(id,{firebase:{sign_in_provider:provider}}).firestore();
-const state=restoreCivilisation({wood:25},1000);
+const state=savedVillage({wood:25},1000);
 before(async()=>{env=await initializeTestEnvironment({projectId:"demo-civilisation-saves",firestore:{rules:readFileSync("security/firestore.rules","utf8")}});});
 after(async()=>{await env?.cleanup();});
 test("a village can be saved and restored across clients; only its owner and exact slot can access it",async()=>{
@@ -40,7 +41,7 @@ test("a village can be saved and restored across clients; only its owner and exa
 
 test("legacy villages can upgrade and older clients cannot erase research", async()=>{
   const user="research-owner", store=firestoreVillageStore(sdk,auth(user));
-  const next=restoreCivilisation({wood:25,techLevels:{agriculture:1},techPoints:45,buildings:{school:1},research:{id:"forestry",finishesAt:4000}},1000);
+  const next=savedVillage({wood:25,techLevels:{agriculture:1},techPoints:45,buildings:{school:1},research:{id:"forestry",finishesAt:4000}},1000);
   const legacy=structuredClone(state);
   legacy.economyVersion=3;
   delete legacy.buildings.house;
@@ -57,18 +58,67 @@ test("legacy villages can upgrade and older clients cannot erase research", asyn
 test("v4 stays writable and can upgrade to gated House research and housing", async()=>{
   const user="housing-owner", store=firestoreVillageStore(sdk,auth(user));
   const techLevels={agriculture:1,forestry:1,stoneworking:1,metallurgy:1};
-  const v4=restoreCivilisation({techLevels},1000);
+  const v4=savedVillage({techLevels},1000);
   v4.economyVersion=4;delete v4.buildings.house;delete v4.techLevels.house;
   assert.equal(await assertSucceeds(store.save(user,v4,0)),1);
   assert.equal(await checkpoint("existing v4 update",store.save(user,v4,1)),2);
-  const now=restoreCivilisation({techLevels,construction:{id:"school",finishesAt:3000},research:{id:"house",finishesAt:61000}},1000);
+  const now=savedVillage({techLevels,construction:{id:"school",finishesAt:3000},research:{id:"house",finishesAt:61000}},1000);
   const locked=structuredClone(now);locked.techLevels.metallurgy=0;
   await assertFails(store.save(user,locked,2));
   assert.equal(await checkpoint("upgrade with House research pending",store.save(user,now,2)),3);
-  const built=restoreCivilisation({techLevels:{...techLevels,house:1},buildings:{house:1},population:5,construction:{id:"house",finishesAt:3000},research:{id:"forestry",finishesAt:31000}},1000);
+  const built=savedVillage({techLevels:{...techLevels,house:1},buildings:{house:1},population:5,construction:{id:"house",finishesAt:3000},research:{id:"forestry",finishesAt:31000}},1000);
   assert.equal(await checkpoint("save completed House",store.save(user,built,3)),4);
   const bad=structuredClone(built);bad.techLevels.house=2;
   await assertFails(store.save(user,bad,4));
   await assertFails(store.save(user,v4,4));
   assert.deepEqual((await store.load(user)).state,built);
+});
+
+test("v6 validates troop training and preserves owner-only save upgrades", async()=>{
+  const user="barracks-owner", store=firestoreVillageStore(sdk,auth(user));
+  const v5=savedVillage({techLevels:{agriculture:1},buildings:{school:1},huts:30,population:29,taxRate:10},1000);
+  const v6=restoreCivilisation({...v5,economyVersion:6},1000);
+  assert.equal(v6.populationTrend,-1);
+  for(const id of ['construction','stockpile','musterGrounds','garrisonNetwork','militaryScience','militaryTradition','ironWorking','archery',
+    'horsebackRiding','compass','medicine','machinery','engineering','metalCasting','informatics','privateering','logistics']) v6.techLevels[id]=0;
+  v6.techLevels.musterGrounds=1;
+  v6.techLevels.garrisonNetwork=10;
+  v6.populationTrend=-1;
+  v6.troops=Object.fromEntries(['worker','warrior','scout','pikeman','swordsman','archer','cavalry','cataphract',
+    'transporter','ballista','batteringRam','catapult'].map(id=>[id,0]));
+  v6.troops.worker=1;
+  v6.training=Object.fromEntries(Array.from({length:10},(_,i)=>[String(i+1),{id:"worker",count:2,finishesAt:101000}]));
+  v6.research={id:"militaryScience",finishesAt:31000};
+  assert.equal(await assertSucceeds(store.save(user,v5,0)),1);
+  assert.equal(await checkpoint("v5 to v6 with a full training roster",store.save(user,v6,1)),2);
+  assert.deepEqual((await store.load(user)).state,v6);
+  const malformed=[
+    s=>delete s.troops.worker,
+    s=>{s.troops.worker=1000001},
+    s=>{s.troops.dragon=1},
+    s=>{s.training["11"]=s.training["1"]},
+    s=>{s.techLevels.garrisonNetwork=9},
+    s=>{s.research.id="archery"},
+    s=>{s.buildings.school=0},
+    s=>{s.techLevels.musterGrounds=0},
+    s=>{s.training["1"].id="dragon"},
+    s=>{s.training["1"].count=0},
+    s=>{s.training["1"].count=6001},
+    s=>{s.training["1"].finishesAt=1.4},
+    s=>{s.training["1"].extra=true},
+    s=>{s.populationTrend=2},
+    s=>{s.techLevels.garrisonNetwork=11},
+    s=>delete s.techLevels.archery,
+    s=>{s.research.id="dragon"},
+  ];
+  for(const mutate of malformed){
+    const invalid=structuredClone(v6);mutate(invalid);
+    await assertFails(store.save(user,invalid,2));
+  }
+  await assertFails(store.save(user,v5,2));
+  await assertFails(sdk.getDocFromServer(sdk.doc(auth("other-barracks-owner"),...cloudSavePath(user))));
+  const next=structuredClone(v6);delete next.training["1"];next.troops.worker+=2;
+  next.research=null; next.techLevels.militaryScience=1;
+  assert.equal(await assertSucceeds(store.save(user,next,2)),3);
+  assert.deepEqual((await store.load(user)).state,next);
 });

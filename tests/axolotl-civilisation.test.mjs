@@ -233,7 +233,7 @@ test("production buildings reserve one land and charge the correct combined and 
   assert.equal(startBuilding(short,"constructor",0),false);
 });
 
-test("tax sets the hidden effective capacity; births happen on 60-second ticks without eviction", () => {
+test("tax sets the hidden effective capacity; population changes happen on 60-second ticks without immediate eviction", () => {
   const state = restoreCivilisation({huts:10, resources:{food:100}}, 0);
   assert.equal(setTaxRate(state,10),true);
   assert.equal(effectivePopulationLimit(state),9);
@@ -248,8 +248,10 @@ test("tax sets the hidden effective capacity; births happen on 60-second ticks w
   assert.equal(loaded.taxRate,100);
   assert.equal(effectivePopulationLimit(loaded),0);
   assert.equal(loaded.population,1);
-  advanceCivilisation(loaded,120000);
+  advanceCivilisation(loaded,119999);
   assert.equal(loaded.population,1);
+  advanceCivilisation(loaded,120000);
+  assert.equal(loaded.population,0);
   assert.equal(loaded.resources.gold,60);
   const full=restoreCivilisation({huts:10,population:9,taxRate:10,resources:{food:100}},0);
   advanceCivilisation(full,10000);
@@ -376,11 +378,14 @@ test("starvation takes unassigned population, then randomly selects staffed non-
   assert.equal(other.workers.woodcutter,1);
   assert.equal(other.workers.quarry,0);
   assert.equal(other.workers.farm,1);
-  advanceCivilisation(other,1200000);
+  advanceCivilisation(other,119000);
   assert.equal(other.population,1);
   assert.equal(other.workers.farm,1);
   assert.equal(other.workers.woodcutter,0);
-  assert.equal(other.resources.food,100);
+  assert.ok(other.resources.food > 0);
+  advanceCivilisation(other,1200000);
+  assert.equal(other.population,0);
+  assert.equal(other.workers.farm,0);
 });
 
 test("build duration uses the displayed tenths and survives reload at its exact deadline",()=>{

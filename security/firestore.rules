@@ -795,34 +795,129 @@ service cloud.firestore {
       function houseReady(t) {
         return t.forestry > 0 && t.stoneworking > 0 && t.metallurgy > 0;
       }
-      function validTechnology(t, v5) {
-        return t is map && t.keys().hasOnly(['agriculture','forestry','stoneworking','metallurgy','landManagement','house'])
+      // V6 is the solo save format for the troop roster, active training slots and population direction.
+      function extraTechIds() {
+        return ['construction','stockpile','musterGrounds','garrisonNetwork','militaryScience','militaryTradition','ironWorking','archery',
+          'horsebackRiding','compass','medicine','machinery','engineering','metalCasting','informatics','privateering','logistics'];
+      }
+      function validTechnology(t, v5, v6) {
+        let base = ['agriculture','forestry','stoneworking','metallurgy','landManagement','house'];
+        return t is map && t.keys().hasOnly(v6 ? base.concat(extraTechIds()) : base)
+          && (!v6 || (t.keys().hasAll(extraTechIds())
+            && t.construction is int
+            && t.stockpile is int
+            && t.musterGrounds is int
+            && t.garrisonNetwork is int
+            && t.militaryScience is int
+            && t.militaryTradition is int
+            && t.ironWorking is int
+            && t.archery is int
+            && t.horsebackRiding is int
+            && t.compass is int
+            && t.medicine is int
+            && t.machinery is int
+            && t.engineering is int
+            && t.metalCasting is int
+            && t.informatics is int
+            && t.privateering is int
+            && t.logistics is int))
           && (v5 ? ((t.house is int && t.house >= 0 && t.house <= 1) && (t.house == 0 || houseReady(t))) : !t.keys().hasAny(['house']))
           && t.agriculture is int && t.forestry is int && t.stoneworking is int
           && t.metallurgy is int && t.landManagement is int
           && t.values().hasOnly([0,1,2,3,4,5,6,7,8,9,10])
           && (t.agriculture > 0 || t.forestry + t.stoneworking + t.metallurgy + t.landManagement == 0);
       }
-      function validResearch(r, t, v5) {
+      function extraResearchReady(t, id) {
+        return (id != 'stockpile' || t.forestry >= 3)
+          && (id != 'construction' || (t.forestry >= 5 && t.metalCasting >= 2))
+          && (id != 'garrisonNetwork' || (t.musterGrounds >= 1))
+          && (id != 'militaryTradition' || (t.militaryScience >= 1))
+          && (id != 'archery' || (t.militaryScience >= 4))
+          && (id != 'horsebackRiding' || (t.militaryScience >= 5))
+          && (id != 'compass' || (t.militaryScience >= 3))
+          && (id != 'medicine' || (t.logistics >= 3))
+          && (id != 'machinery' || (t.metalCasting >= 4))
+          && (id != 'engineering' || (t.construction >= 3))
+          && (id != 'privateering' || (t.informatics >= 5 && t.militaryScience >= 8));
+      }
+      function validAcademy(id, school) {
+        return true
+          && (!(id in ['militaryScience']) || school >= 1)
+          && (!(id in ['militaryTradition']) || school >= 2)
+          && (!(id in ['ironWorking','metalCasting','informatics']) || school >= 3)
+          && (!(id in ['archery','compass','logistics']) || school >= 4)
+          && (!(id in ['construction','horsebackRiding']) || school >= 5)
+          && (!(id in ['stockpile','medicine']) || school >= 6)
+          && (!(id in ['engineering']) || school >= 8)
+          && (!(id in ['machinery']) || school >= 9)
+          && (!(id in ['privateering']) || school >= 10);
+      }
+      function validResearch(r, t, school, v5, v6) {
         return r == null || (r is map && r.keys().hasOnly(['id','finishesAt'])
           && (r.id == 'house' ? (v5 && t.house == 0 && houseReady(t))
             : (r.id in ['agriculture','forestry','stoneworking','metallurgy','landManagement']
-            && (r.id == 'agriculture' || t.agriculture > 0) && t[r.id] < 10))
+            && (r.id == 'agriculture' || t.agriculture > 0) && t[r.id] < 10)
+            || (v6 && r.id in extraTechIds() && t[r.id] < 10 && extraResearchReady(t, r.id) && validAcademy(r.id, school)))
           && r.finishesAt is int && r.finishesAt > 0 && r.finishesAt <= 9007199254740991);
       }
+      function troopIds() {
+        return ['worker','warrior','scout','pikeman','swordsman','archer','cavalry','cataphract',
+          'transporter','ballista','batteringRam','catapult'];
+      }
+      function validRosterCount(n) {
+        return n is int && n >= 0 && n <= 1000000;
+      }
+      function validRoster(r) {
+        return r is map && r.keys().hasOnly(troopIds())
+          && validRosterCount(r.worker)
+          && validRosterCount(r.warrior)
+          && validRosterCount(r.scout)
+          && validRosterCount(r.pikeman)
+          && validRosterCount(r.swordsman)
+          && validRosterCount(r.archer)
+          && validRosterCount(r.cavalry)
+          && validRosterCount(r.cataphract)
+          && validRosterCount(r.transporter)
+          && validRosterCount(r.ballista)
+          && validRosterCount(r.batteringRam)
+          && validRosterCount(r.catapult);
+      }
+      function validTrainingSlot(q, key, unlocked) {
+        return !(key in q) || (unlocked && q[key] is map && q[key].keys().hasOnly(['id','count','finishesAt'])
+          && q[key].id in troopIds() && q[key].count is int && q[key].count >= 1 && q[key].count <= 6000
+          && q[key].finishesAt is int && q[key].finishesAt > 0 && q[key].finishesAt <= 9007199254740991);
+      }
+      function validTraining(q, slots) {
+        return q is map && q.keys().hasOnly(['1','2','3','4','5','6','7','8','9','10'])
+          && validTrainingSlot(q, '1', slots >= 1)
+          && validTrainingSlot(q, '2', slots >= 2)
+          && validTrainingSlot(q, '3', slots >= 3)
+          && validTrainingSlot(q, '4', slots >= 4)
+          && validTrainingSlot(q, '5', slots >= 5)
+          && validTrainingSlot(q, '6', slots >= 6)
+          && validTrainingSlot(q, '7', slots >= 7)
+          && validTrainingSlot(q, '8', slots >= 8)
+          && validTrainingSlot(q, '9', slots >= 9)
+          && validTrainingSlot(q, '10', slots >= 10);
+      }
       function validTechVillage(s) {
-        let v5 = s.economyVersion == 5;
+        let v6 = s.economyVersion == 6;
+        let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
         let tech = s.techLevels;
         let houses = v5 ? buildings.house : 0;
         let houseTech = v5 ? tech.house : 0;
-        return s is map && s.keys().hasOnly([
-            'economyVersion','landCostVersion','resources','huts','buildings',
-            'population','land','construction','workers','taxRate',
-            'growthSeconds','starvationCarry','lossSeed','lastTickAt',
-            'techLevels','acquiredLand','research','techPoints'
-          ])
+        let base = [
+          'economyVersion','landCostVersion','resources','huts','buildings',
+          'population','land','construction','workers','taxRate',
+          'growthSeconds','starvationCarry','lossSeed','lastTickAt',
+          'techLevels','acquiredLand','research','techPoints'
+        ];
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training']) : base)
+          && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
+            && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
+            && validTraining(s.training, tech.garrisonNetwork)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
           && validResources(s.resources) && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
           && validNewBuildings(buildings, v5) && validNewWorkers(workers)
@@ -833,15 +928,15 @@ service cloud.firestore {
           && validBuild(s.construction, true, houseTech == 1) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
           && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
           && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991)
-          && (s.techPoints is int && s.techPoints >= 0 && s.techPoints <= 1000000000) && validTechnology(tech, v5)
+          && (s.techPoints is int && s.techPoints >= 0 && s.techPoints <= 1000000000) && validTechnology(tech, v5, v6)
           && (houses == 0 || houseTech == 1)
-          && validResearch(s.research, tech, v5);
+          && validResearch(s.research, tech, buildings.school, v5, v6);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)

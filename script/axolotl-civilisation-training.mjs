@@ -1,0 +1,77 @@
+export const TROOP_MAX = 1_000_000;
+export const MAX_TRAIN_BATCH = 6000;
+const profiles = [["worker","⌁",1,{}],["warrior","⚔",1,{}],["scout","🔭",2,{"informatics":1}],["pikeman","🔱",2,{"militaryTradition":1}],["swordsman","🛡",3,{"ironWorking":1}],["archer","🏹",4,{"archery":1}],["cavalry","🐎",5,{"horsebackRiding":1}],["cataphract","♞",7,{"horsebackRiding":5,"ironWorking":5}],["transporter","📦",6,{"logistics":1,"metalCasting":3}],["ballista","🎯",9,{"archery":6,"metalCasting":5}],["batteringRam","🪵",9,{"metalCasting":7,"ironWorking":8}],["catapult","☄",10,{"metalCasting":10,"archery":10}]];
+export const TROOPS = Object.freeze([
+  ["Worker","Support",5,10,100,180,10,200,2,1,50],
+  ["Warrior","Infantry",50,50,200,200,20,20,3,1,25],
+  ["Scout","Support",20,20,100,3000,20,5,5,1,100],
+  ["Pikeman","Infantry",150,150,300,300,50,40,6,1,150],
+  ["Swordsman","Infantry",100,250,350,275,30,30,7,1,225],
+  ["Archer","Ranged",120,50,250,250,1200,25,9,2,350],
+  ["Cavalry","Mounted",250,180,500,1000,100,100,18,3,500],
+  ["Cataphract","Mounted",350,350,1000,750,80,80,35,6,1500],
+  ["Transporter","Support",10,60,700,150,10,5000,10,4,1000],
+  ["Ballista","Siege",450,160,320,100,1400,35,50,5,3000],
+  ["Battering Ram","Siege",250,160,5000,120,600,45,100,10,4500],
+  ["Catapult","Siege",600,200,480,80,1500,75,250,8,6000]
+].map(([name,role,attack,defense,hp,speed,range,load,food,population,seconds],index) =>
+  Object.freeze({id:profiles[index][0], icon:profiles[index][1], barracks:profiles[index][2], requires:Object.freeze(profiles[index][3]), name:"Axolotl " + name,role,attack,defense,hp,speed,range,load,food,population,seconds})));
+
+
+export const TROOP_BY_ID = Object.freeze(Object.fromEntries(TROOPS.map(troop => [troop.id,troop])));
+export const barracksCount = state => state.techLevels.garrisonNetwork ?? 0;
+export const barracksLevel = state => state.techLevels.musterGrounds ?? 0;
+export const availableTrainingSlots = state => Array.from({length:barracksCount(state)},(_,i)=>i+1)
+  .filter(slot => !state.training[slot]);
+export const trainSeconds = (state,troop) => Math.ceil(troop.seconds * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0)));
+export const troopRequirement = (state,troop) => ({
+  barracks: barracksLevel(state) < troop.barracks,
+  tech: Object.entries(troop.requires).filter(([id,level]) => (state.techLevels[id] ?? 0) < level),
+});
+export const troopStats = (state,troop) => {
+  const t = state.techLevels;
+  const boost = (key,rate) => 1 + (t[key] ?? 0) * rate;
+  return {...troop, attack:Math.round(troop.attack * boost("militaryTradition",.05)),
+    defense:Math.round(troop.defense * boost("ironWorking",.05)), hp:Math.round(troop.hp * boost("medicine",.05)),
+    load:Math.round(troop.load * boost("logistics",.1)),
+    speed:Math.round(troop.speed * (["Mounted","Siege"].includes(troop.role) ? boost("horsebackRiding",.05) : boost("compass",.10))),
+    range:Math.round(troop.range * (["archer","ballista","catapult"].includes(troop.id) ? boost("archery",.05) : 1)),
+  };
+};
+
+export function trainingQuote(state, id, quantity, destination, free) {
+  if (!Object.hasOwn(TROOP_BY_ID,id)) return {error:"Choose a troop to train."};
+  const troop = TROOP_BY_ID[id];
+  const requirements = troopRequirement(state,troop);
+  if (requirements.barracks || requirements.tech.length) return {error:"This troop is locked. Check its research requirements."};
+  if (!barracksCount(state)) return {error:"Research Garrison Network to open a training queue."};
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_TRAIN_BATCH) return {error:"Enter a whole troop quantity."};
+  const population = quantity * troop.population;
+  if (population > free) return {error:"Not enough free population. Need " + population + "; have " + free + "."};
+  const existing = Object.values(state.training).filter(job => job.id === id).reduce((sum,job)=>sum+job.count,0);
+  if (state.troops[id] + existing + quantity > TROOP_MAX) return {error:"Troop capacity reached for this unit."};
+  const available = availableTrainingSlots(state);
+  const slots = destination === "split" ? available.slice(0,quantity) : available.filter(slot=> slot === Number(destination));
+  if (!slots.length) return {error:"Choose an available training queue."};
+  const seconds = trainSeconds(state,troop);
+  const chunk = Math.floor(quantity / slots.length);
+  const extra = quantity % slots.length;
+  return {population, jobs:slots.map((slot,i) => {
+    const count = chunk + Number(i < extra);
+    return {slot,id,count,seconds:count*seconds};
+  })};
+}
+
+export function startTraining(state, id, quantity, destination, now, free) {
+  const quote = trainingQuote(state,id,quantity,destination,free);
+  if (quote.error) return false;
+  state.population -= quote.population;
+  for (const {slot,id,count,seconds} of quote.jobs) state.training[slot] = {id,count,finishesAt:now+seconds*1000};
+  return true;
+}
+
+export function finishTraining(state,slot) {
+  const {id,count} = state.training[slot];
+  state.troops[id] = Math.min(TROOP_MAX,state.troops[id]+count);
+  delete state.training[slot];
+}

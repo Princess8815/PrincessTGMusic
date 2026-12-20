@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-resource-ledger-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-resources-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-military-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-military-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -155,33 +155,60 @@
     <p class="civ-sr-only" data-village="building" role="status"></p>
   </section>
   <section id="tech-panel" class="civ-panel civ-tech" role="tabpanel" aria-labelledby="tech-tab" tabindex="0" hidden>
+    <div class="civ-subtabs civ-research-tabs" data-civ-tabs role="tablist" aria-label="Research trees">
+      <button type="button" class="ptg-theme-exempt" id="economy-tree-tab" role="tab" aria-selected="true" aria-controls="economy-tree-panel">Economy</button>
+      <button type="button" class="ptg-theme-exempt" id="military-tree-tab" role="tab" aria-selected="false" aria-controls="military-tree-panel" tabindex="-1">Military</button>
+    </div>
+    <div id="economy-tree-panel" role="tabpanel" aria-labelledby="economy-tree-tab">
     <div class="civ-tree-frame">
       <div class="civ-tech-viewport" data-tech-viewport aria-label="Research tree. Drag to pan, or use controller stick.">
         <div class="civ-tech-canvas">
     <div class="civ-tech-root">
-      <button type="button" class="civ-tech-node" data-tech="agriculture" aria-disabled="true" aria-labelledby="tech-label-agriculture" aria-describedby="tech-info-agriculture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 5C7 15 4 12 4 7c5 0 8 3 8 8Zm0-4c0-5 3-8 8-8 0 5-3 8-8 8ZM5 21h14"/></svg><strong class="civ-sr-only" id="tech-label-agriculture" data-tech-label="agriculture">Agriculture 0/10</strong><span class="civ-sr-only" id="tech-info-agriculture" data-tech-info="agriculture">Farm output ×1.00 · 1 TP · 5s</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="agriculture" aria-disabled="true" aria-labelledby="tech-label-agriculture" aria-describedby="tech-info-agriculture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 5C7 15 4 12 4 7c5 0 8 3 8 8Zm0-4c0-5 3-8 8-8 0 5-3 8-8 8ZM5 21h14"/></svg><strong class="civ-sr-only" id="tech-label-agriculture" data-tech-label="agriculture">Agriculture 0/10</strong><span class="civ-sr-only" id="tech-info-agriculture" data-tech-info="agriculture">Farm output ×1.00 · 1 TP · 5s</span></button>
     </div>
     <div class="civ-tech-branches" role="group" aria-label="Research unlocked by Agriculture 1">
-      <button type="button" class="civ-tech-node" data-tech="forestry" aria-disabled="true" aria-labelledby="tech-label-forestry" aria-describedby="tech-info-forestry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 7h-3l5 6h-4l4 4H5l4-4H5l5-6H7l5-7Zm0 17v3"/></svg><strong class="civ-sr-only" id="tech-label-forestry" data-tech-label="forestry">Forestry 0/10</strong><span class="civ-sr-only" id="tech-info-forestry" data-tech-info="forestry">Wood output ×1.00 · Requires Agriculture 1</span></button>
-      <button type="button" class="civ-tech-node" data-tech="stoneworking" aria-disabled="true" aria-labelledby="tech-label-stoneworking" aria-describedby="tech-info-stoneworking"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 18 4-8 5-2 5 3 5 7-2 3H5l-3-3Zm5-6 3 5 4 4m2-10-3 5 6 2"/></svg><strong class="civ-sr-only" id="tech-label-stoneworking" data-tech-label="stoneworking">Stoneworking 0/10</strong><span class="civ-sr-only" id="tech-info-stoneworking" data-tech-info="stoneworking">Stone output ×1.00 · Requires Agriculture 1</span></button>
-      <button type="button" class="civ-tech-node" data-tech="metallurgy" aria-disabled="true" aria-labelledby="tech-label-metallurgy" aria-describedby="tech-info-metallurgy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 10-10M5 3c6 0 10 3 14 9l-3 2c-3-5-6-8-11-9V3Zm14 10 3 4M2 22l2-2"/></svg><strong class="civ-sr-only" id="tech-label-metallurgy" data-tech-label="metallurgy">Metallurgy 0/10</strong><span class="civ-sr-only" id="tech-info-metallurgy" data-tech-info="metallurgy">Iron output ×1.00 · Requires Agriculture 1</span></button>
-      <button type="button" class="civ-tech-node" data-tech="landManagement" aria-disabled="true" aria-labelledby="tech-label-landManagement" aria-describedby="tech-info-landManagement"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><strong class="civ-sr-only" id="tech-label-landManagement" data-tech-label="landManagement">Land Management 0/10</strong><span class="civ-sr-only" id="tech-info-landManagement" data-tech-info="landManagement">Base land and land gained ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="forestry" aria-disabled="true" aria-labelledby="tech-label-forestry" aria-describedby="tech-info-forestry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 7h-3l5 6h-4l4 4H5l4-4H5l5-6H7l5-7Zm0 17v3"/></svg><strong class="civ-sr-only" id="tech-label-forestry" data-tech-label="forestry">Forestry 0/10</strong><span class="civ-sr-only" id="tech-info-forestry" data-tech-info="forestry">Wood output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="stoneworking" aria-disabled="true" aria-labelledby="tech-label-stoneworking" aria-describedby="tech-info-stoneworking"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 18 4-8 5-2 5 3 5 7-2 3H5l-3-3Zm5-6 3 5 4 4m2-10-3 5 6 2"/></svg><strong class="civ-sr-only" id="tech-label-stoneworking" data-tech-label="stoneworking">Stoneworking 0/10</strong><span class="civ-sr-only" id="tech-info-stoneworking" data-tech-info="stoneworking">Stone output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="metallurgy" aria-disabled="true" aria-labelledby="tech-label-metallurgy" aria-describedby="tech-info-metallurgy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 10-10M5 3c6 0 10 3 14 9l-3 2c-3-5-6-8-11-9V3Zm14 10 3 4M2 22l2-2"/></svg><strong class="civ-sr-only" id="tech-label-metallurgy" data-tech-label="metallurgy">Metallurgy 0/10</strong><span class="civ-sr-only" id="tech-info-metallurgy" data-tech-info="metallurgy">Iron output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="landManagement" aria-disabled="true" aria-labelledby="tech-label-landManagement" aria-describedby="tech-info-landManagement"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><strong class="civ-sr-only" id="tech-label-landManagement" data-tech-label="landManagement">Land Management 0/10</strong><span class="civ-sr-only" id="tech-info-landManagement" data-tech-info="landManagement">Base land and land gained ×1.00 · Requires Agriculture 1</span></button>
     </div>
     <div class="civ-tech-house">
       <svg class="civ-tech-house-links" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M50 0v32h200V0 M150 0v64"/></svg>
-      <button type="button" class="civ-tech-node" data-tech="house" aria-disabled="true" aria-labelledby="tech-label-house" aria-describedby="tech-info-house"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7"/></svg><strong class="civ-sr-only" id="tech-label-house" data-tech-label="house">House 0/1</strong><span class="civ-sr-only" id="tech-info-house" data-tech-info="house">Unlocks House · Requires Forestry 1, Stoneworking 1 and Metallurgy 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="house" aria-disabled="true" aria-labelledby="tech-label-house" aria-describedby="tech-info-house"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7"/></svg><strong class="civ-sr-only" id="tech-label-house" data-tech-label="house">House 0/1</strong><span class="civ-sr-only" id="tech-info-house" data-tech-info="house">Unlocks House · Requires Forestry 1, Stoneworking 1 and Metallurgy 1</span></button>
     </div>
+    <div data-extra-economy-tree aria-label="Advanced economy research"></div>
         </div>
       </div>
       <div class="civ-tree-tooltip" data-tree-tooltip aria-hidden="true" hidden><strong></strong><span></span></div>
     </div>
     <p class="civ-tree-hint">Drag to pan · Controller: stick to pan, D-pad to select</p>
     <button type="button" id="civ-acquire-land" class="civ-land-purchase" aria-disabled="true">Acquire Land · Requires Land Management 1</button>
+    </div>
+    <div id="military-tree-panel" role="tabpanel" aria-labelledby="military-tree-tab" hidden>
+      <div class="civ-tree-frame">
+        <div class="civ-tech-viewport" data-tech-viewport aria-label="Military research tree. Drag to pan, or use controller stick.">
+          <div class="civ-tech-canvas civ-war-tree" data-military-tree></div>
+        </div>
+        <div class="civ-tree-tooltip" data-tree-tooltip aria-hidden="true" hidden><strong></strong><span></span></div>
+      </div>
+      <p class="civ-tree-hint">Drag or use the left stick to pan. Schools unlock Academy tiers.</p>
+    </div>
   </section>
   <section id="military-panel" class="civ-panel civ-military" role="tabpanel" aria-labelledby="military-tab" tabindex="0" hidden>
-    <p class="civ-military-note">Troop roster · Select a unit to inspect its base stats. Training and combat are not active yet.</p>
+    <div class="civ-military-header">
+      <h2>Troops</h2><p data-barracks-status></p>
+    </div>
     <div class="civ-troops" data-troop-list role="group" aria-label="Troop types"></div>
-    <article class="civ-troop-details" data-troop-detail aria-live="polite"></article>
+    <form class="civ-training" data-training-form>
+      <h3 data-training-heading>Training</h3>
+      <div class="civ-training-controls">
+        <label>Quantity <input data-training-quantity type="number" min="1" max="6000" value="1" required></label>
+        <label>Training queue <select data-training-destination></select></label>
+        <button type="submit" class="ptg-theme-exempt" data-train>Train</button>
+      </div>
+      <p data-training-note></p>
+      <div class="civ-training-queues" data-training-queues aria-label="Active training orders"></div>
+    </form>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-tax">
