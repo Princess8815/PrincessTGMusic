@@ -3,12 +3,12 @@ import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 
 import {FORTS,emptyForts,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
 import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 
 export const MARCH_MS = 60_000;
@@ -134,7 +134,9 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
       march.returnsAt=m.returnsAt;
     } else march=null;
   }
-  return {stages,...(Object.keys(sites).length?{sites}:{}),...(Object.keys(barbarians).length?{barbarians}:{}),march,lastBattle,forts:fortRoster(saved?.forts),fortJob,
+  const lastResource=restoreResourceReport(saved?.lastResource,now);
+  if(m?.kind==="resource")march=restoreResourceMarch(m,lastResource,now);
+  return {stages,...(lastResource?{lastResource}:{}),...(Object.keys(sites).length?{sites}:{}),...(Object.keys(barbarians).length?{barbarians}:{}),march,lastBattle,forts:fortRoster(saved?.forts),fortJob,
     hasPlunder:saved?.hasPlunder===true && [...Object.values(stages),...Object.values(barbarians)].some(stage=>stage.clears>0)};
 }
 export function dungeonStatus(state, level, now) {
@@ -203,6 +205,7 @@ export function dispatchDungeon(state, level, raw, now, hero = "", target = null
   return true;
 }
 export function finishExpedition(state) {
+  if(state.expeditions.march?.kind==="resource")return finishResourceOutbound(state);
   const {level,arrivesAt,troops,hero,route}=state.expeditions.march;
   const tile=route&&battleTile(route.toX,route.toY), barbarian=isBarbarian(tile);
   const target=(barbarian?BARBARIAN_CITIES:DUNGEONS)[level-1];
@@ -255,6 +258,7 @@ export function finishExpedition(state) {
 
 export function finishReturn(state) {
   const march=state.expeditions.march, report=state.expeditions.lastBattle;
+  if(march?.kind==="resource")return finishResourceReturn(state);
   if(!march?.returnsAt || report?.homeAt!==march.returnsAt) return;
   for(const [id,n] of Object.entries(march.troops)) state.troops[id]=Math.min(TROOP_MAX,state.troops[id]+n);
   if(march.wounded){
@@ -307,6 +311,75 @@ export function finishFort(state) {
 
 export function expeditionsUsed(state) {
   const e=state.expeditions;
-  return !!(e?.march || e?.lastBattle || e?.fortJob || e?.hasPlunder || Object.keys(e?.sites ?? {}).length || Object.keys(e?.stages ?? {}).length
+  return !!(e?.march || e?.lastBattle || e?.lastResource || e?.fortJob || e?.hasPlunder || Object.keys(e?.sites ?? {}).length || Object.keys(e?.stages ?? {}).length
     || Object.values(e?.forts ?? {}).some(Boolean));
+}
+
+const resourceReportId=r=>`resource:${r.departedAt}:${r.fromX},${r.fromY}:${r.toX},${r.toY}`;
+const routeResource=r=>resourceTile(r.toX,r.toY,{x:Math.floor(r.fromX/CITY_SECTOR_SIZE),y:Math.floor(r.fromY/CITY_SECTOR_SIZE)});
+const resourceStock=tile=>75*tile.level**2;
+
+export function resourceExpeditionQuote(state,raw,target,city=null){
+ const tile=resourceTile(target?.x,target?.y,city??undefined);
+ if(!tile?.resource||state.expeditions?.march||!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+ const troops={};let total=0;
+ for(const [id,n] of Object.entries(raw)){
+  if(!rosterIds.includes(id)||!Number.isSafeInteger(n)||n<0||n>(state.troops?.[id]??0))return null;
+  if(n>0){troops[id]=n;total+=n;}
+ }
+ if(total<=0||total>marchCapacity(state))return null;
+ const origin=worldCity(city??undefined),travel=marchQuote(state,troops,origin,tile);
+ const quantity=Math.min(resourceStock(tile),Math.floor(lootCapacity(state,troops)));
+ if(!travel||quantity<1)return null;
+ return {...travel,tile,origin,quantity,loot:{[tile.resource]:quantity},troops};
+}
+
+export function dispatchResourceExpedition(state,raw,now,target,city=null){
+ const q=resourceExpeditionQuote(state,raw,target,city);
+ if(!q||!stamp(now)||!Number.isSafeInteger(now+q.travelMs*2))return false;
+ const route={fromX:q.origin.x,fromY:q.origin.y,toX:q.tile.x,toY:q.tile.y,departedAt:now,travelMs:q.travelMs};
+ for(const [id,n] of Object.entries(q.troops))state.troops[id]-=n;
+ state.expeditions.march={kind:"resource",level:q.tile.level,arrivesAt:now+route.travelMs,troops:q.troops,route,quantity:q.quantity};
+ return true;
+}
+function finishResourceOutbound(state){
+ const e=state.expeditions,m=e.march,tile=routeResource(m.route);
+ const homeAt=m.arrivesAt+m.route.travelMs;
+ e.lastResource={id:resourceReportId(m.route),kind:"resource",resource:tile.resource,level:tile.level,
+   route:m.route,at:m.arrivesAt,homeAt,returned:{...m.troops},loot:{[tile.resource]:m.quantity}};
+ m.returnsAt=homeAt;
+}
+function finishResourceReturn(state){
+ const e=state.expeditions,m=e.march,r=e.lastResource;
+ if(!r||r.completedAt||r.id!==resourceReportId(m.route)||r.homeAt!==m.returnsAt)return;
+ for(const [id,n] of Object.entries(m.troops))state.troops[id]=Math.min(TROOP_MAX,(state.troops[id]??0)+n);
+ const n=Math.min(r.loot[r.resource]??0,Math.max(0,Math.floor(resourceCap(state)-state.resources[r.resource])));
+ if(n>0)state.resources[r.resource]=(Math.round(state.resources[r.resource]*100)+n*100)/100;
+ r.loot=n>0?{[r.resource]:n}:{};
+ r.completedAt=m.returnsAt;
+ e.march=null;
+}
+function restoreResourceReport(raw,now){
+ const at=stamp(raw?.at),route=restoreResourceRoute(raw?.route,at);
+ if(!route||at>now||raw?.kind!=="resource"||raw.id!==resourceReportId(route)||raw.homeAt!==at+route.travelMs)return null;
+ const tile=routeResource(route),returned=roster(raw.returned);
+ if(!Object.keys(returned).length||tile.resource!==raw.resource||tile.level!==raw.level)return null;
+ const completedAt=raw.completedAt;
+ if(completedAt!==undefined&&(completedAt!==raw.homeAt||completedAt>now))return null;
+ const n=count(raw.loot?.[tile.resource],resourceStock(tile));
+ if(!completedAt&&!n)return null;
+ return {id:raw.id,kind:"resource",resource:tile.resource,level:tile.level,route,at,homeAt:raw.homeAt,returned,loot:n?{[tile.resource]:n}:{},...(completedAt?{completedAt}:{})};
+}
+function restoreResourceMarch(raw,report,now){
+ const arrivesAt=stamp(raw.arrivesAt),route=restoreResourceRoute(raw.route,arrivesAt),troops=roster(raw.troops);
+ if(!route||route.departedAt>now||!Object.keys(troops).length)return null;
+ const tile=routeResource(route),quantity=count(raw.quantity,resourceStock(tile));
+ if(!quantity||raw.level!==tile.level)return null;
+ const march={kind:"resource",level:tile.level,arrivesAt,troops,route,quantity};
+ if(raw.returnsAt!==undefined){
+  if(!report||report.completedAt||report.id!==resourceReportId(route)||report.homeAt!==raw.returnsAt||report.loot[tile.resource]!==quantity||
+    rosterIds.some(id=>(report.returned[id]??0)!==(troops[id]??0)))return null;
+  march.returnsAt=raw.returnsAt;
+ }
+ return march;
 }

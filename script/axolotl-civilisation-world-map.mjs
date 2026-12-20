@@ -51,12 +51,14 @@ export function resourceTile(x,y,city){
 }
 export const worldDistance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
 export function marchQuote(state,troops,origin,target) {
-  if(!battleTile(target?.x,target?.y)||!worldCoordinate(origin?.x)||!worldCoordinate(origin?.y))return null;
+  if(!worldCoordinate(origin?.x)||!worldCoordinate(origin?.y))return null;
+  const gather=target?.kind==="resource", city={x:Math.floor(origin.x/CITY_SECTOR_SIZE),y:Math.floor(origin.y/CITY_SECTOR_SIZE)};
+  if(gather?!resourceTile(target?.x,target?.y,city)?.resource:!battleTile(target?.x,target?.y))return null;
   const moving=TROOPS.filter(t=>(troops[t.id]??0)>0).map(t=>({troop:t,speed:troopStats(state,t).speed})).sort((a,b)=>a.speed-b.speed);
   if(!moving.length)return null;
   const {troop,speed}=moving[0],distance=worldDistance(origin,target);
   // Distance / slowest troop's effective speed; scale legacy speed units so a nearby 5-tile Warrior trip takes one minute.
-  const travelMs=Math.max(1000,Math.ceil(distance*2400/speed)*1000);
+  const travelMs=Math.max(gather?30_000:1000,Math.ceil(distance*2400/speed)*1000);
   return {distance,slowest:troop.id,speed,travelMs};
 }
 export function restoreRoute(raw,level,arrivesAt) {
@@ -64,6 +66,18 @@ export function restoreRoute(raw,level,arrivesAt) {
   if(!tile||tile.level!==level||
     !worldCoordinate(raw.fromX)||!worldCoordinate(raw.fromY)||!Number.isSafeInteger(raw.departedAt)||raw.departedAt<=0||
     !Number.isSafeInteger(raw.travelMs)||raw.travelMs<1000||raw.travelMs>MAX_ROUTE_MS||raw.departedAt+raw.travelMs!==arrivesAt)return null;
+  const {fromX,fromY,toX,toY,departedAt,travelMs}=raw;
+  return {fromX,fromY,toX,toY,departedAt,travelMs};
+}
+
+export function restoreResourceRoute(raw,arrivesAt) {
+  if(!raw||!worldCoordinate(raw.fromX)||!worldCoordinate(raw.fromY)||
+    raw.fromX%CITY_SECTOR_SIZE!==2||raw.fromY%CITY_SECTOR_SIZE!==2||
+    !Number.isSafeInteger(raw.departedAt)||raw.departedAt<=0||
+    !Number.isSafeInteger(raw.travelMs)||raw.travelMs<30_000||raw.travelMs>MAX_ROUTE_MS||
+    !Number.isSafeInteger(arrivesAt)||raw.departedAt+raw.travelMs!==arrivesAt)return null;
+  const city={x:Math.floor(raw.fromX/CITY_SECTOR_SIZE),y:Math.floor(raw.fromY/CITY_SECTOR_SIZE)};
+  if(!resourceTile(raw.toX,raw.toY,city)?.resource)return null;
   const {fromX,fromY,toX,toY,departedAt,travelMs}=raw;
   return {fromX,fromY,toX,toY,departedAt,travelMs};
 }
