@@ -68,7 +68,7 @@ export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,r
         }
         return failure(response.status===409?"refresh":"rejected",typeof json?.error==="string"?json.error:"Firebase did not accept the request.");
       }
-      if(data.action==="verified-archive-read"){
+      if(["verified-archive-read","verified-migration-archive"].includes(data.action)){
         const previous=json?.previous;
         return previous===null||record(previous)&&validRevision(previous.revision)&&difficulties.has(previous.difficulty)&&Number.isSafeInteger(previous.prestige)?
           {ok:true,previous:structuredClone(previous)}:failure("response","The server did not return valid archive information.");
@@ -89,6 +89,15 @@ export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,r
   return {
     read:()=>exchange({action:"verified-read"}),
     archive:()=>exchange({action:"verified-archive-read"}),
+    migrationArchive:()=>exchange({action:"verified-migration-archive"}),
+    migrateSaved({legacyRevision,timeZone="UTC"}={}){
+      if(!Number.isSafeInteger(legacyRevision)||legacyRevision<1||pending)return Promise.resolve(failure("invalid","Wait for the earlier Firebase city to finish saving."));
+      return exchange({action:"verified-migrate-saved",revision:campaign?.revision??0,legacyRevision,timeZone});
+    },
+    restoreMigration(archiveRevision){
+      if(!validRevision(archiveRevision)||!campaign||pending)return Promise.resolve(failure("invalid","Load both campaigns and confirm pending orders first."));
+      return exchange({action:"verified-migration-restore",revision:campaign.revision,archiveRevision});
+    },
     reset(difficulty){
       if(!difficulties.has(difficulty)||!campaign||pending)return Promise.resolve(failure("invalid","Load the campaign and confirm pending orders first."));
       return exchange({action:"verified-reset",revision:campaign.revision,difficulty});

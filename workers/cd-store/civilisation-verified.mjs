@@ -1,3 +1,4 @@
+import {savedCityToAuthority} from "./civilisation-saved-migration.mjs";
 import {readInfinity,advanceInfinity,dispatchInfinity,recallInfinity,openInfinityCrate,infinityView} from "./civilisation-infinity.mjs";
 import {collectSoloMarches} from "../../script/axolotl-civilisation-march-overview.mjs";
 import {createAutoDungeon,autoDungeonDue} from "../../script/axolotl-civilisation-auto-dungeon.mjs";
@@ -47,7 +48,8 @@ const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const rankActions=new Set(["verified-rank-list","verified-rank-publish","saved-rank-publish","verified-rank-remove"]);
 const rankCollection="civilisationVerifiedPrestige";
-const archiveActions=new Set(["verified-archive-read","verified-reset","verified-restore"]);
+const archiveActions=new Set(["verified-archive-read","verified-reset","verified-restore","verified-migration-archive","verified-migration-restore"]);
+const migrationAction="verified-migrate-saved";
 const validAlias=name=>typeof name==="string"&&/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$/.test(name);
 const difficulty=new Set(["peaceful","easy","normal","hard"]);
 const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
@@ -110,11 +112,16 @@ function request(input){
   if(!input||typeof input!=="object"||Array.isArray(input))fail("Invalid campaign request.",400);
   const keys=["action",...(Object.hasOwn(input,"idToken")?["idToken"]:[])];
   if(input.action==="verified-read"&&exact(input,keys))return null;
+  if(input.action===migrationAction){
+    if(exact(input,[...keys,"revision","legacyRevision","timeZone"])&&bounded(input.revision,0,Number.MAX_SAFE_INTEGER-1)&&
+       bounded(input.legacyRevision,1,Number.MAX_SAFE_INTEGER)&&verifiedTimeZone(input.timeZone))return null;
+    fail("Invalid earlier-city migration request.",400);
+  }
   if(archiveActions.has(input.action)){
     const revise=bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1);
-    if(input.action==="verified-archive-read"&&exact(input,keys))return null;
+    if(["verified-archive-read","verified-migration-archive"].includes(input.action)&&exact(input,keys))return null;
     if(input.action==="verified-reset"&&revise&&exact(input,[...keys,"revision","difficulty"])&&difficulty.has(input.difficulty))return null;
-    if(input.action==="verified-restore"&&revise&&exact(input,[...keys,"revision","archiveRevision"])&&bounded(input.archiveRevision,1,Number.MAX_SAFE_INTEGER-1))return null;
+    if(["verified-restore","verified-migration-restore"].includes(input.action)&&revise&&exact(input,[...keys,"revision","archiveRevision"])&&bounded(input.archiveRevision,1,Number.MAX_SAFE_INTEGER-1))return null;
     fail("Invalid save management request.",400);
   }
   if(rankActions.has(input.action)){
@@ -158,7 +165,7 @@ function view(record,now,progress=null,uid){
     id,slot,cityId,cityName,region,kind,level,targetName,route,
     ...(slot===2&&target?{target:{x:target.worldX??target.x,y:target.worldY??target.y}}:{}),arrivesAt,returnsAt,travelMs,departedAt,troops,wounded,hero
   });
-  return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),
+  return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),migratedSavedCity:record.migratedSavedCity===true,
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
@@ -393,15 +400,17 @@ function command(record,progress,action,args,t,now,uid){
   }
 }
 async function manageVerifiedSaves({read,commit,root,uid,input,clock}){
-  const userPath="users/"+uid, path="civilisationVerified/"+uid, previous=path+"/saves/previous";
+  const userPath="users/"+uid, path="civilisationVerified/"+uid;
+  const readOnly=["verified-archive-read","verified-migration-archive"].includes(input.action);
+  const previous=path+"/saves/"+(input.action.startsWith("verified-migration-")?"pre-migration":"previous");
   const infinityPath=userPath+"/civilisationInfinity/weekly";
   const [account,activeDoc,previousDoc,infinityDoc]=await Promise.all([read(userPath),read(path),read(previous),read(infinityPath)]);
   allowAccount(account);
-  if(input.action!=="verified-archive-read"&&infinityDoc&&readInfinity(infinityDoc,clock()).waves.length)
+  if(!readOnly&&infinityDoc&&readInfinity(infinityDoc,clock()).waves.length)
     fail("Wait for your Infinity Dungeon armies to return before switching campaigns.",409);
   const active=parse(activeDoc), archived=parse(previousDoc);
-  if(input.action==="verified-archive-read")return {previous:archived?{revision:archived.revision,difficulty:archived.difficulty,prestige:archived.city.prestige}:null};
-  if(active?.revision!==input.revision||input.action==="verified-restore"&&archived?.revision!==input.archiveRevision)fail("The campaign changed. Refresh before replacing it.",409);
+  if(readOnly)return {previous:archived?{revision:archived.revision,difficulty:archived.difficulty,prestige:archived.city.prestige,...(archived.migratedSavedCity?{migratedSavedCity:true}:{})}:null};
+  if(active?.revision!==input.revision||["verified-restore","verified-migration-restore"].includes(input.action)&&archived?.revision!==input.archiveRevision)fail("The campaign changed. Refresh before replacing it.",409);
   const now=Math.max(active.updatedAt,clock()), priorProgress=advanceVerifiedWorld(active,now);
   if(priorProgress.catchingUp)fail("Open the campaign once to finish pending activity before replacing it.",409);
   const previousSave={...active,...serializeVerifiedWorld(priorProgress),updatedAt:now,clock:pauseSoloClock(active.clock,now)};
@@ -431,6 +440,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
   const fingerprint=request(input);
   if(typeof uid!=="string"||!uid||uid.length>128||uid.includes("/")||/[\u0000-\u001f]/.test(uid))fail("Sign in first.",401);
   if(archiveActions.has(input.action))return manageVerifiedSaves({read,commit,root,uid,input,clock});
+  if(input.action===migrationAction)return migrateSavedSolo({read,commit,root,uid,input,clock});
   const userPath="users/"+uid, path="civilisationVerified/"+uid,infinityPath=userPath+"/civilisationInfinity/weekly";
   const pre=doc=>doc?{updateTime:doc.updateTime}:{exists:false};
   for(let attempt=0;attempt<4;attempt++){
@@ -503,7 +513,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
   }
   fail("The verified campaign changed. Refresh and try again.",409);
 }
-async function readSavedRankCity(read,uid){
+async function readLegacySave(read,uid){
   const path="users/"+uid+"/civilisationSoloBackups/continue", head=await read(path);
   if(!head?.updateTime)fail("Save your city to Firebase before publishing its score.",409);
   const fields=head.fields??{}, version=Number(fields.revision?.integerValue), parts=Number(fields.parts?.integerValue);
@@ -516,9 +526,57 @@ async function readSavedRankCity(read,uid){
   let save;
   try{save=decodeSoloFile(chunks.map(p=>p.fields.text.stringValue).join(""));}catch{fail("That Firebase save could not be read.",409);}
   if(save.id!==fields.campaignId?.stringValue||!save.capital)fail("That Firebase save could not be read.",409);
+  return {save,version,checks:[{path,updateTime:head.updateTime},...chunks.map((p,i)=>({path:paths[i],updateTime:p.updateTime}))]};
+}
+async function readSavedRankCity(read,uid){
+  const {save,checks}=await readLegacySave(read,uid);
   const cities=[save.capital,...restoreEmpire(save.empire,{solo:true}).cities.map(row=>row.state)];
   const {prestige}=verifiedTotals(cities.map(state=>({state})));
-  return {difficulty:save.difficulty,prestige,checks:[{path,updateTime:head.updateTime},...chunks.map((p,i)=>({path:paths[i],updateTime:p.updateTime}))]};
+  return {difficulty:save.difficulty,prestige,checks};
+}
+async function migrateSavedSolo({read,commit,root,uid,input,clock}){
+  const userPath="users/"+uid, path="civilisationVerified/"+uid, previous=path+"/saves/pre-migration", mark=path+"/saves/migration-marker", infinityPath=userPath+"/civilisationInfinity/weekly";
+  const [account,doc,archive,marker,infinityDoc]=await Promise.all([read(userPath),read(path),read(previous),read(mark),read(infinityPath)]);
+  allowAccount(account);
+  const active=parse(doc), now=Math.max(active?.updatedAt??0,clock());
+  if(marker){
+    if(active?.migratedSavedCity===true&&Number(marker.fields.legacyRevision?.integerValue)===input.legacyRevision){
+      const progress=advanceVerifiedWorld(active,now);
+      progress.infinity=readInfinity(infinityDoc,now);
+      advanceInfinity(progress,progress.infinity,active,now,verifiedCampaignKey(active));
+      return view(active,now,progress,uid);
+    }
+    fail("This account already moved its earlier city. Use the existing campaigns without replacing either save.",409);
+  }
+  if((active?.revision??0)!==input.revision||archive)fail("The server campaign changed. Refresh Solo Menu and try again.",409);
+  if(infinityDoc&&readInfinity(infinityDoc,now).waves.length)fail("Wait for your Infinity Dungeon armies to return before moving the earlier city.",409);
+  const {save,version,checks}=await readLegacySave(read,uid);
+  if(version!==input.legacyRevision)fail("The earlier city was saved again. Refresh Solo Menu and try again.",409);
+  const initial=savedCityToAuthority({save,now,revision:input.revision+1,timeZone:input.timeZone,campaignId:globalThis.crypto.randomUUID()});
+  if(!initial)fail("That earlier campaign could not be moved intact. Its Firebase backup was not changed.",409);
+  const progress=advanceVerifiedWorld(initial,now);
+  if(progress.cities.length!==1+(save.empire.cities?.length??0))fail("Not every city could be preserved. The migration was canceled.",409);
+  Object.assign(initial,serializeVerifiedWorld(progress));
+  const put=(path,value,prior)=>{
+    const payload=JSON.stringify(value);
+    if(new TextEncoder().encode(payload).length>750_000)fail("The city is too large to move safely. Your original backup was not changed.",409);
+    return {update:{name:root+"/"+path,fields:{payload:{stringValue:payload}}},
+      currentDocument:prior?{updateTime:prior.updateTime}:{exists:false}};
+  };
+  const writes=[{verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},
+    ...checks.map(row=>({verify:root+"/"+row.path,currentDocument:{updateTime:row.updateTime}})),
+    {verify:root+"/"+infinityPath,currentDocument:infinityDoc?{updateTime:infinityDoc.updateTime}:{exists:false}},
+    {update:{name:root+"/"+mark,fields:{legacyRevision:{integerValue:String(version)},legacyCampaign:{stringValue:save.id},serverCampaign:{stringValue:initial.campaignId}}},currentDocument:{exists:false}},
+    put(path,initial,doc)];
+  if(active){
+    const prior={...active,clock:pauseSoloClock(active.clock,now)};
+    delete prior.last;
+    writes.push(put(previous,prior,null));
+  }
+  if(!await commit(writes))fail("A save changed during the move. Refresh and try again. No campaign was replaced.",409);
+  progress.infinity=readInfinity(infinityDoc,now);
+  advanceInfinity(progress,progress.infinity,initial,now,verifiedCampaignKey(initial));
+  return view(initial,now,progress,uid);
 }
 function rankedRows(doc){
   if(!doc)return [];
@@ -548,6 +606,7 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=
     const [account,source]=await Promise.all([read(profile),publish?read(campaign):null]);
     allowAccount(account);
     const record=publish?parse(source):null;
+    const inherited=record?.migratedSavedCity===true;
     if(publish&&!record)fail("Only a server-verified campaign can publish Prestige.",409);
     const saved=savedPublish?await readSavedRankCity(read,uid):null;
     const mode=record?.difficulty??saved?.difficulty??input.difficulty??"normal", board=boardFor(mode);
@@ -564,7 +623,8 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=
       const {prestige:score}=verifiedTotals(progress.cities);
       if(!bounded(score,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
       if(updates.length>=4000)fail("The beta ranking board is full.",409);
-      updates.push({uid,alias:input.alias,prestige:score});
+      if(inherited&&rows.some(row=>row.uid===uid&&row.source!=="saved"))fail("A verified score already exists on this board. It was not replaced by your saved-city score.",409);
+      updates.push({uid,alias:input.alias,prestige:score,...(inherited?{source:"saved"}:{})});
       writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}});
       result={published:true,prestige:score,difficulty:mode};
     }else if(savedPublish){

@@ -26,7 +26,7 @@ export function readInfinity(doc,now){
 }
 const checkpoint=(state,realAt)=>{
   if(state.week>=infinityWeek(realAt))return false;
-  state.week=infinityWeek(realAt);state.floor=1;state.defenders=infinityGarrison(1);state.defenderWounds={};state.lastResult=null;
+  state.week=infinityWeek(realAt);delete state.inheritedTroops;state.floor=1;state.defenders=infinityGarrison(1);state.defenderWounds={};state.lastResult=null;
   return true;
 };
 const add=(bag,id,n)=>{if(n>0&&Number.isSafeInteger(n))bag[id]=Math.min(Number.MAX_SAFE_INTEGER,(bag[id]??0)+n);};
@@ -56,7 +56,9 @@ export function advanceInfinity(progress,state,record,now,campaignKey){
     checkpoint(state,soloWallTime(record.clock,due.arrivesAt));
     if(due.week===state.week&&due.level===state.floor&&origin&&!progress.ai.gameOver){
       const {returned,losses,defenders,defenderWounds,refund,loot,cleared}=resolveInfinityWave({level:due.level,troops:due.troops,defenders:state.defenders,defenderWounds:state.defenderWounds,state:origin.state});
-      const bonus=cleared?bonusFor(due.level):null;
+      if(record.migratedSavedCity)state.inheritedTroops=true;
+      const award=cleared?bonusFor(due.level):null;
+      const bonus=award==="coins"&&state.inheritedTroops?"speed60":award;
       state.defenders=defenders;state.defenderWounds=defenderWounds??{};
       pack(state.crates.refund,refund);
       pack(state.crates.loot,loot);

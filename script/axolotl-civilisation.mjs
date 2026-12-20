@@ -2317,13 +2317,13 @@ async function openFirebaseGame(root){
         const access=firebaseSoloAccess(sdk,db,auth);
         let authority=null;
         if(NORMAL_SOLO_AUTHORITY){
-          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=infinity-dungeon-1");
+          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=saved-city-migration-1");
           authority=verifiedSoloSession({currentUser:()=>auth.currentUser});
         }
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=infinity-dungeon-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=saved-city-migration-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

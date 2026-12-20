@@ -1,4 +1,4 @@
-import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=infinity-dungeon-1";
+import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=saved-city-migration-1";
 import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=infinity-dungeon-1";
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
@@ -70,6 +70,9 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     state=restoreCivilisation(current.city,current.gameNow,options);
     state.territoryRates=territoryBonuses(current.territory?.holdings,current.expansion?.active);
     rank.setCampaign(current);
+    if(current.migratedSavedCity)text(get("[data-verified-rankings] > p"),"This city now runs on the server. Its public score is labeled Saved city because the campaign began in an older save.");
+    const rankPublish=get("[data-rank-publish]");
+    if(current.migratedSavedCity&&rankPublish)text(rankPublish,"Publish saved-city score");
   }
   const blocked=()=>closed||busy||session.awaitingConfirmation||current.paused||current.catchingUp||current.world?.gameOver;
   async function exchange(operation){
@@ -490,7 +493,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();
     if(current.victory)text(get("[data-solo-objective]"),"Solo campaign won");
     inventory.render(current.shopStock.soloItems,blocked(),current.infinity?.crates);
-    infinity.render({state,infinity:current.infinity,now:t,realNow:serverReading+Math.max(0,realNow()-received),blocked:blocked()});
+    infinity.render({state,infinity:current.infinity?{...current.infinity,migratedSavedCity:current.migratedSavedCity}:null,now:t,realNow:serverReading+Math.max(0,realNow()-received),blocked:blocked()});
     if(shop?.open)for(const control of purchases)control.refresh();
     wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,
       price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize)?.label,blocked:blocked()});
