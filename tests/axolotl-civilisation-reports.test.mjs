@@ -51,3 +51,26 @@ test("old opened reports can gain real details without becoming unread again",()
   assert.deepEqual(reopened.events[0].facts,[{label:"Attacker",value:"Willowgate"},{label:"Troops lost",value:"3 Axolotl Warriors"}]);
   assert.equal(unreadReports(reopened).defense,0);
 });
+
+test("private march endpoints retain real coordinates without inventing historical locations",()=>{
+  const at=1_000_001, origin={x:82,y:82}, battle={at,level:1,won:true};
+  const historical=battleReportEvent(battle,{name:"The Mudgate"},origin);
+  assert.equal(historical.attackerLocation,undefined);
+  assert.equal(historical.defenderLocation,undefined);
+  const routed=battleReportEvent({...battle,route:{fromX:82,fromY:82,toX:0,toY:319}},{name:"The Mudgate"},origin,"",[],1);
+  const log=normalizeReportLog({events:[routed,{...historical,id:"malformed",attackerLocation:{x:320,y:12},defenderLocation:{x:4.5,y:20}}]});
+  assert.deepEqual(log.events[0].attackerLocation,{x:82,y:82,region:1});
+  assert.deepEqual(log.events[0].defenderLocation,{x:0,y:319,region:1});
+  assert.equal(log.events[1].attackerLocation,undefined);
+  assert.equal(log.events[1].defenderLocation,undefined);
+});
+
+test("known locations can enrich a previously read report without replacing the original origin",()=>{
+  const log=createReportLog(fixture()), old=event("battle","defense",123);
+  log.observe(old);log.markRead(old.id);
+  assert.ok(log.observe({...old,attackerLocation:{x:0,y:0,region:1}}));
+  assert.ok(log.observe({...old,attackerLocation:{x:1,y:1},defenderLocation:{x:10,y:20}}));
+  assert.deepEqual(log.snapshot().events[0].attackerLocation,{x:0,y:0,region:1});
+  assert.deepEqual(log.snapshot().events[0].defenderLocation,{x:10,y:20});
+  assert.equal(log.snapshot().events[0].read,true);
+});

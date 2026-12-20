@@ -1,3 +1,4 @@
+import {restoreAutoDungeon} from "./axolotl-civilisation-auto-dungeon.mjs?v=auto-dungeon-reports-1";
 import {normalizeSharedResearch} from "./axolotl-civilisation-shared-research.mjs?v=classic-parity-1";
 import {restoreHeroLoyalty} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {restoreMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=classic-parity-1";
@@ -64,7 +65,9 @@ function normalizedSnapshot(snapshot){
   if(snapshot.sharedResearch!==undefined&&!record(snapshot.sharedResearch))throw invalid();
   const sharedResearch=snapshot.sharedResearch===undefined?null:normalizeSharedResearch(snapshot.sharedResearch);
   const clock=normalizeSoloClock(snapshot.clock,savedAt);
-  return {savedAt,difficulty,capital,empire,ai,...Object.fromEntries(["marketplaces","marketReports","prizeWheel","reliefAid"].filter(k=>snapshot[k]!==undefined).map(k=>[k,snapshot[k]])),...(clock?{clock}:{}),...(sharedResearch?{sharedResearch}:{}),...(Object.keys(heroLoyalty).length?{heroLoyalty}:{}),...(mayorCaptives.length?{mayorCaptives}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
+  const auto=restoreAutoDungeon(snapshot.autoDungeon);
+  const autoDungeon=auto&&int(snapshot.autoDungeon?.origin,1)?{...auto,origin:snapshot.autoDungeon.origin}:null;
+  return {savedAt,difficulty,capital,empire,ai,...Object.fromEntries(["marketplaces","marketReports","prizeWheel","reliefAid"].filter(k=>snapshot[k]!==undefined).map(k=>[k,snapshot[k]])),...(clock?{clock}:{}),...(autoDungeon?{autoDungeon}:{}),...(sharedResearch?{sharedResearch}:{}),...(Object.keys(heroLoyalty).length?{heroLoyalty}:{}),...(mayorCaptives.length?{mayorCaptives}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
     ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{}),...(worldVersion===2?{worldVersion}:{})};
 }
 function checkSize(text){

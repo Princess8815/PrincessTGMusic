@@ -1,3 +1,4 @@
+import {reportLocations,routeReportLocations} from "../../script/axolotl-civilisation-reports.mjs";
 import {applyVerifiedMayorBattle,advanceVerifiedMayors} from "./civilisation-verified-mayors.mjs";
 import {restoreMayorCaptives} from "../../script/axolotl-civilisation-mayors.mjs";
 import {advanceCivilisation,restoreCivilisation,serializeCivilisation,setTownPlan} from "../../script/axolotl-civilisation-core.mjs";
@@ -7,7 +8,7 @@ import {resolveScouting} from "../../script/axolotl-civilisation-scouting.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "../../script/axolotl-civilisation-abandoned.mjs";
 import {conquestCheck,inheritBarbarianCity} from "../../script/axolotl-civilisation-conquest.mjs";
 import {observeMedals} from "../../script/axolotl-civilisation-empire.mjs";
-import {wallLevel,wallDurability,restoreExpeditions,lootCapacity,splitLoot,marchCapacity} from "../../script/axolotl-civilisation-expeditions.mjs";
+import {wallLevel,wallDurability,restoreExpeditions,lootCapacity,splitLoot,marchCapacity,nearestDungeonSite,dispatchDungeon} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {admitWounded,splitCasualties,recoveryPercent} from "../../script/axolotl-civilisation-hospital.mjs";
 import {applyCityRaidGrievance} from "../../script/axolotl-civilisation-loyalty.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "../../script/axolotl-civilisation-training.mjs";
@@ -32,6 +33,8 @@ import {watchQuestEvents,questEvents} from "../../script/axolotl-civilisation-qu
 import {DAILY_IDS} from "../../script/axolotl-civilisation-empire.mjs";
 import {recordDungeonClears} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {deliverVerifiedMarket,nextVerifiedMarketDelivery,restoreVerifiedMarkets} from "./civilisation-verified-market.mjs";
+
+import {advanceAutoDungeon,autoDungeonDue,restoreAutoDungeon} from "../../script/axolotl-civilisation-auto-dungeon.mjs";
 
 export const VERIFIED_CITY_OPTIONS={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
 const MAX_WINDOW=3*60*60*1000, MAX_STEPS=30;
@@ -128,7 +131,7 @@ export function issueVerifiedAncientMarch(progress,place,{x,y,hero,troops},at){
     route:{fromX:origin.x,fromY:origin.y,toX:x,toY:y},troops:Object.fromEntries(selected),...(hero?{hero}:{})};
 }
 function resolveRivalMarch(city,ai,order,at,progress){
-  const state=city.state;
+  const state=city.state,locations=routeReportLocations(order.route,city.region);
   if(order.returnsAt){
     for(const [id,n] of Object.entries(order.troops))state.troops[id]=Math.min(TROOP_MAX,(state.troops[id]??0)+n);
     return null;
@@ -152,7 +155,7 @@ function resolveRivalMarch(city,ai,order,at,progress){
     }
     progress.ancients[site.id]=siege;
     if(order.hero){const defeated=Object.keys(defense.troops).reduce((n,id)=>n+Math.max(0,defense.troops[id]-(battle.defenders[id]??0)),0);awardHeroBattleXp(state,order.hero,defeated,battle.won);}
-    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"ancient",won:battle.won,
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"ancient",won:battle.won,...locations,
       message:siege.captured?"Conquered "+site.name+".":siege.unclaimed?"Open a city slot to claim "+site.name+".":battle.won?site.name+" defeated. Loyalty: "+siege.loyalty+"%.":site.name+" repelled the assault."});
     if(ai.events.length>72)ai.events.shift();
     return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
@@ -162,7 +165,7 @@ function resolveRivalMarch(city,ai,order,at,progress){
     if(!defense||npcCityAt(ai,row))return {...order,returnsAt:at+order.travelMs};
     if(order.kind==="scoutAbandoned"){
       const facts=[{label:"Garrison",value:forces(defense.troops)},{label:"Walls",value:String(defense.wallHp)}];
-      recordSoloScoutReport(ai,"scoutAttack",{at,cityId:city.uid,won:true,message:"Scouts surveyed "+row.name+".",facts});
+      recordSoloScoutReport(ai,"scoutAttack",{at,cityId:city.uid,won:true,message:"Scouts surveyed "+row.name+".",facts,...locations});
       return {...order,returnsAt:at+order.travelMs};
     }
     const battle=resolveDungeonBattle({attackers:order.troops,defenders:defense.troops,attackerTech:state.techLevels,
@@ -183,7 +186,7 @@ function resolveRivalMarch(city,ai,order,at,progress){
     progress.abandoned[row.id]=outcome;
     const facts=applyVerifiedMayorBattle(progress,{at,kind:"attack",attacker:{kind:"player",id:city.uid,name:city.label},defender:{kind:"barbarian",id:row.id,name:row.name},battle});
     if(order.hero)awardHeroBattleXp(state,order.hero,Object.keys(defense.troops).reduce((n,id)=>n+Math.max(0,defense.troops[id]-(battle.defenders[id]??0)),0),battle.won);
-    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"abandoned",won:battle.won,facts,
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"abandoned",won:battle.won,facts,...locations,
       message:outcome.captured?"Conquered "+row.name+".":outcome.unclaimed?"Unlock a city slot to claim "+row.name+".":battle.won?row.name+" defeated. Loyalty: "+outcome.loyalty+"%.":row.name+" repelled the assault."});
     if(ai.events.length>72)ai.events.shift();
     return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
@@ -197,7 +200,7 @@ function resolveRivalMarch(city,ai,order,at,progress){
       state.territoryRates=territoryBonuses(progress.territory,city.uid);
     }
     if(order.hero){const defeated=Object.keys(tile.troops).reduce((n,id)=>n+Math.max(0,tile.troops[id]-(battle.defenders[id]??0)),0);awardHeroBattleXp(state,order.hero,defeated,battle.won);}
-    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"territory",won:battle.won,
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"territory",won:battle.won,...locations,
       message:battle.won?city.label+" conquered "+tile.label+" level "+tile.level+".":tile.label+" repelled your army.",detail:"Valley at "+tile.x+", "+tile.y+"."});
     if(ai.events.length>72)ai.events.shift();
     return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
@@ -219,7 +222,7 @@ function resolveRivalMarch(city,ai,order,at,progress){
       ...(intel?[{label:"Garrison",value:intel.troops.map(unit=>(TROOP_BY_ID[unit.id]?.name??unit.id)+" "+(unit.count??unit.band??"present")).join(" · ")||"None"},
         ...(intel.wallHp?[{label:"Wall durability",value:String(intel.wallHp)}]:[])]:[])];
     recordSoloScoutReport(ai,"scoutAttack",{at,cityId:city.uid,targetId:order.target,won:result.attackReport.disclosed,
-      message:result.attackReport.disclosed?"Scouts surveyed "+order.targetName+".":"Scouts found no usable intel at "+order.targetName+".",facts});
+      message:result.attackReport.disclosed?"Scouts surveyed "+order.targetName+".":"Scouts found no usable intel at "+order.targetName+".",facts,...locations});
     survivors={scout:result.attackerSurvivors};
   }else{
     const defenders=Object.fromEntries(Object.keys(TROOP_BY_ID).map(id=>[id,(defense.troops[id]??0)+(defense.support?.[id]??0)]));
@@ -236,6 +239,7 @@ function resolveRivalMarch(city,ai,order,at,progress){
     soloRivalAttack(ai,order.target,{cityId:city.uid,cityName:city.label,now:at,won:battle.won,
       defendersRemaining:remaining,attackersRemaining:battle.attackers});
     const report=ai.events.findLast(e=>e.type==="playerAttack"&&e.at===at&&e.cityId===city.uid);
+    if(report)Object.assign(report,locations);
     if(report)report.facts=[{label:"Your losses",value:forces(lost)},...(intel?[{label:"Defending army",value:forces(defenders)},
       {label:"Defenders remaining",value:forces(battle.defenders)}]:[{label:"Enemy intelligence",value:"Withheld: fewer than 10% of defenders were defeated."}])];
     const captivity=applyVerifiedMayorBattle(progress,{at,kind:"attack",attacker:{kind:"player",id:city.uid,name:city.label},defender:{kind:"rival",id:order.target,name:order.targetName},battle});
@@ -288,6 +292,7 @@ export function abandonVerifiedCity(progress,city,at){
   progress.ai.scouts=progress.ai.scouts.filter(m=>m.cityId!==uid);
   progress.ai.pressure=progress.ai.pressure.filter(m=>m.cityId!==uid);
   delete progress.rivalMarches[uid];
+  if(progress.autoDungeon?.origin===uid)progress.autoDungeon=null;
   for(const row of Object.values(progress.territory))if(row.owner===uid){row.owner=null;row.vacatedAt=at;}
   if(progress.cities.length===1){
     progress.ai.gameOver=true;progress.ai.incoming=[];progress.ai.scouts=[];
@@ -375,7 +380,7 @@ export function serializeVerifiedWorld(progress){
     empire:{sieges:progress.sieges,cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
-    active:progress.active.uid,settlement:progress.settlement,rivalMarch:null,rivalMarches:progress.rivalMarches,
+    active:progress.active.uid,autoDungeon:progress.autoDungeon,settlement:progress.settlement,rivalMarch:null,rivalMarches:progress.rivalMarches,
     ai:progress.ai,abandoned:progress.abandoned,mayorCaptives:progress.mayorCaptives,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
@@ -398,7 +403,9 @@ export function advanceVerifiedWorld(record,now){
     .map((city,i)=>({...city,label:"City "+(i+1),uid:i===0?(city.uid??1):cityWorldId(city),
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
-  const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+  const savedAuto=restoreAutoDungeon(record.autoDungeon);
+  const origin=cities.find(city=>city.uid===record.autoDungeon?.origin)?.uid;
+  const progress={cities,ai,autoDungeon:savedAuto&&origin?{...savedAuto,origin}:null,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
     medalSight:Object.assign(Object.create(null),record.medalSight??{}),
     sieges:restored.sieges??{},
     abandoned:Object.fromEntries(Object.entries(record.abandoned??{}).slice(0,800).flatMap(([id,raw])=>{const row=restoreAbandonedRecord(raw,floor);return row?.id===id?[[id,row]]:[];})),
@@ -489,6 +496,7 @@ export function advanceVerifiedWorld(record,now){
         const i=cities.findIndex(city=>city.uid===id);
         if(i<0)return false;
         delete progress.rivalMarches[id];
+        if(progress.autoDungeon?.origin===id)progress.autoDungeon=null;
         if(progress.settlement?.origin===id)progress.settlement=null;
         // Keep the last city's state for the defeat screen; the AI marks game over.
         if(cities.length>1)cities.splice(i,1);
@@ -511,7 +519,8 @@ export function advanceVerifiedWorld(record,now){
     const currentWall=soloWallTime(record.clock,ai.updatedAt), targetWall=soloWallTime(record.clock,target);
     const boundary=verifiedDayBoundary(currentWall,targetWall,progress.timeZone);
     const dayDue=Number.isFinite(boundary)?Math.max(ai.updatedAt+1,soloGameTime(record.clock,boundary)-1):Infinity;
-    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue,expeditionDue);
+    const autoDue=Math.max(ai.updatedAt,autoDungeonDue(progress.autoDungeon));
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue,expeditionDue,autoDue);
     if(ai.updatedAt<next)step(next);
     else if(researchDue<=ai.updatedAt||expeditionDue<=ai.updatedAt)settle(ai.updatedAt);
     if(ai.updatedAt<next||ai.gameOver)break;
@@ -526,6 +535,21 @@ export function advanceVerifiedWorld(record,now){
       changed=true;
     }
     if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
+    if(autoDue<=ai.updatedAt&&progress.autoDungeon){
+      const plan=progress.autoDungeon,city=cities.find(c=>c.uid===plan.origin);
+      if(!city)progress.autoDungeon=null;
+      else{
+        const {state}=city,home=worldCity(city),now=ai.updatedAt;
+        const tile=nearestDungeonSite(state,plan.level,now,home);
+        const occupied=tile&&cities.some(c=>{const p=worldCity(c);return c.region===city.region&&p.x===tile.x&&p.y===tile.y;});
+        const nextPlan=advanceAutoDungeon(plan,state,now,{
+          busy:!!progress.rivalMarches[city.uid]||progress.settlement?.origin===city.uid,
+          ready:!!tile&&!occupied,
+          launch:(level,troops)=>dispatchDungeon(state,level,troops,now,"",tile,home,()=>true,{chargeFood:true})});
+        progress.autoDungeon={...nextPlan,origin:city.uid};
+      }
+      changed=true;
+    }
     if(ai.updatedAt>=target||!changed)break;
   }
   for(const city of cities){const known=progress.sieges[city.region];if(known)city.state.expeditions.barbarians=restoreExpeditions({barbarians:known},ai.updatedAt,true).barbarians;}
@@ -569,5 +593,8 @@ export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[],place=CAP
         ...(observer>=10?{troops:forces(order.troops),troopCounts:{...order.troops}}:{})};
     }),
     reports:ai.events.filter(row=>["raid","siege","scoutDefense","gameOver","lost","playerAttack","scoutAttack"].includes(row.type)).slice(-30)
-      .map(({id,type,at,cityId,targetId,attackerName,message,detail,facts,lootByResource,won})=>({id,type,at,cityId,targetId,attackerName,message,detail,facts,lootByResource,won}))};
+      .map(row=>{
+        const {id,type,at,cityId,targetId,attackerName,message,detail,facts,lootByResource,won}=row;
+        return {id,type,at,cityId,targetId,attackerName,message,detail,facts,lootByResource,won,...reportLocations(row,{covert:type==="scoutDefense"})};
+      })};
 }

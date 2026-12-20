@@ -1,3 +1,4 @@
+import {reportLocation,reportLocations} from "./axolotl-civilisation-reports.mjs?v=auto-dungeon-reports-1";
 import {npcBuildRequirement} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
 import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs?v=npc-build-boost-1";
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
@@ -132,11 +133,11 @@ function emit(ai,type,at,message,details={}){
   if(ai.events.length>72)ai.events.splice(0,ai.events.length-72);
   return event;
 }
-export function recordSoloScoutReport(ai,type,{at,cityId,message,facts,won,targetId,attackerName}={}){
+export function recordSoloScoutReport(ai,type,{at,cityId,message,facts,won,targetId,attackerName,...locations}={}){
   const source=cityKey(cityId),content=text(message,250);
   if(!ai||!["scoutAttack","scoutDefense"].includes(type)||!source||!content||!Number.isSafeInteger(at)||at<0)return null;
   const rival=recordKey(targetId),name=text(attackerName);
-  return emit(ai,type,at,content,{cityId:source,facts:reportFacts(facts),
+  return emit(ai,type,at,content,{cityId:source,facts:reportFacts(facts),...reportLocations(locations,{covert:type==="scoutDefense"}),
     ...(typeof won==="boolean"?{won}:{}),...(rival?{targetId:rival}:{}),...(name?{attackerName:name}:{})});
 }
 function allianceFor(ai,id){return ai.alliances.find(a=>a.id===id)??null;}
@@ -190,7 +191,7 @@ function restoreOrder(value,peaceful){
   if(peaceful||!cityId||!attacker||!value.arrivesAt||!value.id)return null;
   return {id:text(value.id,24),cityId,attacker,attackerName:roster.find(x=>x.id===attacker).name,
     kind:value.kind==="siege"?"siege":"raid",issuedAt:timestamp(value.issuedAt,0),arrivesAt:timestamp(value.arrivesAt,0),
-    troops:amounts(value.troops),support:amounts(value.support),...(value.reaction?{reaction:true}:{})};
+    troops:amounts(value.troops),support:amounts(value.support),...reportLocations(value),...(value.reaction?{reaction:true}:{})};
 }
 
 function restoreScoutOrder(raw){
@@ -251,6 +252,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{hasLaunchedAttack=f
       ...(e.orderId?{orderId:text(e.orderId,24)}:{}),
       ...(["rival","ancient","territory","abandoned"].includes(e.attackTarget)?{attackTarget:e.attackTarget}:{}),...(e.arrivesAt?{arrivesAt:timestamp(e.arrivesAt,0)}:{}),
       ...(Array.isArray(e.facts)?{facts:reportFacts(e.facts)}:{}),
+      ...(["raid","siege","lost","playerAttack","scoutAttack","scoutDefense"].includes(e.type)?reportLocations(e,{covert:e.type==="scoutDefense"}):{}),
       ...(e.lost?{lost:reportLosses(e.lost)}:{}),...raidLootFields(e),
       ...(e.rounds?{rounds:int(e.rounds,0,1000)}:{}),...(e.detail?{detail:text(e.detail,480)}:{}),
       ...(e.allianceId?{allianceId:recordKey(e.allianceId)}:{}),...(e.targetId?{targetId:recordKey(e.targetId)}:{}),
@@ -357,7 +359,7 @@ function favorableBattle(troops,intel,visibleWall,difficulty){
   const reserve={easy:.70,normal:.55,hard:.42}[difficulty]??.55;
   return forecast.won&&total(forecast.attackers)>=Math.ceil(total(troops)*reserve);
 }
-function followScoutReport(ai,order,city,outcome,at){
+function followScoutReport(ai,order,city,outcome,at,territory){
   if(!order.attackKind||outcome?.enemyWiped||!outcome?.intel||
     ai.incoming.length>=12||ai.incoming.some(active=>sameCity(active.cityId,city.id)))return;
   const rival=rivalFor(ai,order.attacker), own=playersAlliance(ai);
@@ -365,14 +367,19 @@ function followScoutReport(ai,order,city,outcome,at){
   const kind=ai.difficulty==="easy"?"raid":order.attackKind;
   const troops=marchTroops(rival,kind,ai.difficulty);
   if(total(troops)<MIN_ATTACK_TROOPS||!favorableBattle(troops,outcome.intel,outcome.wallLevel,ai.difficulty))return;
-  queueIncoming(ai,rival,city.id,city.name,kind,at,order.reaction);
+  const defenderLocation=reportLocation(territory?.playerSite(city,at));
+  const sites=defenderLocation?.region?npcCities(ai,defenderLocation.region).filter(site=>site.ownerId===rival.id):[];
+  // These legacy rival orders identify an owner, not a specific origin. Only
+  // snapshot a location when that owner has exactly one known city on this map.
+  const attackerLocation=sites.length===1?reportLocation(sites[0]):null;
+  queueIncoming(ai,rival,city.id,city.name,kind,at,order.reaction,{attackerLocation,defenderLocation});
 }
-function queueIncoming(ai,rival,cityId,cityName,kind,at,reaction=false){
+function queueIncoming(ai,rival,cityId,cityName,kind,at,reaction=false,locations){
   const troops=marchTroops(rival,kind,ai.difficulty);
   if(soloProtectionActive(ai)||total(troops)<MIN_ATTACK_TROOPS)return null;
   const warning=(ai.difficulty==="hard"?3:ai.difficulty==="easy"?8:6)*MINUTE;
   const order={id:idOf(ai),attacker:rival.id,attackerName:rival.name,cityId,kind,
-    issuedAt:at,arrivesAt:at+warning,troops,support:{},...(reaction?{reaction:true}:{})};
+    issuedAt:at,arrivesAt:at+warning,troops,support:{},...reportLocations(locations),...(reaction?{reaction:true}:{})};
   rival.readyAt=order.arrivesAt+8*MINUTE;
   ai.incoming.push(order);
   const retaliation=reaction?" in retaliation for an attack on an ally":"";
@@ -547,9 +554,10 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       const won=result.won===true, lost=reportLosses(result.lost), lootFields=raidLootFields(result), rounds=int(result.rounds,0,1000);
       const detail=[rounds?rounds+" battle rounds":"",total(lost)?total(lost)+" troop casualties":"",plunderDetail(lootFields),text(result.detail,180)].filter(Boolean).join(" · ");
       const facts=reportFacts(result.facts);
+      const locations=reportLocations({...order,defenderLocation:order.defenderLocation??territory?.playerSite(city,at)});
       emit(ai,order.kind,at,order.attackerName+(won?" breached ":" was repelled at ")+(city.name??"your city")+".",
         {cityId:city.id,attackerName:order.attackerName,orderId:order.id,kind:order.kind,won,
-          lost,loot:0,...lootFields,rounds,detail,...(facts.length?{facts}:{})});
+          lost,loot:0,...lootFields,rounds,detail,...locations,...(facts.length?{facts}:{})});
       if(!cfg.losses||order.kind!=="siege")continue;
       let p=ai.pressure.find(p=>sameCity(p.cityId,city.id));
       if(!p){p={cityId:city.id,count:0,at};ai.pressure.push(p);}
@@ -561,7 +569,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
         owned.splice(ci,1);ai.pressure=ai.pressure.filter(p=>!sameCity(p.cityId,city.id));
         ai.incoming=ai.incoming.filter(p=>!sameCity(p.cityId,city.id));
         ai.scouts=ai.scouts.filter(p=>!sameCity(p.cityId,city.id));
-        emit(ai,"lost",at,order.attackerName+" conquered "+(city.name??"your city")+".",{cityId:city.id,attackerName:order.attackerName});
+        emit(ai,"lost",at,order.attackerName+" conquered "+(city.name??"your city")+".",{cityId:city.id,attackerName:order.attackerName,...locations});
         if(owned.length===0){ai.gameOver=true;ai.incoming=[];ai.scouts=[];emit(ai,"gameOver",at,"You lost your last city. Game over.");break;}
       }
     }
@@ -577,9 +585,9 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       if(outcome)recordSoloScoutReport(ai,"scoutDefense",{
         at:order.arrivesAt,cityId:city.id,attackerName:order.attackerName,won:outcome.enemyWiped===true,
         targetId:order.attacker,message:outcome.enemyWiped===true?"Stopped a spy mission from "+order.attackerName+".":
-          order.attackerName+" sent scouts to "+(city.name??"your city")+".",facts:outcome.facts,
+          order.attackerName+" sent scouts to "+(city.name??"your city")+".",facts:outcome.facts,defenderLocation:territory?.playerSite(city,at),
       });
-      followScoutReport(ai,order,city,outcome,at);
+      followScoutReport(ai,order,city,outcome,at,territory);
     }
     const plans=ai.plans.filter(plan=>plan.arrivesAt<=at);
     ai.plans=ai.plans.filter(plan=>plan.arrivesAt>at);

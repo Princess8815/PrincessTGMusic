@@ -1,7 +1,7 @@
-import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=city-privacy-1";
+import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=auto-dungeon-reports-1";
 import {DEFAULT_SOLO_PLAN,OLD_SOLO_PLAN,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs?v=saved-city-1";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
-import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=classic-parity-1";
+import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=auto-dungeon-reports-1";
 import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 
 // Only a brand-new campaign gets this stock; continuing a city never grants it again.
