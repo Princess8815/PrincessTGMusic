@@ -88,6 +88,9 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   if(typeof onResources==="function")pagination.append(button("civ-city-plot-resources","Resource Fields",onResources));
   const board=el("div","civ-city-plot-layout");
   const scene=el("div","civ-city-plot-scene");
+  const ramparts=el("div","civ-town-ramparts");
+  ramparts.setAttribute("aria-hidden","true");
+  for(const part of ["north","east","south","west","tower-nw","tower-ne","tower-sw","tower-se","gate"])ramparts.append(el("i","civ-town-"+part));
   const plaza=el("div","civ-city-plot-plaza");
   plaza.append(el("span","civ-city-plaza-gardens"));
   const hallButton=button("civ-city-plot-hall","",()=>{
@@ -144,7 +147,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   });
   actions.append(submit,open);
   detail.append(detailTitle,description,picker,quoteLine,availability,actions);
-  scene.append(plaza,tiles);board.append(scene,detail);host.append(header,board);
+  scene.append(ramparts,plaza,tiles);board.append(scene,detail);host.append(header,board);
   const tileNodes=Array.from({length:CITY_PAGE_SIZE},(_,slot)=>{
     const b=button("civ-city-plot-tile","",()=>{
       const plot=district[slot];
@@ -169,14 +172,16 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     const picture=el("span","civ-city-plot-icon");picture.setAttribute("aria-hidden","true");
     const name=el("span","civ-city-plot-name");
     const level=el("span","civ-city-plot-level");
-    b.append(picture,name,level);tiles.append(b);
+    const lot=el("span","civ-city-lot-illustration");
+    lot.setAttribute("aria-hidden","true");
+    b.append(lot,picture,name,level);tiles.append(b);
     return {b,picture,name,level,displayed:null};
   });
   function turnPage(delta){
     if(delta<0&&page===0||delta>0&&goNext.disabled)return;
     page+=delta;selection=null;choice=null;
     render();
-    if(doc.activeElement.disabled)tileNodes[0].b.focus();
+    if(doc.activeElement?.disabled)tileNodes[0].b.focus();
   }
   function render(){
     if(!state)return;
@@ -195,7 +200,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     goBack.disabled=page===0;
     goNext.disabled=!rows.length||rows.some(row=>!row.id&&!row.pending);
     tiles.dataset.district=hall?"central":"outer";
-    text(pageLabel,page?"District "+(page+1):"City center · 32 plots");
+    text(pageLabel,page?"Outer district":"Town center");
     for(const [slot,node] of tileNodes.entries()){
       const plot=district[slot];
       node.b.hidden=!plot;
@@ -203,14 +208,15 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
       const pending=plot.pending===true?state.construction:plot.pending;
       const id=plot.id||pending?.id||"";
       const name=catalog[id]?.label??(id||"Empty plot");
-      const level=pending?"Building · "+duration((pending.finishesAt-time)/1000):plot.id?"Level "+plot.level:"Plot "+(plot.index+1);
+      const level=pending?"Building · "+duration((pending.finishesAt-time)/1000):plot.id?"Level "+plot.level:"";
       if(node.displayed!==id){node.picture.replaceChildren(icon(id));node.displayed=id;}
       node.b.dataset.building=id;
       node.b.dataset.group=catalog[id]?.group??GROUPS[id]??"";
       node.b.dataset.pending=String(!!plot.pending);
       node.b.setAttribute("aria-pressed",String(selection===plot.index));
-      node.b.setAttribute("aria-label",name+", "+level);
-      text(node.name,name);text(node.level,level);
+      node.b.setAttribute("aria-label",level?name+", "+level:"Empty building site");
+      node.b.title=level?name+" · "+level:"Build here";
+      text(node.name,id?name:"");text(node.level,level);
     }
     const selected=rows.find(row=>row.index===selection);
     picker.hidden=!selected||!!selected.id||!!selected.pending;
@@ -224,7 +230,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     const pending=selected.pending===true?state.construction:selected.pending;
     const id=selected.id||pending?.id||choice;
     const info=catalog[id];
-    text(detailTitle,info?.label??"Empty plot "+(selected.index+1));
+    text(detailTitle,info?.label??"Empty building site");
     text(description,info?.description??"Choose what to build here.");
     if(pending||selected.pending){
       const remaining=Number(pending?.finishesAt)-time;
