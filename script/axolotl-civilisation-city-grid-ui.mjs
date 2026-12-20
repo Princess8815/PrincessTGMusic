@@ -1,3 +1,4 @@
+import {CITY_PAGE_SIZE} from "./axolotl-civilisation-city-plots.mjs";
 import {createCitySprite} from "./axolotl-civilisation-city-art.mjs";
 const SHAPES={
   mansion:"M2 21V11l5-4h10l5 4v10zM7 7l5-4 5 4M5 13h3m8 0h3m-9 8v-7h4v7M6 17h2m8 0h2",
@@ -144,7 +145,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   actions.append(submit,open);
   detail.append(detailTitle,description,picker,quoteLine,availability,actions);
   scene.append(plaza,tiles);board.append(scene,detail);host.append(header,board);
-  const tileNodes=Array.from({length:25},(_,slot)=>{
+  const tileNodes=Array.from({length:CITY_PAGE_SIZE},(_,slot)=>{
     const b=button("civ-city-plot-tile","",()=>{
       const plot=district[slot];
       if(!plot)return;
@@ -193,8 +194,8 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     }
     goBack.disabled=page===0;
     goNext.disabled=!rows.length||rows.some(row=>!row.id&&!row.pending);
-    tiles.dataset.district=hall&&district.length===24?"central":"outer";
-    text(pageLabel,page?"District "+(page+1):"City center");
+    tiles.dataset.district=hall?"central":"outer";
+    text(pageLabel,page?"District "+(page+1):"City center · 32 plots");
     for(const [slot,node] of tileNodes.entries()){
       const plot=district[slot];
       node.b.hidden=!plot;

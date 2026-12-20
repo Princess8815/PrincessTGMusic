@@ -2,7 +2,7 @@ export const CITY_VERSION=16;
 export const ACADEMY_VERSION=17;
 export const HOUSING_GROWTH=Object.freeze({mansion:25,castle:60});
 export const LEGACY_HOUSING_RESEARCH=Object.freeze(["house","homeExtensions","upperStories","bigHouse"]);
-export const CITY_PAGE_SIZE=25;
+export const CITY_PAGE_SIZE=32;
 export const MAX_CITY_INDEX=9_000_000;
 export const BARRACKS_CAP=10;
 const catalog={
@@ -64,7 +64,9 @@ export function cityPlot(state,index){
   return {index,id,level,slot,...(pending?{pending}:{})};
 }
 export function cityPlots(state,page){
-  return Array.from({length:CITY_PAGE_SIZE},(_,i)=>cityPlot(state,page*CITY_PAGE_SIZE+i)??{index:page*CITY_PAGE_SIZE+i});
+  const first=page===0;
+  const start=first?0:1+page*CITY_PAGE_SIZE;
+  return Array.from({length:CITY_PAGE_SIZE+Number(first)},(_,i)=>cityPlot(state,start+i)??{index:start+i});
 }
 export function nextCityPlot(state){
   let index=Object.values(state.city.base).reduce((n,x)=>n+x,0);
