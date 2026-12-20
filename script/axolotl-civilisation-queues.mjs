@@ -88,12 +88,17 @@ export function mountCityQueues(root){
     const offset=surface?cityRailOffset(surface.getBoundingClientRect().top,parent.getBoundingClientRect().top):0;
     setLayoutValue(parent,"--city-rail-top",offset+"px");
   };
+  let placementFrame=0;
+  const schedulePlacement=()=>{
+    if(!view||placementFrame||cityView.hidden)return;
+    placementFrame=view.requestAnimationFrame(()=>{placementFrame=0;drawPlacement();});
+  };
   if(view?.ResizeObserver){
-    const observer=new view.ResizeObserver(drawPlacement);
-    for(const element of [parent,cityView,...parent.querySelectorAll("#village-panel, #city-grid-panel, #resources-panel, #prestige-panel")])observer.observe(element);
+    const observer=new view.ResizeObserver(schedulePlacement);
+    for(const element of [parent,cityView,...parent.querySelectorAll("#village-panel, #city-grid-panel, #resources-panel, #prestige-panel, .civ-starter-strip, .civ-tabs")])observer.observe(element);
   }
-  view?.addEventListener("resize",drawPlacement,{passive:true});
-  parent.addEventListener("click",()=>view?.requestAnimationFrame(drawPlacement));
+  view?.addEventListener("resize",schedulePlacement,{passive:true});
+  parent.addEventListener("click",schedulePlacement);
   drawPlacement();
   const trackers=new Map(), visibleDetails=new Map();
   for(const kind of ["building","research"]){
@@ -111,11 +116,11 @@ export function mountCityQueues(root){
     node.querySelector(".civ-queue-heading").after(summary);
     visibleDetails.set(kind,{summary,arrow,copy,target});
   }
-  let previousState,wasHidden;
+  let previousState;
   return {render(state,time){
     if(state!==previousState){trackers.clear();previousState=state;}
     const rows=cityQueueRows(state,time);
-    if(cityView.hidden!==wasHidden){wasHidden=cityView.hidden;drawPlacement();}
+    schedulePlacement();
     for(const row of rows){
       const node=panel.querySelector('[data-city-queue="'+row.kind+'"]');
       const timing=queueTiming(state,row.kind), tracker=trackers.get(row.kind);

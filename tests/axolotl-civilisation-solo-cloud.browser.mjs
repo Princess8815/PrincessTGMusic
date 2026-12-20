@@ -93,12 +93,15 @@ try {
  for(const width of [1920,1280,1152,1024,900,390]){
   await c('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await ready('window.innerWidth==='+width);
-  await pause(200);
+  if(width>=1024)await ready(`(()=>{const board=document.querySelector(".civ-planner-board").getBoundingClientRect();return ["[data-city-resources]","[data-city-queues]"].every(s=>Math.abs(document.querySelector(s).getBoundingClientRect().top-board.top)<2);})()`);
+  await pause(100);
   const geometry=await v("(()=>{const bound=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right,r.top]};return {client:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,city:bound(\".civ-planner-board\"),res:bound(\"[data-city-resources]\"),queue:bound(\"[data-city-queues]\"),shop:bound(\".civ-cart-link\"),radio:bound(\".civ-radio-link\"),servers:bound(\".civ-back-server\"),nav:bound(\".civ-city-shortcuts\")}})()");
   assert.ok(geometry.body<=geometry.client+1,JSON.stringify({width,geometry}));
   assert.ok(Math.abs(geometry.shop[2]-geometry.radio[2])<=1,JSON.stringify(geometry));
   assert.ok(Math.abs(geometry.shop[0]-geometry.nav[0])<=1&&Math.abs(geometry.radio[1]-geometry.nav[1])<=1,JSON.stringify(geometry));
   assert.ok(geometry.shop[1]<geometry.servers[0]&&geometry.radio[0]>geometry.servers[1],JSON.stringify(geometry));
+  const totals=await v("(()=>{const nodes=[...document.querySelectorAll(\"[data-city-resources] :is(dt,[data-resource],[data-village=population],[data-rate])\")];return nodes.map(n=>{const r=document.createRange();r.selectNodeContents(n);return {label:n.textContent,lines:r.getClientRects().length}})})()");
+  assert.ok(totals.length>10&&totals.every(row=>row.lines===1&&!/\d\.\d/.test(row.label)),JSON.stringify({width,totals}));
   if(width>=1024){
    assert.ok(geometry.res[1]<geometry.city[0]&&geometry.queue[0]>geometry.city[1],JSON.stringify({width,geometry}));
    assert.ok(Math.abs(geometry.res[2]-geometry.city[2])<=2&&Math.abs(geometry.queue[2]-geometry.city[2])<=2,JSON.stringify({width,geometry}));

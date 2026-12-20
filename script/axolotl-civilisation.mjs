@@ -35,7 +35,8 @@ import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilis
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=city-side-panels-1";
+import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=whole-resources-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=decade-scripts-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
@@ -1807,20 +1808,25 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     for (const [id, output] of counters) {
       const count = state.resources[id], rate = perSecond[id], cap=resourceCap(state,id);
-      text(output, displayNum(count)+(state.classicResources&&id==="gold"?"":" / "+displayNum(cap)));
+      const total=cityResourceTotal(count,state.classicResources&&id==="gold"?null:cap);
+      text(output,total.text);
+      if(output.title!==total.exact)output.title=total.exact;
+      output.closest("dd")?.toggleAttribute("data-wide-total",total.wide);
       disable(buttons.get(id), saves.isLoading() || count >= cap);
       const rateField = rates.get(id);
       if (rateField) {
         const precise = rate !== 0 && Math.abs(rate) < .01 ? rate.toFixed(5) : displayNum(rate);
-        text(rateField, (rate > 0 ? "+" : "") + precise + "/s");
-        if (id === "food") rateField.title = "Net food rate, including "+displayNum(armyFoodPerSecond(state))+" food/s in army upkeep";
+        text(rateField,cityResourceRate(rate));
+        const detail="Net rate: "+(rate>0?"+":"")+precise+"/s"+(id==="food"?" (includes "+displayNum(armyFoodPerSecond(state))+" food/s in army upkeep)":"");
+        if(rateField.title!==detail)rateField.title=detail;
         rateField.dataset.sign = rate > 0 ? "positive" : rate < 0 ? "negative" : "neutral";
       }
     }
     const free = freePopulation(state);
     const popCap=fields.get("population");
-    text(popCap,displayNum(state.population)+" / "+displayNum(populationLimit(state)));
-    if(popCap)popCap.title="Residents / housing capacity.";
+    const residentTotal=cityResourceTotal(state.population,populationLimit(state));
+    text(popCap,residentTotal.text);
+    if(popCap){popCap.title="Residents / housing capacity: "+residentTotal.exact;popCap.closest("dd")?.toggleAttribute("data-wide-total",residentTotal.wide);}
 
     const batch = nextPopulationBatch(state);
     const trend = fields.get("growth");

@@ -22,7 +22,9 @@
 .civ-world-page .civ-city-heading,.civ-city-desk{max-width:48rem;margin-inline:auto}
 #civ-city-view .civ-village{width:100%;box-sizing:border-box;min-width:0}
 .civ-city-resources .civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
-.civ-city-resources .civ-counts dd{white-space:normal;overflow-wrap:anywhere}
+.civ-city-resources .civ-counts :is(dt,dd:not(.civ-growth)){white-space:nowrap;overflow-wrap:normal}
+.civ-city-resources .civ-counts dd:not(:last-child),.civ-city-resources .civ-counts dd > output{font-variant-numeric:tabular-nums}
+.civ-city-resources .civ-counts .civ-growth{white-space:normal;overflow-wrap:anywhere}
 @container city-workspace (max-width:36rem){
   .civ-city-resources .civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -38,10 +40,12 @@
   .civ-city-desk > .civ-city-resources{grid-area:1 / 1 / span 2;padding:.35rem .42rem .45rem;border-radius:.46rem}
   .civ-city-desk > .civ-city-queues{grid-area:1 / 3 / span 2}
   .civ-city-queues ul,.civ-city-resources .civ-counts{grid-template-columns:minmax(0,1fr);gap:.22rem}
-  .civ-city-resources .civ-counts div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
-    align-items:baseline;gap:.1rem .32rem;text-align:start;padding:.22rem .36rem;overflow-wrap:anywhere}
+  .civ-city-resources .civ-counts div{display:grid;grid-template-columns:max-content minmax(0,1fr);
+    align-items:baseline;gap:.1rem .32rem;text-align:start;padding:.22rem .28rem}
+  .civ-city-resources .civ-counts dt{font-size:clamp(.68rem,1.2cqi,.78rem)}
+  .civ-city-resources .civ-counts dd[data-wide-total]{grid-column:1 / -1}
   .civ-city-resources .civ-counts dd{text-align:end;font-size:.76rem}
-  .civ-city-resources .civ-counts dd+dd{grid-column:2;font-size:.68rem}
+  .civ-city-resources .civ-counts dd+dd{grid-column:1 / -1;font-size:.68rem}
 }
 .civ-world-page .civ-city-shortcuts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.3rem;margin:0 0 .45rem}
 .civ-world-page .civ-city-shortcuts :is(.civ-radio-link,.civ-cart-link){position:static;width:clamp(2.8rem,5vw,3.55rem);height:clamp(2.8rem,5vw,3.55rem);margin:0}
