@@ -42,7 +42,7 @@ export async function verifiedBuyer(env,token){
  if(adminSandboxRewards(env)&&!await verifiedStaffAccount(env,uid))return null;
  return uid;
 }
-export async function verifyFirebaseIdentity(project,token,requireVerifiedEmail=false,returnContact=false){
+export async function verifyFirebaseIdentity(project,token,requireVerifiedEmail=false,returnContact=false,{requireAccount=false}={}){
  if(typeof token!=="string"||token.length>12000)reject("Invalid sign-in token.");
  try{
   const parts=token.split(".");
@@ -58,6 +58,7 @@ export async function verifyFirebaseIdentity(project,token,requireVerifiedEmail=
   if(!jwk)throw Error("Key");
   const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
   if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,decode(parts[2]),enc.encode(parts[0]+"."+parts[1])))throw Error("Signature");
+  if(requireAccount&&(!p.firebase?.sign_in_provider||p.firebase.sign_in_provider==="anonymous"))reject("Signed-in account required.");
   if(requireVerifiedEmail&&p.email_verified!==true)throw Object.assign(Error("Verified email required."),{status:403,publicCode:"PTG-109"});
   return returnContact?{uid:p.sub,email:p.email_verified===true&&typeof p.email==="string"?p.email:null}:p.sub;
  }catch(e){if(e.status)throw e;reject("Sign in again before claiming purchase collectibles.");}

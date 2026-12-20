@@ -8,7 +8,7 @@ import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,sc
 import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
 import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
-import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,breaksSoloTruce,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=pve-truce-1";
 import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=saved-city-1";
@@ -1837,8 +1837,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     globalThis.setInterval(()=>void saveSoloAccount(),15_000);
   }
   // Preview tabs aren’t real players. The Worker still enforces verified identity and owner access.
-  if(fileMode&&["princesstg-creations.com","www.princesstg-creations.com"].includes(globalThis.location?.hostname)){
-    const presence=mountCivilisationPresence(root,{isPlaying:()=>!ai.gameOver&&!paused()&&!switchingSoloTab});
+  let playerPresence=null;
+  if(fileMode&&["princesstg-creations.com","www.princesstg-creations.com","princesstgcreations.pages.dev"].includes(globalThis.location?.hostname)){
+    const presence=playerPresence=mountCivilisationPresence(root,{isPlaying:()=>!ai.gameOver&&!paused()&&!switchingSoloTab});
     Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")])
       .then(([{auth,usingLocalFirebaseEmulators},{onIdTokenChanged}])=>{
         if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>presence.connect(user));
@@ -1858,6 +1859,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
   }
   function render(time) {
+    playerPresence?.activityChanged();
     if(starterTab&&fileMode){
       const cue=!visitedStarterTab&&Boolean(nextStarterQuest(realm.claims));
       if(starterTab.hasAttribute("data-starter-quest-cue")!==cue){

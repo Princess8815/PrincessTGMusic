@@ -1,5 +1,5 @@
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=1";
-import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
@@ -19,7 +19,7 @@ const rankings=mountVerifiedRankings(root,{canPublish:true});
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
 const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
 let user=null, campaign=null, busy=false, generation=0, viewTime=0, pending=null;
-const trackPresence=["princesstg-creations.com","www.princesstg-creations.com"].includes(location.hostname);
+const trackPresence=["princesstg-creations.com","www.princesstg-creations.com","princesstgcreations.pages.dev"].includes(location.hostname);
 const presence=mountCivilisationPresence(root,{isPlaying:()=>trackPresence&&!!campaign&&!campaign.paused&&!campaign.world?.gameOver});
 const msg=s=>status.textContent=s;
 const city=()=>campaign?.city;
@@ -183,7 +183,7 @@ async function call(data,{silent=false}={}){
     }
     pending=null;
     campaign=json.campaign;viewTime=json.serverNow;
-    if(trackPresence)presence.connect(current);
+    if(trackPresence){presence.connect(current);presence.activityChanged();}
     // Only real server responses change what is displayed as saved progress.
     if(!silent)msg(campaign?"Saved to your account.":"No server-verified campaign yet.");
     return true;

@@ -6,7 +6,7 @@ import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilis
 import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=saved-city-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
-import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 
 const root=document.querySelector("#civ-launcher");
 const accountSavesEnabled=soloCloudHost(location.hostname);

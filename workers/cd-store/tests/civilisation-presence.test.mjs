@@ -66,10 +66,14 @@ test("in-game mount never tracks guests, hides from nonowners, and shows counts 
  const presence=mountCivilisationPresence(root,{win,isPlaying:()=>playing});
  const panel=root.children[0];
  assert.equal(panel.hidden,true);
- for(const guest of [null,{isAnonymous:true,emailVerified:true},{emailVerified:false,getIdToken:()=>assert.fail("guest token")}]){
+ for(const guest of [null,{isAnonymous:true,emailVerified:true,getIdToken:()=>assert.fail("guest token")}]){
   presence.connect(guest);await settle();
  }
  assert.deepEqual(calls,[]);
+ presence.connect({emailVerified:false,isAnonymous:false,getIdToken:async()=>"unconfirmed"});await settle();
+ assert.deepEqual(calls,["presence-heartbeat"]);
+ assert.equal(panel.hidden,true);
+ calls.length=0;
  presence.connect({emailVerified:true,getIdToken:async()=>"member"});await settle();
  assert.equal(panel.hidden,true);
  assert.deepEqual(calls,["presence-heartbeat","presence-counts"]);
@@ -78,6 +82,9 @@ test("in-game mount never tracks guests, hides from nonowners, and shows counts 
  assert.deepEqual(calls,["presence-heartbeat","presence-counts","presence-counts"]);
  assert.equal(panel.hidden,false);
  assert.deepEqual(panel.children.map(row=>row.children[0].textContent),["7","12","19"]);
+ playing=true;
+ presence.activityChanged();await settle();
+ assert.deepEqual(calls.slice(-2),["presence-heartbeat","presence-counts"]);
  presence.connect(null);
  assert.equal(panel.hidden,true);
  presence.destroy();

@@ -29,7 +29,8 @@ export async function civilisationPresenceWithStorage({store,uid,input,readAccou
 export async function civilisationPresenceService(env,input){
  const project=env.FIREBASE_PROJECT;
  if(env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)fail("Civilisation player counts are unavailable.",503);
- const uid=await verifyFirebaseIdentity(project,input.idToken,true);
+ // Account-based telemetry is independent of email confirmation. Owner reads still require it.
+ const uid=await verifyFirebaseIdentity(project,input.idToken,input.action!=="presence-heartbeat",false,{requireAccount:true});
  const readAccount=async id=>{
   const token=await accessToken(env,project);
   const url="https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(project)+"/databases/(default)/documents/users/"+encodeURIComponent(id);
