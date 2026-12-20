@@ -5,7 +5,7 @@ import {cityPlot} from "../script/axolotl-civilisation-city-plots.mjs";
 import {fieldLevel} from "../script/axolotl-civilisation-fields.mjs";
 import {freshCampaign} from "../script/axolotl-civilisation-solo-campaign.mjs";
 import {encodeSoloFile,decodeSoloFile} from "../script/axolotl-civilisation-solo-files.mjs";
-import {SOLO_NORMAL_TRUCE_MS} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {soloProtectionActive} from "../script/axolotl-civilisation-solo-ai.mjs";
 import {restoreEmpire} from "../script/axolotl-civilisation-empire.mjs";
 const tick=10000;
 const load=(saved,now=tick)=>restoreCivilisation(saved,now,{upgradeAcademy:true});
@@ -65,11 +65,11 @@ test("warehouse removal preserves over-cap stock across the save",()=>{
  assert.equal(load(serializeCivilisation(city)).resources.gold,115);
 });
 
-test("new Normal campaign saves the absolute truce and fresh rival levels",()=>{
+test("new Normal campaign saves beginner protection and fresh rival levels",()=>{
  const campaign=freshCampaign("normal",tick);
  const copy=decodeSoloFile(encodeSoloFile({...campaign,empire:restoreEmpire({dynamite:4})}));
  assert.equal(copy.empire.dynamite,4);
- assert.equal(copy.ai.truceUntil,tick+SOLO_NORMAL_TRUCE_MS);
+ assert.equal(soloProtectionActive(copy.ai),true);
  assert.ok(copy.ai.rivals.length>0&&copy.ai.rivals.every(rival=>rival.tier===1&&rival.power===0));
- assert.equal(freshCampaign("easy",tick).ai.truceUntil,0);
+ assert.equal(soloProtectionActive(freshCampaign("easy",tick).ai),false);
 });

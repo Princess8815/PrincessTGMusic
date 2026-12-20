@@ -1,4 +1,4 @@
-import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier} from "./axolotl-civilisation-medals.mjs?v=1";
+import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,legacyTerrainAt,barbarianTile,CITY_SECTOR_SIZE,CITY_SECTORS} from "./axolotl-civilisation-world-map.mjs";
 const int=(value,otherwise=0)=>Number.isSafeInteger(value)&&value>=0?value:otherwise;
@@ -41,8 +41,15 @@ export function restoreEmpire(raw){
 }
 export const cityGoal=count=>{
   const n=Math.max(1,int(count,1));
-  return {prestige:Math.min(Number.MAX_SAFE_INTEGER,100+150*(n-1)*n),medals:Math.min(Number.MAX_SAFE_INTEGER,n*(n+1)),medalTier:MEDAL_TIERS[Math.min(n-1,MEDAL_TIERS.length-1)]};
+  return {prestige:Math.min(Number.MAX_SAFE_INTEGER,100+150*(n-1)*n),medals:Math.min(Number.MAX_SAFE_INTEGER,n*(n+1)),medalTier:MEDAL_TIERS[Math.min(n-1,MEDAL_TIERS.length-1)],...(n===2?{townHall:5}:{})};
 };
+export function citySlot(empire,totals){
+  const goal=cityGoal((empire?.cities?.length??0)+1), requirements=[];
+  if(goal.townHall&&!(totals?.townHall>=goal.townHall))requirements.push("Town Hall "+goal.townHall);
+  if(!(totals?.prestige>=goal.prestige))requirements.push(goal.prestige.toLocaleString("en-US")+" Prestige");
+  if(!((empire?.medals?.[goal.medalTier]??0)>=goal.medals))requirements.push(goal.medals+" "+medalName(goal.medalTier,goal.medals));
+  return {goal,requirements,available:!!empire&&!requirements.length};
+}
 export const dailyTaskCount=level=>Math.floor(Math.max(1,int(level,1))/2)+1;
 export function localDay(time){
   const d=new Date(time);
@@ -85,8 +92,8 @@ export function nextCitySite(empire,home=CAPITAL){
   }
 }
 export function addEmpireCity(empire,state,totals,home=CAPITAL,conquered=null){
-  const goal=cityGoal(empire.cities.length+1);
-  if(!state||totals.prestige<goal.prestige||empire.medals[goal.medalTier]<goal.medals)return null;
+  const {goal,available}=citySlot(empire,totals);
+  if(!state||!available)return null;
   const canonical=conquered&&battleTile(conquered.worldX,conquered.worldY);
   if(conquered){
     if(conquered.ancient?!canonicalAncient(conquered):conquered.settlement===true?!canonicalSettlement(conquered):(canonical?.kind!=="barbarian"||canonical.id!==conquered.npc))return null;

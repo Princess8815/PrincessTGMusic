@@ -1,5 +1,5 @@
 import {STARTER_QUESTS,dailyQuests} from "./axolotl-civilisation-quests.mjs?v=classic-gates-1";
-import {cityGoal} from "./axolotl-civilisation-empire.mjs?v=medal-tiers-1";
+import {citySlot} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";
 const format=new Intl.NumberFormat("en-US");
 const guide=[
@@ -101,7 +101,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   return {render({empire,capital,totals,busy=false,message=""}){
     current=empire;drawGuide();
     copy(panel.querySelector("[data-quest-scripts]"),"Builder’s Scripts: "+format.format(empire.builderScripts));
-    const count=empire.cities.length+1, goal=cityGoal(count);
+    const count=empire.cities.length+1, {goal,available}=citySlot(empire,totals);
     copy(city,"City "+empire.active+" / "+count);
     prev.disabled=next.disabled=count<2||busy;
     for(const [tier,{row,quantity}] of medalRows){
@@ -110,9 +110,9 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     }
     const owned=empire.medals[goal.medalTier];
     const summary="Next city: "+format.format(totals.prestige)+" / "+format.format(goal.prestige)+" Prestige · "+format.format(owned)+" / "+format.format(goal.medals)+" "+medalName(goal.medalTier,goal.medals);
-    copy(req,summary);copy(status,message);
-    foundButton.disabled=busy||totals.prestige<goal.prestige||owned<goal.medals;
-    foundButton.title=foundButton.disabled?summary:"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile to found City "+(count+1);
+    copy(req,summary+(goal.townHall?" · Town Hall "+totals.townHall+" / "+goal.townHall:""));copy(status,message);
+    foundButton.disabled=busy||!available;
+    foundButton.title=foundButton.disabled?req.textContent:"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile to found City "+(count+1);
     const nextStarter=STARTER_QUESTS.find(q=>!empire.claims.includes(q.id));
     const starterReady=!!nextStarter?.done(capital,empire);
     drawStarterStrip(nextStarter,starterReady,busy);

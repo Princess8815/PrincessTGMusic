@@ -1,4 +1,4 @@
-import {normalizeSoloClock} from "./axolotl-civilisation-solo-clock.mjs";
+import {normalizeSoloClock} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {WORLD_SIZE,CITY_SECTORS,barbarianTile} from "./axolotl-civilisation-world-map.mjs";
 
 export const SOLO_FILE_EXTENSION=".axociv";

@@ -5,18 +5,16 @@ import {restoreCivilisation} from "./axolotl-civilisation-core.mjs";
 import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs";
 import {barbarianCityStatus,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
 import {battleTile,worldCity,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
-import {cityGoal} from "./axolotl-civilisation-empire.mjs";
-import {medalName} from "./axolotl-civilisation-medals.mjs";
+import {citySlot} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 
 const PLAN={hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]};
 export const BARBARIAN_CITY_PLOTS=32;
 const STRUCTURES=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility","walls"].includes(id));
 
 export function conquestSlot(empire,totals){
-  const goal=cityGoal(empire.cities.length+1);
-  const available=totals.prestige>=goal.prestige&&empire.medals[goal.medalTier]>=goal.medals;
-  return {available,goal,reason:available?"An open city slot is available. A winning attack at 0% Loyalty takes the city automatically.":
-    "No open city slot. Requires "+goal.prestige.toLocaleString("en-US")+" Prestige and "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+"."};
+  const slot=citySlot(empire,totals);
+  return {...slot,reason:slot.available?"An open city slot is available. A winning attack at 0% Loyalty takes the city automatically.":
+    "No open city slot. Requires "+slot.requirements.join(", ")+"."};
 }
 
 export function conquestCheck({state,empire,totals,roster,place,report,time}){

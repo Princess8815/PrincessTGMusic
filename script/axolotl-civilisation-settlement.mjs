@@ -1,5 +1,4 @@
-import {cityGoal,cityRoster} from "./axolotl-civilisation-empire.mjs";
-import {medalName} from "./axolotl-civilisation-medals.mjs";
+import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
@@ -32,10 +31,9 @@ export function settlementQuote({state,empire,totals,roster,place,target,busy=fa
   const owned=roster??(empire?cityRoster(empire):[]);
   const site=settlementSite({roster:owned,place,target});
   const from=worldCity(place), requirements=[];
-  const goal=cityGoal((empire?.cities?.length??0)+1);
+  const slot=citySlot(empire,totals), goal=slot.goal;
   if(!site)requirements.push("Choose an empty Plains tile.");
-  if(!empire||!(totals?.prestige>=goal.prestige))requirements.push("Requires "+goal.prestige+" Prestige for an open city slot.");
-  if(!empire||!((empire.medals?.[goal.medalTier]??0)>=goal.medals))requirements.push("Requires "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" for an open city slot.");
+  for(const requirement of slot.requirements)requirements.push("Requires "+requirement+" for an open city slot.");
   if(busy||state?.expeditions?.march)requirements.push("Finish your active march first.");
   if(marchCapacity(state??{})<SETTLEMENT_WORKERS)requirements.push("Build a Rally Spot to send the settlers.");
   const workers=Number.isSafeInteger(state?.troops?.worker)?state.troops.worker:0;

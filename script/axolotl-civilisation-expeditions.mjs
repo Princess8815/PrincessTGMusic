@@ -199,7 +199,7 @@ export function nearestDungeonSite(state,level,now,city, availableOnly=true){
   return DUNGEON_TILES.filter(tile=>tile.level===level && (!availableOnly||dungeonSiteStatus(state,tile,now).ready))
     .sort((a,b)=>worldDistance(origin,a)-worldDistance(origin,b)||a.id.localeCompare(b.id))[0]??null;
 }
-export function dispatchDungeon(state, level, raw, now, hero = "", target = null, city = null) {
+export function dispatchDungeon(state, level, raw, now, hero = "", target = null, city = null, beforeLaunch = () => true) {
   if (!Number.isSafeInteger(level) || state.expeditions.march) return false;
   const site=canonicalBattleSite(target);
   if(target ? (!site||site.level!==level||!expeditionSiteStatus(state,site,now).ready) : !dungeonStatus(state,level,now).ready)return false;
@@ -221,6 +221,7 @@ export function dispatchDungeon(state, level, raw, now, hero = "", target = null
     if(!quote)return false;
     route={fromX:origin.x,fromY:origin.y,toX:tile.x,toY:tile.y,departedAt:now,travelMs:quote.travelMs};
   }
+  if(!beforeLaunch())return false;
   for(const [id,quantity] of Object.entries(troops)) state.troops[id]-=quantity;
   state.economyVersion=Math.max(state.economyVersion,isBarbarian(site)?11:route?10:8);
   state.expeditions.march={level,arrivesAt:now+(route?.travelMs??MARCH_MS),troops,...(route?{route}:{}),...(hero?{hero}:{})};
