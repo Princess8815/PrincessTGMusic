@@ -1,6 +1,6 @@
 // Pan the visible tile viewport without stealing a normal tile tap or keyboard click.
 const finiteStep=(value,fallback)=>Number.isFinite(value)&&value>0?value:fallback;
-export function mountMapDrag(grid,{pan,getStep}={}){
+export function mountMapDrag(grid,{pan,getStep,onDragStart}={}){
   if(!grid?.ownerDocument||typeof pan!=="function")return ()=>{};
   const doc=grid.ownerDocument;
   let gesture=null,suppressPointerClick=false;
@@ -25,6 +25,7 @@ export function mountMapDrag(grid,{pan,getStep}={}){
       if(Math.hypot(at.x-g.start.x,at.y-g.start.y)<g.threshold)return;
       g.dragging=true;
       grid.dataset.mapDragging="";
+      onDragStart?.();
       try{grid.setPointerCapture?.(g.id);}catch{/* Document handlers still own the gesture. */}
     }
     if(event.cancelable)event.preventDefault();

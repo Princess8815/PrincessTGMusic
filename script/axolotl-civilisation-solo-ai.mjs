@@ -102,6 +102,13 @@ export function recordSoloScoutReport(ai,type,{at,cityId,message,facts,won,targe
     ...(typeof won==="boolean"?{won}:{}),...(rival?{targetId:rival}:{}),...(name?{attackerName:name}:{})});
 }
 function allianceFor(ai,id){return ai.alliances.find(a=>a.id===id)??null;}
+export function adjustSoloRivalHonor(ai,id,delta){
+  const rival=rivalFor(ai??{rivals:[]},id);
+  if(!rival||!Number.isSafeInteger(delta))return 0;
+  const before=rival.honor??0;
+  rival.honor=Math.min(1_000_000_000,Math.max(0,before+delta));
+  return rival.honor-before;
+}
 function rivalFor(ai,id){return ai.rivals.find(r=>r.id===id)??null;}
 const playersAlliance=ai=>allianceFor(ai,ai.playerAlliance);
 const sameCity=(left,right)=>String(left)===String(right);
@@ -180,7 +187,9 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
   const savedRivals=new Map(list(source.rivals).filter(r=>rivalIds.has(r?.id)).map(r=>[r.id,r]));
   const rivals=roster.map((entry,i)=>{
     const prior=savedRivals.get(entry.id);
-    return {...entry,allianceId:null,tier:int(prior?.tier,1,40,1),power:int(prior?.power,0,240_000,freshPacing?0:24+(i%names.length)*4),
+    const tier=int(prior?.tier,1,40,1), power=int(prior?.power,0,240_000,freshPacing?0:24+(i%names.length)*4);
+    return {...entry,allianceId:null,tier,power,prestige:int(prior?.prestige,0,1_000_000_000,(tier-1)*40+Math.floor(power/10)),
+      honor:int(prior?.honor,0,1_000_000_000),
       readyAt:timestamp(prior?.readyAt,start),scoutDamage:int(prior?.scoutDamage,0,5_000),scoutRecoverAt:timestamp(prior?.scoutRecoverAt,0),region:0};
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
@@ -489,9 +498,11 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
         const minutes=Math.floor((at-ai.startedAt)/MINUTE);
         const starterGrowth=ai.difficulty==="hard"?2:ai.difficulty==="normal"?1:Number(minutes%(ai.difficulty==="easy"?2:3)===0);
         const growth=ai.pacingVersion===1?starterGrowth:Math.floor(cfg.growth*(1+(r.tier-1)*.08));
+        const previous=r.power;
         r.power=Math.min(240_000,r.power+growth);
+        r.prestige=Math.min(1_000_000_000,(r.prestige??0)+r.power-previous);
         const threshold=ai.pacingVersion===1?175*r.tier*r.tier:r.tier*88;
-        if(r.tier<40&&r.power>=threshold)r.tier++;
+        if(r.tier<40&&r.power>=threshold){r.tier++;r.prestige=Math.min(1_000_000_000,r.prestige+r.tier*40);}
       }
       ai.nextTick=at+MINUTE;
     }

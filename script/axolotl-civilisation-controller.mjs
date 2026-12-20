@@ -98,12 +98,13 @@ export function mountController(root) {
     if (!action) return;
     if (!belongs(active) && active?.matches("a, button, input, select, textarea, [contenteditable], [tabindex]")) return;
     root.dataset.controller = "";
-    const modal=root.querySelector("dialog[open]");
+    const popup=root.querySelector(".civ-map-tile-popup:not([hidden])");
+    const modal=root.querySelector("dialog[open]")??popup;
     const worldView = root.dataset.civWorldView ?? "city";
     const worldTab = worldScope.querySelector("[data-civ-view][aria-selected=true]");
     const tab = worldView !== "city" || active?.hasAttribute("data-civ-view") ? worldTab : root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
     if (action === "back") {
-      if(modal){modal.close();return;}
+      if(modal){if(modal===popup)popup.querySelector(".civ-map-tile-close")?.click();else modal.close();return;}
       if(worldView !== "city"){const city=worldScope.querySelector("[data-civ-view=city]");city?.click();focus(city);return;}
       const panel = active?.closest(".civ-subpanel");
       const back=root.querySelector("[data-shop-back]");

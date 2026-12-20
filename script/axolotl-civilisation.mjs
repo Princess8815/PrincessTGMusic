@@ -4,8 +4,8 @@ import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
-import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport} from "./axolotl-civilisation-solo-ai.mjs?v=scout-prison-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=loyalty-1";
+import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=tile-public-stats-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=tile-public-stats-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=loyalty-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -14,7 +14,7 @@ import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from 
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
 import {resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {admitWounded,splitCasualties,recoveryPercent} from "./axolotl-civilisation-hospital.mjs";
+import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs";
 import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=third-city-1";
@@ -46,10 +46,10 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyFoodPerSecond,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=instant-heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=instant-heroes-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=scout-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=tile-popup-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=attack-confirm-1";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
@@ -339,6 +339,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       facts:result.defenseReport?[{label:"Enemy Scouts eliminated",value:displayNum(result.attackerLosses)},
         {label:"Your Scout losses",value:displayNum(result.defenderLosses)}]:[]};
   }
+  const battleLosses=(before,after)=>Object.fromEntries(Object.entries(before??{}).flatMap(([id,count])=>{
+    const lost=Math.max(0,count-(after?.[id]??0));return lost?[[id,lost]]:[];
+  }));
   function resolveNpcRaid(order,target){
     const slot=roster().find(c=>cityId(c)===target.id);
     if(!slot)return {won:false};
@@ -365,6 +368,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         city.resources[resource]=Math.round((city.resources[resource]-amount)*100)/100;loot+=amount;
       }
     }
+    adjustSoloRivalHonor(ai,order.attacker,honorDelta({pvp:true,won:battle.won,lost:battleLosses(order.troops,battle.attackers),defeated:lost}));
     const captured=resolveCityMayors(npcParty(order.attacker,order.attackerName),ownedParty(slot),battle.won,
       battle.attackers,battle.defenders,battle.wallHp,order.arrivesAt,order.kind,city);
     if(slot.id!==realm.active){if(slot.id===1)capitalRaw=pack(city);else realm.cities[slot.id-2].state=pack(city);}
@@ -395,7 +399,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       ...(currentRegion===1?[...ai.rivals.map(r=>({...r,relation:soloRivalRelation(ai,r)})),...ANCIENT_CITIES.map(s=>({...s,tier:s.level}))]:[]),
       ...lostSites(currentRegion).map(e=>({
         id:"occupied-"+e.cityId,name:e.attackerName+" Outpost",relation:soloRivalRelation(ai,ai.rivals.find(r=>r.name===e.attackerName)),
-        tier:townHallLevel(state),x:e.x,y:e.y,
+        tier:townHallLevel(state),prestige:ai.rivals.find(r=>r.name===e.attackerName)?.prestige??0,
+        honor:ai.rivals.find(r=>r.name===e.attackerName)?.honor??0,x:e.x,y:e.y,
       })),
     ];
   }
@@ -673,6 +678,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
           battle=resolveDungeonBattle({attackers:march.troops,defenders,defenderTech:info.tech??{},wallHp:info.wallHp??0});
           const survivors=Object.fromEntries(TROOPS.map(({id:key})=>[key,
             Math.min(garrison[key]??0,Math.ceil((battle.defenders[key]??0)*(garrison[key]??0)/Math.max(1,defenders[key])))]));
+          adjustSoloRivalHonor(ai,march.target,honorDelta({pvp:true,won:!battle.won,defending:true,lost:battleLosses(garrison,survivors),defeated:battleLosses(march.troops,battle.attackers)}));
           const capture=resolveCityMayors(ownedParty(slot),npcParty(march.target,march.name),battle.won,battle.attackers,battle.defenders,battle.wallHp,at);
           const outcome=soloRivalAttack(ai,march.target,{cityId:Number(id),cityName:slot.label,now:at,won:battle.won,defendersRemaining:survivors,attackersRemaining:battle.attackers});
           const event=ai.events.findLast(e=>e.type==="playerAttack"&&e.cityId===Number(id)&&e.at===at);

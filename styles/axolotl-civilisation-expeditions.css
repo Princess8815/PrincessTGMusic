@@ -99,3 +99,18 @@
 .civ-map-flag-key .civ-map-flag{position:relative;inset:auto}
 [data-map-flag=ancient]{--civ-flag:#bd8ffc}
 [data-map-flag=capital]{--civ-flag:#ffc350}
+.civ-map-tile-popup{
+  box-sizing:border-box;position:fixed;inset:auto;margin:0;z-index:980;
+  width:min(25rem,calc(100vw - 16px));max-height:min(32rem,calc(100dvh - 16px));
+  overflow:auto;overscroll-behavior:contain;padding:.7rem .8rem;
+  background:#23213a;color:#fbf4ff;border:1px solid #8175a6;border-radius:.65rem;
+  box-shadow:0 .55rem 1.65rem #08061999;color-scheme:dark;
+}
+.civ-map-tile-popup[hidden]{display:none!important}
+.civ-map-tile-popup .civ-map-tile-top{display:flex;align-items:center;justify-content:space-between;gap:.55rem}
+.civ-map-tile-popup h2{font-size:1rem;margin:0;color:inherit}
+.civ-map-tile-popup p{font-size:.84rem;margin:.35rem 0}
+.civ-map-tile-scores{color:#e7c9ff;font-variant-numeric:tabular-nums}
+.civ-map-tile-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin:.55rem 0 0}
+.civ-map-tile-popup .civ-exp-gather{margin:.5rem 0 0;padding:.48rem .54rem}
+.civ-map-tile-popup [data-civ-scout-form]{min-width:0}
