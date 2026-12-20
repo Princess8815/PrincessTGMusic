@@ -1,7 +1,17 @@
 // Original projection and artwork; game plot ids never change.
 export const TOWN_WIDTH=960, TOWN_HEIGHT=600;
 const ns="http://www.w3.org/2000/svg";
-const point=(u,v,z=0)=>[480+u*59-v*59,86+u*30+v*30-z];
+// Fixed projection traced from the empty town reference: back junction, highlighted
+// left-hand lot, and Town Hall footing. All drawing and buttons share these axes.
+export const EMPTY_TOWN_TRACE=Object.freeze({
+  origin:Object.freeze([154,30]), horizontal:21.515, vertical:10,
+  viewport:Object.freeze({left:-6,top:4,width:320,height:200}),
+});
+const point=(u,v,z=0)=>{
+  const {origin,horizontal,vertical,viewport}=EMPTY_TOWN_TRACE;
+  return [(origin[0]+(u-v)*horizontal-viewport.left)*TOWN_WIDTH/viewport.width,
+    (origin[1]+(u+v)*vertical-viewport.top)*TOWN_HEIGHT/viewport.height-z];
+};
 const fmt=(x)=>x.toFixed(1);
 function svgNode(doc,tag,attrs={}){
   const el=doc.createElementNS(ns,tag);
@@ -23,34 +33,22 @@ function solid(doc,g,u,v,w,d,h,colors,z=0){
 const stone=["#c1b49a","#7f7b6b","#9a9582"], pillar=["#ccbf9f","#777262","#a39c83"];
 export const COURTYARD_LINES=Object.freeze([1.42,2.31,3.20,4.72,5.61,6.50]);
 export const LOT_WIDTH=.74;
-const hallCol=3,hallRow=1;
+const hallCol=3,hallRow=0;
 const hallU=COURTYARD_LINES[hallCol],hallV=COURTYARD_LINES[hallRow];
 export const HALL_PLAZA=Object.freeze({width:LOT_WIDTH,depth:LOT_WIDTH});
 const [hallX,hallY]=point(hallU,hallV);
 export const TOWN_HALL_SITE=Object.freeze({x:hallU,y:hallV,px:hallX,py:hallY});
-// Rear blocks use seven building plots apiece. The front blocks have all nine.
-export const TOWN_WALL_RESERVES=Object.freeze([[0,0],[1,0],[3,0],[hallCol,hallRow]].map(Object.freeze));
-const reserved=new Set(TOWN_WALL_RESERVES.map(([col,row])=>col+","+row));
-const vacant=[];
-const rebuilt=new Set();
-const cells=[];
-for(let r=0;r<6;r++)for(let c=0;c<6;c++){
-  if((r===0||r===5)&&(c===0||c===5))continue;
-  // Only scenery coordinates change; the same 32 plot ids keep their buildings.
-  let col=c,row=r;
-  if(c===hallCol&&r===hallRow){col=0;row=0;}
-  if(c===hallCol-1&&r===hallRow){col=0;row=5;}
-  if(c===hallCol&&r===hallRow+1){col=5;row=0;}
-  const key=col+","+row;
-  cells.push(reserved.has(key)?null:[col,row]);
-  if(!reserved.has(key))rebuilt.add(key);
-}
-for(let row=0;row<6;row++)for(let col=0;col<6;col++){
-  const key=col+","+row;
-  if(!reserved.has(key)&&!rebuilt.has(key))vacant.push([col,row]);
-}
-export const TOWN_SITES=Object.freeze(cells.map(cell=>{
-  const [col,row]=cell??vacant.shift();
+// Closed-over absolute cells in the reference. Array order is the existing save-slot
+// order; do not regenerate or sort it by geography. The coordinates never depend on
+// viewport width, building level, construction or how full a city is.
+export const TOWN_WALL_RESERVES=Object.freeze([[0,0],[1,0],[3,0],[3,1]].map(Object.freeze));
+export const TOWN_SITE_CELLS=Object.freeze([
+  [2,1],[2,0],[3,2],[4,0],[0,1],[1,1],[0,5],[5,5],
+  [4,1],[5,1],[0,2],[1,2],[2,2],[5,0],[4,2],[5,2],
+  [0,3],[1,3],[2,3],[3,3],[4,3],[5,3],[0,4],[1,4],
+  [2,4],[3,4],[4,4],[5,4],[1,5],[2,5],[3,5],[4,5],
+].map(Object.freeze));
+export const TOWN_SITES=Object.freeze(TOWN_SITE_CELLS.map(([col,row])=>{
   const x=COURTYARD_LINES[col],y=COURTYARD_LINES[row];
   const [px,py]=point(x,y);
   return Object.freeze({x,y,px,py,col,row});
@@ -121,8 +119,8 @@ export function makeTownScene(doc){
     }
   }
   for(const s of TOWN_SITES){
-    tile(doc,ground,s.x-LOT_WIDTH/2,s.y-LOT_WIDTH/2,LOT_WIDTH,LOT_WIDTH,.2,"#a9a781");
-    tile(doc,ground,s.x-.33,s.y-.33,.66,.66,.35,"#b3ac86");
+    tile(doc,ground,s.x-LOT_WIDTH/2,s.y-LOT_WIDTH/2,LOT_WIDTH,LOT_WIDTH,.2,"#9ba56e");
+    tile(doc,ground,s.x-.34,s.y-.34,.68,.68,.35,"#a3ab73");
     for(const [dx,dy] of [[-.32,-.3],[.28,-.27],[-.29,.21],[.31,.25]])
       tile(doc,ground,s.x+dx,s.y+dy,.035,.05,.45,"#8f946c");
   }

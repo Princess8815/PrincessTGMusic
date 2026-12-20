@@ -1,4 +1,4 @@
-import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=timber-hall-1";
+import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=empty-trace-1";
 import {CITY_PAGE_SIZE} from "./axolotl-civilisation-city-plots.mjs";
 const SHAPES={
   mansion:"M2 21V11l5-4h10l5 4v10zM7 7l5-4 5 4M5 13h3m8 0h3m-9 8v-7h4v7M6 17h2m8 0h2",
