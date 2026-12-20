@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-verified.css?v=1">
-<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=3"></script>
+<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=4"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -19,7 +19,7 @@
   <header class="civ-heading">
     <a href="axolotl-civilisation.html?solo=1">Solo Menu</a>
     <h1>Axolotl Civilisation <span class="civ-version">Server test</span></h1>
-    <p>This preview saves one starter city to your account. It does not change or import offline saves. This test covers starter cities, dungeons, rival combat and alliance orders. City expansion, the full map and paid items are not enabled yet.</p>
+    <p>This preview saves one starter city to your account. It does not change or import offline saves. This test covers city building, settlements, dungeons, rival combat and alliance orders. The full map and paid items are not enabled yet.</p>
   </header>
   <p data-status role="status">Connecting to your verified account…</p>
   <button type="button" data-read hidden>Refresh from Firebase</button>
@@ -31,6 +31,16 @@
     <section class="civ-panel" aria-label="City totals">
       <div data-resources class="civ-verified-totals"></div>
       <p data-orders></p><p data-world-status></p>
+      <label>Active city <select data-city-select aria-label="Active city"></select></label>
+      <details>
+        <summary>City expansion</summary>
+        <p data-expansion-status></p><button type="button" data-unlock-city>Unlock city slot</button>
+        <form data-foundCity>
+          <label>Plains X <input name="x" type="number" min="0" max="319" required></label>
+          <label>Plains Y <input name="y" type="number" min="0" max="319" required></label><button>Send settlers</button>
+        </form>
+        <p data-settlement-status></p>
+      </details>
       <button type="button" data-pause>Pause</button>
     </section>
     <section class="civ-panel" aria-label="Starter quest" data-starter>

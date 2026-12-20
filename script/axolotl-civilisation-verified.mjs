@@ -14,7 +14,7 @@ const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games
 const fmt=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
 const root=document.querySelector("#civilisation-verified"), get=s=>root.querySelector(s);
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
-const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy"].map(id=>[id,get("[data-"+id+"]")]));
+const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
 let user=null, campaign=null, busy=false, generation=0, viewTime=0, pending=null;
 const msg=s=>status.textContent=s;
 const city=()=>campaign?.city;
@@ -85,7 +85,16 @@ function descriptions(){
 
 }
 function updateWorld(disabled){
-  const world=campaign.world??{}, s=city();
+  const world=campaign.world??{}, s=city(), expansion=campaign.expansion, citySelect=get("[data-city-select]");
+  if(expansion){
+    setOptions(citySelect,expansion.cities.map(city=>[city.uid,city.label+" · "+(city.worldX??city.x*5+2)+", "+(city.worldY??city.y*5+2)]));
+    citySelect.value=String(expansion.active);
+    citySelect.disabled=disabled||expansion.cities.length<2;
+    get("[data-expansion-status]").textContent=expansion.unlock.reason;
+    get("[data-unlock-city]").disabled=disabled||!expansion.unlock.allowed;
+    formBy.foundCity.querySelector("button").disabled=disabled||!expansion.unlock.open||!!expansion.settlement;
+    get("[data-settlement-status]").textContent=expansion.settlement?"Settlers en route to "+expansion.settlement.target.worldX+", "+expansion.settlement.target.worldY+".":"Needs 250 Workers, 100 of each resource and an open city slot.";
+  }
   const message=get("[data-world-status]");
   message.textContent=world.gameOver?"Campaign ended: City 1 fell.":campaign.catchingUp?"Catching up on offline activity.":world.protected?
     "Beginner truce: until Town Hall 5 or your first attack.":world.incoming?.length?"Under attack. Check Defense and reports.":"";
@@ -111,7 +120,7 @@ function updateWorld(disabled){
   if(host.dataset.signature===stamp)return;
   host.dataset.signature=stamp;
   const element=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
-  alerts.replaceChildren(...(world.incoming??[]).map(order=>element("p",order.from+" is marching to City 1"+(order.strength?" · "+order.strength+" troops":"")+(order.troops?" · "+order.troops:""))));
+  alerts.replaceChildren(...(world.incoming??[]).map(order=>element("p",order.from+" is marching to "+order.city+(order.strength?" · "+order.strength+" troops":"")+(order.troops?" · "+order.troops:""))));
   host.replaceChildren(...(reports.length?reports.map(report=>{
     const box=element("details","");box.append(element("summary",report.message));
     if(report.detail)box.append(element("p",report.detail));
@@ -185,6 +194,8 @@ function send(command,args){
 }
 read.addEventListener("click",()=>void load());
 start.addEventListener("submit",e=>{e.preventDefault();void call({action:"verified-start",difficulty:start.elements.difficulty.value});});
+get("[data-city-select]").addEventListener("change",event=>void send("selectCity",{id:Number(event.target.value)}));
+get("[data-unlock-city]").addEventListener("click",()=>{if(campaign?.expansion?.unlock?.allowed&&confirm(campaign.expansion.unlock.reason))void send("unlockCity",{});});
 get("[data-gates]").addEventListener("click",()=>{if(city())void send("gates",{open:city().gatesOpen===false});});
 get("[data-pause]").addEventListener("click",()=>void send(campaign.paused?"resume":"pause",{}));
 get("[data-claim]").addEventListener("click",()=>{if(campaign?.quest?.ready)void send("claim",{id:campaign.quest.id});});
@@ -203,7 +214,7 @@ for(const [id,form] of Object.entries(formBy)){
     }
     if(id==="dungeon"){
       if(campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;void send(id,{level:Number(args.level),troops:{[args.unit]:Number(args.qty)}});return;}
-    for(const key of ["rate","qty","slot","index"])if(key in args)args[key]=args[key]==="new"?null:Number(args[key]);
+    for(const key of ["rate","qty","slot","index","x","y"])if(key in args)args[key]=args[key]==="new"?null:Number(args[key]);
     void send(id,args);
   });
 }

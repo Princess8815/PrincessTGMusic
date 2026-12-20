@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mjs";
+import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
 import {verifiedWithStorage,verifiedCampaignService} from "../civilisation-verified.mjs";
 const root="projects/fixture/databases/(default)/documents", path="civilisationVerified/alice";
 const START=1700000000000, id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -185,4 +187,38 @@ test("rival attacks and diplomacy use one command path without client troop or p
  f.move(march.campaign.world.rivalMarch.arrivesAt-f.now()+1);
  const result=await f.load();
  assert.ok(result.campaign.world.reports.some(item=>item.type==="playerAttack"));
+});
+
+test("the server spends medals once, checks settlers and Plains, and keeps independently saved cities",async()=>{
+ const f=fixture();await f.start("alice","peaceful");
+ await assert.rejects(f.cmd(1,1,"unlockCity"),{status:409});
+ patchServer(f,r=>{
+  r.empire.medals.cross=2;r.city.prestige=120;r.city.troops.worker=260;r.city.buildings.rallyStation=1;
+  Object.assign(r.city.resources,{wood:8000,stone:8000,food:8000,iron:8000,gold:8000});
+  r.city.techLevels.agriculture=2;
+ });
+ const unlock=await f.cmd(1,2,"unlockCity");
+ assert.equal(unlock.campaign.crossMedals,0);assert.equal(unlock.campaign.expansion.unlock.open,1);
+ assert.equal((await f.cmd(1,2,"unlockCity")).campaign.expansion.unlock.open,1);
+ const options=[];
+ for(let y=83;y<90;y++)for(let x=83;x<90;x++)if(settlementSite({roster:[CAPITAL],place:CAPITAL,target:{x,y}}))options.push({x,y});
+ assert.ok(options.length);
+ const [site]=options;
+ await assert.rejects(f.cmd(2,3,"foundCity",{x:82,y:82}),{status:409});
+ const march=await f.cmd(2,4,"foundCity",site);
+ assert.equal(march.campaign.city.troops.worker,10);assert.equal(march.campaign.expansion.cities.length,1);
+ assert.equal(march.campaign.expansion.settlement.target.worldX,site.x);
+ f.move(march.campaign.expansion.settlement.arrivesAt-f.now()+1);
+ const arrival=await f.load();
+ assert.equal(arrival.campaign.expansion.cities.length,2);
+ const uid=arrival.campaign.expansion.cities[1].uid;
+ const child=await f.cmd(3,5,"selectCity",{id:uid});
+ assert.equal(child.campaign.expansion.active,uid);
+ assert.equal(child.campaign.city.techLevels.agriculture,2);
+ assert.equal(child.campaign.city.troops.worker,0);
+ await f.cmd(4,6,"tax",{rate:20});
+ const parent=await f.cmd(5,7,"selectCity",{id:1});
+ assert.equal(parent.campaign.city.taxRate,0);
+ assert.equal(parent.campaign.expansion.cities.length,2);
+ assert.equal((await f.cmd(6,8,"selectCity",{id:uid})).campaign.city.taxRate,20);
 });
