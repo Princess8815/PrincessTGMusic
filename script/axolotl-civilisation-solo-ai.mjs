@@ -1,9 +1,9 @@
 import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs";
-import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
-import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=material-economy-1";
+import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=classic-parity-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
-import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs";
-import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
+import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
+import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=classic-parity-1";
 
 const MINUTE=60_000;
 const SCOUT_TRAVEL=5*MINUTE, SCOUT_RECOVERY=20*MINUTE, MIN_ATTACK_TROOPS=8;

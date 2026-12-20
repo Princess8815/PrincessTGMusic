@@ -1,20 +1,20 @@
-import {classicConstructionEnabled,classicConstructionSeconds,classicAcademyCosts,previousAcademySeconds} from "./axolotl-civilisation-classic-construction.mjs?v=academy-costs-1";
+import {classicConstructionEnabled,classicConstructionQuote,previousClassicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs?v=classic-parity-1";
 import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=relief-riding-1";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=classic-housing-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,fieldSlotRequirement,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
-import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
+import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,fieldSlotRequirement,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
+import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {FORTS} from "./axolotl-civilisation-battle.mjs";
+import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
-import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, armyUpkeep, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=hourly-upkeep-1';
-import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
+import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, armyUpkeep, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=classic-parity-1';
+import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
 
-import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
-import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 export {RESOURCE_CAP,resourceCap,capacityForStorehouses};
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
@@ -74,18 +74,17 @@ export function gather(resources, id, cap = RESOURCE_CAP) {
   return true;
 }
 
-const classicBuildSeconds=(state,id,target)=>classicConstructionEnabled(state)?classicConstructionSeconds(id,target):null;
-export function buildingQuote(id, owned, state = null) {
+export function buildingQuote(id, owned, state = null, {skipClassic=false}={}) {
   if (!isBuilding(id)) return null;
-  if(id==="townHall"){const quote=hallQuote(owned);return {...quote,seconds:classicBuildSeconds(state,id,owned+1)??quote.seconds};}
+  if(id==="townHall")return {...hallQuote(owned),...(skipClassic?null:classicConstructionQuote(state,id,owned+1))};
   if(id==="hospital")return hospitalQuote(owned);
   if(state?.economyVersion>=FIELDS_VERSION&&isField(id))return plotQuote(state,id);
   const {wood, land, seconds, multiplier, timeMultiplier, resource, materials, supplies, onePlot} = BUILDINGS[id];
   // Persist the count, never the displayed rounded price.
   const level = clampInt(owned,buildingMax(id,state?.economyVersion>=FIELDS_VERSION));
   const factor = multiplier ** level;
-  const academyCosts=id==="school"&&classicConstructionEnabled(state)?classicAcademyCosts(level+1):null;
-  if(academyCosts)return {costs:academyCosts,land:onePlot&&level>0?0:land,seconds:classicConstructionSeconds(id,level+1)};
+  const classic=skipClassic?null:classicConstructionQuote(state,id,level+1);
+  if(classic)return {...classic,land:onePlot&&level>0?0:land};
   const costs = {wood: Math.round(wood * factor)};
   if (resource) costs[resource] = (costs[resource] || 0) + Math.round(materials * factor);
   for (const [key,value] of Object.entries(supplies ?? {})) costs[key] = (costs[key] ?? 0) + Math.round(value*factor);
@@ -259,10 +258,10 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const researchState={techLevels,buildings,classicHousing,classicResources,...(sharedResearch?{economyVersion:academy?ACADEMY_VERSION:0}:{}),...(plotted&&saved?.city?{city:saved.city}: {})};
   const quote=researchQuote(researchState,researchId);
   // Both old and new jobs retain their original scheduled deadline.
-  const savedResearchCeiling=quote?Math.max(quote.seconds,researchQuote(researchState,researchId,{legacyTiming:true}).seconds):0;
-  let research=techUnlocked(researchState,researchId)&&quote&&Number.isSafeInteger(researchTime)&&researchTime>0&&
+  const savedResearchCeiling=quote?Math.max(quote.seconds,researchQuote(researchState,researchId,{legacyTiming:true}).seconds,researchQuote(researchState,researchId,{previousClassicTiming:true}).seconds):0;
+  let research=(techUnlocked(researchState,researchId)||techUnlocked(researchState,researchId,{legacyRequirements:true}))&&quote&&Number.isSafeInteger(researchTime)&&researchTime>0&&
     (pinned===null||pinned===techLevels[researchId]+1)
-    ? {id:researchId,finishesAt:Math.min(researchTime,now+savedResearchCeiling*1000),...(pinned!==null?{targetLevel:pinned,...(paid?{paidCosts:paid}:{})}:{})}:null;
+    ? {id:researchId,finishesAt:Math.min(researchTime,now+savedResearchCeiling*1000),...(pinned!==null?{targetLevel:pinned,...(paid?{paidCosts:paid}:{}),...(saved?.research?.priceProfile==="classic-evony"?{priceProfile:"classic-evony"}:{})}:{})}:null;
   const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
     ? Math.min(saved.lastTickAt, now) : now;
   const finishesAt = saved?.construction?.finishesAt ?? saved?.pendingHut?.finishesAt;
@@ -271,9 +270,10 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const field=saved?.construction?.field;
   const placementState={buildings,fieldLevels,economyVersion:modern?FIELDS_VERSION:0,classicHousing,classicResources};
   const pendingQuote=modern&&field!==undefined?(Number.isSafeInteger(field)?plotQuote(placementState,building,field):null):buildingQuote(building,count,placementState);
+  const previousSeconds=previousClassicConstructionSeconds(placementState,building,count+1);
   const construction = !!pendingQuote && isBuilding(building) && (!BUILDINGS[building].requires || techLevels[BUILDINGS[building].requires] > 0)
     && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < buildingMax(building,modern)
-    ? {id:building,finishesAt:Math.min(finishesAt, now + Math.ceil(pendingQuote.seconds)*1000),...(modern&&field!==undefined?{field}:{})} : null;
+    ? {id:building,finishesAt:Math.min(finishesAt, now + Math.ceil(Math.max(pendingQuote.seconds,previousSeconds))*1000),...(modern&&field!==undefined?{field}:{})} : null;
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
   const expeditions = restoreExpeditions(saved?.expeditions,now,loyal);
@@ -332,7 +332,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
       if(quote){
         // Orders paid before the new placement cap still finish at their original pace.
         let seconds=quote.reason===singletonMessage&&building==="school"?buildingQuote(building,owned(state,building),state).seconds:quote.seconds;
-        if(building==="school"&&classicConstructionEnabled(state))seconds=Math.max(seconds,previousAcademySeconds((current.level??0)+1));
+        seconds=Math.max(seconds,previousClassicConstructionSeconds(state,building,(current.level??0)+1));
         state.construction={id:building,plot:index,finishesAt:Math.min(finishesAt,now+Math.ceil(seconds)*1000)};
       }
     }
@@ -651,7 +651,11 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
     && (state.economyVersion>=FIELDS_VERSION || !FIELD_BUILDINGS.includes(id) || fieldsUsed(state.buildings)<fieldsAllowed(state))
     && (state.economyVersion>=ACADEMY_VERSION||state.land >= quote.land) && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
-export const constructionMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + (state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0)));
+export function constructionMillis(state,quote){
+  const technology=state.techLevels.construction??0;
+  const factor=classicConstructionEnabled(state)?0.9**technology:1/(1+technology/10+(state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0));
+  return heroJobMillis(quote.seconds*1000*mayorTimeFactor(state,"politics")*factor);
+}
 export function startBuilding(state, id, now, boost = null, limits={}) {
   if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost,limits);
   if (!isBuilding(id)) return false;
@@ -702,16 +706,16 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
     const [wood,stone,iron,seconds]=extraBase[id], scale=1.65**level;
     quote={costs:{wood:Math.round(wood*scale),stone:Math.round(stone*scale),...(iron?{iron:Math.round(iron*scale)}:{})},seconds:Math.round(seconds*scale),land:level?0:1};
   }else if(state.economyVersion>=ACADEMY_VERSION&&!level&&["house","bigHouse"].includes(id)){
-    const seed=buildingQuote(id,owned(state,id),state);
+    const seed=buildingQuote(id,owned(state,id),state,{skipClassic:true});
     quote={...seed,seconds:id==="house"?Math.max(15,seed.seconds):Math.max(60,seed.seconds)};
   }else if(stacking&&level){
-    const seed=buildingQuote(id,0,state),scale=1.6**level;
+    const seed=buildingQuote(id,0,state,{skipClassic:true}),scale=1.6**level;
     const unlimited=state.classicHousing&&id==="house";
     const scaled=n=>unlimited?Math.min(MAX_STORAGE,Math.round(n*scale)):Math.round(n*scale);
     const time=Math.round(seed.seconds*scale*10)/10;
     quote={costs:Object.fromEntries(Object.entries(seed.costs).map(([k,v])=>[k,scaled(v)])),seconds:unlimited?Math.min(30*86400,time):time,land:0};
   }else{
-    quote=buildingQuote(id,stacking?owned(state,id):level,state);
+    quote=buildingQuote(id,stacking?owned(state,id):level,state,{skipClassic:true});
     if(!quote)return null;
     if(level)quote={...quote,land:0};
     if(id==="workshop"&&level>0){
@@ -719,8 +723,8 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
       quote={costs:{wood:Math.round(50*scale),stone:Math.round(25*scale),iron:Math.round(15*scale)},seconds:Math.round(20*scale),land:0};
     }
   }
-  const baseSeconds=classicBuildSeconds(state,id,level+1);
-  if(baseSeconds!==null)quote={...quote,seconds:baseSeconds,...(id==="school"?{costs:classicAcademyCosts(level+1)}:{})};
+  const classicQuote=classicConstructionQuote(state,id,level+1);
+  if(classicQuote)quote={...quote,...classicQuote};
   const modernAcademy=state.economyVersion>=ACADEMY_VERSION;
   const requirement=modernAcademy?null:BUILDINGS[id]?.requires;
   const town=state.buildings.townHall;

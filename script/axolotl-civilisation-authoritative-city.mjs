@@ -1,46 +1,46 @@
-import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=academy-costs-1";
+import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
-import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=build-time-label-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=classic-parity-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=classic-parity-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
-import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs";
-import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs";
-import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
-import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
-import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs";
+import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
+import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
+import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=classic-parity-1";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=saved-standings-1";
-import {buildExtraTrees,mountResearchTree,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=research-req-1";
-import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs";
+import {buildExtraTrees,mountResearchTree,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=classic-parity-1";
+import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs?v=classic-parity-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {cityLoyaltyQuote} from "./axolotl-civilisation-loyalty.mjs";
-import {FORTS} from "./axolotl-civilisation-battle.mjs";
-import {fortQuote} from "./axolotl-civilisation-expeditions.mjs";
+import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
+import {fortQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
-import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs";
-import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs";
-import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mjs";
-import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs";
-import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
-import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs";
+import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs?v=classic-parity-1";
+import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs?v=classic-parity-1";
+import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mjs?v=classic-parity-1";
+import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
+import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs?v=classic-parity-1";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=classic-parity-1";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs";
-import {settlementQuote} from "./axolotl-civilisation-settlement.mjs";
-import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs";
-import {MARKET_ORDER_CAP} from "./axolotl-civilisation-marketplace.mjs";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=classic-parity-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=classic-parity-1";
+import {settlementQuote} from "./axolotl-civilisation-settlement.mjs?v=classic-parity-1";
+import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs?v=classic-parity-1";
+import {MARKET_ORDER_CAP} from "./axolotl-civilisation-marketplace.mjs?v=classic-parity-1";
 import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs";
 
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
-import {renderMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=2";
+import {renderMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=classic-parity-1";
 
 import {fieldsAllowed,fieldsUsed,hallRequirements,townHallLevel,TOWN_HALL_MAX} from "./axolotl-civilisation-town-hall.mjs";
-import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 const text=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
 const options={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
 const mounted=new WeakSet();
@@ -119,7 +119,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   },place:args=>blocked()?false:exchange(()=>session.command("marketOrder",args)),
     express:id=>blocked()?false:exchange(()=>session.command("tradeExpress",{id}))});
   buildExtraTrees(root,TECH,techRequirements);
-  mountResearchPrerequisites(root);
+  mountResearchPrerequisites(root,()=>state);
   const researchTrees=[...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const researchButtons=[...root.querySelectorAll("[data-tech]")];
   for(const button of researchButtons)button.addEventListener("click",()=>{if(button.getAttribute("aria-disabled")!=="true")order("research",{id:button.dataset.tech});});
@@ -158,17 +158,20 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(await exchange(()=>session.command("teardown",{...args,destroy}))){teardown.close();if(source?.open)source.close();teardownTarget=null;}
     else text(get("[data-teardown-note]"),status?.textContent??"");
   });
+  const buildDuration=q=>Math.ceil(timedJobDuration({boostUntil:current?.shopStock?.soloBoostUntil},now(),constructionMillis(state,q))/1000);
   const plot=mountPlotInspector(root,{catalog:CITY_CATALOG,getPlot:i=>cityPlot(state,i),
     quote:(i,id)=>{
       const q=cityBuildQuote(state,i,id,limits());
-      return q&&{...q,allowed:q.allowed&&!blocked(),seconds:Math.ceil(constructionMillis(state,q)/1000)};
+      if(!q)return q;
+      const seconds=buildDuration(q);
+      return {...q,allowed:q.allowed&&!blocked(),seconds,instant:seconds===0};
     },
     build:(i,id)=>order("build",{plot:i,id}),open,
     teardown:(id,i,source)=>openTeardown(id,i,false,source)});
   const grid=mountTownPlanner(get("[data-city-grid]"),{read:()=>state.city.plan,getPlot:cityPlot,onBuild:i=>plot.open(i),onOpen:open});
   const fields=mountFields(root,{scripts:()=>limits().scripts,
     canBuild:id=>!blocked()&&canBuild(state,id),canUpgrade:(id,i)=>!blocked()&&canUpgradeField(state,id,i),
-    duration:q=>durationLabel(Math.ceil(constructionMillis(state,q)/1000)),
+    duration:q=>{const seconds=buildDuration(q);return seconds?durationLabel(seconds):"Instant";},
     place:id=>order("field",{id,index:null}),upgrade:(id,index)=>order("field",{id,index}),teardown:(id,index,source)=>openTeardown(id,index,true,source)});
 
   const activePlace=()=>current?.expansion?.cities.find(city=>city.uid===current.expansion.active);
@@ -296,7 +299,9 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const fort=get("[data-fort-form]"),fortType=fort?.querySelector("[data-fort-type]"),fortQty=fort?.querySelector("[data-fort-quantity]");
   if(fortType)for(const [id,info] of Object.entries(FORTS))fortType.add(new Option(info.label,id));
   fort?.addEventListener("input",()=>render());
-  fort?.addEventListener("submit",event=>{event.preventDefault();order("fort",{id:fortType.value,qty:Number(fortQty.value)});});
+  fortType?.addEventListener("change",render);
+  fortQty?.addEventListener("input",render);
+  fort?.addEventListener("submit",event=>{event.preventDefault();if(state&&!fortQuote(state,fortType.value,Number(fortQty.value)).error)order("fort",{id:fortType.value,qty:Number(fortQty.value)});});
   const levy=get("[data-levy]"), comfort=get("[data-comfort]"), levyChoice=get("[data-levy-resource]");
   const loyaltyOptions=()=>({resource:levyChoice?.value??"gold",populationLimit:populationLimit(state),resourceCapacity:resourceCap(state,levyChoice?.value??"gold")});
   if(get("[data-hall-loyalty-actions]"))get("[data-hall-loyalty-actions]").hidden=false;
@@ -383,7 +388,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       if(pendingHall)text(hallTime,(pendingHall.downgrade?"Downgrade":"Upgrade")+" finishes in "+durationLabel(Math.max(0,Math.ceil((pendingHall.finishesAt-t)/1000)),4)+".");
       else if(hall&&!hallTime.hidden){
         const seconds=Math.ceil(timedJobDuration({boostUntil:current.shopStock.soloBoostUntil},t,constructionMillis(state,hall))/1000);
-        text(hallTime,"Upgrade time: "+(seconds?durationLabel(seconds,4):"Instant")+".");
+        text(hallTime,"Upgrade: "+Object.entries(hall.costs).map(([id,n])=>n.toLocaleString("en-US")+" "+id).join(" · ")+" · "+(seconds?durationLabel(seconds,4):"Instant")+".");
       }
     }
     if(tax){if(tax!==tax.ownerDocument.activeElement)tax.value=String(state.taxRate);tax.disabled=blocked();}
@@ -404,7 +409,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     }
     tavern.render(state,blocked(),t);military.render(t);hospital.render(state,blocked());
     if(gates){gates.disabled=blocked();gates.checked=state.gatesOpen!==false;}
-    if(fort){const quote=fortQuote(state,fortType.value,Number(fortQty.value),t);fort.querySelector("[data-build-fort]").disabled=blocked()||!quote?.allowed;}
+    if(fort){
+      const quote=fortQuote(state,fortType.value,Number(fortQty.value));
+      const button=fort.querySelector("[data-build-fort]");
+      button.disabled=blocked()||!!quote.error;
+      button.title=quote.error??"";
+      const summary=quote.costs?[...Object.entries(quote.costs).map(([id,value])=>value.toLocaleString("en-US")+" "+id),quote.space.toLocaleString("en-US")+" wall space",durationLabel(quote.seconds)].join(" · "):"";
+      text(get("[data-fort-quote]"),summary);
+      text(get("[data-fort-note]"),quote.error??"");
+    }
     for(const [button,kind] of [[levy,"levy"],[comfort,"comfort"]])if(button){
       const q=cityLoyaltyQuote(state,kind,t,loyaltyOptions());button.disabled=blocked()||!q.allowed;button.title=q.reason;
     }

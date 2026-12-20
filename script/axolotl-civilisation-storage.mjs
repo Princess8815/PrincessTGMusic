@@ -10,8 +10,8 @@ export function resourceCap(state,material){
   if(!state.classicResources||material===undefined)return capacityForStorehouses(levels);
   if(material==="gold")return MAX_STORAGE; // Numeric safety ceiling, not a production cap.
   const id=CLASSIC_FIELD_FOR[material];
-  // Retain the starter reserve for cities with no field of this type.
-  const base=id?Math.max(RESOURCE_CAP,fieldCrewTotal(state,id)*CLASSIC_CAPACITY_PER_CREW):RESOURCE_CAP;
+  // Older cities can still gather enough to buy the first field of a missing type.
+  const base=id?Math.max(600,fieldCrewTotal(state,id)*CLASSIC_CAPACITY_PER_CREW):RESOURCE_CAP;
   return applyWarehouse(base,levels);
 }
 

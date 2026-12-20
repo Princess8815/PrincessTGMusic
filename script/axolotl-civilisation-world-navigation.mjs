@@ -1,4 +1,4 @@
-import {worldCity,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {worldCity,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 const LEGACY_SIDE=160, LEGACY_AREA=LEGACY_SIDE**2, EXTENDED_START=2**48;
 const expandedArea=WORLD_SIZE**2;
 export function cityWorldId(place){

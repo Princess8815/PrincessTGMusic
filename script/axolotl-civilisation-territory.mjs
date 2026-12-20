@@ -1,4 +1,4 @@
-import {RESOURCE_TERRAINS,resourceTile,legacyResourceTile,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {RESOURCE_TERRAINS,resourceTile,legacyResourceTile,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 
 // Static descriptors shared by rules, previews, and mission resolution.
 export const TERRITORY_TERRAINS=Object.freeze(Object.fromEntries(

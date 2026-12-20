@@ -9,7 +9,7 @@ import {RELIEF_MAX_AMOUNT,RELIEF_RESOURCES,sendReliefAid,reliefTargets,reliefOri
 import {healTroops} from "../../script/axolotl-civilisation-hospital.mjs";
 import {applyCityLoyaltyAction} from "../../script/axolotl-civilisation-loyalty.mjs";
 import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX,dismissTroops} from "../../script/axolotl-civilisation-training.mjs";
-import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription,dailyQuests} from "../../script/axolotl-civilisation-quests.mjs";
+import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription,starterQuestResources,dailyQuests} from "../../script/axolotl-civilisation-quests.mjs";
 import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
 import {applySoloInventoryItem,soloInventoryOptions} from "../../script/axolotl-civilisation-solo-inventory.mjs";
@@ -325,7 +325,7 @@ function command(record,progress,action,args,t,now,uid){
       record.claims=[...(record.claims??[]),quest.id];
       progress.medals.cross=(progress.medals.cross??0)+(quest.medals??0);
       addPrestige(capital,quest.prestige);
-      for(const [id,n] of Object.entries(quest.resources))capital.resources[id]=Math.min(MAX_STORAGE,capital.resources[id]+n);
+      creditQuestResources(capital,starterQuestResources(quest,capital));
       return true;
     }
     case "abandonCity":return args.id===active.uid&&abandonVerifiedCity(progress,active,t);

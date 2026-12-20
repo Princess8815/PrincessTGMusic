@@ -1,4 +1,4 @@
-import {ITEMS,jobsFor,jobKey,supplyTargets,itemOffer,applyItem} from "./axolotl-civilisation-shop-core.mjs?v=solo-star-catalog-1";
+import {ITEMS,jobsFor,jobKey,supplyTargets,itemOffer,applyItem} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 
 export const soloInventoryOptions=(state,id,now)=>{
   const item=ITEMS[id];

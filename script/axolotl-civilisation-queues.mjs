@@ -1,10 +1,10 @@
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {cityBuildQuote,buildingQuote,constructionMillis,owned} from "./axolotl-civilisation-core.mjs";
-import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs";
-import {TECH,durationLabel,researchQuote,researchMillis} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {DUNGEONS,marchCapacity,MARCH_MS,RETURN_MS} from "./axolotl-civilisation-expeditions.mjs";
-import {battleTile,resourceTile} from "./axolotl-civilisation-world-map.mjs";
+import {cityBuildQuote,buildingQuote,constructionMillis,owned} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
+import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
+import {TECH,durationLabel,researchQuote,researchMillis} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
+import {DUNGEONS,marchCapacity,MARCH_MS,RETURN_MS} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {battleTile,resourceTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 
 const n=new Intl.NumberFormat("en-US");
 const count=roster=>Object.values(roster??{}).reduce((sum,qty)=>sum+qty,0);

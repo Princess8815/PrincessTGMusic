@@ -1,5 +1,5 @@
-import {cityWorldId} from "./axolotl-civilisation-world-navigation.mjs";
-import {worldCity} from "./axolotl-civilisation-world-map.mjs";
+import {cityWorldId} from "./axolotl-civilisation-world-navigation.mjs?v=classic-parity-1";
+import {worldCity} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 
 export function collectSoloMarches(cities,{rivalMarches={},settlement,incoming=[],rivals=[],at=0}={}){

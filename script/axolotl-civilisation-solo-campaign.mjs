@@ -1,9 +1,11 @@
-import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=npc-resource-1";
+import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=classic-parity-1";
 import {DEFAULT_SOLO_PLAN,OLD_SOLO_PLAN,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs?v=saved-city-1";
-import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs";
-import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
-import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs";
+import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
+import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=classic-parity-1";
+import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 
+// Only a brand-new campaign gets this stock; continuing a city never grants it again.
+export const CLASSIC_STARTER_STOCK=Object.freeze({food:5000,wood:5000,stone:5000,iron:5000,gold:20});
 export const SOLO_CONTINUE=SAVE_KEY+":campaign";
 export const SOLO_PREVIOUS=SOLO_CONTINUE+":previous";
 export const SOLO_TITLE="axolotl-civilisation.html?solo=1";
@@ -95,6 +97,7 @@ export function repairFreshSoloPlan(storage,campaign){
 }
 export function freshCampaign(difficulty,now,layout=DEFAULT_SOLO_PLAN){
   const state=restoreCivilisation(null,now,{upgradeAcademy:true});
+  Object.assign(state.resources,CLASSIC_STARTER_STOCK);
   setTownPlan(state,usablePlan(layout)??DEFAULT_SOLO_PLAN);
   return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,worldVersion:2,difficulty,capital:serializeCivilisation(state),empire:{},ai:createSoloAi(difficulty,now)};
 }

@@ -1,7 +1,7 @@
-import {STARTER_QUESTS,starterQuestCleared,nextStarterQuest,dailyQuests,starterHomeName,starterQuestDescription,starterQuestHint} from "./axolotl-civilisation-quests.mjs?v=town-hall-tutorial-1";
-import {ageTwoQuestRows,ageTwoRewardLabel} from "./axolotl-civilisation-age-two-quests.mjs?v=dungeon-rewards-1";
-import {citySlot} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
-import {soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs";
+import {STARTER_QUESTS,starterQuestCleared,nextStarterQuest,dailyQuests,starterHomeName,starterQuestDescription,starterQuestHint,starterQuestResources} from "./axolotl-civilisation-quests.mjs?v=classic-parity-1";
+import {ageTwoQuestRows,ageTwoRewardLabel} from "./axolotl-civilisation-age-two-quests.mjs?v=classic-parity-1";
+import {citySlot} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
+import {soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs?v=classic-parity-1";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";
 const format=new Intl.NumberFormat("en-US");
 const guide=[
@@ -57,9 +57,9 @@ export function mountExpansionTooltip(unlockButton,unlock){
     copy(tip,requirements);
   };
 }
-const rewardText=quest=>[format.format(quest.prestige)+" Prestige",
+const rewardText=(quest,city)=>[format.format(quest.prestige)+" Prestige",
   ...(quest.medals?[format.format(quest.medals)+" "+medalName(quest.medalTier,quest.medals)]:[]),
-  ...Object.entries(quest.resources??{}).map(([id,n])=>format.format(n)+" "+id)
+  ...Object.entries(starterQuestResources(quest,city)).map(([id,n])=>format.format(n)+" "+id)
 ].join(" · ");
 function mountStarterStrip(root,claim){
   const doc=root.ownerDocument, board=root.querySelector("[data-city-grid]");
@@ -192,7 +192,7 @@ export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tu
     const node=doc.createElement("li");node.className="civ-quest-row";node.dataset.questId=quest.id;node.dataset.status=state;
     const details=doc.createElement("div"),name=doc.createElement("strong"),desc=doc.createElement("p"),reward=doc.createElement("small");
     name.textContent=quest.title;desc.textContent=starterQuestDescription(quest,questCity)??(isDaily?"Done today: "+quest.count+" / "+quest.need:"");
-    reward.textContent=rewardText(quest);
+    reward.textContent=rewardText(quest,questCity);
     details.append(name,desc,reward);
     const actions=doc.createElement("div");actions.className="civ-quest-actions";
     if(state==="ready"){

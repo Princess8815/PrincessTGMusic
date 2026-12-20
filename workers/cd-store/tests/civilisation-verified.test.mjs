@@ -98,6 +98,7 @@ test("construction cannot progress while paused; loading a second browser contin
 });
 test("rate limits use verified service time and direct Firestore access is denied",async()=>{
  const f=fixture();await f.start();
+ patchServer(f,row=>{row.city.resources.wood=50;});
  await f.cmd(1,1,"gather",{resource:"wood"});
  await assert.rejects(f.cmd(2,2,"gather",{resource:"wood"}),{status:429});
  f.move(1000);await f.cmd(2,2,"gather",{resource:"wood"});
@@ -306,7 +307,7 @@ test("verified commands enforce the Town Hall gate and the new tutorial reward o
  for(const [i,id] of ["school","embassy"].entries())await assert.rejects(f.cmd(initial.campaign.revision,200+i,"build",{plot:20,id}),{status:409});
  const raw=f.docs.get(path), saved=JSON.parse(raw.fields.payload.stringValue);
  saved.claims=["first-home","first-farm","first-resident","first-wood","first-stone","first-iron","first-storage"];
- Object.assign(saved.city.resources,{wood:700,stone:600,food:100,iron:80});
+ Object.assign(saved.city.resources,{wood:6000,stone:5000,food:400,iron:200});
  raw.fields.payload.stringValue=JSON.stringify(saved);
  assert.equal((await f.load()).campaign.quest.id,"first-hall-upgrade");
  await assert.rejects(f.cmd(1,210,"claim",{id:"first-hall-upgrade"}),{status:409});
@@ -316,6 +317,7 @@ test("verified commands enforce the Town Hall gate and the new tutorial reward o
  assert.equal(reward.campaign.city.buildings.townHall,2);
  assert.equal(reward.campaign.quest.id,"first-academy");
  // Town Hall 2 alone does not waive the original Classic Academy price.
+ patchServer(f,record=>{record.city.resources.wood=2499;});
  await assert.rejects(f.cmd(3,213,"build",{plot:20,id:"school"}),{status:409});
  const price={food:120,wood:2500,stone:1500,iron:200};
  patchServer(f,record=>Object.assign(record.city.resources,price));
@@ -344,7 +346,7 @@ test("server recall returns a dungeon march in the elapsed outbound time without
 test("server rejects a new field when the active Town Hall has no plots left",async()=>{
  const f=fixture();await f.start();
  const doc=f.docs.get(path), record=JSON.parse(doc.fields.payload.stringValue);
- Object.assign(record.city.resources,{wood:100,food:100});
+ Object.assign(record.city.resources,{wood:1000,food:1000,stone:1000,iron:1000});
  record.city.buildings.farm=13;
  doc.fields.payload.stringValue=JSON.stringify(record);
  await assert.rejects(f.cmd(1,365,"field",{id:"farm",index:null}),{status:409});
@@ -540,7 +542,7 @@ test("normal map scout orders are bound to the server’s selected NPC city",asy
 test("walls require a real Level 2 Quarry and Level 1 Workshop; Level 10 consumes one script",async()=>{
  const f=fixture();await f.start("alice","easy");
  patchServer(f,row=>{
-   Object.assign(row.city.resources,{wood:1_000_000,stone:1_000_000,iron:1_000_000});
+   Object.assign(row.city.resources,{food:10_000_000,wood:10_000_000,stone:10_000_000,iron:10_000_000});
    row.city.buildings.quarry=2;
  });
  const wall={plot:CITY_WALL_INDEX,id:"walls"};
@@ -723,4 +725,48 @@ test("older Firebase cities publish to their own difficulty with saved provenanc
  assert.deepEqual((await f.rank({action:"verified-rank-list",difficulty:"hard"})).entries,[]);
  assert.deepEqual(f.docs.get(part),before);
  assert.equal(f.docs.has("civilisationVerified/alice"),false);
+});
+
+test("a fresh verified Solo capital reaches Academy, Agriculture, Barracks and a Warrior at original prices",async()=>{
+ const f=fixture();await f.start("alice","peaceful");
+ let next=2000;
+ const read=async()=>(await f.load()).campaign;
+ async function act(command,args){
+   const before=await read();
+   return (await f.cmd(before.revision,next++,command,args)).campaign;
+ }
+ async function finish(kind,args){
+   const ordered=await act(kind,args);
+   const ends=ordered.city.construction?.finishesAt??ordered.city.research?.finishesAt??Object.values(ordered.city.training)[0]?.finishesAt;
+   assert.ok(ends>f.now(),kind);
+   f.move(ends-f.now()+1000);
+ }
+ const claim=id=>act("claim",{id});
+ const open=async id=>{
+   const before=await read();
+   const {cityBuildQuote}=await import("../../../script/axolotl-civilisation-core.mjs");
+   const {restoreCivilisation}=await import("../../../script/axolotl-civilisation-core.mjs");
+   const state=restoreCivilisation(before.city,before.gameNow,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+   const pos=Array.from({length:49},(_,i)=>i+1).find(i=>cityBuildQuote(state,i,id)?.allowed);
+   assert.ok(pos,id+" has an affordable open plot");
+   return pos;
+ };
+ await finish("build",{plot:await open("house"),id:"house"});await claim("first-home");
+ await finish("field",{id:"farm",index:null});await claim("first-farm");
+ f.move(61000);await claim("first-resident");
+ for(const [id,reward] of [["woodcutter","first-wood"],["quarry","first-stone"],["ironMine","first-iron"]]){
+   await finish("field",{id,index:null});await claim(reward);
+ }
+ await finish("build",{plot:await open("storehouse"),id:"storehouse"});await claim("first-storage");
+ await finish("build",{plot:0,id:"townHall"});await claim("first-hall-upgrade");
+ await finish("build",{plot:await open("school"),id:"school"});await claim("first-academy");
+ await finish("research",{id:"agriculture"});await claim("first-research");
+ await finish("build",{plot:await open("rallyStation"),id:"rallyStation"});await claim("first-rally");
+ await finish("build",{plot:await open("barracks"),id:"barracks"});await claim("first-barracks");
+ await act("production",{resource:"food",rate:0});
+ await act("production",{resource:"wood",rate:0});
+ await act("production",{resource:"stone",rate:0});
+ await act("production",{resource:"iron",rate:0});
+ await finish("train",{id:"warrior",qty:1,slot:"split"});await claim("first-training");
+ assert.equal((await read()).city.troops.warrior,1);
 });

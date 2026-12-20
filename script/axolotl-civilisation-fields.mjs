@@ -1,7 +1,7 @@
-import {classicConstructionEnabled,classicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs";
+import {classicConstructionQuote} from "./axolotl-civilisation-classic-construction.mjs?v=classic-parity-1";
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction,TOWN_HALL_MAX} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 import {fieldCrew,fieldCrewTotal,CLASSIC_WORKERS_PER_CREW,CLASSIC_HOURLY_OUTPUT_PER_CREW,CLASSIC_CAPACITY_PER_CREW} from "./axolotl-civilisation-classic-resources.mjs?v=hourly-field-output-1";
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 export const FIELDS_VERSION=14;
@@ -49,8 +49,8 @@ export function plotQuote(state,id,index=null,{scripts=0}={}){
   const survey=!level&&!slotLock&&!surveyedField(state);
   if(survey)costs.wood+=5;
   const gate=classicBuildGate(state,id,level+1,scripts);
-  const baseSeconds=classicConstructionEnabled(state)?classicConstructionSeconds(id,level+1):null;
-  return {costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:baseSeconds??(Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0)),scriptCost:gate.scriptCost,requirements:gate.missing,...(slotLock?{slotLock}:{})};
+  const classic=classicConstructionQuote(state,id,level+1);
+  return {costs:classic?.costs??costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:classic?.seconds??(Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0)),scriptCost:gate.scriptCost,requirements:gate.missing,...(slotLock?{slotLock}:{})};
 }
 export function refitFieldWorkers(state){
   const research=Math.min(state.population,state.workers.researchFacility??0);

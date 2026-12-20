@@ -1,7 +1,8 @@
+import {classicBuildingData,classicResearchData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
 import {cityBarracks,cityLevel,highestCityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {fieldCapacity} from "./axolotl-civilisation-fields.mjs";
+import {fieldCapacity} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {FIELD_BUILDINGS,fieldsUsed,hallQuote,townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
-import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=medal-tiers-1";
+import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
 
 const sum=values=>values.reduce((a,b)=>a+(Number(b)||0),0);
 const techs=s=>sum(Object.values(s?.techLevels??{}));
@@ -47,6 +48,22 @@ export const STARTER_QUESTS=[
   starter("first-field-upgrade","Make the most of it","Select any built field and upgrade it to level 2.","fields",s=>FIELD_BUILDINGS.some(id=>Object.values(s?.fieldLevels?.[id]??{}).some(n=>n>=2)),12,{wood:20,stone:20},1),
   starter("second-city","Two ponds are better than one","Unlock the next city slot beside the account bar, then choose a Plains tile. Your first city stays intact.","found",(_s,empire)=>empire.cities.length>0,15,{wood:25}),
 ];
+// Front-load already-existing tutorial rewards to cover the next original-price order.
+// Do not change past claims or any stockpile on load.
+const classicNextOrder=Object.freeze({
+  "first-storage":()=>classicBuildingData("townHall",2),
+  "first-hall-upgrade":()=>classicBuildingData("school",1),
+  "first-academy":()=>classicResearchData("agriculture",1),
+  "first-research":()=>classicBuildingData("rallyStation",1),
+  "first-rally":()=>classicBuildingData("barracks",1),
+  "first-training":()=>classicBuildingData("farm",2),
+});
+export function starterQuestResources(quest,state){
+  const base=quest?.resources??{};
+  if(!(state?.classicResources&&state?.classicHousing)||!Object.hasOwn(classicNextOrder,quest?.id??""))return base;
+  const costs=classicNextOrder[quest.id]().costs;
+  return {...base,...Object.fromEntries(Object.entries(costs).map(([id,n])=>[id,Math.max(n,base[id]??0)]))};
+}
 export function starterQuestCleared(quest,claims=[]){
   const has=id=>claims.includes(id);
   return has(quest.id)||(quest.id==="first-hall-upgrade"&&has("first-academy"));

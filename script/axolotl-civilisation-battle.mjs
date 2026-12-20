@@ -1,4 +1,4 @@
-import {TROOPS, TROOP_MAX, troopStats} from "./axolotl-civilisation-training.mjs";
+import {TROOPS, TROOP_MAX, troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 
 const fort = (label,space,wallLevel,costs,seconds,target,range,attack,hp,consumable) =>
   Object.freeze({label,space,wallLevel,costs:Object.freeze(costs),seconds,target,range,attack,hp,consumable});

@@ -1,5 +1,5 @@
-import {firestoreSoloBackup} from "./axolotl-civilisation-solo-cloud.mjs?v=firebase-first-1";
-import {freshCampaign,repairFreshSoloPlan,savedSoloPlan,currentCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=npc-resource-1";
+import {firestoreSoloBackup} from "./axolotl-civilisation-solo-cloud.mjs?v=classic-parity-1";
+import {freshCampaign,repairFreshSoloPlan,savedSoloPlan,currentCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=classic-parity-1";
 
 export const useFirebaseSolo=hostname=>["princesstg-creations.com","www.princesstg-creations.com","princesstgcreations.pages.dev"].includes(hostname);
 export const firebaseSoloUser=user=>!!user?.uid&&!user.isAnonymous;

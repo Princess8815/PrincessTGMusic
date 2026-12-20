@@ -1,8 +1,8 @@
-import {canOccupySoloSlot,soloCityCapacity,soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs";
-import {normalizePortableCampaignReceipts,normalizeSoloItems} from "./axolotl-civilisation-portable-shop.mjs?v=solo-star-catalog-1";
+import {canOccupySoloSlot,soloCityCapacity,soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs?v=classic-parity-1";
+import {normalizePortableCampaignReceipts,normalizeSoloItems} from "./axolotl-civilisation-portable-shop.mjs?v=classic-parity-1";
 import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
-import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,legacyTerrainAt,barbarianTile,CITY_SECTOR_SIZE,CITY_SECTORS} from "./axolotl-civilisation-world-map.mjs";
+import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,legacyTerrainAt,barbarianTile,CITY_SECTOR_SIZE,CITY_SECTORS} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 const int=(value,otherwise=0)=>Number.isSafeInteger(value)&&value>=0?value:otherwise;
 export const CAPITAL={id:1,label:"City 1",x:16,y:16,region:1};
 function canonicalAncient(site){

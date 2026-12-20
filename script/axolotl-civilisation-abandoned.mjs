@@ -1,5 +1,5 @@
-import {BARBARIAN_CITIES,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege} from "./axolotl-civilisation-barbarian-cities.mjs?v=garrison-research-1";
-import {CITY_SECTOR_SIZE,CITY_SECTORS,WORLD_SIZE,resourceTile,legacyResourceTile,worldCity,worldCoordinate} from "./axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_CITIES,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
+import {CITY_SECTOR_SIZE,CITY_SECTORS,WORLD_SIZE,resourceTile,legacyResourceTile,worldCity,worldCoordinate} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 
 const HOLD=BARBARIAN_RECOVERY_TICK_MS;
 const tier=value=>Number.isSafeInteger(value)&&value>=1&&value<=10?value:0;

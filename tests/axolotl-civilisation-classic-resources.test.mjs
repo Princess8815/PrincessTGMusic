@@ -53,6 +53,7 @@ test("field upgrades add only their own capacity and the existing Warehouse bonu
   const s=restoreCivilisation({...seed,buildings:{...seed.buildings,storehouse:1},city:{...seed.city,lots:{...seed.city.lots,21:{id:"storehouse",level:2}}}},at,options);
   assert.equal(resourceCap(s,"wood"),12100);
   assert.equal(resourceCap(s,"food"),84700);
+  Object.assign(s.resources,{food:200,wood:200,stone:500,iron:600});
   assert.ok(startFieldUpgrade(s,"woodcutter",0,at));
   advanceCivilisation(s,s.construction.finishesAt,{unlimitedOffline:true});
   assert.equal(resourceCap(s,"wood"),36300);

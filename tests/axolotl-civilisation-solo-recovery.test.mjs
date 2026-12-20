@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SAVE_KEY} from "../script/axolotl-civilisation-saves.mjs";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,repairFreshSoloPlan,savedSoloPlan,replaceCampaign,SOLO_CONTINUE,SOLO_PREVIOUS} from "../script/axolotl-civilisation-solo-campaign.mjs";
+import {CLASSIC_STARTER_STOCK,currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,repairFreshSoloPlan,savedSoloPlan,replaceCampaign,SOLO_CONTINUE,SOLO_PREVIOUS} from "../script/axolotl-civilisation-solo-campaign.mjs";
 import {readSoloContinue} from "../script/axolotl-civilisation-solo-files.mjs";
 const store=()=>{const bag=new Map();return {bag,getItem:k=>bag.get(k)??null,setItem:(k,v)=>bag.set(k,v)};};
 test("detecting an existing account city is read-only and preserves the older layout despite cloud failure",async()=>{
@@ -40,7 +40,7 @@ test("the launcher copies the exact saved plan, with fresh progress and no share
  assert.deepEqual(fresh.capital.city.plan,old.capital.city.plan);
  assert.notEqual(fresh.capital.city.plan.roads,old.capital.city.plan.roads);
  assert.equal(fresh.capital.prestige,0);
- assert.equal(fresh.capital.resources.wood,50);
+ assert.deepEqual(fresh.capital.resources,CLASSIC_STARTER_STOCK);
  assert.equal(fresh.difficulty,"hard");
  assert.notEqual(fresh.id,old.id);
  assert.deepEqual(fresh.empire,{});

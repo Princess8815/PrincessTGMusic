@@ -1,6 +1,6 @@
 // Solo Wheel: all costs and prizes are in-game only. The caller persists the whole
 // transaction (new wheel and changed inventory) before animating the selected wedge.
-import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=solo-star-catalog-1";
+import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 export const WHEEL_PAID_CAP=10;
 const legacyPrizes=[
   {id:"food-crate",label:"150 Food",weight:220,type:"resource",item:"food",quantity:150},

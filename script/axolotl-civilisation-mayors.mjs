@@ -1,5 +1,5 @@
 import {HEROES,HERO_XP_INTEGER_LIMIT,mayorId,restoreHeroes,heroCapacity} from "./axolotl-civilisation-heroes.mjs";
-import {TROOP_BY_ID} from "./axolotl-civilisation-training.mjs";
+import {TROOP_BY_ID} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 const ACTIONS=new Set(["attack","raid","siege"]),CUSTODY=new Set(["held","recruiting","released","rescued","recruited"]);
 export const MAYOR_RECRUIT_MS=24*60*60*1000;
 export const MAYOR_CAPTURE_CHANCE=.25;

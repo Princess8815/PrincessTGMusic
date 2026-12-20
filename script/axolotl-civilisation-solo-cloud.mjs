@@ -1,4 +1,4 @@
-import {encodeSoloFile,decodeSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
+import {encodeSoloFile,decodeSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=classic-parity-1";
 
 const LENGTH=125_000, MAX_PARTS=80;
 const format="axolotl-solo-cloud-1";
