@@ -176,11 +176,12 @@ async function runVerified(operation,{silent=false,activity=true}={}){
     const result=await operation(current);
     if(version!==generation)return false;
     if(!result.ok){
-      if(result.code==="refresh"){campaign=null;viewTime=0;setTimeout(()=>void load(),0);}
+      if(result.code==="refresh"){campaign=null;viewTime=0;rankings.setCampaign(null);setTimeout(()=>void load(),0);}
       if(!silent)msg(result.message);
       return false;
     }
     campaign=result.campaign;viewTime=result.serverNow;
+    rankings.setCampaign(campaign);
     if(activity){presence.connect(user);presence.activityChanged();}
     if(!silent)msg(campaign?"Saved to your account.":"No server-verified campaign yet.");
     return true;

@@ -2,15 +2,18 @@ const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games
 const fmt=new Intl.NumberFormat();
 export function mountVerifiedRankings(root,{canPublish=false}={}){
   const host=root.querySelector("[data-verified-rankings]");
-  if(!host)return {render(){},connect(){}};
+  if(!host)return {render(){},connect(){},setCampaign(){}};
   const get=s=>host.querySelector(s), table=get("table"), body=get("tbody"), status=get("[data-rank-status]");
+  const publication=get("[data-rank-publication]");
   const score=root.querySelector("[data-prestige-score]"), refresh=get("[data-rank-refresh]");
   const mode=get("[data-rank-difficulty]");
   const publish=get("[data-rank-publish]"), remove=get("[data-rank-remove]"), name=get("[data-rank-name]");
-  let user=null,generation=0,busy=false;
+  let user=null,generation=0,busy=false,source=null;
   const say=value=>{status.textContent=value;};
   function controls(){
-    for(const el of [refresh,publish,remove,name,mode])if(el)el.disabled=!user||busy;
+    for(const el of [refresh,mode])if(el)el.disabled=!user||busy;
+    if(publication)publication.hidden=!user||!source;
+    for(const el of [publish,remove,name])if(el)el.disabled=!user||busy||(publication!==null&&!source);
   }
   function draw(entries){
     table.hidden=!entries.length;
@@ -52,9 +55,9 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
   if(canPublish){
     get("form")?.addEventListener("submit",event=>{
       event.preventDefault();
-      if(name.value.trim())void load("verified-rank-publish",{alias:name.value.trim()});
+      if((!publication||source)&&name.value.trim())void load("verified-rank-publish",{alias:name.value.trim()});
     });
-    remove?.addEventListener("click",()=>void load("verified-rank-remove",{difficulty:mode?.value??"normal"}));
+    remove?.addEventListener("click",()=>{if(!publication||source)void load("verified-rank-remove",{difficulty:mode?.value??"normal"});});
   }
   controls();
   return {
@@ -62,8 +65,14 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
       const accepted=next?.emailVerified&&!next?.isAnonymous?next:null;
       const signedInPrompt=next&&!next.isAnonymous?"Confirm your email to see verified scores.":"Sign in to see verified scores.";
       if(user?.uid===accepted?.uid){user=accepted;if(!accepted)say(signedInPrompt);return;}
-      ++generation;user=accepted;busy=false;draw([]);if(name)name.value="";
+      ++generation;user=accepted;busy=false;source=null;draw([]);if(name)name.value="";
       say(user?"Refresh to see the verified leaderboard.":signedInPrompt);controls();
+    },
+    setCampaign(campaign){
+      if(!canPublish)return;
+      source=campaign&&Number.isSafeInteger(campaign.revision)&&campaign.revision>0&&
+        ["peaceful","easy","normal","hard"].includes(campaign.difficulty)?campaign.difficulty:null;
+      controls();
     },
     render(state){if(score){const n=fmt.format(state.prestige??0);if(score.textContent!==n)score.textContent=n;}},
   };

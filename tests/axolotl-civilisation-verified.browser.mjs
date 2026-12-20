@@ -80,6 +80,7 @@ try {
  const beta=origin+"/pages/axolotl-civilisation-verified.html";
  await c("Page.navigate",{url:beta});
  await ready('document.querySelector("[data-start]")?.hidden===false');
+ assert.ok(await v('document.querySelector("[data-rank-publication]").hidden'));
  await click("[data-start] button");
  await ready('document.querySelector("[data-campaign]")?.hidden===false');
  assert.ok(await v('[...document.querySelectorAll("[data-resources] span")].some(el=>el.textContent.startsWith("Gold:") && el.textContent.includes(" / 1T") && el.title.endsWith("1,000,000,000,000"))'));

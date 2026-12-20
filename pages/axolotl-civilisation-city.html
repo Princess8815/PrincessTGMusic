@@ -427,6 +427,11 @@
       <h3>Verified high scores</h3>
       <p>The Prestige above belongs to this Solo campaign. You can view the rankings here, but publishing requires a separate Verified Solo campaign. Saving this city to Firebase does not make its score eligible.</p>
       <label>Leaderboard difficulty <select data-rank-difficulty><option value="peaceful">Peaceful</option><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+      <div data-rank-publication hidden><form class="civ-prestige-actions">
+        <label>Ranking nickname <input type="text" data-rank-name autocomplete="off" minlength="3" maxlength="24" required></label>
+        <button type="submit" data-rank-publish>Publish verified score</button>
+        <button type="button" data-rank-remove>Remove my score</button>
+      </form></div>
       <button type="button" data-rank-refresh>Refresh rankings</button>
       <p role="status" data-rank-status>Sign in to see verified scores.</p>
     <table hidden><caption class="civ-sr-only">Top 25 verified Prestige scores</caption>

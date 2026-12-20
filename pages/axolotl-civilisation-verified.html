@@ -35,9 +35,11 @@
     <h2 id="verified-rank-title">Verified high scores</h2>
     <p>Your score goes on your campaign's difficulty board. Publishing shares your chosen nickname, verified Prestige, and Town Hall level.</p>
     <form class="civ-prestige-actions">
+      <fieldset data-rank-publication hidden>
       <label>Ranking nickname <input type="text" data-rank-name autocomplete="off" minlength="3" maxlength="24" required></label>
       <button type="submit" data-rank-publish>Publish verified score</button>
       <button type="button" data-rank-remove>Remove my score</button>
+      </fieldset>
       <label>Leaderboard difficulty <select data-rank-difficulty><option value="peaceful">Peaceful</option><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
       <button type="button" data-rank-refresh>Refresh rankings</button>
     </form>

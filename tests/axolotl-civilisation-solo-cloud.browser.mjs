@@ -118,6 +118,7 @@ try {
   assert.equal(await v('document.querySelector("[data-rank-status]").textContent'),"Confirm your email to see verified scores.");
   await v('localStorage.fixtureEmailConfirmed="1"');await c("Page.reload");
   await ready('document.querySelector("[data-rank-status]").textContent==="Refresh to see the verified leaderboard."&&!document.querySelector("[data-rank-refresh]").disabled');
+  assert.ok(await v('document.querySelector("[data-rank-publication]").hidden && document.querySelector("[data-rank-publish]").disabled'));
   console.log("The signed-in Firebase session reaches the rankings panel, with the right email confirmation message.");
   console.log("Firebase-only launch uses the account city, commits changes, leaves browser saves untouched, and fails closed offline.");
  }else{
