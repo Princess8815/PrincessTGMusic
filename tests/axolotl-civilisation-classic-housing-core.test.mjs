@@ -11,7 +11,7 @@ test("Solo can build House without a Hut; only House is available for housing",(
  advanceCivilisation(city,city.construction.finishesAt,{unlimitedOffline:true});
  assert.equal(populationLimit(city),100);
  assert.equal(city.population,0);
- assert.deepEqual(nextPopulationBatch(city),{count:5,seconds:360});
+ assert.deepEqual(nextPopulationBatch(city),{count:5,seconds:60});
 });
 test("unbounded House levels survive construction, saves and loyalty math",()=>{
  const rich={food:1e12,wood:1e12,stone:1e12,iron:1e12,gold:1e12},capital={...source,keptStock:true,resources:rich,
@@ -19,7 +19,7 @@ test("unbounded House levels survive construction, saves and loyalty math",()=>{
  const city=restoreCivilisation(capital,at,opts);
  assert.equal(populationLimit(city),5500);
  assert.equal(effectivePopulationLimit(city),3190);
- assert.deepEqual(nextPopulationBatch(city),{count:275,seconds:360});
+ assert.deepEqual(nextPopulationBatch(city),{count:275,seconds:60});
  assert.ok(startCityBuilding(city,22,"house",at));
  const restored=restoreCivilisation(serializeCivilisation(city),at,opts);
  advanceCivilisation(restored,restored.construction.finishesAt,{unlimitedOffline:true});
@@ -46,21 +46,30 @@ test("Classic Solo uses 5% of housing, not 5% of the remaining gap, and clamps a
    city:{base:{townHall:1},lots:{22:{id:"house",level:2}}},taxRate:50,loyalty:{value:50}},at,opts);
  for(const [before,change] of [[20,15],[120,15],[149,1],[150,0],[152,-2],[290,-15]]){
    const city=make(before);
-   assert.deepEqual(nextPopulationBatch(city),change?{count:change,seconds:360}:null);
-   advanceCivilisation(city,at+360000,{unlimitedOffline:true});
+   assert.deepEqual(nextPopulationBatch(city),change?{count:change,seconds:60}:null);
+   advanceCivilisation(city,at+60000,{unlimitedOffline:true});
    assert.equal(city.population,before+change);
  }
 });
-test("Classic countdown resumes after saving and catches up in six-minute batches offline",()=>{
+test("Classic countdown resumes after saving and catches up in one-minute batches offline",()=>{
  const city=restoreCivilisation({...source,buildings:{townHall:1,house:1},
    city:{base:{townHall:1},lots:{22:{id:"house",level:1}}}},at,opts);
- advanceCivilisation(city,at+270000,{unlimitedOffline:true});
+ advanceCivilisation(city,at+45000,{unlimitedOffline:true});
  assert.equal(city.population,0);
- const resumed=restoreCivilisation(serializeCivilisation(city),at+270000,opts);
- assert.deepEqual(nextPopulationBatch(resumed),{count:5,seconds:90});
- advanceCivilisation(resumed,at+359000,{unlimitedOffline:true});
+ const resumed=restoreCivilisation(serializeCivilisation(city),at+45000,opts);
+ assert.deepEqual(nextPopulationBatch(resumed),{count:5,seconds:15});
+ advanceCivilisation(resumed,at+59000,{unlimitedOffline:true});
  assert.deepEqual(nextPopulationBatch(resumed),{count:5,seconds:1});
- advanceCivilisation(resumed,at+720000,{unlimitedOffline:true});
+ advanceCivilisation(resumed,at+120000,{unlimitedOffline:true});
  assert.equal(resumed.population,10);
- assert.deepEqual(nextPopulationBatch(resumed),{count:5,seconds:360});
+ assert.deepEqual(nextPopulationBatch(resumed),{count:5,seconds:60});
+});
+test("a saved six-minute timer resumes safely after switching to 60 seconds",()=>{
+ const city=restoreCivilisation({...source,growthSeconds:270,populationTrend:1,buildings:{townHall:1,house:1},
+   city:{base:{townHall:1},lots:{22:{id:"house",level:1}}}},at,opts);
+ assert.equal(city.population,0);
+ assert.deepEqual(nextPopulationBatch(city),{count:5,seconds:1});
+ advanceCivilisation(city,at+1000,{unlimitedOffline:true});
+ assert.equal(city.population,5);
+ assert.deepEqual(nextPopulationBatch(city),{count:5,seconds:60});
 });
