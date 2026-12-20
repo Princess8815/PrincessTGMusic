@@ -8,6 +8,7 @@ import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 
+import {NORMAL_SOLO_AUTHORITY} from "./axolotl-civilisation-rank-cutover.mjs";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=1";
 
 const root=document.querySelector("#civ-launcher");
@@ -30,6 +31,9 @@ const select=menu.querySelector("[data-solo-difficulty]"), resume=menu.querySele
 const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelector("[data-solo-recovery]");
 const removeLocal=menu.querySelector("[data-remove-local-solo]");
 const accountLoad=menu.querySelector("[data-solo-account-load]");
+const retainedCloud=menu.querySelector("[data-solo-retained-cloud]");
+let rankedAuthority=null,foundRanked=null,rankedUid=null;
+retainedCloud?.addEventListener("click",()=>{if(foundCloud)location.assign(SOLO_CITY+"&legacy=1");});
 let session=0, legacyAccess={}, cloudUser=null, backup=null;
 const newGame=menu.querySelector("[data-solo-new] button[type=submit]"), moveBrowser=menu.querySelector("[data-solo-migrate]"), previousCloud=menu.querySelector("[data-solo-previous-cloud]");
 let firebaseAccess=null, firebaseAuth=null, firebaseReady=false, foundCloud=null, foundPrevious=null, browserMigration=null, menuRun=0, cloudMenuBusy=false;
@@ -75,7 +79,7 @@ restore.addEventListener("click",()=>{const prior=readSoloContinue(localStorage,
 cloud.after(restore);
 root.querySelector('[data-server="solo"]').addEventListener("click",event=>{event.preventDefault();openSolo();});
 resume.addEventListener("click",()=>{
-  if(firebaseOnly){if(foundCloud)location.assign(SOLO_CITY);return;}
+  if(firebaseOnly){if(foundRanked||foundCloud)location.assign(SOLO_CITY);return;}
   const latest=currentCampaign(localStorage);
   if(!latest)return;
   try{writeSoloContinue(localStorage,SOLO_CONTINUE,latest);location.assign(SOLO_CITY);}
@@ -93,6 +97,14 @@ menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
   if(firebaseOnly){
     if(newGame.disabled||!firebaseSoloUser(firebaseAuth?.currentUser))return;
     const current=foundCloud;
+    if(rankedAuthority){
+      if(foundRanked)return;
+      if(current&&!confirm("Start a server-verified Solo city? Your earlier Firebase city stays available."))return;
+      void firebaseMenuAction(async()=>{
+        const result=await rankedAuthority.start(select.value);
+        if(!result.ok||!result.campaign)throw Error(result.message??"No server-verified campaign was created.");
+      });return;
+    }
     if(current&&!confirm("Start a new Solo game? Your current Firebase campaign will be kept as the previous game."))return;
     void firebaseMenuAction(uid=>firebaseAccess.start(uid,select.value,!!current,current));return;
   }
@@ -125,7 +137,8 @@ if(firebaseOnly){
 async function openFirebaseMenu(){
   const run=++menuRun;
   resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=true;
-  moveBrowser.hidden=previousCloud.hidden=true;foundCloud=foundPrevious=browserMigration=null;
+  moveBrowser.hidden=previousCloud.hidden=true;foundCloud=foundPrevious=browserMigration=foundRanked=null;
+  if(retainedCloud)retainedCloud.hidden=true;
   resume.textContent="Continue from Firebase";
   if(!firebaseReady){message.textContent="Checking your account…";return;}
   const owner=firebaseAuth?.currentUser;
@@ -133,9 +146,22 @@ async function openFirebaseMenu(){
   if(!firebaseAccess){message.textContent="Firebase is unavailable here. No game was started.";return;}
   message.textContent="Checking your Firebase save…";
   try{
-    const [loaded,prior]=await Promise.all([firebaseAccess.load(owner.uid),firebaseAccess.previous.head(owner.uid).catch(()=>null)]);
+    if(rankedUid!==owner.uid||!owner.emailVerified){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
+    if(NORMAL_SOLO_AUTHORITY&&owner.emailVerified&&!rankedAuthority){
+      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs");
+      if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid)return;
+      rankedAuthority=verifiedSoloSession({currentUser:()=>firebaseAuth.currentUser});rankedUid=owner.uid;
+    }
+    const [loaded,prior,ranked]=await Promise.all([firebaseAccess.load(owner.uid),firebaseAccess.previous.head(owner.uid).catch(()=>null),rankedAuthority?.read()]);
     if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid||!menu.open)return;
     foundCloud=loaded;foundPrevious=prior;
+    if(ranked&&!ranked.ok)throw Error(ranked.message);
+    if(ranked?.campaign){
+      foundRanked=ranked.campaign;resume.disabled=false;
+      if(retainedCloud)retainedCloud.hidden=!loaded;
+      message.textContent="Continue: "+SOLO_DIFFICULTIES[foundRanked.difficulty].name+" · "+(foundRanked.totals?.prestige??foundRanked.city.prestige).toLocaleString("en-US")+" Prestige";
+      return;
+    }
     if(loaded){
       resume.disabled=false;newGame.disabled=false;
       if(prior){previousCloud.hidden=false;previousCloud.disabled=false;}

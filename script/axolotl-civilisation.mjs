@@ -78,6 +78,7 @@ import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hi
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=field-cap-1";
 export * from "./axolotl-civilisation-core.mjs?v=field-cap-1";
+import {NORMAL_SOLO_AUTHORITY,resolveNormalSolo} from "./axolotl-civilisation-rank-cutover.mjs";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now, accountSession = null) {
@@ -2222,11 +2223,12 @@ async function openFirebaseGame(root){
       import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")
     ]);
     if(usingLocalFirebaseEmulators)throw Error("Live Firebase is required for this game.");
-    let working=false,playedUid=null;
+    let working=false,playedUid=null,authoritativeView=null;
     onIdTokenChanged(auth,async owner=>{
       if(playedUid){
         const unchanged=firebaseSoloUser(owner)&&owner.uid===playedUid;
         root.hidden=!unchanged;panel.hidden=unchanged;
+        if(!unchanged)authoritativeView?.close();
         if(!unchanged)status.textContent="The Firebase account changed. Return to Solo Menu to load that account’s game.";
         return;
       }
@@ -2234,7 +2236,23 @@ async function openFirebaseGame(root){
       if(!firebaseSoloUser(owner)){status.textContent="Sign in to load your Firebase game. No local game was started.";return;}
       working=true;
       try{
-        const access=firebaseSoloAccess(sdk,db,auth),loaded=await access.load(owner.uid);
+        const access=firebaseSoloAccess(sdk,db,auth);
+        let authority=null;
+        if(NORMAL_SOLO_AUTHORITY&&owner.emailVerified){
+          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs");
+          authority=verifiedSoloSession({currentUser:()=>auth.currentUser});
+        }
+        const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
+        if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
+        if(opened.kind==="authority"){
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs");
+          if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
+          root.hidden=false;panel.hidden=true;
+          authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
+          mountController(root);playedUid=owner.uid;return;
+        }
+        authority?.close();
+        const loaded=opened.saved;
         if(!loaded){status.textContent="This account doesn’t have a Firebase campaign yet. Return to Solo Menu to move an existing game or start a new one.";return;}
         const memory=memorySoloStorage();
         root.hidden=false;panel.hidden=true;
