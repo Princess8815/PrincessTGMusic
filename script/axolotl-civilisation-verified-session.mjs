@@ -1,6 +1,6 @@
 // Standalone transport for a fully authoritative Solo interface. It never sends local game state.
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
-  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
+  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],dailyClaim:["id"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
   selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
   tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
@@ -96,10 +96,10 @@ export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,r
       if(!validRevision(archiveRevision)||!campaign||pending)return Promise.resolve(failure("invalid","Load both campaigns and confirm pending orders first."));
       return exchange({action:"verified-restore",revision:campaign.revision,archiveRevision});
     },
-    start(difficulty,plan){
+    start(difficulty,plan,timeZone){
       if(!difficulties.has(difficulty))return Promise.resolve(failure("invalid","Choose a valid difficulty."));
       if(pending)return Promise.resolve(failure("pending","Confirm your previous order first."));
-      return exchange({action:"verified-start",difficulty,...(plan?{plan}:{} )});
+      return exchange({action:"verified-start",difficulty,...(plan?{plan}:{}),...(timeZone?{timeZone}:{})});
     },
     command(command,args={}){
       if(disconnected())return Promise.resolve(failure("account-changed","Reopen Solo with your verified Firebase account."));

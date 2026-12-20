@@ -101,7 +101,7 @@ menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
       if(foundRanked&&!confirm("Start a new verified Solo game? This one will be kept as your previous verified city."))return;
       if(!foundRanked&&current&&!confirm("Start a server-verified Solo city? Your earlier Firebase city stays available."))return;
       void firebaseMenuAction(async()=>{
-        const result=await (foundRanked?rankedAuthority.reset(select.value):rankedAuthority.start(select.value,current?savedSoloPlan({getItem:()=>null},{latest:current.snapshot}):undefined));
+        const result=await (foundRanked?rankedAuthority.reset(select.value):rankedAuthority.start(select.value,current?savedSoloPlan({getItem:()=>null},{latest:current.snapshot}):undefined,Intl.DateTimeFormat().resolvedOptions().timeZone));
         if(!result.ok||!result.campaign)throw Error(result.message??"No server-verified campaign was created.");
       });return;
     }

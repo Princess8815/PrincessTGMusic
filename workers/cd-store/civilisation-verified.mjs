@@ -9,8 +9,9 @@ import {RELIEF_MAX_AMOUNT,RELIEF_RESOURCES,sendReliefAid,reliefTargets,reliefOri
 import {healTroops} from "../../script/axolotl-civilisation-hospital.mjs";
 import {applyCityLoyaltyAction} from "../../script/axolotl-civilisation-loyalty.mjs";
 import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX,dismissTroops} from "../../script/axolotl-civilisation-training.mjs";
-import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
+import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription,dailyQuests} from "../../script/axolotl-civilisation-quests.mjs";
 import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from "../../script/axolotl-civilisation-age-two-quests.mjs";
+import {verifiedTimeZone} from "./civilisation-verified-day.mjs";
 import {achievementRows} from "../../script/axolotl-civilisation-achievements.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
 import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
@@ -18,7 +19,7 @@ import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceEx
 import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
-import {restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
+import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
@@ -52,6 +53,7 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  dailyClaim:{id:id=>DAILY_IDS.includes(id)},
   valleyAttack:{x:worldCoordinate,y:worldCoordinate,hero:id=>id===""||heroId(id),troops},
   valleyGather:{x:worldCoordinate,y:worldCoordinate,troops},
   relief:{targetId:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),resource:id=>RELIEF_RESOURCES.includes(id),amount:n=>bounded(n,1,RELIEF_MAX_AMOUNT)},
@@ -93,8 +95,11 @@ function request(input){
     if(input.action==="verified-rank-publish"?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys)||exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
     fail("Invalid leaderboard request.",400);
   }
-  if(input.action==="verified-start"&&difficulty.has(input.difficulty)&&
-    (exact(input,[...keys,"difficulty"])||exact(input,[...keys,"difficulty","plan"])&&planLayout(input.plan)))return null;
+  if(input.action==="verified-start"&&difficulty.has(input.difficulty)){
+    const optional=[...(Object.hasOwn(input,"plan")?["plan"]:[]),...(Object.hasOwn(input,"timeZone")?["timeZone"]:[])];
+    if(exact(input,[...keys,"difficulty",...optional])&&(!optional.includes("plan")||planLayout(input.plan))&&
+      (!optional.includes("timeZone")||verifiedTimeZone(input.timeZone)))return null;
+  }
   if(input.action!=="verified-command"||!exact(input,[...keys,"revision","requestId","command","args"])||
     !bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1)||typeof input.requestId!=="string"||!uuid.test(input.requestId)||
     typeof input.command!=="string"||!Object.hasOwn(commandShapes,input.command))fail("Invalid or unsupported campaign command.",400);
@@ -129,6 +134,7 @@ function view(record,now,progress=null,uid){
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
       orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
       history:current.relief.history.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row))},
+    daily:current.daily,timeZone:current.timeZone,
     builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),claims,medals:current.medals,
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
@@ -232,6 +238,15 @@ function command(record,progress,action,args,t,now,uid){
       if(!result.ok)fail(result.reason,409);
       return true;
     }
+    case "dailyClaim":{
+      const hall=verifiedTotals(progress.cities).townHall, tasks=dailyQuests(hall), q=tasks.find(row=>row.id===args.id);
+      if(!q||progress.daily.claims.includes(q.id)||progress.daily.counts[q.id]<q.need)return false;
+      progress.daily.claims.push(q.id);addPrestige(state,q.prestige);
+      if(hall>=9&&!progress.daily.scriptAwarded&&tasks.every(row=>progress.daily.claims.includes(row.id))){
+        progress.daily.scriptAwarded=true;progress.questBook.builderScripts=Math.min(Number.MAX_SAFE_INTEGER,progress.questBook.builderScripts+1);
+      }
+      return true;
+    }
     case "ageQuest":{
       const context=ageQuestContext(progress);
       if(!applyAgeTwoQuest(args.id,context))return false;
@@ -282,8 +297,8 @@ async function manageVerifiedSaves({read,commit,root,uid,input,clock}){
   delete previousSave.last;
   let next,progress;
   if(input.action==="verified-reset"){
-    progress=initialVerifiedWorld(input.difficulty,now,freshCampaign(input.difficulty,now,active.city.city?.plan).capital);
-    next={version:1,difficulty:input.difficulty,revision:active.revision+1,clock:{offset:0},updatedAt:now,...serializeVerifiedWorld(progress)};
+    progress=initialVerifiedWorld(input.difficulty,now,freshCampaign(input.difficulty,now,active.city.city?.plan).capital,active.timeZone);
+    next={version:1,difficulty:input.difficulty,timeZone:progress.timeZone,revision:active.revision+1,clock:{offset:0},updatedAt:now,...serializeVerifiedWorld(progress)};
   }else{
     next={...archived,revision:active.revision+1,updatedAt:now};
     delete next.last;
@@ -315,8 +330,8 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch};
     }else if(input.action==="verified-start"){
       const capital=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined).capital;
-      progress=initialVerifiedWorld(input.difficulty,now,capital);
-      next={version:1,difficulty:input.difficulty,revision:1,clock:{offset:0},ai:progress.ai};
+      progress=initialVerifiedWorld(input.difficulty,now,capital,input.timeZone);
+      next={version:1,difficulty:input.difficulty,timeZone:progress.timeZone,revision:1,clock:{offset:0},ai:progress.ai};
     }else{
       if(!record)fail("Start a verified campaign first.",409);
       const requestId=input.requestId.toLowerCase();

@@ -236,7 +236,7 @@ export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tu
     drawStarterStrip(nextStarter,starterReady,busy,capital);
     drawExpansion(expansion,busy);
     const starterRows=STARTER_QUESTS.map(quest=>[quest,starterQuestCleared(quest,empire.claims)?"claimed":quest!==nextStarter?"locked":starterReady?"ready":"current"]);
-    const dailyRows=(serverOnly?[]:dailyQuests(totals.townHall)).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
+    const dailyRows=dailyQuests(totals.townHall).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
       empire.daily.claims.includes(q.id)?"claimed":empire.daily.counts[q.id]>=q.need?"ready":"current"]);
     const key=JSON.stringify([starterHomeName(capital),starterRows.map(([q,s])=>[q.id,s]),dailyRows.map(([q,s])=>[q.id,q.count,s]),empire.daily.day]);
     if(key!==renderKey){

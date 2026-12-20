@@ -18,8 +18,11 @@ import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryKey,territoryTile,restoreTerritoryHoldings,territoryBonuses} from "../../script/axolotl-civilisation-territory.mjs";
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
-import {soloGameTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
+import {soloGameTime,soloWallTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
 import {advanceReliefAid,normalizeRelief,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
+import {verifiedLocalDay,verifiedTimeZone,verifiedDayBoundary} from "./civilisation-verified-day.mjs";
+import {watchQuestEvents,questEvents} from "../../script/axolotl-civilisation-quests.mjs";
+import {DAILY_IDS} from "../../script/axolotl-civilisation-empire.mjs";
 import {recordDungeonClears} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {deliverVerifiedMarket,nextVerifiedMarketDelivery,restoreVerifiedMarkets} from "./civilisation-verified-market.mjs";
 
@@ -203,12 +206,17 @@ function settleCity(progress,at){
   if(!added){refundSettlement(origin.state,order.foodSpent);return;}
   progress.cities.push({...added,uid:cityWorldId(added)});
 }
+function recordVerifiedDaily(progress,events,realAt){
+  const day=verifiedLocalDay(realAt,progress.timeZone);
+  if(progress.daily.day!==day)progress.daily={day,counts:Object.fromEntries(DAILY_IDS.map(id=>[id,0])),claims:[],scriptAwarded:false};
+  for(const id of DAILY_IDS){const gained=events?.[id]??0;if(gained>0)progress.daily.counts[id]=Math.min(Number.MAX_SAFE_INTEGER,progress.daily.counts[id]+gained);}
+}
 export function serializeVerifiedWorld(progress){
   const [capital,...others]=progress.cities;
   return {city:serializeCivilisation(capital.state),capitalPlace:placeMeta(capital),
     empire:{cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
-      dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts},
+      dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
     ai:progress.ai,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
@@ -233,6 +241,7 @@ export function advanceVerifiedWorld(record,now){
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    daily:restored.daily,timeZone:verifiedTimeZone(record.timeZone)??"UTC",
     territory:restoreTerritoryHoldings(record.territory),
     relief:normalizeRelief(record.relief),
     questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},
@@ -245,7 +254,9 @@ export function advanceVerifiedWorld(record,now){
   if(soloProtectionActive(ai)&&verifiedTotals(cities).townHall>=5)endSoloProtection(ai,"townHall",ai.updatedAt);
   const settle=when=>{
     for(const city of cities){
+      const before=watchQuestEvents(city.state);
       advanceCivilisation(city.state,when,{unlimitedOffline:true});
+      recordVerifiedDaily(progress,questEvents(before,city.state,when),soloWallTime(record.clock,when));
       deliverVerifiedMarket(progress,city,when);
     }
     mergeTech(cities);
@@ -281,11 +292,14 @@ export function advanceVerifiedWorld(record,now){
     const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
     const marketDue=nextVerifiedMarketDelivery(progress,ai.updatedAt);
     const reliefDue=Math.min(Infinity,...progress.relief.orders.filter(row=>!row.refundPending&&row.arrivesAt>ai.updatedAt).map(row=>row.arrivesAt));
-    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue);
+    const currentWall=soloWallTime(record.clock,ai.updatedAt), targetWall=soloWallTime(record.clock,target);
+    const boundary=verifiedDayBoundary(currentWall,targetWall,progress.timeZone);
+    const dayDue=Number.isFinite(boundary)?Math.max(ai.updatedAt+1,soloGameTime(record.clock,boundary)-1):Infinity;
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue);
     if(ai.updatedAt<next)step(next);
     else if(researchDue<=ai.updatedAt)settle(ai.updatedAt);
     if(ai.updatedAt<next||ai.gameOver)break;
-    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt;
+    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt||dayDue<=ai.updatedAt;
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
     if(progress.rivalMarch&&marchDue<=ai.updatedAt){
       const origin=cities.find(city=>city.uid===(march.origin??1));
@@ -294,14 +308,15 @@ export function advanceVerifiedWorld(record,now){
     if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
     if(ai.updatedAt>=target||!changed)break;
   }
+  recordVerifiedDaily(progress,null,now);
   recordDungeonClears(progress.questBook,...cities.map(city=>city.state));
   cities.forEach((city,i)=>{city.label="City "+(i+1);});
   selectVerifiedCity(progress,record.active??1)||selectVerifiedCity(progress,cities[0].uid);
   return {...progress,gameNow:ai.updatedAt,catchingUp:!ai.gameOver&&ai.updatedAt<requested};
 }
-export function initialVerifiedWorld(difficulty,now,city){
+export function initialVerifiedWorld(difficulty,now,city,timeZone){
   const ai=createSoloAi(difficulty,now);
-  return advanceVerifiedWorld({city,difficulty,ai,updatedAt:now,clock:{offset:0}},now);
+  return advanceVerifiedWorld({city,difficulty,ai,timeZone,updatedAt:now,clock:{offset:0}},now);
 }
 export function verifiedExpansionView(progress){
   return {cities:progress.cities.map(placeMeta),active:progress.active.uid,settlement:progress.settlement,

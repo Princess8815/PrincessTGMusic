@@ -73,3 +73,10 @@ test("no concurrent order or refresh can replace a command waiting on Firebase",
   finish(response(2));
   assert.ok((await running).ok);
 });
+
+test("a real Firebase account can play before confirming its email; anonymous sessions cannot",async()=>{
+ const client={...user("player"),emailVerified:false,isAnonymous:false};
+ const session=verifiedSoloSession({currentUser:()=>client,fetchRequest:async()=>response(1)});
+ assert.equal((await session.read()).ok,true);
+ assert.throws(()=>verifiedSoloSession({currentUser:()=>({...client,isAnonymous:true})}),/signed-in Firebase account/);
+});

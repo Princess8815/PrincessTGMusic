@@ -44,12 +44,14 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   rank.connect(user);
   text(get("[data-verified-rankings] > p"),"Publish verified Prestige earned across your cities on your campaign's difficulty board.");
   const status=get("[data-solo-account-status]");
+
   let current=null,state=null,received=0,busy=false,closed=false;
   const limits=()=>({scripts:current?.builderScripts??0,recordTiming:true});
   const now=()=>current.gameNow+(current.paused||current.catchingUp?0:Math.max(0,realNow()-received));
   function apply(response){
     if(!response.campaign)throw Error("No verified city was returned.");
     current=response.campaign;received=realNow();
+    text(get("[data-quest-daily]")?.parentElement.querySelector("h2 + p"),"Resets at midnight ("+(current.timeZone??"UTC")+"). Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script.");
     state=restoreCivilisation(current.city,current.gameNow,options);
     state.territoryRates=territoryBonuses(current.territory?.holdings,current.expansion?.active);
     rank.setCampaign(current);
@@ -181,7 +183,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
         const response=await session.command("selectCity",{id:next.uid});if(response.ok)operations.resetCity();return response;
       });},
     found:()=>operations.setView("map"),unlock:()=>order("unlockCity",{}),
-    claim:(id,daily)=>!daily&&order("claim",{id}),claimAgeTwo:id=>order("ageQuest",{id}),
+    claim:(id,daily)=>order(daily?"dailyClaim":"claim",{id}),claimAgeTwo:id=>order("ageQuest",{id}),
     tutorial:next=>{tutorialState=next;render();},open:target=>{
       operations.setView("city");
       if(target==="fields")get("#resources-tab")?.click();else if(target==="hall")open("townHall");
@@ -320,7 +322,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(current.expansion?.cities.length){
       const source=current.expansion, index=source.cities.findIndex(row=>row.uid===source.active)+1;
       const projected={cities:source.cities.slice(1),active:index,cityCapacity:source.unlock.capacity,medals:current.medals,
-        claims:current.claims,builderScripts:current.builderScripts,tutorial:tutorialState,daily:{claims:[],counts:{},day:""}};
+        claims:current.claims,builderScripts:current.builderScripts,tutorial:tutorialState,daily:current.daily};
       empire.render({empire:projected,capital:state,totals,busy:blocked(),serverStarter:current.quest,serverOnly:true,
         expansion:{empire:projected,serverQuests:current.ageQuests,badges:current.achievements}});
     }

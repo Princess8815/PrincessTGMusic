@@ -473,3 +473,21 @@ test("valley ownership and gathering are decided by server combat and arrival",a
  const gather=(await f.cmd(sent.revision,443,"valleyGather",{...point,troops:{warrior:30}})).campaign;
  assert.equal(gather.city.expeditions.march.kind,"resource");
 });
+
+test("daily Prestige only comes from completed server work, once per local calendar day",async()=>{
+ const f=fixture(), midnight=Date.parse("2023-11-15T06:00:00Z");
+ f.move(midnight-f.now()-60000);
+ const started=(await f.call({action:"verified-start",difficulty:"easy",timeZone:"America/Chicago"})).campaign;
+ assert.equal(started.daily.day,"2023-11-14");
+ await assert.rejects(f.cmd(1,454,"dailyClaim",{id:"build"}),{status:409});
+ const house=(await f.cmd(1,455,"build",{plot:20,id:"house"})).campaign;
+ f.move(house.city.construction.finishesAt-f.now()+1000);
+ const earned=(await f.load()).campaign;assert.equal(earned.daily.counts.build,1);
+ const claimed=(await f.cmd(house.revision,456,"dailyClaim",{id:"build"})).campaign;
+ assert.equal(claimed.totals.prestige,earned.totals.prestige+10);
+ await assert.rejects(f.cmd(claimed.revision,457,"dailyClaim",{id:"build"}),{status:409});
+ f.move(midnight-f.now());
+ const fresh=(await f.load()).campaign;assert.equal(fresh.daily.day,"2023-11-15");
+ assert.deepEqual(fresh.daily.claims,[]);assert.equal(fresh.daily.counts.build,0);
+ await assert.rejects(f.cmd(fresh.revision,458,"dailyClaim",{id:"build"}),{status:409});
+});
