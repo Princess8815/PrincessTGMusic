@@ -765,7 +765,7 @@ service cloud.firestore {
           && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000);
       }
       function validBuild(b, tech, house, v6) {
-        return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
+        return b == null || (b is map && b.keys().hasOnly(['id','finishesAt','field']) && (tech || !b.keys().hasAny(['field']))
           && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern','workshop','townHall','hospital']))
           && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
@@ -784,17 +784,18 @@ service cloud.firestore {
           && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
           && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991);
       }
-      function validNewBuildings(s, v5, v6) {
+      function validNewBuildings(s, v5, v6, version) {
         let base = ['farm','woodcutter','quarry','ironMine','school','researchFacility','house'];
         let storehouses = s.get('storehouse', 0);
         let rally = s.get('rallyStation', 0);
+        let landBound = version >= 14 ? 2000000 : 1000;
         return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern','workshop','townHall','hospital']) : base)
           && (!v6 || (storehouses is int && storehouses >= 0 && storehouses <= 1000
             && rally is int && rally >= 0 && rally <= 10
-            && wholeIn(s.get('bigHouse', 0), 0, 1000) && wholeIn(s.get('tavern', 0), 0, 10)))
-          && (v5 ? (s.house is int && s.house >= 0 && s.house <= 1000) : !s.keys().hasAny(['house']))
-          && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
-          && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000)
+            && wholeIn(s.get('bigHouse', 0), 0, landBound) && wholeIn(s.get('tavern', 0), 0, 10)))
+          && (v5 ? (s.house is int && s.house >= 0 && s.house <= landBound) : !s.keys().hasAny(['house']))
+          && (s.farm is int && s.farm >= 0 && s.farm <= landBound) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= landBound)
+          && (s.quarry is int && s.quarry >= 0 && s.quarry <= landBound) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= landBound)
           && (s.school is int && s.school >= 0 && s.school <= 1000) && (s.researchFacility is int && s.researchFacility >= 0 && s.researchFacility <= 1000);
       }
       function validNewWorkers(s) {
@@ -1164,7 +1165,7 @@ service cloud.firestore {
         let next = hall + 1;
         let fields = s.buildings;
         return next <= 10 && (next == 2 || (next < 5 && s.techLevels.get('fortifications', 0) >= next - 2)
-          || (next >= 5 && fields.quarry >= 2 && fields.workshop == 1
+          || (next >= 5 && (fields.quarry >= 2 || s.get('fieldLevels', {}).get('quarry', {}).size() > 0) && fields.workshop == 1
             && (next != 10 || s.get('expeditions', {}).get('stages', {}).get('10', {}).get('clears', 0) > 0)));
       }
       function validTownHallSave(s) {
@@ -1177,7 +1178,7 @@ service cloud.firestore {
         return s.economyVersion < 9
           ? (!s.keys().hasAny(['production','legacyFields']) && !b.keys().hasAny(['townHall','workshop']) && !(id in ['townHall','workshop']))
           : (wholeIn(b.townHall, 1, 10) && wholeIn(b.workshop, 0, 1)
-            && wholeIn(s.legacyFields, 0, 4000) && used <= 10 + 3 * hall + s.legacyFields
+            && wholeIn(s.legacyFields, 0, 4000) && (s.economyVersion >= 14 || used <= 10 + 3 * hall + s.legacyFields)
             && p is map && p.keys().hasOnly(['food','wood','stone','iron'])
             && wholeIn(p.food, 0, 100) && wholeIn(p.wood, 0, 100) && wholeIn(p.stone, 0, 100) && wholeIn(p.iron, 0, 100)
             && (id != 'workshop' || b.workshop == 0) && (id != 'townHall' || townConstructionReady(s, hall)));
@@ -1199,8 +1200,21 @@ service cloud.firestore {
             && wholeIn(medical.honor, 0, 1000000000) && validHospitalRoster(medical.wounded)
             && bedCount(medical.wounded) <= level * 100);
       }
+      function validResourceFields(s) {
+        let job = s.get('construction', null);
+        let isUpgrade = job != null && job.keys().hasAny(['field']);
+        let levels = s.get('fieldLevels', {});
+        let fields = ['farm','woodcutter','quarry','ironMine'];
+        return s.economyVersion < 14 ? (!s.keys().hasAny(['fieldLevels']) && !isUpgrade)
+          : (levels is map && levels.keys().hasOnly(fields) && levels.keys().hasAll(fields)
+            && levels.farm is map && levels.farm.size() <= s.buildings.farm
+            && levels.woodcutter is map && levels.woodcutter.size() <= s.buildings.woodcutter
+            && levels.quarry is map && levels.quarry.size() <= s.buildings.quarry
+            && levels.ironMine is map && levels.ironMine.size() <= s.buildings.ironMine
+            && (!isUpgrade || (job.id in fields && wholeIn(job.field, 0, s.buildings[job.id] - 1))));
+      }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13];
+        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13,14];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1213,7 +1227,7 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital','fieldLevels']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
@@ -1221,9 +1235,9 @@ service cloud.firestore {
             && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion)))
             && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}), s.economyVersion)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
-          && validNewBuildings(buildings, v5, v6) && validNewWorkers(workers)
+          && validNewBuildings(buildings, v5, v6, s.economyVersion) && validNewWorkers(workers)
           && validResources(s.resources, villageStockCapacity(s, buildings.get('storehouse', 0), v6))
-          && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
+          && wholeIn(s.huts, 0, s.economyVersion >= 14 ? 2000000 : 1000)
           && (s.population is int && s.population >= 0 && s.population <= housingPopulation(s, buildings, tech, houses)) && (s.acquiredLand is int && s.acquiredLand >= 0 && s.acquiredLand <= 1000000)
           && (s.land is int && s.land >= 0 && s.land <= s.acquiredLand + 259)
           && workers.farm + workers.woodcutter + workers.quarry + workers.ironMine
@@ -1239,13 +1253,13 @@ service cloud.firestore {
           && (!v6 || (s.economyVersion >= 10 || buildings.get('tavern', 0) <= 1))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) < (s.economyVersion >= 10 ? 10 : 1))
           && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s)
-          && (s.economyVersion >= 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige'])) && validHospitalSave(s);
+          && (s.economyVersion >= 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige'])) && validHospitalSave(s) && validResourceFields(s);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13,14] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
@@ -1268,7 +1282,7 @@ service cloud.firestore {
           && d.alias is string && d.alias.matches('^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$')
           && d.prestige is int && d.prestige > 0 && d.prestige <= 1000000000
           && d.townHall is int && d.townHall >= 1 && d.townHall <= 10
-          && d.updatedAt == request.time && village.economyVersion in [12,13]
+          && d.updatedAt == request.time && village.economyVersion in [12,13,14]
           && d.prestige == village.prestige && d.townHall == village.buildings.townHall;
       }
       allow get: if signedInPlayer();

@@ -29,7 +29,7 @@ export function hallRequirements(state) {
     return (state.techLevels?.fortifications??0)<need?["Fortification "+need]:[];
   }
   return [
-    ...((state.buildings?.quarry??0)<2?["2 Quarries"]:[]),
+    ...((state.buildings?.quarry??0)<2 && !Object.values(state.fieldLevels?.quarry??{}).some(level=>level>=2)?["A Level 2 Quarry (or 2 Quarries)"]:[]),
     ...(!state.buildings?.workshop?["Workshop"]:[]),
     ...(next===10&&!state.expeditions?.stages?.[10]?.clears?["Builder’s Charter (clear Dungeon Level 10)"]:[]),
   ];

@@ -300,3 +300,14 @@
 .civ-hospital select,.civ-hospital input{max-width:100%;min-width:0;box-sizing:border-box;background:#202d40;color:#f5f2ff;border:1px solid #687793;border-radius:.35rem;padding:.38rem .45rem}
 .civ-hospital input{width:7rem}
 .civ-hospital-controls button{min-height:34px}
+
+.civ-field-panel:not([hidden]){display:grid;gap:.45rem;width:100%;min-width:0}
+.civ-field-pages,.civ-field-place{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.civ-field-pages{justify-content:space-between;font-size:.8rem;color:#ccd5e8}
+.civ-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:.3rem}
+.civ-field-panel .civ-field-tile,.civ-field-panel [data-place-kind],.civ-field-panel [data-field-upgrade]{padding:.35rem .48rem;min-height:38px;font-size:.82rem;border:1px solid #52647e;border-radius:.4rem;background:#233249;color:#f8effc;cursor:pointer}
+.civ-field-panel .civ-field-tile[aria-pressed=true]{border-color:#a99df6;background:#514477}
+.civ-field-panel button:disabled{opacity:.55;cursor:default}
+.civ-field-inspector{font-size:.86rem;padding:.5rem;border:1px solid var(--civ-border);border-radius:.5rem}
+.civ-field-inspector p{margin:.32rem 0 .5rem;color:#c8d0e5}
+.civ-field-panel [hidden]{display:none!important}

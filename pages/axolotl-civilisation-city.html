@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=hospital-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=prestige-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=hospital-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=field-economy-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -150,24 +150,14 @@
       <span class="civ-build-tooltip" id="bigHouse-tooltip" role="tooltip"><span data-quote="bigHouse"></span><span data-build-info="bigHouse"></span><span>+10 max pop</span></span>
     </span>
     </div>
-    <div id="resources-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="resources-tab" hidden>
-    <p class="civ-field-count" data-field-count></p>
-    <span class="civ-build-slot">
-      <button type="button" data-build="farm" aria-disabled="true" aria-describedby="farm-tooltip">Farm</button>
-      <span class="civ-build-tooltip" id="farm-tooltip" role="tooltip"><span data-quote="farm">10 wood · 5 food · 1 Land</span><span data-build-info="farm">2.0s build · 0 owned</span><span>Produces food when staffed</span></span>
-    </span>
-    <span class="civ-build-slot">
-      <button type="button" data-build="woodcutter" aria-disabled="true" aria-describedby="woodcutter-tooltip">Woodcutter</button>
-      <span class="civ-build-tooltip" id="woodcutter-tooltip" role="tooltip"><span data-quote="woodcutter">15 wood · 1 Land</span><span data-build-info="woodcutter">2.0s build · 0 owned</span><span>Produces wood when staffed</span></span>
-    </span>
-    <span class="civ-build-slot">
-      <button type="button" data-build="quarry" aria-disabled="true" aria-describedby="quarry-tooltip">Quarry</button>
-      <span class="civ-build-tooltip" id="quarry-tooltip" role="tooltip"><span data-quote="quarry">10 wood · 5 stone · 1 Land</span><span data-build-info="quarry">2.0s build · 0 owned</span><span>Produces stone when staffed</span></span>
-    </span>
-    <span class="civ-build-slot">
-      <button type="button" data-build="ironMine" aria-disabled="true" aria-describedby="ironMine-tooltip">Iron Mine</button>
-      <span class="civ-build-tooltip" id="ironMine-tooltip" role="tooltip"><span data-quote="ironMine">10 wood · 5 iron · 1 Land</span><span data-build-info="ironMine">2.0s build · 0 owned</span><span>Produces iron when staffed</span></span>
-    </span>
+    <div id="resources-panel" class="civ-subpanel civ-field-panel" role="tabpanel" aria-labelledby="resources-tab" data-resource-fields hidden>
+      <div class="civ-field-pages"><button type="button" data-field-prev aria-label="Previous field page">‹</button><span data-field-page></span><button type="button" data-field-next aria-label="Next field page">›</button></div>
+      <div class="civ-field-grid" data-field-grid aria-label="Resource field plots"></div>
+      <div class="civ-field-inspector">
+        <strong data-field-selected></strong><p data-field-details></p>
+        <div data-field-place class="civ-field-place"><button type="button" class="ptg-theme-exempt" data-place-kind="farm"></button><button type="button" class="ptg-theme-exempt" data-place-kind="woodcutter"></button><button type="button" class="ptg-theme-exempt" data-place-kind="quarry"></button><button type="button" class="ptg-theme-exempt" data-place-kind="ironMine"></button></div>
+        <button type="button" class="ptg-theme-exempt" data-field-upgrade hidden>Upgrade</button>
+      </div>
     </div>
     <div id="technology-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="technology-tab" hidden>
       <span class="civ-build-slot">
@@ -303,7 +293,8 @@
       <input type="range" id="civ-tax" min="0" max="100" step="1" value="0">
     </div>
     <details class="civ-town-production">
-      <summary>Production limits</summary>
+      <summary>Field labor &amp; production limits</summary>
+      <p>Fields automatically use free villagers. Lower a limit to release workers for training or research.</p>
       <div class="civ-town-production-grid">
         <label for="civ-output-food">Food <output data-production-value="food" for="civ-output-food">100%</output><input id="civ-output-food" data-production-limit="food" type="range" min="0" max="100" value="100"></label>
         <label for="civ-output-wood">Wood <output data-production-value="wood" for="civ-output-wood">100%</output><input id="civ-output-wood" data-production-limit="wood" type="range" min="0" max="100" value="100"></label>
@@ -314,23 +305,15 @@
     <div class="civ-jobs" role="group" aria-label="Assign workers">
       <div class="civ-job">
         <span>Farm</span><output data-workers="farm" aria-label="Farm workers assigned out of capacity">0 / 0</output>
-        <button type="button" data-worker-job="farm" data-direction="-1" aria-label="Remove Farm worker" disabled>&minus;</button>
-        <button type="button" data-worker-job="farm" data-direction="1" aria-label="Assign Farm worker" disabled>+</button>
       </div>
       <div class="civ-job">
-        <span>Woodcutter</span><output data-workers="woodcutter" aria-label="Woodcutter workers assigned out of capacity">0 / 0</output>
-        <button type="button" data-worker-job="woodcutter" data-direction="-1" aria-label="Remove Woodcutter worker" disabled>&minus;</button>
-        <button type="button" data-worker-job="woodcutter" data-direction="1" aria-label="Assign Woodcutter worker" disabled>+</button>
+        <span>Sawmill</span><output data-workers="woodcutter" aria-label="Sawmill workers assigned out of capacity">0 / 0</output>
       </div>
       <div class="civ-job">
         <span>Quarry</span><output data-workers="quarry" aria-label="Quarry workers assigned out of capacity">0 / 0</output>
-        <button type="button" data-worker-job="quarry" data-direction="-1" aria-label="Remove Quarry worker" disabled>&minus;</button>
-        <button type="button" data-worker-job="quarry" data-direction="1" aria-label="Assign Quarry worker" disabled>+</button>
       </div>
       <div class="civ-job">
         <span>Iron Mine</span><output data-workers="ironMine" aria-label="Iron Mine workers assigned out of capacity">0 / 0</output>
-        <button type="button" data-worker-job="ironMine" data-direction="-1" aria-label="Remove Iron Mine worker" disabled>&minus;</button>
-        <button type="button" data-worker-job="ironMine" data-direction="1" aria-label="Assign Iron Mine worker" disabled>+</button>
       </div>
       <div class="civ-job">
         <span>Researchers</span><output data-workers="researchFacility" aria-label="Researchers assigned out of capacity">0 / 0</output>

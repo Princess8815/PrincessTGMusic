@@ -1,10 +1,12 @@
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs";
+import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountPrestige,firestorePrestigeBoard} from "./axolotl-civilisation-rankings.mjs";
 import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,heroCapacity} from "./axolotl-civilisation-heroes.mjs";
-import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
+import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=terrain-heroes-1";
 import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=storage-1";
@@ -12,7 +14,7 @@ import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=hospital-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=field-economy-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=hospital-1";
@@ -20,13 +22,13 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=hospital-1";
-export * from "./axolotl-civilisation-core.mjs?v=hospital-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=field-economy-1";
+export * from "./axolotl-civilisation-core.mjs?v=field-economy-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
-  let state = restoreCivilisation(saved, now());
+  let state = restoreCivilisation(saved, now(),{upgradeFields:true});
   let buildWake = null, buildDeadline = null;
   for (const toggle of root.querySelectorAll("[data-resource-toggle]")) {
     const panel=root.querySelector("#"+toggle.getAttribute("aria-controls"));
@@ -112,6 +114,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   let shop;
+  const fieldUI=mountFields(root,{
+    canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index),
+    duration:(quote,time)=>durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000)),
+    place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else action(time=>startBuilding(state,id,time,shop?.meta()));},
+    upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>startFieldUpgrade(state,id,index,time,shop?.meta()));},
+  });
   const prestige=mountPrestige(root,{save:()=>{
     if(saves.isLoading()||saves.isShopBusy())return null;
     if(state.prestige>0)state.economyVersion=Math.max(state.economyVersion,PRESTIGE_VERSION);
@@ -143,7 +151,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const saves = createVillageSaves({
     storage:getStorage,
     apply(raw) {
-      state = restoreCivilisation(raw, now());
+      state = restoreCivilisation(raw, now(),{upgradeFields:true});
       render(now());
     },
     snapshot() {
@@ -219,6 +227,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(trend, batch ? "Next " + (batch.count > 0 ? "+" : "−") + Math.abs(batch.count) + " in " + batch.seconds + "s" : "Stable");
     if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
     military.render(time);
+    fieldUI.render(state,time,saves.isLoading()||saves.isShopBusy());
     hospital.render(state,saves.isLoading()||saves.isShopBusy());
     text(fields.get("free"), String(free));
     text(fields.get("land"), state.land + " / " + landLimit(state));
@@ -253,10 +262,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       townArt.dataset.tier=cityTier(hallLevel);
       townArt.replaceChildren(createCitySprite(root.ownerDocument,hallLevel));
     }
-    for (const field of fieldCounts) text(field,used+" / "+capacity+" resource fields"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
-      (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall for more fields.":""));
+    for (const field of fieldCounts) text(field,used+" fields built · "+capacity+" surveyed"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
+      (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall to survey more fields.":""));
     text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
-      "Next level: +3 resource fields.");
+      "Next level: +3 surveyed fields.");
     for(const [id,input] of productionSliders) {
       const percent=productionPercent(state,id);
       if(Number(input.value)!==percent)input.value=percent;
@@ -274,10 +283,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
     text(fields.get("building"), pending ? "Building " + BUILDINGS[pending.id].label + ": " + countdown + "s left"
-      : state.population && !state.resources.food ? "Out of food. Your village is starving." : "");
+      : !state.resources.food && armyFoodPerSecond(state)>0 ? "Out of food for troop upkeep." : "");
     for (const [id, button] of builds) {
       if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
-      const quote = buildingQuote(id, owned(state, id));
+      const quote = buildingQuote(id, owned(state, id),state);
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
       text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
       const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
@@ -337,7 +346,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     });
   }
   for (const button of jobs) button.addEventListener("click", () => action(() => assignWorker(state, button.dataset.workerJob, Number(button.dataset.direction))));
-  for(const [id,input] of productionSliders)input.addEventListener("input",()=>action(()=>setProduction(state,id,Number(input.value))));
+  for(const [id,input] of productionSliders)input.addEventListener("input",()=>action(()=>setFieldProduction(state,id,Number(input.value))));
   tax?.addEventListener("input", () => action(() => setTaxRate(state, Number(tax.value))));
   tick();
   return tick;
