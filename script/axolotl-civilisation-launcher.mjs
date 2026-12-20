@@ -5,8 +5,10 @@ import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=rival-reco
 import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";
 import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=rival-recon-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 
 const root=document.querySelector("#civ-launcher");
+const presence=mountCivilisationPresence(root,{isPlaying:()=>false});
 const options=[...root.querySelectorAll("[data-server]")];
 const status=root.querySelector("[data-server-status]");
 for(const option of options){
@@ -84,7 +86,8 @@ cloud.addEventListener("click",async()=>{
   }finally{cloud.disabled=false;}
 });
 const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
-Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")]).then(([{auth,db,app,usingLocalFirebaseEmulators},{onAuthStateChanged},sdk])=>{
+Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")]).then(([{auth,db,app,usingLocalFirebaseEmulators},{onAuthStateChanged,onIdTokenChanged},sdk])=>{
+  if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>presence.connect(user));
   const store=firestoreVillageStore(sdk,db);
   onAuthStateChanged(auth,user=>{
     ++session;candidates.replaceChildren();cloud.disabled=false;

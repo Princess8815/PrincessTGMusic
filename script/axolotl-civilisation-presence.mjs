@@ -1,6 +1,6 @@
 const ENDPOINT="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const INTERVAL_MS=60_000;
-const countsFields=[["playing","Playing now"],["played24h","Played in the last 24 hours"],["allTime","Total players"]];
+const countsFields=[["playing","Players online"],["played24h","Online in the last 24 hours"],["allTime","Players who started a game"]];
 const validCounts=result=>countsFields.every(([key])=>Number.isSafeInteger(result?.[key])&&result[key]>=0);
 
 export function mountCivilisationPresence(root,{isPlaying=()=>true,win=globalThis,endpoint=ENDPOINT}={}){
@@ -11,14 +11,14 @@ export function mountCivilisationPresence(root,{isPlaying=()=>true,win=globalThi
  if(ownHost){
   host.setAttribute("data-civ-player-counts","");
   host.setAttribute("aria-label","Civilisation player counts (owner only)");
-  host.className="civ-panel";
+  host.className="civ-player-counts";
   (root.querySelector(".civ-heading")??root).append(host);
  }
  host.hidden=true;
  const rows=new Map(countsFields.map(([key,label])=>{
   const row=doc.createElement("span"), value=doc.createElement("strong");
   row.textContent=label+": ";
-  row.append(value,doc.createTextNode("   "));
+  row.append(value);
   host.append(row);
   return [key,value];
  }));

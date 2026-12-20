@@ -6,7 +6,7 @@ import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyB
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=2";
 import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
-import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=1";
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
 import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=rival-recon-1";

@@ -81,7 +81,7 @@ test("blocked local storage does not block play",()=>{
   a.buttons[2].click();
   assert.equal(a.outputs[2].textContent,"21 / 100");
 });
-test("both listings link to Alpha 0.0.1; the Village has a hut and both new resource counters",()=>{
+test("both listings link to Beta 1.0.0; the Village has a hut and both new resource counters",()=>{
   const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
   for(const listing of ["pages/idle-games.html","pages/mobile-games.html"])
     assert.match(read(listing),/axolotl-civilisation\.html/);
@@ -100,7 +100,7 @@ test("both listings link to Alpha 0.0.1; the Village has a hut and both new reso
   assert.match(shop,/Resource Crates/);
   assert.match(shop,/City Items/);
   assert.doesNotMatch(shop,/data-gather=|data-server-options/);
-  assert.match(html,/Alpha 0\.0\.1/);
+  assert.match(html,/Beta 1\.0\.0/);
   assert.equal((html.match(/data-gather=/g)||[]).length,0);
   assert.equal((html.match(/data-resource=/g)||[]).length,5);
   assert.match(html,/role="tab" aria-selected="true" aria-controls="village-panel">Village/);
