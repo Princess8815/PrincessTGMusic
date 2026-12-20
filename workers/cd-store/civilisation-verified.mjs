@@ -1,3 +1,4 @@
+import {readInfinity,advanceInfinity,dispatchInfinity,recallInfinity,openInfinityCrate,infinityView} from "./civilisation-infinity.mjs";
 import {collectSoloMarches} from "../../script/axolotl-civilisation-march-overview.mjs";
 import {createAutoDungeon,autoDungeonDue} from "../../script/axolotl-civilisation-auto-dungeon.mjs";
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
@@ -64,6 +65,7 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  infinitySend:{troops},infinityRecall:{id:n=>bounded(n,1,Number.MAX_SAFE_INTEGER)},infinityOpen:{id:id=>typeof id==="string"&&/^[A-Za-z0-9:]{1,32}$/.test(id)},
   autoDungeonStart:{level:n=>bounded(n,1,DUNGEONS.length),troops},autoDungeonStop:{},
   teardown:{id:id=>building(id)||typeof id==="string"&&isField(id),index:n=>plot(n)||bounded(n,0,Number.MAX_SAFE_INTEGER),
     field:value=>typeof value==="boolean",destroy:value=>typeof value==="boolean",level:n=>bounded(n,1,Number.MAX_SAFE_INTEGER)},
@@ -162,6 +164,7 @@ function view(record,now,progress=null,uid){
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
     victory:current.victory,autoDungeon:current.autoDungeon,
     marches:{outgoing:outgoing.map(marchSummary),returning:returning.map(marchSummary)},
+    infinity:current.infinity?infinityView(current.infinity,current,verifiedCampaignKey(record),now):undefined,
     abandoned:Object.values(current.abandoned).filter(row=>!row.captured&&row.region===current.active.region).map(({id,x,y,name,label,level,relation,kind})=>({id,x,y,name,label,level,relation,kind})),
     abandonLevel:current.ai.gameOver?0:verifiedAbandonQuote(current,current.active,gameNow)?.level??0,
     territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
@@ -343,7 +346,7 @@ function command(record,progress,action,args,t,now,uid){
       creditQuestResources(capital,starterQuestResources(quest,capital));
       return true;
     }
-    case "abandonCity":return args.id===active.uid&&abandonVerifiedCity(progress,active,t);
+    case "abandonCity":return args.id===active.uid&&!progress.infinity?.waves.some(w=>w.cityId===active.uid)&&abandonVerifiedCity(progress,active,t);
     case "abandonedMarch":{
       if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
       const march=issueVerifiedAbandonedMarch(progress,active,args,t);if(!march)return false;
@@ -391,8 +394,11 @@ function command(record,progress,action,args,t,now,uid){
 }
 async function manageVerifiedSaves({read,commit,root,uid,input,clock}){
   const userPath="users/"+uid, path="civilisationVerified/"+uid, previous=path+"/saves/previous";
-  const [account,activeDoc,previousDoc]=await Promise.all([read(userPath),read(path),read(previous)]);
+  const infinityPath=userPath+"/civilisationInfinity/weekly";
+  const [account,activeDoc,previousDoc,infinityDoc]=await Promise.all([read(userPath),read(path),read(previous),read(infinityPath)]);
   allowAccount(account);
+  if(input.action!=="verified-archive-read"&&infinityDoc&&readInfinity(infinityDoc,clock()).waves.length)
+    fail("Wait for your Infinity Dungeon armies to return before switching campaigns.",409);
   const active=parse(activeDoc), archived=parse(previousDoc);
   if(input.action==="verified-archive-read")return {previous:archived?{revision:archived.revision,difficulty:archived.difficulty,prestige:archived.city.prestige}:null};
   if(active?.revision!==input.revision||input.action==="verified-restore"&&archived?.revision!==input.archiveRevision)fail("The campaign changed. Refresh before replacing it.",409);
@@ -417,45 +423,74 @@ async function manageVerifiedSaves({read,commit,root,uid,input,clock}){
   };
   if(!(await commit([{verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},put(previous,previousSave,previousDoc),put(path,next,activeDoc)])))
     fail("The campaign changed. Refresh before replacing it.",409);
+  progress.infinity=readInfinity(infinityDoc,now);
+  advanceInfinity(progress,progress.infinity,next,now,verifiedCampaignKey(next));
   return view(next,now,progress,uid);
 }
 export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date.now}){
   const fingerprint=request(input);
   if(typeof uid!=="string"||!uid||uid.length>128||uid.includes("/")||/[\u0000-\u001f]/.test(uid))fail("Sign in first.",401);
   if(archiveActions.has(input.action))return manageVerifiedSaves({read,commit,root,uid,input,clock});
-  const userPath="users/"+uid, path="civilisationVerified/"+uid;
+  const userPath="users/"+uid, path="civilisationVerified/"+uid,infinityPath=userPath+"/civilisationInfinity/weekly";
+  const pre=doc=>doc?{updateTime:doc.updateTime}:{exists:false};
   for(let attempt=0;attempt<4;attempt++){
-    const [account,doc]=await Promise.all([read(userPath),read(path)]);
+    const [account,doc,infinityDoc]=await Promise.all([read(userPath),read(path),read(infinityPath)]);
     allowAccount(account);
     const record=parse(doc), now=Math.max(record?.updatedAt??0,clock());
-    let next, progress;
-    const verifies=[];
+    let next,progress,infinityChanged=false;
+    const verifies=[], infinity=readInfinity(infinityDoc,now);
+    const restore=()=>{
+      const nextProgress=advanceVerifiedWorld(record,now);
+      nextProgress.infinity=infinity;
+      infinityChanged=advanceInfinity(nextProgress,infinity,record,now,verifiedCampaignKey(record));
+      return nextProgress;
+    };
     if(input.action==="verified-read"||(input.action==="verified-start"&&record)){
       if(!record)return view(null,now);
-      progress=advanceVerifiedWorld(record,now);
+      progress=restore();
       const autoChanged=autoDungeonDue(record.autoDungeon)!==autoDungeonDue(progress.autoDungeon);
-      if(!progress.catchingUp&&!autoChanged&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
+      if(!progress.catchingUp&&!autoChanged&&!infinityChanged&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
       next={...record,revision:record.revision+1,ai:progress.ai};
     }else if(input.action==="verified-start"){
       const fresh=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined);
       progress=initialVerifiedWorld(input.difficulty,now,fresh.capital,input.timeZone);
+      progress.infinity=infinity;
       next={version:1,campaignId:fresh.id,difficulty:input.difficulty,timeZone:progress.timeZone,revision:1,clock:{offset:0},ai:progress.ai};
     }else{
       if(!record)fail("Start a verified campaign first.",409);
       const requestId=input.requestId.toLowerCase();
       if(record.last?.id===requestId){
         if(record.last.fingerprint!==fingerprint)fail("This command ID was already used.",409);
-        return view(record,now,null,uid);
+        return view(record,now,restore(),uid);
       }
       if(input.revision!==record.revision)fail("This campaign changed in another tab. Refresh and try again.",409);
-      progress=advanceVerifiedWorld(record,now);
+      progress=restore();
       if(progress.catchingUp)fail("Reopen the campaign to finish offline activity before issuing an order.",409);
       next={...record,revision:record.revision+1,ai:progress.ai,last:{id:requestId,fingerprint}};
       if(input.command==="grantReceipt"){
         const receiptId=input.args.id.toLowerCase(),receiptPath=userPath+"/civilisationShopReceipts/"+receiptId,receipt=await read(receiptPath);
         if(!receipt?.updateTime||!grantVerifiedPurchase(progress,record,receiptId,receipt))fail("No matching purchase receipt for this city.",409);
         verifies.push({verify:root+"/"+receiptPath,currentDocument:{updateTime:receipt.updateTime}});
+      }else if(input.command==="infinitySend"||input.command==="infinityRecall"||input.command==="infinityOpen"){
+        if(soloPaused(record.clock)||progress.ai.gameOver)fail("Resume your city before using Infinity Dungeon.",409);
+        const {command,args}=input,campaign=verifiedCampaignKey(record);
+        const applied=command==="infinitySend"?dispatchInfinity(progress,infinity,args.troops,campaign,record.clock,now):
+          command==="infinityRecall"?recallInfinity(progress,infinity,campaign,args.id):openInfinityCrate(progress,infinity,args.id);
+        if(!applied)fail(command==="infinitySend"?"Check your troops, Rally Spot limit, rations, and open wave slots.":"That Infinity Dungeon wave or crate is not available.",409);
+        infinityChanged=true;
+        if(applied.coins){
+          const walletPath=userPath+"/wallets/starCoins",creditPath=userPath+"/civilisationInfinityCredits/"+requestId;
+          const wallet=await read(walletPath), balance=Number(wallet?.fields?.balance?.integerValue??0);
+          if(!bounded(balance,0,Number.MAX_SAFE_INTEGER-applied.coins))fail("Your Star Coin wallet is unavailable.",503);
+          verifies.push({update:{name:root+"/"+walletPath,fields:{currency:{stringValue:"starCoins"},balance:{integerValue:String(balance+applied.coins)}}},
+            updateMask:{fieldPaths:["balance","currency"]},currentDocument:pre(wallet)},
+            {update:{name:root+"/"+creditPath,fields:{coins:{integerValue:String(applied.coins)},source:{stringValue:"infinity-dungeon"},createdAt:{timestampValue:new Date(now).toISOString()}}},
+              currentDocument:{exists:false}});
+        }
       }else if(!command(next,progress,input.command,input.args,progress.gameNow,now,uid))fail("That command is not available in the current city.",409);
+    }
+    if(infinityChanged&&(infinityDoc||infinity.serial||infinity.waves.length||infinity.lastResult)){
+      verifies.push({update:{name:root+"/"+infinityPath,fields:{payload:{stringValue:JSON.stringify(infinity)}}},currentDocument:pre(infinityDoc)});
     }
     next.updatedAt=now;
     Object.assign(next,serializeVerifiedWorld(progress));
@@ -553,7 +588,7 @@ export async function verifiedCampaignService(env,input){
   if(!["yes","staging"].includes(env.CIVILISATION_VERIFIED)||env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)
     fail("Server-verified campaigns are not open yet.",503);
   request(input);
-  const uid=await verifyFirebaseIdentity(project,input.idToken,rankActions.has(input.action),false,{requireAccount:true});
+  const uid=await verifyFirebaseIdentity(project,input.idToken,rankActions.has(input.action)||input.command==="infinityOpen"&&input.args?.id==="coins",false,{requireAccount:true});
   if(env.CIVILISATION_VERIFIED==="staging"&&!(env.CIVILISATION_TEST_UIDS??"").split(",").includes(uid))fail("Verified beta is not open yet.",403);
   const token=await accessToken(env,project);
   const root="projects/"+project+"/databases/(default)/documents";

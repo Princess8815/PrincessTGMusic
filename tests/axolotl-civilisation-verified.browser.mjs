@@ -82,7 +82,7 @@ try {
 
 
 
- if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"){
+ if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"||process.env.CIV_INFINITY_SMOKE==="1"){
   await c("Page.navigate",{url:title});
   await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
   await v('document.querySelector("[data-solo-difficulty]").value="easy"');
@@ -94,6 +94,28 @@ try {
   saved.fields.payload.stringValue=JSON.stringify(payload);
   await c("Page.reload");
   await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-dungeon-last-army]")');
+  if(process.env.CIV_INFINITY_SMOKE==="1"){
+    await click("[data-civ-view=dungeon]");
+    await ready('document.querySelector("[data-infinity-floor]")?.textContent==="Floor 1"');
+    assert.match(await v('document.querySelector("[data-infinity-defenders]").textContent'),/2 Warrior/);
+    await click("[data-infinity-dungeon] summary");
+    await v('(()=>{const e=document.querySelector("[data-infinity-troop=warrior]");e.value="20";e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+    await ready('!document.querySelector("[data-infinity-send]").disabled');
+    await click("[data-infinity-send]");
+    await ready('document.querySelector("[data-infinity-waves] li")?.textContent.includes("20 troops")');
+    serverClock+=60_000;
+    await c("Page.reload");
+    await ready('document.querySelector("[data-infinity-floor]")?.textContent==="Floor 2"');
+    await click("[data-civ-view=dungeon]");
+    await click("[data-infinity-dungeon] summary");
+    await ready('document.querySelector("[data-infinity-result]")?.textContent.includes("Floor 1 cleared.")');
+    await click("[data-infinity-inventory]");
+    await ready('document.querySelector("[data-army-inventory]")?.open && !!document.querySelector("[data-infinity-crate=loot]")');
+    await click("[data-infinity-crate=loot] button");
+    await ready('document.querySelector("[data-army-inventory-status]")?.textContent.includes("Infinity reward opened.")');
+    assert.equal(await v('document.querySelector("[data-infinity-crate=loot]")'),null);
+    console.log("Normal Solo path: Infinity wave, floor survived reload, inventory successfully opened real fixture crate.");
+  } else {
   await click("[data-civ-view=dungeon]");
   const q=selector=>"document.querySelector("+JSON.stringify(selector)+")";
   const input=id=>'.civ-exp-unit input[data-dungeon-unit="'+id+'"]';
@@ -160,6 +182,7 @@ try {
     console.log("Walls separate; Rally lists and recalls the correct march on mobile.");
   }
   console.log("Normal Solo: exact refill from a successful authenticated order, presets survive reload, no campaign writes from presets, controls fit phone width.");
+  }
  } else
  {
  const beta=origin+"/pages/axolotl-civilisation-verified.html";

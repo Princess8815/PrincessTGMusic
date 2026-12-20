@@ -26,11 +26,11 @@ export function applySoloInventoryItem(state,realm,id,selection,now,grossRate){
   return {message};
 }
 
-export function mountSoloInventory(root,{use,options}={}){
+export function mountSoloInventory(root,{use,options,openCrate}={}){
   const dialog=root.querySelector("[data-army-inventory]"), opener=root.querySelector("[data-army-inventory-open]");
   if(!dialog)return {render(){},open(){}};
   const status=dialog.querySelector("[data-army-inventory-status]"),host=dialog.querySelector("[data-army-inventory-items]");
-  const doc=root.ownerDocument,controls=new Map();
+  const doc=root.ownerDocument,controls=new Map(),crateControls=new Map();
   const element=(tag,copy)=>{const el=doc.createElement(tag);el.textContent=copy;return el;};
   const show=()=>{
     status.textContent="";
@@ -38,13 +38,31 @@ export function mountSoloInventory(root,{use,options}={}){
   };
   opener?.addEventListener("click",show);
   dialog.querySelector("[data-army-inventory-close]")?.addEventListener("click",()=>dialog.close());
-  function render(items,blocked){
+  function render(items,blocked,crates=[]){
     const owned=Object.entries(items??{}).filter(([id,n])=>ITEMS[id]&&id!=="wheelTicket"&&n>0);
-    const count=owned.reduce((sum,[,n])=>sum+n,0);
+    const count=owned.reduce((sum,[,n])=>sum+n,0)+crates.reduce((sum,row)=>sum+row.quantity,0);
     if(opener)opener.textContent="Item Inventory"+(count?" ("+count+")":"");
     if(!dialog.open)return;
     const info=dialog.querySelector("[data-army-inventory-info]");
     info.textContent=count?"Use items you bought or won. Using an owned item costs no Star Coins.":"No items yet. Visit the shop or spin the wheel.";
+    const liveCrates=new Set(crates.map(crate=>crate.id));
+    for(const [id,row] of crateControls)if(!liveCrates.has(id)){row.card.remove();crateControls.delete(id);}
+    for(const crate of crates){
+      let row=crateControls.get(crate.id);
+      if(!row){
+        const card=element("article",""),title=element("strong",""),desc=element("p",""),btn=element("button","Open");
+        card.dataset.infinityCrate=crate.id;btn.className="ptg-theme-exempt";btn.type="button";
+        card.append(title,desc,btn);host.prepend(card);row={card,title,desc,btn};crateControls.set(crate.id,row);
+        btn.addEventListener("click",async()=>{
+          btn.disabled=true;
+          try{const result=await openCrate?.(crate.id);status.textContent=result?.message??result?.error??"Couldn't open this crate.";}
+          catch{status.textContent="Couldn't open this crate.";}
+        });
+      }
+      row.title.textContent=crate.label+(crate.quantity>1?" ("+crate.quantity+" owned)":"");
+      row.desc.textContent=crate.detail??"Infinity Dungeon reward.";
+      row.btn.disabled=!!blocked;
+    }
     for(const [id,row] of controls)if(!(items?.[id]>0)){
       row.card.remove();controls.delete(id);
     }
