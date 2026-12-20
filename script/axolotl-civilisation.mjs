@@ -1,3 +1,4 @@
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloTruceGameTime,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs";
 import {SOLO_DIFFICULTIES,restoreSoloAi,retimeSoloTruce,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation} from "./axolotl-civilisation-solo-ai.mjs?v=solo-pause-1";
 import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=solo-pause-1";
@@ -12,7 +13,7 @@ import {applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {admitWounded,splitCasualties,recoveryPercent} from "./axolotl-civilisation-hospital.mjs";
 import {restoreEmpire,cityRoster,cityGoal,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=world-frontier-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=territories-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=starter-strip-1";
 import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-gates-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
@@ -1003,8 +1004,16 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(globalThis.confirm("Start a fresh Solo city on this device? Your old city is backed up. Your cloud city, RPG, and Star Coins will not change."))saves.startFreshSolo();
   });
   root.querySelector("[data-restore-solo]")?.addEventListener("click",()=>saves.restorePreviousSolo());
+  const cdn = "https://www.gstatic.com/firebasejs/13.2.0/";
+  // Preview tabs aren't real players. The Worker still enforces verified identity and owner access.
+  if(fileMode&&["princesstg-creations.com","www.princesstg-creations.com"].includes(globalThis.location?.hostname)){
+    const presence=mountCivilisationPresence(root,{isPlaying:()=>!ai.gameOver&&!paused()&&!switchingSoloTab});
+    Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")])
+      .then(([{auth,usingLocalFirebaseEmulators},{onIdTokenChanged}])=>{
+        if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>presence.connect(user));
+      }).catch(()=>{});
+  }
   if (!fileMode && (saveButton || root.querySelector?.("[data-shop-items]"))) {
-    const cdn = "https://www.gstatic.com/firebasejs/13.2.0/";
     Promise.all([import("./firebase.js"), import(cdn + "firebase-auth.js"), import(cdn + "firebase-firestore.js")])
       .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
         const store = firestoreVillageStore(sdk, db);

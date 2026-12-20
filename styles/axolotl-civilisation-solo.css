@@ -12,3 +12,8 @@
 .civ-solo-recovery:empty{display:none}
 .civ-solo-recovery li{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .65rem;padding:.45rem 0;border-block-end:1px solid #63567b}
 .civ-solo-recovery li span{font-size:.85rem}
+[data-civ-player-counts]:not([hidden]){
+  display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin:.55rem 0;
+  padding:.45rem .65rem;font-size:.8rem;color:#cbd5e7
+}
+[data-civ-player-counts] strong{color:#fbefef;font-variant-numeric:tabular-nums}
