@@ -12,6 +12,43 @@ function button(doc,label){
   const b=doc.createElement("button");b.className="civ-exp-button ptg-theme-exempt";b.type="button";b.textContent=label;return b;
 }
 const copy=(n,value)=>{if(n&&n.textContent!==value)n.textContent=value;};
+const rewardText=quest=>[format.format(quest.prestige)+" Prestige",
+  ...(quest.medals?[format.format(quest.medals)+" "+medalName(quest.medalTier,quest.medals)]:[]),
+  ...Object.entries(quest.resources??{}).map(([id,n])=>format.format(n)+" "+id)
+].join(" · ");
+function mountStarterStrip(root,claim){
+  const doc=root.ownerDocument, board=root.querySelector("[data-city-grid]");
+  if(!board)return ()=>{};
+  const strip=doc.createElement("section");
+  strip.className="civ-starter-strip";strip.dataset.starterQuest="";strip.hidden=true;
+  strip.setAttribute("aria-label","Current starter quest");
+  const detail=doc.createElement("div"), meta=doc.createElement("div"), label=doc.createElement("span");
+  const progress=doc.createElement("span"), title=doc.createElement("h2");
+  const requirements=doc.createElement("p"), reward=doc.createElement("p");
+  const take=button(doc,"Claim");
+  meta.className="civ-starter-quest-meta";requirements.className="civ-starter-quest-task";reward.className="civ-starter-quest-reward";
+  label.textContent="Starter quest";progress.setAttribute("role","status");
+  title.tabIndex=-1;take.disabled=true;take.setAttribute("aria-label","Claim starter quest reward");
+  meta.append(label,progress);detail.append(meta,title,requirements,reward);strip.append(detail,take);
+  board.before(strip);
+  let id="";
+  take.addEventListener("click",()=>{if(id&&!take.disabled)claim?.(id,false);});
+  return (quest,ready,busy)=>{
+    const focus=doc.activeElement===take;
+    strip.hidden=!quest;
+    id=quest?.id??"";
+    if(!quest){
+      if(focus)root.querySelector("#village-panel [role=tab][aria-selected=true]")?.focus({preventScroll:true});
+      return;
+    }
+    strip.dataset.questId=quest.id;strip.dataset.status=ready?"ready":"current";
+    copy(title,quest.title);copy(requirements,quest.description);copy(reward,"Reward: "+rewardText(quest));
+    const number=STARTER_QUESTS.indexOf(quest)+1;
+    copy(progress,number+" / "+STARTER_QUESTS.length+" · "+(ready?"Ready to claim":"In progress"));
+    take.disabled=!ready||busy||typeof claim!=="function";
+    if(focus&&take.disabled)title.focus({preventScroll:true});
+  };
+}
 export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   const doc=root.ownerDocument, header=doc?.querySelector("[data-civ-empire]"), panel=root.querySelector('[data-civ-view-panel="quests"]');
   if(!panel||!header)return {render(){}};
@@ -30,6 +67,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   const art=group.querySelector("[data-guide-art]");art.innerHTML=guideArt;
   const guideTitle=group.querySelector("[data-guide-title]"), guideCopy=group.querySelector("[data-guide-copy]"), go=group.querySelector("[data-guide-go]");
   const advance=group.querySelector("[data-guide-next]"),dismiss=group.querySelector("[data-guide-dismiss]"), replay=panel.querySelector("[data-quest-replay]");
+  const drawStarterStrip=mountStarterStrip(root,claim);
   let step=0,replaying=false,current=null,renderKey="";
   function drawGuide(){
     if(!current)return;
@@ -50,8 +88,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     const node=doc.createElement("li");node.className="civ-quest-row";node.dataset.questId=quest.id;node.dataset.status=state;
     const details=doc.createElement("div"),name=doc.createElement("strong"),desc=doc.createElement("p"),reward=doc.createElement("small");
     name.textContent=quest.title;desc.textContent=quest.description??(isDaily?"Done today: "+quest.count+" / "+quest.need:"");
-    reward.textContent=[quest.prestige+" Prestige",...(quest.medals?[quest.medals+" "+medalName(quest.medalTier,quest.medals)]:[]),
-      ...Object.entries(quest.resources??{}).map(([id,n])=>n+" "+id)].join(" · ");
+    reward.textContent=rewardText(quest);
     details.append(name,desc,reward);
     const actions=doc.createElement("div");actions.className="civ-quest-actions";
     if(state==="ready"){
@@ -77,7 +114,9 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     foundButton.disabled=busy||totals.prestige<goal.prestige||owned<goal.medals;
     foundButton.title=foundButton.disabled?summary:"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile to found City "+(count+1);
     const nextStarter=STARTER_QUESTS.find(q=>!empire.claims.includes(q.id));
-    const starterRows=STARTER_QUESTS.map(quest=>[quest,empire.claims.includes(quest.id)?"claimed":quest!==nextStarter?"locked":quest.done(capital,empire)?"ready":"current"]);
+    const starterReady=!!nextStarter?.done(capital,empire);
+    drawStarterStrip(nextStarter,starterReady,busy);
+    const starterRows=STARTER_QUESTS.map(quest=>[quest,empire.claims.includes(quest.id)?"claimed":quest!==nextStarter?"locked":starterReady?"ready":"current"]);
     const dailyRows=dailyQuests(totals.townHall).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
       empire.daily.claims.includes(q.id)?"claimed":empire.daily.counts[q.id]>=q.need?"ready":"current"]);
     const key=JSON.stringify([starterRows.map(([q,s])=>[q.id,s]),dailyRows.map(([q,s])=>[q.id,q.count,s]),empire.daily.day]);
