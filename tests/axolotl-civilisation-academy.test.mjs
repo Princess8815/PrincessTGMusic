@@ -71,3 +71,20 @@ test("dungeons still resolve and deliver loot, but never grant land in the new e
   assert.equal(s.expeditions.lastBattle.land,0);
   assert.equal(s.acquiredLand,0);
 });
+
+test("city quotes expose each build blocker even while the queue is busy",()=>{
+  const s=restoreCivilisation(null,1000,{upgradeAcademy:true});
+  Object.assign(s.resources,{wood:14,stone:3,iron:0});
+  const pre=cityBuildQuote(s,2,"castle");
+  assert.equal(pre.allowed,false);
+  assert.match(pre.requirements.join(" "),/Town Hall 5, Mansion 3 and Walls 3/);
+  assert.match(pre.requirements.join(" "),/Need 346 more wood, 287 more stone, 90 more iron/);
+  assert.deepEqual(cityBuildQuote(s,1,"hut").requirements,[]);
+  assert.ok(startCityBuilding(s,1,"hut",1000));
+  assert.match(cityBuildQuote(s,2,"house").requirements.join(" "),/Build a Hut first.*Finish the current construction/);
+  advanceCivilisation(s,4000);
+  const after=cityBuildQuote(s,2,"house");
+  assert.equal(after.allowed,false);
+  assert.doesNotMatch(after.requirements.join(" "),/Hut first|current construction/);
+  assert.match(after.requirements.join(" "),/more wood/);
+});

@@ -578,9 +578,20 @@ export function cityBuildQuote(state,index,id){
     id==="reliefStation"&&!cityLevel(state,"embassy")?"Build an Embassy first.":
     requirement&&!(state.techLevels[requirement]>0)?"Research "+TECH[requirement].label+" first.":"";
   if(modernAcademy)quote={...quote,land:0};
+  const shortages=Object.entries(quote.costs).flatMap(([key,n])=>{
+    const remaining=n-state.resources[key];
+    return remaining>0?[Math.round(remaining*100)/100+" more "+key]:[];
+  });
+  const requirements=[
+    housingGate,
+    missing?/[.!?]$/.test(missing)?missing:missing+".":"",
+    state.land<quote.land?"Need "+(quote.land-state.land)+" more land.":"",
+    shortages.length?"Need "+shortages.join(", ")+".":"",
+    state.construction?"Finish the current construction first.":"",
+  ].filter(Boolean);
   const reason=state.construction?"Finish the current construction first.":housingGate||missing|| (state.land<quote.land?"Not enough land.":
-    Object.entries(quote.costs).some(([key,n])=>state.resources[key]<n)?"Not enough resources.":"");
-  return {...quote,allowed:!reason,reason};
+    shortages.length?"Not enough resources.":"");
+  return {...quote,allowed:!reason,reason,requirements};
 }
 export function startCityBuilding(state,index,id,now,boost=null){
   const quote=cityBuildQuote(state,index,id);

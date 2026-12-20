@@ -4,3 +4,19 @@
 .civ-building-dialog-bar{display:flex;justify-content:space-between;gap:.75rem;align-items:center;border-bottom:1px solid #43495c;padding-bottom:.65rem;margin-bottom:1rem}
 .civ-building-dialog-bar form{margin:0}
 .civ-building-dialog-bar button{padding:.35rem .65rem;border:1px solid #797090;border-radius:.4rem;background:#38304c;color:#fff}
+
+.civ-plot-dialog{box-sizing:border-box}
+.civ-plot-dialog [hidden]{display:none!important}
+.civ-plot-dialog .civ-building-dialog-bar{position:sticky;top:-1rem;z-index:1;background:#202638;padding-top:.4rem}
+.civ-building-list{display:grid;gap:.4rem;margin:0;padding:0;list-style:none}
+.civ-building-choice{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.55rem;align-items:center;background:#293247;border:1px solid #505b75;border-radius:.5rem;padding:.55rem .7rem;text-align:left}
+.civ-building-choice strong,.civ-building-choice small,.civ-building-quote,.civ-building-lock{display:block}
+.civ-building-choice strong{font-size:.96rem}
+.civ-building-choice small{color:#ced6e7;margin-top:.12rem;line-height:1.25}
+.civ-building-choice .civ-building-quote{margin-top:.25rem;font-size:.82rem;color:#d8d5ff}
+.civ-building-choice[data-available=false]{background:#292c34;border-color:#535761;color:#dcdee4}
+.civ-building-choice[data-available=false] :is(small,.civ-building-quote){color:#b9bfcb}
+.civ-building-lock,.civ-building-choice .civ-building-lock{margin-top:.23rem;color:#ffdfac;font-size:.82rem;line-height:1.35}
+.civ-building-choice button.ptg-theme-exempt{border-radius:.35rem;padding:.34rem .68rem;min-height:34px;border:1px solid #ad9bf0;color:#fff;background:#5c49a8;font:650 .8rem/1.15 system-ui,sans-serif}
+.civ-building-choice button.ptg-theme-exempt:disabled{background:#393b43;color:#c5c8d2;border-color:#777984;cursor:not-allowed}
+.civ-planner-inspector-actions{display:flex;flex-wrap:wrap;gap:.45rem}

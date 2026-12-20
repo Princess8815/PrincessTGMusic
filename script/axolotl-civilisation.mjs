@@ -30,10 +30,10 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-
 
 import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=valley-board-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=building-list-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=town-planner-1";
-export * from "./axolotl-civilisation-core.mjs?v=town-planner-1";
+import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=building-list-1";
+export * from "./axolotl-civilisation-core.mjs?v=building-list-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -268,8 +268,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     quote:(plot,id)=>{
       const q=cityBuildQuote(state,plot,id);
       if(!q)return q;
+      const unavailable=saves.isLoading()?"Wait for your city to finish loading.":saves.isShopBusy()?"Wait for the current shop action to finish.":"";
       return {...q,seconds:Math.ceil(timedJobDuration(shop?.meta(),now(),constructionMillis(state,q))/1000),
-        allowed:q.allowed&&!saves.isLoading()&&!saves.isShopBusy()};
+        allowed:q.allowed&&!unavailable,requirements:[unavailable,...(q.requirements??[q.reason])].filter(Boolean)};
     },
     build:(plot,id)=>action(time=>startCityBuilding(state,plot,id,time,shop?.meta())),
     open:openCityBuilding,
