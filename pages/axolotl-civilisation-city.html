@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=city-viewport-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=server-list-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=city-side-panels-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-wheel-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=verified-rank-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=city-side-panels-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -209,6 +209,7 @@
     <button type="button" data-speedup-close>Close</button>
   </dialog>
   <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
+  <div class="civ-city-desk">
 
 
   <aside class="civ-resources civ-city-resources" aria-label="Resources" data-city-resources>
@@ -436,6 +437,7 @@
     </table>
     </div>
   </section>
+  </div>
   </div>
   <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>
   <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden></div>

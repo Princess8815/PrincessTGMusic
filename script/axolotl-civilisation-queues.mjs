@@ -72,38 +72,29 @@ export function queueTiming(state,kind){
 function setLayoutValue(node,name,value){
   if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);
 }
-export function placeRail(node,space,hasBoard){
-  const gutter=Math.floor(space);
-  const placement=hasBoard&&gutter>=172?"side":"strip";
-  if(placement==="side")setLayoutValue(node,"--city-rail-gutter",gutter+"px");
-  if(node.dataset.placement!==placement)node.dataset.placement=placement;
+export function cityRailOffset(surfaceTop,deskTop){
+  return Math.max(0,surfaceTop-deskTop);
 }
 
 export function mountCityQueues(root){
   const panel=root.querySelector("[data-city-queues]");
   if(!panel||!root.ownerDocument)return {render(){}};
-  const parent=panel.parentElement, resources=parent.querySelector("[data-city-resources]");
-  const doc=root.ownerDocument, view=doc.defaultView;
+  const parent=panel.parentElement, view=root.ownerDocument.defaultView;
+  const doc=root.ownerDocument, cityView=parent.parentElement;
+  const surfaces="#city-grid-panel:not([hidden]) .civ-planner-board, #resources-panel:not([hidden]) .civ-field-grid, #prestige-panel:not([hidden])";
   const drawPlacement=()=>{
-    if(parent.hidden)return;
-    const box=parent.getBoundingClientRect();
-    const board=parent.querySelector("#city-grid-panel:not([hidden]) .civ-planner-board, #resources-panel:not([hidden]) .civ-field-grid");
-    const boardBox=board?.getBoundingClientRect();
-    const hasBoard=Boolean(boardBox?.width);
-    if(hasBoard){
-      setLayoutValue(parent,"--city-rail-top",Math.max(0,boardBox.top-box.top)+"px");
-    }
-    // Only occupy existing gutters; keep the board's dimensions and stack panels on small screens.
-    const sidebar=doc.querySelector(".ptg-sidebar");
-    const sidebarRight=sidebar&&view.matchMedia("(min-width:851px)").matches?sidebar.getBoundingClientRect().right:0;
-    placeRail(panel,doc.documentElement.clientWidth-box.right,hasBoard);
-    if(resources)placeRail(resources,box.left-Math.max(0,sidebarRight),hasBoard);
+    if(cityView.hidden)return;
+    const surface=[...parent.querySelectorAll(surfaces)].find(node=>node.getClientRects().length);
+    const offset=surface?cityRailOffset(surface.getBoundingClientRect().top,parent.getBoundingClientRect().top):0;
+    setLayoutValue(parent,"--city-rail-top",offset+"px");
   };
   if(view?.ResizeObserver){
     const observer=new view.ResizeObserver(drawPlacement);
-    for(const element of [parent,doc.documentElement,...parent.querySelectorAll(".civ-resources,#city-grid-panel,#resources-panel")])observer.observe(element);
+    for(const element of [parent,cityView,...parent.querySelectorAll("#village-panel, #city-grid-panel, #resources-panel, #prestige-panel")])observer.observe(element);
   }
   view?.addEventListener("resize",drawPlacement,{passive:true});
+  parent.addEventListener("click",()=>view?.requestAnimationFrame(drawPlacement));
+  drawPlacement();
   const trackers=new Map(), visibleDetails=new Map();
   for(const kind of ["building","research"]){
     const node=panel.querySelector('[data-city-queue="'+kind+'"]');
@@ -124,7 +115,7 @@ export function mountCityQueues(root){
   return {render(state,time){
     if(state!==previousState){trackers.clear();previousState=state;}
     const rows=cityQueueRows(state,time);
-    if(parent.hidden!==wasHidden){wasHidden=parent.hidden;drawPlacement();}
+    if(cityView.hidden!==wasHidden){wasHidden=cityView.hidden;drawPlacement();}
     for(const row of rows){
       const node=panel.querySelector('[data-city-queue="'+row.kind+'"]');
       const timing=queueTiming(state,row.kind), tracker=trackers.get(row.kind);

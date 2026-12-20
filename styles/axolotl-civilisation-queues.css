@@ -1,4 +1,4 @@
-#civ-city-view{position:relative}
+#civ-city-view{container:city-workspace / inline-size}
 .civ-city-queues{box-sizing:border-box;margin:.4rem 0 .6rem;color:#e8edf5}
 .civ-city-queues ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.24rem;margin:0;padding:0;list-style:none}
 .civ-city-queues li{position:relative;min-width:0;overflow:hidden;border:1px solid #4a5569;border-radius:.26rem;background:#1e2736;padding:.17rem .4rem .28rem;text-align:left;font:650 .72rem/1.2 system-ui,sans-serif}
@@ -17,30 +17,32 @@
 .civ-queue-fill{display:block;height:100%;width:var(--queue-fill,0%);background:var(--queue-color)}
 .civ-city-queues li[data-idle=true] [data-queue-time]{color:var(--queue-color)}
 .civ-city-queues [hidden]{display:none!important}
-.civ-city-queues[data-placement=side]{position:absolute;inset-inline-start:calc(100% + .65rem);inset-block-start:var(--city-rail-top,0px);width:min(11.75rem,calc(var(--city-rail-gutter,12.7rem) - .9rem));margin:0}
-.civ-city-queues[data-placement=side] ul{grid-template-columns:1fr}
-@media(max-width:26rem){.civ-city-queues ul{grid-template-columns:1fr}}
-.civ-city-resources[data-placement=side]{
-  box-sizing:border-box;position:absolute;inset-inline-end:calc(100% + .65rem);
-  inset-block-start:var(--city-rail-top,0px);width:min(11.75rem,calc(var(--city-rail-gutter,12.7rem) - .9rem));
-  margin:0;padding:.35rem .42rem .45rem;border-radius:.46rem
+/* Reserve real side columns instead of depending on exterior gutters. */
+.civ-world-page #civilisation{width:100%;max-width:100%;min-width:0}
+.civ-world-page .civ-city-heading,.civ-city-desk{max-width:48rem;margin-inline:auto}
+#civ-city-view .civ-village{width:100%;box-sizing:border-box;min-width:0}
+.civ-city-resources .civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
+.civ-city-resources .civ-counts dd{white-space:normal;overflow-wrap:anywhere}
+@container city-workspace (max-width:36rem){
+  .civ-city-resources .civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
-.civ-city-resources[data-placement=side] .civ-counts:not([hidden]){grid-template-columns:minmax(0,1fr);gap:.22rem}
-.civ-city-resources[data-placement=side] .civ-counts div{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
-  align-items:baseline;gap:.1rem .32rem;text-align:start;padding:.22rem .36rem
+@container city-workspace (max-width:26rem){.civ-city-queues ul{grid-template-columns:1fr}}
+@container city-workspace (min-width:38rem){
+  .civ-city-desk{display:grid;max-width:none;justify-content:center;align-items:start;
+    grid-template-columns:clamp(7.5rem,15cqi,11.75rem) minmax(0,48rem) clamp(7.5rem,15cqi,11.75rem);
+    grid-template-rows:auto auto;column-gap:clamp(.45rem,1.2cqi,.9rem)}
+  .civ-city-desk > .civ-tabs{grid-area:1 / 2}
+  .civ-city-desk > :is(.civ-village,.civ-prestige){grid-area:2 / 2;min-width:0}
+  .civ-city-desk > :is(.civ-city-resources,.civ-city-queues){
+    box-sizing:border-box;align-self:start;min-width:0;margin:var(--city-rail-top,0px) 0 0}
+  .civ-city-desk > .civ-city-resources{grid-area:1 / 1 / span 2;padding:.35rem .42rem .45rem;border-radius:.46rem}
+  .civ-city-desk > .civ-city-queues{grid-area:1 / 3 / span 2}
+  .civ-city-queues ul,.civ-city-resources .civ-counts{grid-template-columns:minmax(0,1fr);gap:.22rem}
+  .civ-city-resources .civ-counts div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
+    align-items:baseline;gap:.1rem .32rem;text-align:start;padding:.22rem .36rem;overflow-wrap:anywhere}
+  .civ-city-resources .civ-counts dd{text-align:end;font-size:.76rem}
+  .civ-city-resources .civ-counts dd+dd{grid-column:2;font-size:.68rem}
 }
-.civ-city-resources[data-placement=side] .civ-counts dd{
-  text-align:end;font-size:.76rem;white-space:normal;overflow-wrap:anywhere
-}
-.civ-city-resources[data-placement=side] .civ-counts dd+dd{grid-column:2;font-size:.68rem}
-.civ-city-resources:not([data-placement=side]) .civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
-.civ-city-resources:not([data-placement=side]) .civ-counts dd{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:36rem){.civ-city-resources:not([data-placement=side]) .civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}}
-
-/* Keep the existing board dimensions, including at browser zoom. */
-#civ-city-view .civ-village{box-sizing:border-box;min-width:0}
-.civ-world-page #civilisation{max-width:100%;min-width:0}
 .civ-world-page .civ-city-shortcuts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.3rem;margin:0 0 .45rem}
 .civ-world-page .civ-city-shortcuts :is(.civ-radio-link,.civ-cart-link){position:static;width:clamp(2.8rem,5vw,3.55rem);height:clamp(2.8rem,5vw,3.55rem);margin:0}
 .civ-world-page .civ-city-shortcuts .civ-cart-link{justify-self:start}
@@ -48,15 +50,3 @@
 .civ a.civ-back-server.ptg-theme-exempt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:44px;padding:.38rem .78rem;border:1px solid #6c618c;border-radius:.55rem;background:#282440!important;color:#f4ebff!important;text-decoration:none!important;font:650 .83rem/1.2 system-ui,sans-serif;white-space:nowrap}
 .civ a.civ-back-server.ptg-theme-exempt:hover{border-color:#aa94d6;background:#393150!important}
 .civ .civ-back-server svg{display:block;flex:none;width:1rem;height:1rem;color:#d5bef9}
-
-/* The fixed site sidebar consumes part of the viewport. Keep the rails in flow
-   when the centered board plus both rails cannot fit, including during zoom. */
-@media(max-width:92rem){
-  #civ-city-view :is(.civ-city-queues,.civ-city-resources)[data-placement=side]{position:static;width:auto;margin:.4rem 0 .6rem}
-  #civ-city-view .civ-city-queues[data-placement=side] ul{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #civ-city-view .civ-city-resources[data-placement=side] .civ-counts:not([hidden]){grid-template-columns:repeat(7,minmax(0,1fr))}
-  #civ-city-view .civ-city-resources[data-placement=side] .civ-counts div{display:block;text-align:center}
-  #civ-city-view .civ-city-resources[data-placement=side] .civ-counts dd{white-space:normal;overflow-wrap:anywhere}
-}
-@media(max-width:36rem){#civ-city-view .civ-city-resources[data-placement=side] .civ-counts:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:26rem){#civ-city-view .civ-city-queues[data-placement=side] ul{grid-template-columns:1fr}}

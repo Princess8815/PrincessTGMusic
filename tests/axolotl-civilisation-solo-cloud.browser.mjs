@@ -90,7 +90,7 @@ try {
  assert.equal(await v('document.querySelector(".civ-heading h1").textContent.includes("Beta 1.0.0")'),true);
  // Exercise the original tabs and dialogs, and keep both rails within the viewport.
  await v('document.body.classList.add("ptg-shell-ready"); if(!document.querySelector(".ptg-sidebar")){const nav=document.createElement("aside");nav.className="ptg-sidebar";document.body.append(nav)}');
- for(const width of [1920,1280,900,390]){
+ for(const width of [1920,1280,1152,1024,900,390]){
   await c('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await ready('window.innerWidth==='+width);
   await pause(200);
@@ -99,8 +99,20 @@ try {
   assert.ok(Math.abs(geometry.shop[2]-geometry.radio[2])<=1,JSON.stringify(geometry));
   assert.ok(Math.abs(geometry.shop[0]-geometry.nav[0])<=1&&Math.abs(geometry.radio[1]-geometry.nav[1])<=1,JSON.stringify(geometry));
   assert.ok(geometry.shop[1]<geometry.servers[0]&&geometry.radio[0]>geometry.servers[1],JSON.stringify(geometry));
+  if(width>=1024){
+   assert.ok(geometry.res[1]<geometry.city[0]&&geometry.queue[0]>geometry.city[1],JSON.stringify({width,geometry}));
+   assert.ok(Math.abs(geometry.res[2]-geometry.city[2])<=2&&Math.abs(geometry.queue[2]-geometry.city[2])<=2,JSON.stringify({width,geometry}));
+  }else if(width===390){
+   assert.ok(geometry.res[2]<geometry.queue[2]&&geometry.queue[2]<geometry.city[2],JSON.stringify({width,geometry}));
+  }
   for(const r of [geometry.city,geometry.res,geometry.queue,geometry.shop,geometry.radio])assert.ok(r[0]>=-1&&r[1]<=geometry.client+1,JSON.stringify({width,geometry}));
  }
+ await c("Emulation.setDeviceMetricsOverride",{width:1152,height:900,deviceScaleFactor:1,mobile:false});
+ await ready("window.innerWidth===1152");
+ await click("#resources-tab");
+ await ready(`(()=>{const field=document.querySelector(".civ-field-grid").getBoundingClientRect(),res=document.querySelector("[data-city-resources]").getBoundingClientRect(),queue=document.querySelector("[data-city-queues]").getBoundingClientRect();return field.width>0&&res.right<field.left&&queue.left>field.right&&Math.abs(res.top-field.top)<2&&Math.abs(queue.top-field.top)<2;})()`);
+ await click("#city-grid-tab");
+ await ready('!document.querySelector("#city-grid-panel").hidden');
  for(const page of ["map","dungeon","reports","quests","city"]){
   await click("[data-civ-view="+page+"]");
   await ready('!document.querySelector("[data-civ-view-panel='+page+']").hidden');
