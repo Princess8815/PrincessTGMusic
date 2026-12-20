@@ -10,7 +10,7 @@ export function rallyMarchDetail(order, group, now){
   const p=order.route, target=order.target, tile=p&&battleTile(p.toX,p.toY);
   const site=tile?.kind==="dungeon"?DUNGEONS[tile.level-1]?.name:
     tile?.kind==="barbarian"?BARBARIAN_CITIES[tile.level-1]?.name:null;
-  const mission=order.slot===2?"Settlement":order.kind==="resource"?"Gathering":
+  const mission=order.kind==="infinity"?"Infinity wave":order.slot===2?"Settlement":order.kind==="resource"?"Gathering":
     ["scout","spy","scoutAbandoned"].includes(order.kind)?"Scouting":tile?.kind==="dungeon"?"Dungeon":"Attack";
   const x=p?.toX??target?.worldX??target?.x,y=p?.toY??target?.worldY??target?.y;
   const destination=order.targetName??order.name??site??(Number.isInteger(x)&&Number.isInteger(y)?x+", "+y:null);

@@ -74,10 +74,11 @@ function attackDamage(attacker,target) {
  * Defenders save surviving counts, wall HP and forts; injured troops recover
  * between separate expeditions. Untriggered one-use forts are preserved.
  */
-export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={},defenderStackLimit=TROOP_MAX,classic=false,defenseWallLevel,defenderHeroAttack=0}={}) {
+export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={},defenderStackLimit=TROOP_MAX,classic=false,defenseWallLevel,defenderHeroAttack=0,roundLimit=MAX_BATTLE_ROUNDS,contact=false,defenderWounds}={}) {
   const a = TROOPS.map(t=>stack(t,attackers[t.id],attackerTech));
   if (heroAttack) for (const stack of a) stack.stats.attack = Math.round(stack.stats.attack * (1 + heroAttack / 100));
   const b = TROOPS.map(t=>stack(t,defenders[t.id],defenderTech,Math.min(20_000_000,defenderStackLimit)));
+  if(defenderWounds)for(const unit of b)if(unit.n)unit.wound=count(defenderWounds[unit.stats.id],unit.stats.hp-1);
   if(defenderHeroAttack)for(const unit of b)unit.stats.attack=Math.round(unit.stats.attack*(1+defenderHeroAttack/100));
   const fortState = Object.fromEntries(Object.keys(FORTS).map(id=>[id,count(forts[id])]));
   let towerWounds = 0;
@@ -85,12 +86,12 @@ export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},
   // Walls and towers keep shooting until their respective defenses are gone.
   const wallLevel = wall ? ((classic?defenseWallLevel:undefined)??Math.max(1,Math.min(10,Math.ceil(wall/650)))) : 0;
   if(classic&&wallLevel)for(const unit of b)if(ranged(unit))unit.stats.range=Math.round(unit.stats.range*(1+.045*wallLevel));
-  let distance = classic?classicOpeningDistance(maxRange(a),maxRange(b),fortState,wallLevel):
+  let distance = contact?10:classic?classicOpeningDistance(maxRange(a),maxRange(b),fortState,wallLevel):
     Math.max(200,maxRange(a),maxRange(b),...Object.keys(FORTS).map(id=>fortState[id] ? FORTS[id].range : 0));
   const openingDistance=distance;
   let rounds = 0;
 
-  while (rounds < MAX_BATTLE_ROUNDS && active(a) && (active(b) || wall || fortState.archerTower)) {
+  while (rounds < Math.min(MAX_BATTLE_ROUNDS,roundLimit) && active(a) && (active(b) || wall || fortState.archerTower)) {
     rounds++;
     const anyReach = a.some(x=>x.n && x.stats.range>=distance) ||
       (!wall && b.some(x=>x.n && x.stats.range>=distance));
@@ -147,5 +148,6 @@ export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},
     }
   }
   const won = active(a) && !active(b) && !wall && !fortState.archerTower;
-  return {won,attackers:roster(a),defenders:roster(b),wallHp:wall,forts:won ? emptyForts() : fortState,rounds,...(classic?{openingDistance}:{})};
+  return {won,attackers:roster(a),defenders:roster(b),wallHp:wall,forts:won ? emptyForts() : fortState,rounds,...(classic?{openingDistance}:{}),
+    ...(defenderWounds?{defenderWounds:Object.fromEntries(b.filter(unit=>unit.n&&unit.wound).map(unit=>[unit.stats.id,unit.wound]))}:{})};
 }

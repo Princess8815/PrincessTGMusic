@@ -1,4 +1,5 @@
-import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=rally-marches-1";
+import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=infinity-dungeon-1";
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=infinity-dungeon-1";
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
@@ -24,7 +25,7 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {fortQuote,wallLevel,wallSpace,usedWallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
 import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs?v=classic-parity-1";
-import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs?v=classic-parity-1";
+import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs?v=infinity-dungeon-1";
 import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mjs?v=classic-parity-1";
 import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs?v=classic-parity-1";
@@ -57,14 +58,14 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   text(get("[data-verified-rankings] > p"),"Publish verified Prestige earned across your cities on your campaign's difficulty board.");
   const status=get("[data-solo-account-status]");
 
-  let current=null,state=null,received=0,busy=false,closed=false;
+  let current=null,state=null,received=0,serverReading=0,busy=false,closed=false;
   const limits=()=>({scripts:current?.builderScripts??0,recordTiming:true});
   const gameControls=get("[data-mobile-game-toggle]");
   gameControls?.addEventListener("click",()=>gameControls.setAttribute("aria-expanded",String(gameControls.getAttribute("aria-expanded")!=="true")));
   const now=()=>current.gameNow+(current.paused||current.catchingUp?0:Math.max(0,realNow()-received));
   function apply(response){
     if(!response.campaign)throw Error("No verified city was returned.");
-    current=response.campaign;received=realNow();
+    current=response.campaign;received=realNow();serverReading=response.serverNow??received;
     text(get("[data-quest-daily]")?.parentElement.querySelector("h2 + p"),"Resets at midnight ("+(current.timeZone??"UTC")+"). Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script.");
     state=restoreCivilisation(current.city,current.gameNow,options);
     state.territoryRates=territoryBonuses(current.territory?.holdings,current.expansion?.active);
@@ -201,7 +202,12 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const reports=memorySoloStorage();
   const incoming=()=>current.world.incoming.map(row=>({...row,attackerName:row.from,cityName:row.city,
     troops:row.troopCounts??{},support:{},region:activePlace()?.region??1}));
-  const marchOverview=()=>({...current?.marches,incoming:incoming()});
+  const infinityOrders=()=>current?.infinity?.waves?.map(w=>({...w,id:"infinity-"+w.id,infinityId:w.id,name:"Infinity Dungeon · Floor "+w.level,kind:"infinity",slot:3}))??[];
+  const marchOverview=()=>{
+    const infinity=infinityOrders();
+    return {outgoing:[...(current?.marches?.outgoing??[]),...infinity.filter(w=>!w.returnsAt)].sort((a,b)=>a.arrivesAt-b.arrivesAt),
+      returning:[...(current?.marches?.returning??[]),...infinity.filter(w=>w.returnsAt)].sort((a,b)=>a.returnsAt-b.returnsAt),incoming:incoming()};
+  };
   const settlementPreview=tile=>{
     if(!state||!activePlace()||!current.expansion.unlock)return null;
     return settlementQuote({state,empire:{cityCapacity:current.expansion.unlock.capacity,cities:current.expansion.cities.slice(1),medals:current.medals},
@@ -283,7 +289,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     text(get("[data-relief-status]"),ok?"Aid convoy confirmed.":status?.textContent??"Aid was not sent.");
   });
   const rally=mountRallyMarches(get("#rally-panel"),{
-    recall:({cityId,slot,arrivesAt})=>!blocked()&&exchange(()=>session.command("recallOrder",{cityId,slot,arrivesAt})),
+    recall:({cityId,slot,arrivesAt,infinityId})=>!blocked()&&exchange(()=>infinityId?session.command("infinityRecall",{id:infinityId}):session.command("recallOrder",{cityId,slot,arrivesAt})),
     refresh:()=>exchange(()=>session.awaitingConfirmation?session.retry():session.read()),
   });
 
@@ -328,7 +334,11 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const tax=get("#civ-tax");
   tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
   const shop=get("[data-solo-shop]"), shopIcon=get(".civ-cart-link"), shopRows=get("[data-portable-shop-items]"),shopStatus=get("[data-portable-shop-status]");
-  const inventory=mountSoloInventory(root,{options:id=>soloInventoryOptions(state,id,now()),use:async(id,selection)=>{
+  const inventory=mountSoloInventory(root,{openCrate:async id=>{
+    if(blocked())return {error:"Wait for your city to finish saving first."};
+    if(id==="coins"&&!user?.emailVerified)return {error:"Verify your email before opening Star Coin rewards."};
+    return await exchange(()=>session.command("infinityOpen",{id}))?{message:"Infinity reward opened."}:{error:status?.textContent??"Couldn't open this reward."};
+  },options:id=>soloInventoryOptions(state,id,now()),use:async(id,selection)=>{
     if(blocked())return {error:"Confirm your last order first."};
     const ok=await exchange(()=>session.command("inventoryUse",{id,selection}));
     return ok?{message:"Item applied."}:{error:status?.textContent??"Could not use the item."};
@@ -342,6 +352,10 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(user?.emailVerified)control.connect(user);return control;
   }):[];
   shopIcon?.addEventListener("click",event=>{if(shop){event.preventDefault();if(!shop.open)shop.showModal();render();}});
+  const infinity=mountInfinityDungeon(get("[data-civ-view-panel=dungeon]"),{
+    send:troops=>!blocked()&&exchange(()=>session.command("infinitySend",{troops})),
+    openInventory:()=>{inventory.open();render();}
+  });
   get("[data-open-solo-items]")?.addEventListener("click",()=>{shop?.close();inventory.open();render();});
   const wheelDialog=get("[data-prize-wheel]");
   const wheel=wheelDialog?mountPrizeWheel(wheelDialog,{spin:async()=>{
@@ -475,7 +489,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();
     if(current.victory)text(get("[data-solo-objective]"),"Solo campaign won");
-    inventory.render(current.shopStock.soloItems,blocked());
+    inventory.render(current.shopStock.soloItems,blocked(),current.infinity?.crates);
+    infinity.render({state,infinity:current.infinity,now:t,realNow:serverReading+Math.max(0,realNow()-received),blocked:blocked()});
     if(shop?.open)for(const control of purchases)control.refresh();
     wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,
       price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize)?.label,blocked:blocked()});
