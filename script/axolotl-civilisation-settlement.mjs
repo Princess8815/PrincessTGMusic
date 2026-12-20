@@ -1,3 +1,4 @@
+import {marchFoodCost} from "./axolotl-civilisation-march-food.mjs";
 import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
@@ -8,7 +9,7 @@ export const SETTLEMENT_WORKERS=250;
 export const SETTLEMENT_COSTS=Object.freeze({food:100,wood:100,stone:100,iron:100,gold:100});
 const settlementTroops=Object.freeze({worker:SETTLEMENT_WORKERS});
 const regionId=(value,fallback=1)=>Number.isSafeInteger(value)&&value>=1?value:fallback;
-const enoughSupplies=state=>Object.entries(SETTLEMENT_COSTS).every(([id,cost])=>Number.isFinite(state?.resources?.[id])&&state.resources[id]>=cost);
+const enoughSupplies=(state,costs=SETTLEMENT_COSTS)=>Object.entries(costs).every(([id,cost])=>Number.isFinite(state?.resources?.[id])&&state.resources[id]>=cost);
 const canTransport=state=>Number.isSafeInteger(state?.troops?.worker)&&state.troops.worker>=SETTLEMENT_WORKERS&&marchCapacity(state)>=SETTLEMENT_WORKERS;
 const asHundredths=value=>Math.round((Number.isFinite(value)?Math.max(0,value):0)*100);
 
@@ -27,7 +28,7 @@ export function settlementSite({roster=[],place,target}={}){
   return {x:Math.floor(x/CITY_SECTOR_SIZE),y:Math.floor(y/CITY_SECTOR_SIZE),worldX:x,worldY:y,region,settlement:true};
 }
 
-export function settlementQuote({state,empire,totals,roster,place,target,busy=false}={}){
+export function settlementQuote({state,empire,totals,roster,place,target,busy=false,chargeFood=false}={}){
   const owned=roster??(empire?cityRoster(empire):[]);
   const site=settlementSite({roster:owned,place,target});
   const from=worldCity(place), requirements=[];
@@ -38,26 +39,33 @@ export function settlementQuote({state,empire,totals,roster,place,target,busy=fa
   if(marchCapacity(state??{})<SETTLEMENT_WORKERS)requirements.push("Build a Rally Spot to send the settlers.");
   const workers=Number.isSafeInteger(state?.troops?.worker)?state.troops.worker:0;
   if(workers<SETTLEMENT_WORKERS)requirements.push("Requires 250 trained Workers ("+workers+" at home).");
-  const materials=Object.entries(SETTLEMENT_COSTS).filter(([id,cost])=>!(state?.resources?.[id]>=cost)).map(([id,cost])=>cost+" "+id);
-  if(materials.length)requirements.push("Requires "+materials.join(", ")+".");
   const speed=state?.techLevels?troopStats(state,TROOP_BY_ID.worker).speed:TROOP_BY_ID.worker.speed;
   const distance=site?worldDistance(from,{x:site.worldX,y:site.worldY}):0;
   const seconds=site?Math.max(1,Math.ceil(distance*2400/speed)):0;
+  const foodCost=chargeFood?marchFoodCost(settlementTroops,seconds*1000,0):0;
+  const costs={...SETTLEMENT_COSTS,food:Math.max(SETTLEMENT_COSTS.food,foodCost)};
+  const materials=Object.entries(costs).filter(([id,cost])=>!(state?.resources?.[id]>=cost)).map(([id,cost])=>cost+" "+id);
+  if(materials.length)requirements.push("Requires "+materials.join(", ")+".");
   return {allowed:requirements.length===0,reason:requirements[0]??"",requirements,settlement:site,
-    troops:settlementTroops,costs:SETTLEMENT_COSTS,from,distance,speed,seconds,travelMs:seconds*1000,goal};
+    troops:settlementTroops,costs,foodCost,from,distance,speed,seconds,travelMs:seconds*1000,goal};
 }
 
 export function reserveSettlement(state,quote){
-  if(!quote?.allowed||!quote.settlement||state?.expeditions?.march||!canTransport(state)||!enoughSupplies(state))return false;
+  const costs={...SETTLEMENT_COSTS,food:Math.max(SETTLEMENT_COSTS.food,quote?.foodCost??0)};
+  if(!quote?.allowed||!quote.settlement||state?.expeditions?.march||!canTransport(state)||!enoughSupplies(state,costs))return false;
   state.troops.worker-=SETTLEMENT_WORKERS;
-  for(const [id,cost] of Object.entries(SETTLEMENT_COSTS))state.resources[id]=(asHundredths(state.resources[id])-cost*100)/100;
+  for(const [id,cost] of Object.entries(costs))state.resources[id]=(asHundredths(state.resources[id])-cost*100)/100;
   return true;
 }
 
 // Call only after consuming the external campaign's pending-settlement record.
-export function refundSettlement(state){
+export function refundSettlement(state,foodSpent=0){
   if(!state?.troops||!state.resources)return false;
   state.troops.worker=Math.min(TROOP_MAX,(Number.isSafeInteger(state.troops.worker)?Math.max(0,state.troops.worker):0)+SETTLEMENT_WORKERS);
-  for(const [id,cost] of Object.entries(SETTLEMENT_COSTS))state.resources[id]=Math.min(MAX_STORAGE,(asHundredths(state.resources[id])+cost*100)/100);
+  const used=Number.isSafeInteger(foodSpent)&&foodSpent>0?foodSpent:0;
+  for(const [id,cost] of Object.entries(SETTLEMENT_COSTS)){
+    const refund=id==="food"?Math.max(0,cost-used):cost;
+    state.resources[id]=Math.min(MAX_STORAGE,(asHundredths(state.resources[id])+refund*100)/100);
+  }
   return true;
 }

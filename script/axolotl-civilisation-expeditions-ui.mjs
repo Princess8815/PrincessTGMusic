@@ -1,3 +1,4 @@
+import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs";
 import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs?v=tile-popup-1";
 import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=2";
@@ -14,6 +15,8 @@ const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
 const names = Object.fromEntries(TROOPS.map(t => [t.id,t.name]));
 const fortNames = {trap:"Traps",abatis:"Abatis",archerTower:"Archer towers",rollingLog:"Rolling logs",trebuchet:"Trebuchets"};
 const format = n => Number(n ?? 0).toLocaleString("en-US");
+const rationLine=q=>q?.foodCost>0?" · "+format(q.foodCost)+" Food for travel":"";
+const foodBlock=q=>q?.foodAllowed===false?"Need "+format(q.foodShort)+" more Food for this march.":"";
 const positive = (dict,names={}) => Object.entries(dict ?? {}).filter(([,value])=>value>0).map(([key,value])=>format(value)+" "+(names[key] ?? key)).join(" · ");
 const secondsLabel = ms => {
   let seconds=Math.max(0,Math.ceil(ms/1000));
@@ -33,7 +36,7 @@ export function scoutReportEvent(event,cityId){
 }
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,eventDate=at=>at}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -345,7 +348,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       !max||qty>max?"Choose a quantity within the scouting limit.":!q?"Scouts cannot march to this city.":"";
     scoutButton.disabled=!!blocker;
     const travel=Number.isFinite(q?.travelMs)?secondsLabel(q.travelMs)+" each way":"";
-    txt(scoutHint,scoutError||blocker||travel);
+    txt(scoutHint,scoutError||(blocker?(q?.foodAllowed===false?blocker+ rationLine(q):blocker):travel+rationLine(q)));
   }
   scoutCount.addEventListener("input",()=>{scoutError="";updateMap();});
   scoutForm.addEventListener("submit",event=>{
@@ -735,7 +738,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(!settleBox.hidden){
       const q=quoteSettlement(selectedSite);
       settleBox.hidden=!q;
-      if(q){settleButton.disabled=!q.allowed;txt(settleDetails,q.allowed?"The settlement party arrives in "+secondsLabel(q.travelMs)+".":q.requirements.join(" "));}
+      if(q){settleButton.disabled=!q.allowed;txt(settleDetails,q.allowed?"Arrives in "+secondsLabel(q.travelMs)+". "+(q.foodCost?format(q.costs.food)+" Food total, including "+format(q.foodCost)+" travel rations.":""):q.requirements.join(" "));}
     }
     const slot=isBarbarian(selectedSite)?conquestSlot?.():null;
     captureStatus.hidden=!slot;
@@ -773,9 +776,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         const blocker=busy?(marchBlocker?.()||"Wait for the current march or save."):state.expeditions?.march?"Your Rally Spot already has an army away.":
           !cap?"Build a Rally Spot before sending troops.":!home?"Train troops in Military before sending a team.":
           invalid?"Choose whole quantities of troops that are available.":qty>cap?"Your team exceeds the Rally Spot limit.":
-          !qty?"Choose troops to calculate travel and cargo.":!q?"This team cannot march to this tile.":"";
+          !qty?"Choose troops to calculate travel and cargo.":!q?"This team cannot march to this tile.":foodBlock(q);
         gatherButton.disabled=!!blocker;gatherReset.disabled=!qty&&!invalid;
-        txt(gatherHint,gatherError||blocker||(landBattle?"":format(q.quantity)+" "+valleyOutputs[resource]+" · ")+secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops");
+        txt(gatherHint,gatherError||(blocker?blocker+(q?.foodAllowed===false?rationLine(q):""):"")||(landBattle?"":format(q.quantity)+" "+valleyOutputs[resource]+" · ")+secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops"+rationLine(q));
       }
     }else if(selectedSite?.kind==="rival-city"){
       const historic=(selectedSite.historic&&scoutAncient?.(selectedSite.id))||(selectedSite.abandoned&&scoutAbandoned?.(selectedSite.id));
@@ -792,9 +795,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         const q=!invalid&&rivalQuote(selectedSite,team);
         const blocker=canSend?.()===false?(marchBlocker?.()||"An army is already away or the city is busy."):!cap?"Build a Rally Spot first.":
           !count(state.troops)?"Train troops first.":invalid?"Choose available whole troop quantities.":qty>cap?"Your army exceeds Rally Spot capacity.":
-          !qty?"Choose troops to calculate march time.":!q?"This army cannot march.":"";
+          !qty?"Choose troops to calculate march time.":!q?"This army cannot march.":foodBlock(q);
         gatherButton.disabled=!!blocker;gatherReset.disabled=!qty&&!invalid;
-        txt(gatherHint,gatherError||blocker||secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops");
+        txt(gatherHint,gatherError||(blocker?blocker+(q?.foodAllowed===false?rationLine(q):""):"")||secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops"+rationLine(q));
       }
     }else if(selectedSite?.kind==="terrain"){
       txt(siteDetails,selectedSite.label[0].toUpperCase()+selectedSite.label.slice(1)+" · "+coord(selectedSite)+" · No active site.");
@@ -899,7 +902,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
     const eta=target&&marchQuote(state,troops,worldCity(cityTile?.()),target);
-    txt(travel,eta?eta.distance.toFixed(1)+" tiles · "+secondsLabel(eta.travelMs)+" each way · Pace: "+names[eta.slowest]:
+    const rations=eta&&chargeMarchFood?quoteMarchFood(state,troops,eta.travelMs):null;
+    txt(travel,eta?eta.distance.toFixed(1)+" tiles · "+secondsLabel(eta.travelMs)+" each way · Pace: "+names[eta.slowest]+rationLine(rations):
       target?"Choose troops to calculate travel to "+coord(target)+".":"");
     let bad=false;
     for(const [id,{input,available,label}] of fields){
@@ -910,7 +914,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       if((owned||input.value!=="0")&&!input.validity.valid) bad=true;
     }
     unitList.hidden=!home && [...fields.values()].every(({label})=>label.hidden);
-    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!target||!current.ready?"No stocked site is available.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
+    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!target||!current.ready?"No stocked site is available.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":foodBlock(rations));
     txt(projectedCargo,qty?"Carrying capacity before battle: "+format(lootCapacity(state,troops))+" resources. Casualties reduce it.":"");
     txt(total,format(qty)+" / "+format(cap)+" troops selected");
     txt(validation,error || blocker);

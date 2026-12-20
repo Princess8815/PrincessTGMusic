@@ -1,3 +1,4 @@
+import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyBattle,recordHeroLoyaltyRecruit} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=2";
 import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=1";
@@ -10,7 +11,7 @@ import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs";
-import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from "./axolotl-civilisation-settlement.mjs?v=third-city-1";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from "./axolotl-civilisation-settlement.mjs?v=march-food-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
 import {resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
@@ -44,11 +45,11 @@ import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=instant-heroes-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
-import {armyFoodPerSecond,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=instant-heroes-1";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=instant-heroes-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=tile-popup-1";
+import {armyFoodPerSecond,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=troop-dismiss-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=troop-dismiss-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=march-food-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
-import {marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=attack-confirm-1";
+import {marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=march-food-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
@@ -148,6 +149,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   });
   const hospital=mountHospital(root,{heal:(id,n)=>action(()=>healTroops(state,id,n))});
   const military = mountMilitary(root,{
+    dismiss:fileMode?(id,quantity)=>action(()=>dismissTroops(state,id,quantity)):null,
     state:()=>state, free:()=>freePopulation(state), busy:()=>saves.isLoading() || saves.isShopBusy(),
     train:(id,qty,target)=>action(time=>{
       const before=state.troops[id], started=startTraining(state,id,qty,target,time);
@@ -409,7 +411,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function quoteSettlement(target){
     if(!ai||ai.gameOver)return null;
     return settlementQuote({state,empire:realm,totals:totals(),roster:occupiedPlaces(),place:currentPlace(),target,
-      busy:busy()||catchingUp()||!!ownRivalMarch()||!!campaign.settlement});
+      busy:busy()||catchingUp()||!!ownRivalMarch()||!!campaign.settlement,chargeFood:true});
   }
   function sendSettlement(target){
     return action(time=>{
@@ -417,7 +419,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(!reserveSettlement(state,q))return false;
       const s=q.settlement;
       campaign.settlement={origin:cityId(currentPlace()),destination:s,kind:"settlement",name:"Plains settlement",level:1,
-        troops:q.troops,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
+        troops:q.troops,foodSpent:q.foodCost,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
       empireNotice="250 Workers are marching to establish a city.";
       return true;
     });
@@ -446,9 +448,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       empireNotice=newCity.label+" founded on the Plains at "+site.worldX+", "+site.worldY+".";
     }else{
       const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode});
-      refundSettlement(city);
+      refundSettlement(city,order.foodSpent);
       if(origin.id!==realm.active){if(origin.id===1)capitalRaw=pack(city);else origin.state=pack(city);}
-      empireNotice="The city site became unavailable. Workers and supplies were returned.";
+      empireNotice="The city site became unavailable. Workers and unused supplies were returned.";
     }
     return true;
   }
@@ -466,7 +468,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const quantity=units.reduce((n,t)=>n+troops[t.id],0);
     if(quantity>marchCapacity(state))return null;
     const origin=worldCity(currentPlace()), speed=Math.min(...units.map(t=>troopStats(state,t).speed));
-    return {travelMs:Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000),from:origin,quantity,kind:valley?"territory":ancientCity(tile.id)?"ancient":campaign.abandoned[tile.id]?"abandoned":"rival"};
+    const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000);
+    return {travelMs,...quoteMarchFood(state,troops,travelMs),from:origin,quantity,kind:valley?"territory":ancientCity(tile.id)?"ancient":campaign.abandoned[tile.id]?"abandoned":"rival"};
   }
   function scoutTarget(tile,origin=currentPlace()){
     if(!tile?.id||roster().some(c=>c.region===origin.region&&worldCity(c).x===tile.x&&worldCity(c).y===tile.y))return null;
@@ -491,12 +494,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     else if(!Number.isSafeInteger(quantity)||quantity<1||quantity>maxQty)requirements.push("Choose between 1 and "+displayNum(maxQty)+" Scouts.");
     const speed=troopStats(state,TROOP_BY_ID.scout).speed;
     const travelMs=target?Math.max(1000,Math.ceil(worldDistance(from,target)*2400/speed)*1000):0;
-    return {allowed:!requirements.length,maxQty,travelMs,requirements,reason:requirements[0]??"",target,from};
+    const food=Number.isSafeInteger(quantity)&&quantity>0&&quantity<=maxQty&&travelMs?quoteMarchFood(state,{scout:quantity},travelMs):{};
+    if(food.foodAllowed===false)requirements.push("Need "+displayNum(food.foodShort)+" more Food for the trip.");
+    return {allowed:!requirements.length,maxQty,travelMs,...food,requirements,reason:requirements[0]??"",target,from};
   }
   function sendScout(site,quantity){
     return action(at=>{
       const quote=quoteScout(site,quantity);
-      if(!quote.allowed)return false;
+      if(!quote.allowed||!spendMarchFood(state,quote.foodCost??0))return false;
       const {target,from,travelMs}=quote;
       state.troops.scout-=quantity;
       (campaign.rivalMarches??={})[cityId(currentPlace())]={kind:"scout",target:target.id,name:site.label??target.name??"City",
@@ -544,7 +549,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const confirmProtectionAttack=()=>!soloProtectionActive(ai)||globalThis.confirm?.("Launching this attack ends your beginner truce for this campaign. Send the army?")===true;
   function startRivalMarch(tile,troops){
     return action(time=>{
-      const q=rivalQuote(tile,troops);if(!q||!confirmProtectionAttack())return false;
+      const q=rivalQuote(tile,troops);if(!q?.foodAllowed||!confirmProtectionAttack()||!spendMarchFood(state,q.foodCost))return false;
       const sent=Object.fromEntries(TROOPS.filter(t=>troops[t.id]>0).map(t=>[t.id,troops[t.id]]));
       for(const [id,count] of Object.entries(sent))state.troops[id]-=count;
       const id=cityId(currentPlace());
@@ -1072,13 +1077,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         }
         syncSieges(time);
       }
-      const sent=dispatchDungeon(state,level,troops,time,hero,target,currentPlace(),confirmProtectionAttack);
+      const sent=dispatchDungeon(state,level,troops,time,hero,target,currentPlace(),confirmProtectionAttack,{chargeFood:fileMode});
       if(sent)advanceProtectionOnAttack();
       return sent;
     }),
     conquestSlot:()=>conquestSlot(realm,totals()),
-    gatherResource:(tile,troops)=>(!ai||valleyFor(tile.x,tile.y)?.controlled)&&!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(tile)&&action(time=>dispatchResourceExpedition(state,troops,time,tile,currentPlace())),
-    quoteResource:(tile,troops)=>ai&&!valleyFor(tile.x,tile.y)?.controlled||ownRivalMarch()||ownSettlement()||isOwnCityTile(tile)?null:resourceExpeditionQuote(state,troops,tile,currentPlace()),
+    gatherResource:(tile,troops)=>(!ai||valleyFor(tile.x,tile.y)?.controlled)&&!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(tile)&&action(time=>dispatchResourceExpedition(state,troops,time,tile,currentPlace(),{chargeFood:fileMode})),
+    quoteResource:(tile,troops)=>ai&&!valleyFor(tile.x,tile.y)?.controlled||ownRivalMarch()||ownSettlement()||isOwnCityTile(tile)?null:resourceExpeditionQuote(state,troops,tile,currentPlace(),{chargeFood:fileMode}),
     ownedCities:mapCities,
     eventDate,
     reportsKey:()=>fileMode?campaign.id+":city:"+cityId(currentPlace()):saves.deviceKey()+":city:"+realm.active,
@@ -1088,7 +1093,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     scoutAncient:id=>ai?ancientDefense(id,campaign.ancients?.[id],now()):null,
     scoutAbandoned:id=>campaign?.abandoned?.[id]?abandonedDefense(campaign.abandoned[id],now()):null,
     valleyFor, valleyStamp,
-    quoteSettlement,sendSettlement,
+    quoteSettlement,sendSettlement,chargeMarchFood:fileMode,
     canSend:()=>!saves.isLoading() && !saves.isShopBusy()&&!ownRivalMarch()&&!ownSettlement()&&!catchingUp(),
     marchBlocker:()=>catchingUp()?"Waiting for offline activity to catch up.":"",
     onView:view=>{ const header=root.querySelector(".civ-city-heading"); if(header)header.inert=view!=="city"; },

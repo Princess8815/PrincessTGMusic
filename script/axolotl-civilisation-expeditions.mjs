@@ -1,3 +1,4 @@
+import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
@@ -199,7 +200,7 @@ export function nearestDungeonSite(state,level,now,city, availableOnly=true){
   return DUNGEON_TILES.filter(tile=>tile.level===level && (!availableOnly||dungeonSiteStatus(state,tile,now).ready))
     .sort((a,b)=>worldDistance(origin,a)-worldDistance(origin,b)||a.id.localeCompare(b.id))[0]??null;
 }
-export function dispatchDungeon(state, level, raw, now, hero = "", target = null, city = null, beforeLaunch = () => true) {
+export function dispatchDungeon(state, level, raw, now, hero = "", target = null, city = null, beforeLaunch = () => true, {chargeFood=false} = {}) {
   if (!Number.isSafeInteger(level) || state.expeditions.march) return false;
   const site=canonicalBattleSite(target);
   if(target ? (!site||site.level!==level||!expeditionSiteStatus(state,site,now).ready) : !dungeonStatus(state,level,now).ready)return false;
@@ -221,7 +222,8 @@ export function dispatchDungeon(state, level, raw, now, hero = "", target = null
     if(!quote)return false;
     route={fromX:origin.x,fromY:origin.y,toX:tile.x,toY:tile.y,departedAt:now,travelMs:quote.travelMs};
   }
-  if(!beforeLaunch())return false;
+  const rations=chargeFood?quoteMarchFood(state,troops,route?.travelMs??MARCH_MS,route?.travelMs??RETURN_MS):null;
+  if(rations&&!rations.foodAllowed||!beforeLaunch()||rations&&!spendMarchFood(state,rations.foodCost))return false;
   for(const [id,quantity] of Object.entries(troops)) state.troops[id]-=quantity;
   state.economyVersion=Math.max(state.economyVersion,isBarbarian(site)?11:route?10:8);
   state.expeditions.march={level,arrivesAt:now+(route?.travelMs??MARCH_MS),troops,...(route?{route}:{}),...(hero?{hero}:{})};
@@ -350,7 +352,7 @@ const routeResource=r=>{
 };
 const resourceStock=tile=>75*tile.level**2;
 
-export function resourceExpeditionQuote(state,raw,target,city=null){
+export function resourceExpeditionQuote(state,raw,target,city=null,{chargeFood=false}={}){
  const tile=resourceTile(target?.x,target?.y,city??undefined);
  if(!tile?.resource||state.expeditions?.march||!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  const troops={};let total=0;
@@ -362,12 +364,12 @@ export function resourceExpeditionQuote(state,raw,target,city=null){
  const origin=worldCity(city??undefined),travel=marchQuote(state,troops,origin,tile);
  const quantity=Math.min(resourceStock(tile),Math.floor(lootCapacity(state,troops)));
  if(!travel||quantity<1)return null;
- return {...travel,tile,origin,quantity,loot:{[tile.resource]:quantity},troops};
+ return {...travel,tile,origin,quantity,loot:{[tile.resource]:quantity},troops,...(chargeFood?quoteMarchFood(state,troops,travel.travelMs):{})};
 }
 
-export function dispatchResourceExpedition(state,raw,now,target,city=null){
- const q=resourceExpeditionQuote(state,raw,target,city);
- if(!q||!stamp(now)||!Number.isSafeInteger(now+q.travelMs*2))return false;
+export function dispatchResourceExpedition(state,raw,now,target,city=null,options={}){
+ const q=resourceExpeditionQuote(state,raw,target,city,options);
+ if(!q||!stamp(now)||!Number.isSafeInteger(now+q.travelMs*2)||!spendMarchFood(state,q.foodCost??0))return false;
  const route={fromX:q.origin.x,fromY:q.origin.y,toX:q.tile.x,toY:q.tile.y,departedAt:now,travelMs:q.travelMs,terrainVersion:RESOURCE_ROUTE_TERRAIN_VERSION};
  for(const [id,n] of Object.entries(q.troops))state.troops[id]-=n;
  state.expeditions.march={kind:"resource",level:q.tile.level,arrivesAt:now+route.travelMs,troops:q.troops,route,quantity:q.quantity};
