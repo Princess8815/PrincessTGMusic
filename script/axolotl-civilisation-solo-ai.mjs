@@ -1,6 +1,6 @@
 import {npcConstructionRate,starterNpcGrowth} from "./axolotl-civilisation-npc-pacing.mjs";
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
-import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=rival-pacing-2";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=npc-pacing-truce-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs";
 import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
