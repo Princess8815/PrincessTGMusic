@@ -1,3 +1,4 @@
+import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=1";
 import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=storage-1";
@@ -5,7 +6,7 @@ import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=expedition-returns-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=town-hall-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=fixed-world-tabs-1";
@@ -13,8 +14,8 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=fixed-world-tabs-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=expedition-returns-1";
-export * from "./axolotl-civilisation-core.mjs?v=expedition-returns-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=town-hall-1";
+export * from "./axolotl-civilisation-core.mjs?v=town-hall-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -47,6 +48,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const buildInfo = byData("[data-build-info]", "buildInfo");
   const workerFields = byData("[data-workers]", "workers");
   const jobs = [...root.querySelectorAll("[data-worker-job]")].filter(el => el.dataset.workerJob);
+  const productionSliders=byData("[data-production-limit]","productionLimit");
+  const productionValues=byData("[data-production-value]","productionValue");
+  const fieldCounts=[...root.querySelectorAll("[data-field-count]")];
+  const townLevel=root.querySelector("[data-town-hall-level]"), townNext=root.querySelector("[data-town-next]");
   const tax = root.querySelector?.("#civ-tax");
   const saveButton = root.querySelector?.("#civ-save");
   const loadButton = root.querySelector?.("#civ-load-cloud");
@@ -224,6 +229,18 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       text(landButton, state.techLevels.landManagement ? "Acquire +" + landPurchaseGain(state) + " Land · " + LAND_PURCHASE_GOLD + " Gold" : "Acquire Land · Requires Land Management 1");
       landButton.setAttribute("aria-disabled",String(saves.isLoading() || !canAcquireLand(state)));
     }
+    const hallLevel=townHallLevel(state), required=hallRequirements(state), used=fieldsUsed(state.buildings), capacity=fieldsAllowed(state);
+    text(townLevel,"Level "+hallLevel+" / "+TOWN_HALL_MAX);
+    for (const field of fieldCounts) text(field,used+" / "+capacity+" resource fields"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
+      (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall for more fields.":""));
+    text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
+      "Next level: +3 resource fields.");
+    for(const [id,input] of productionSliders) {
+      const percent=productionPercent(state,id);
+      if(Number(input.value)!==percent)input.value=percent;
+      text(productionValues.get(id),percent+"%");
+      disable(input,saves.isLoading()||saves.isShopBusy());
+    }
     text(fields.get("tax"), state.taxRate + "%");
     if (tax && Number(tax.value) !== state.taxRate) tax.value = state.taxRate;
     disable(tax, saves.isLoading());
@@ -242,7 +259,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
       text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
-      text(button, BUILDINGS[id].label + (pending?.id === id ? " · " + countdown + "s" : ""));
+      const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
+        id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") : BUILDINGS[id].label;
+      text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
+      if(id==="townHall") {
+        text(buildInfo.get(id),hallLevel===TOWN_HALL_MAX?"Maximum level":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000))+" build time");
+        if(hallLevel===TOWN_HALL_MAX)text(quotes.get(id),"No further upgrades");
+      }
       const disabled = String(saves.isLoading() || (pending?.id!==id && !canBuild(state, id, quote)));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
     }
@@ -291,6 +314,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     });
   }
   for (const button of jobs) button.addEventListener("click", () => action(() => assignWorker(state, button.dataset.workerJob, Number(button.dataset.direction))));
+  for(const [id,input] of productionSliders)input.addEventListener("input",()=>action(()=>setProduction(state,id,Number(input.value))));
   tax?.addEventListener("input", () => action(() => setTaxRate(state, Number(tax.value))));
   tick();
   return tick;

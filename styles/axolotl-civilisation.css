@@ -266,3 +266,15 @@
 .civ-hero-roster select,.civ-exp-hero select{max-width:100%;margin:.2rem;padding:.45rem;border-radius:.4rem;color:#edf2ff;background:#202d40;border:1px solid #5d6d88}
 #tavern-panel{max-width:100%;box-sizing:border-box}
 [data-civ-heroes],[data-tavern-intro]{flex:0 0 100%;margin-block:.4rem}
+
+.civ-town-hall{padding:0 0 .8rem;margin-bottom:.65rem;border-bottom:1px solid var(--civ-border)}
+.civ-town-hall h2{font-size:1rem;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}
+.civ-town-hall h2 span{font-size:.8rem;font-weight:600;color:#f5bddc}
+.civ-town-hall p,.civ-field-count{margin:.4rem 0;font-size:.82rem;color:#cbd5e7}
+.civ-subpanel .civ-field-count{flex-basis:100%}
+.civ-town-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.civ-town-production{margin:.65rem 0;font-size:.87rem}
+.civ-town-production summary{cursor:pointer}
+.civ-town-production-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.52rem;margin-top:.5rem}
+.civ-town-production-grid label{display:grid;grid-template-columns:1fr auto;gap:.2rem .4rem}
+.civ-town-production-grid input{grid-column:1/-1;width:100%;min-width:0}

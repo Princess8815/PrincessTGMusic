@@ -766,7 +766,7 @@ service cloud.firestore {
       }
       function validBuild(b, tech, house, v6) {
         return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
-          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern']))
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern','workshop','townHall']))
           && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
       function validLegacyVillage(s) {
@@ -788,7 +788,7 @@ service cloud.firestore {
         let base = ['farm','woodcutter','quarry','ironMine','school','researchFacility','house'];
         let storehouses = s.get('storehouse', 0);
         let rally = s.get('rallyStation', 0);
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern','workshop','townHall']) : base)
           && (!v6 || (storehouses is int && storehouses >= 0 && storehouses <= 1000
             && rally is int && rally >= 0 && rally <= 10
             && wholeIn(s.get('bigHouse', 0), 0, 1000) && wholeIn(s.get('tavern', 0), 0, 1)))
@@ -1065,8 +1065,31 @@ service cloud.firestore {
         return s.huts + houses * (5 + tech.get('homeExtensions', 0) + 2 * tech.get('upperStories', 0))
           + 10 * buildings.get('bigHouse', 0);
       }
+      // V9 tracks Town Hall level and a separate allotment for pre-existing fields.
+      function townConstructionReady(s, hall) {
+        let next = hall + 1;
+        let fields = s.buildings;
+        return next <= 10 && (next == 2 || (next < 5 && s.techLevels.get('fortifications', 0) >= next - 2)
+          || (next >= 5 && fields.quarry >= 2 && fields.workshop == 1
+            && (next != 10 || s.get('expeditions', {}).get('stages', {}).get('10', {}).get('clears', 0) > 0)));
+      }
+      function validTownHallSave(s) {
+        let b = s.buildings;
+        let c = s.get('construction', null);
+        let id = c == null ? '' : c.id;
+        let hall = b.get('townHall', 1);
+        let used = b.farm + b.woodcutter + b.quarry + b.ironMine + (id in ['farm','woodcutter','quarry','ironMine'] ? 1 : 0);
+        let p = s.get('production', {});
+        return s.economyVersion < 9
+          ? (!s.keys().hasAny(['production','legacyFields']) && !b.keys().hasAny(['townHall','workshop']) && !(id in ['townHall','workshop']))
+          : (wholeIn(b.townHall, 1, 10) && wholeIn(b.workshop, 0, 1)
+            && wholeIn(s.legacyFields, 0, 4000) && used <= 10 + 3 * hall + s.legacyFields
+            && p is map && p.keys().hasOnly(['food','wood','stone','iron'])
+            && wholeIn(p.food, 0, 100) && wholeIn(p.wood, 0, 100) && wholeIn(p.stone, 0, 100) && wholeIn(p.iron, 0, 100)
+            && (id != 'workshop' || b.workshop == 0) && (id != 'townHall' || townConstructionReady(s, hall)));
+      }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8];
+        let v6 = s.economyVersion in [6,7,8,9];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1079,12 +1102,12 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, tech.garrisonNetwork)
-            && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion == 8)))
+            && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion >= 8)))
             && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}))))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
           && validNewBuildings(buildings, v5, v6) && validNewWorkers(workers)
@@ -1103,13 +1126,13 @@ service cloud.firestore {
           && (s.economyVersion >= 7 || !v6 || (!s.keys().hasAny(['heroes']) && !buildings.keys().hasAny(['bigHouse','tavern'])
             && !tech.keys().hasAny(villageExpansionTech()) && (s.construction == null || !(s.construction.id in ['bigHouse','tavern']))))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) == 0)
-          && validResearch(s.research, tech, buildings.school, v5, v6);
+          && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)

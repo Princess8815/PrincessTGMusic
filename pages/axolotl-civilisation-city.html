@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-heroes-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-town-hall-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=4">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=fixed-world-tabs-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=town-hall-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -150,6 +150,7 @@
     </span>
     </div>
     <div id="resources-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="resources-tab" hidden>
+    <p class="civ-field-count" data-field-count></p>
     <span class="civ-build-slot">
       <button type="button" data-build="farm" aria-disabled="true" aria-describedby="farm-tooltip">Farm</button>
       <span class="civ-build-tooltip" id="farm-tooltip" role="tooltip"><span data-quote="farm">10 wood · 5 food · 1 Land</span><span data-build-info="farm">2.0s build · 0 owned</span><span>Produces food when staffed</span></span>
@@ -264,10 +265,34 @@
     </form>
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
+    <div class="civ-town-hall">
+      <h2>Town Hall <span data-town-hall-level>Level 1 / 10</span></h2>
+      <p data-field-count></p>
+      <div class="civ-town-actions">
+        <span class="civ-build-slot">
+  <button type="button" data-build="townHall" aria-disabled="true" aria-describedby="townHall-tooltip">Upgrade Town Hall</button>
+  <span class="civ-build-tooltip" role="tooltip" id="townHall-tooltip"><span data-quote="townHall"></span><span data-build-info="townHall"></span><span>Each upgrade unlocks 3 resource fields</span></span>
+</span>
+        <span class="civ-build-slot">
+  <button type="button" data-build="workshop" aria-disabled="true" aria-describedby="workshop-tooltip">Build Workshop</button>
+  <span class="civ-build-tooltip" role="tooltip" id="workshop-tooltip"><span data-quote="workshop"></span><span data-build-info="workshop"></span><span>Required for Town Hall 5+. Builds wall defenses faster.</span></span>
+</span>
+      </div>
+      <p data-town-next></p>
+    </div>
     <div class="civ-tax">
       <label for="civ-tax">Gold Tax</label><output for="civ-tax" data-village="tax">0%</output>
       <input type="range" id="civ-tax" min="0" max="100" step="1" value="0">
     </div>
+    <details class="civ-town-production">
+      <summary>Production limits</summary>
+      <div class="civ-town-production-grid">
+        <label for="civ-output-food">Food <output data-production-value="food" for="civ-output-food">100%</output><input id="civ-output-food" data-production-limit="food" type="range" min="0" max="100" value="100"></label>
+        <label for="civ-output-wood">Wood <output data-production-value="wood" for="civ-output-wood">100%</output><input id="civ-output-wood" data-production-limit="wood" type="range" min="0" max="100" value="100"></label>
+        <label for="civ-output-stone">Stone <output data-production-value="stone" for="civ-output-stone">100%</output><input id="civ-output-stone" data-production-limit="stone" type="range" min="0" max="100" value="100"></label>
+        <label for="civ-output-iron">Iron <output data-production-value="iron" for="civ-output-iron">100%</output><input id="civ-output-iron" data-production-limit="iron" type="range" min="0" max="100" value="100"></label>
+      </div>
+    </details>
     <div class="civ-jobs" role="group" aria-label="Assign workers">
       <div class="civ-job">
         <span>Farm</span><output data-workers="farm" aria-label="Farm workers assigned out of capacity">0 / 0</output>

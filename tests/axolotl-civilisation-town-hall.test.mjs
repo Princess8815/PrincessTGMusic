@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {restoreCivilisation,serializeCivilisation,buildingQuote,startBuilding,canBuild,advanceCivilisation,resourceRates} from "../script/axolotl-civilisation-core.mjs";
+import {fieldsUsed,fieldsAllowed,hallRequirements,setProduction,townHallLevel} from "../script/axolotl-civilisation-town-hall.mjs";
+import {dispatchDungeon} from "../script/axolotl-civilisation-expeditions.mjs";
+const NOW=1_000_000;
+const rich={wood:900000,stone:900000,food:900000,iron:900000,gold:10};
+function make(extra={}){
+ return restoreCivilisation({landCostVersion:2,resources:rich,buildings:{farm:10,quarry:2,woodcutter:1,storehouse:100},...extra},NOW);
+}
+test("starts with a free level 1 Town Hall; timed upgrades add exactly 3 resource fields",()=>{
+ const s=make();
+ assert.equal(townHallLevel(s),1);
+ assert.equal(fieldsUsed(s.buildings),13);
+ assert.equal(fieldsAllowed(s),13);
+ assert.equal(canBuild(s,"farm"),false);
+ assert.equal(canBuild(s,"hut"),true);
+ assert.deepEqual(buildingQuote("townHall",1),{costs:{wood:600,stone:500,food:40,iron:20},land:0,seconds:180});
+ const land=s.land;
+ assert.ok(startBuilding(s,"townHall",NOW));
+ assert.equal(s.land,land);
+ const done=s.construction.finishesAt;
+ const r=restoreCivilisation(serializeCivilisation(s),done-1);
+ advanceCivilisation(r,done-1);
+ assert.equal(fieldsAllowed(r),13);
+ advanceCivilisation(r,done);
+ assert.equal(fieldsAllowed(r),16);
+ assert.equal(townHallLevel(r),2);
+ assert.ok(canBuild(r,"farm"));
+ assert.equal(serializeCivilisation(r).economyVersion,9);
+});
+test("classic prerequisites and scaling gate later levels",()=>{
+ const s=make();s.buildings.townHall=2;
+ assert.deepEqual(hallRequirements(s),["Fortification 1"]);
+ assert.equal(startBuilding(s,"townHall",NOW),false);
+ s.techLevels.fortifications=1;
+ assert.deepEqual(hallRequirements(s),[]);
+ s.buildings.townHall=4;
+ assert.deepEqual(hallRequirements(s),["Workshop"]);
+ assert.ok(startBuilding(s,"workshop",NOW));
+ advanceCivilisation(s,NOW+20000);
+ assert.deepEqual(hallRequirements(s),[]);
+ s.buildings.townHall=9;
+ assert.match(hallRequirements(s)[0],/Charter/);
+ s.expeditions.stages[10]={clears:1};
+ assert.deepEqual(hallRequirements(s),[]);
+ assert.equal(buildingQuote("townHall",9).costs.wood,153600);
+ assert.equal(buildingQuote("townHall",9).seconds,46080);
+ s.buildings.townHall=10;
+ assert.equal(fieldsAllowed(s),40);
+ assert.equal(canBuild(s,"townHall"),false);
+});
+test("pre-existing resource buildings and pending fields survive migration without removal",()=>{
+ const s=make({economyVersion:8,buildings:{farm:16,quarry:2},construction:{id:"ironMine",finishesAt:NOW+1000}});
+ assert.equal(s.legacyFields,6);
+ assert.equal(fieldsAllowed(s),19);
+ advanceCivilisation(s,NOW+1000);
+ assert.equal(fieldsUsed(s.buildings),19);
+ assert.equal(fieldsAllowed(restoreCivilisation(serializeCivilisation(s),NOW+1200)),19);
+});
+test("production limit changes only gross production and persists through dungeon dispatch",()=>{
+ const s=make({population:5,huts:5,workers:{farm:5},troops:{warrior:1},buildings:{farm:5,rallyStation:1},economyVersion:8});
+ assert.equal(resourceRates(s).food,-2.5);
+ assert.ok(setProduction(s,"food",50));
+ assert.equal(resourceRates(s).food,-5.25);
+ assert.equal(setProduction(s,"gold",40),false);
+ assert.ok(dispatchDungeon(s,1,{warrior:1},NOW));
+ advanceCivilisation(s,NOW+120000);
+ const saved=serializeCivilisation(s);
+ assert.equal(saved.economyVersion,9);
+ assert.equal(restoreCivilisation(saved,NOW+120000).production.food,50);
+});

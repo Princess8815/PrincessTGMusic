@@ -129,7 +129,7 @@ export function dispatchDungeon(state, level, raw, now, hero = "") {
   }
   if (!total || total > marchCapacity(state)) return false;
   for(const [id,quantity] of Object.entries(troops)) state.troops[id]-=quantity;
-  state.economyVersion=8;
+  state.economyVersion=Math.max(state.economyVersion,8);
   state.expeditions.march={level,arrivesAt:now+MARCH_MS,troops,...(hero?{hero}:{})};
   return true;
 }
@@ -145,7 +145,7 @@ export function finishExpedition(state) {
   const homeAt=Object.keys(returned).length ? arrivesAt+RETURN_MS : 0;
   const land=battle.won && homeAt ? Math.min(ACQUIRED_LAND_LIMIT-state.acquiredLand,
     Math.floor(target.land*1.1**(state.techLevels.landManagement??0))) : 0;
-  state.economyVersion=8;
+  state.economyVersion=Math.max(state.economyVersion,8);
   state.expeditions.stages[level]={
     troops:roster(battle.defenders), wallHp:Math.max(0,Math.floor(battle.wallHp)),forts:fortRoster(battle.forts),
     readyAt:battle.won ? arrivesAt+DUNGEON_REGEN_MS : 0,
@@ -181,7 +181,7 @@ export function fortQuote(state,id,quantity) {
     return {error:"Choose a fortification and whole quantity."};
   const fort=FORTS[id],space=quantity*fort.space;
   const costs=Object.fromEntries(Object.entries(fort.costs).map(([key,v])=>[key,v*quantity]));
-  const repairTech=state.techLevels.machinery ?? 0;
+  const repairTech=(state.techLevels.machinery ?? 0) + (state.buildings?.workshop??0);
   const seconds=Math.max(1,Math.ceil(fort.seconds*quantity * mayorTimeFactor(state,"politics") / (1 + repairTech*.10)));
   const quote={space,costs,seconds};
   if (state.techLevels.fortifications<fort.wallLevel) return {...quote,error:"Requires Fortification "+fort.wallLevel+"."};
