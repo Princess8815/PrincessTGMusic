@@ -81,6 +81,14 @@ export function healTroops(state,id,count){
   const q=healingQuote(state,id,count);
   if(!q.valid)return false;
   state.resources.gold=(Math.round(state.resources.gold*100)-q.cost*100)/100;
+  return restoreHealedTroops(state,id,count);
+}
+// Private shop stock authorizes this separate gold-free route.
+export function healTroopsWithMedkit(state,id,count){
+  if(!Number.isSafeInteger(count)||count<=0||count>healingQuote(state,id,count).available)return false;
+  return restoreHealedTroops(state,id,count);
+}
+function restoreHealedTroops(state,id,count){
   state.troops[id]+=count;
   state.hospital.wounded[id]-=count;
   if(!state.hospital.wounded[id])delete state.hospital.wounded[id];

@@ -1,11 +1,11 @@
 
-import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
+import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount,SUPPLIES,supplyCount,supplyTargets} from "./axolotl-civilisation-shop-core.mjs?v=army-supplies-1";
 import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
 
 import {readCivilisationWallet} from "./axolotl-civilisation-wallet.mjs";
 
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
-export function mountShop(root,{now,state,saves,grossRate}) {
+export function mountShop(root,{now,state,saves,grossRate,canSpend=()=>true}) {
   const listing=root.querySelector?.("[data-shop-items]");
   if(!listing&&!root.querySelector?.("[data-city]"))return {render(){},connect(){},meta:()=>null};
   const doc=root.ownerDocument, q=selector=>root.querySelector(selector);
@@ -25,6 +25,26 @@ export function mountShop(root,{now,state,saves,grossRate}) {
     q("[data-speedup-choices]").append(button);
     speedButtons.set(id,button);
   }
+  const inventory=q("[data-army-inventory]"), inventoryOpen=q("[data-army-inventory-open]");
+  const inventoryClose=q("[data-army-inventory-close]"), inventoryCards=new Map();
+  const inventoryStatus=value=>text(q("[data-army-inventory-status]"),value);
+  for(const id of inventory?SUPPLIES:[]){
+    const item=ITEMS[id],card=el("article"),title=el("h3",item.name),description=el("p",item.description);
+    const label=el("label",item.kind==="heroXp"?"Hired hero":item.kind==="medkit"?"Wounded troop type":"Order");
+    const count=el("p"),select=el("select"),button=el("button","Use "+item.name);
+    button.type="button";button.dataset.useSupply=id;select.dataset.supplyTarget=id;
+    select.addEventListener("change",renderInventory);
+    button.addEventListener("click",()=>void useSupply(id,select.value));
+    card.className="civ-shop-item";label.append(select);card.append(title,description,count,label,button);
+    q("[data-army-inventory-items]").append(card);
+    inventoryCards.set(id,{count,select,button,options:null});
+  }
+  inventoryOpen?.addEventListener("click",()=>{
+    if(!inventory||inventory.open||busy)return;
+    inventoryStatus("");inventory.showModal();renderInventory();void refresh();
+  });
+  inventoryClose?.addEventListener("click",()=>{if(!busy)inventory.close();});
+  inventory?.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
   q("[data-speedup-close]")?.addEventListener("click",()=>dialog.close());
   function openSpeedups(target,job,label){
     if(!dialog||!job||job.finishesAt<=now()||busy)return;
@@ -34,7 +54,7 @@ export function mountShop(root,{now,state,saves,grossRate}) {
     if(!dialog.open)dialog.showModal();
   }
   for(const [id,item] of listing?Object.entries(ITEMS):[]){
-    const group=item.kind==="crate"?"resources":["speed","boost"].includes(item.kind)?"timers":"city";
+    const group=SUPPLIES.includes(id)?"supplies":item.kind==="crate"?"resources":["speed","boost"].includes(item.kind)?"timers":"city";
     const card=el("article"), button=el("button"), title=el("h3",item.name);
     const cost=el("span",coins.format(item.price)+" SC");
     const anchor=COIN_PACKS.find(p=>p.coins===10000);
@@ -76,7 +96,7 @@ export function mountShop(root,{now,state,saves,grossRate}) {
       if(version!==session)return;
       balance=result.balance;shopAvailable=result.available;
       if(result.meta)meta=result.meta;
-      status(result.status||"Speedups go to inventory. Use them in your city.");
+      status(result.status||"Speedups and supplies go to inventory. Use them in your city.");
     }).catch(error=>{
       if(version!==session)return;
       balance=null;shopAvailable=false;status(error.message);
@@ -99,14 +119,14 @@ export function mountShop(root,{now,state,saves,grossRate}) {
   const request=id=>({server,item:id,
     x:q("#civ-tp-x")?.value===""?NaN:Number(q("#civ-tp-x")?.value),
     y:q("#civ-tp-y")?.value===""?NaN:Number(q("#civ-tp-y")?.value)});
-  function canTransact(){return account&&shopAvailable&&!busy&&!refreshPromise&&!saves.isLoading();}
+  function canTransact(){return account&&shopAvailable&&!busy&&!refreshPromise&&!saves.isLoading()&&canSpend();}
   async function buy(id){
     if(!canTransact()||balance===null)return;
     const input=request(id), offer=itemOffer(state(),meta,input,now(),grossRate);
     if(offer.error)return status(offer.error);
     const item=offer.item;
     if(balance<item.price)return status("Not enough Star Coins.");
-    const label=item.kind==="speed"?"Add one "+item.name+" to inventory":
+    const label=item.kind==="speed"||SUPPLIES.includes(id)?"Add one "+item.name+" to inventory":
       item.kind==="crate"?"Add "+offer.amount+" "+item.resource:item.name;
     if(!globalThis.confirm(label+" for "+coins.format(item.price)+" Star Coins?"))return;
     await transact("buy",input,status);
@@ -124,14 +144,49 @@ export function mountShop(root,{now,state,saves,grossRate}) {
       if(active&&!speedButtons.get(id)?.disabled)speedButtons.get(id).focus();
     }
   }
+  async function useSupply(id,job){
+    if(!canTransact()||!job)return;
+    const item=ITEMS[id],target=item.kind==="heroXp"?"hero":item.kind==="medkit"?"wounded":item.target;
+    const input={server,item:id,action:"use",target,job};
+    const offer=itemOffer(state(),meta,input,now(),grossRate);
+    if(offer.error)return inventoryStatus(offer.error);
+    await transact("use",input,inventoryStatus);
+  }
+  function renderInventory(){
+    if(!inventory)return;
+    const total=SUPPLIES.reduce((sum,id)=>sum+supplyCount(meta,id),0);
+    text(inventoryOpen,"Army & Hero Inventory"+(total?" ("+total+")":""));
+    if(inventoryOpen)inventoryOpen.disabled=busy;
+    if(inventoryClose)inventoryClose.disabled=busy;
+    if(!inventory.open)return;
+    text(q("[data-army-inventory-info]"),!account?"Connect your verified account to use supplies.":!canSpend()?"Return to your capital to use paid supplies.":!shopAvailable?"Supplies are unavailable until the shop reconnects.":"Choose a target and use one supply. Your Star Coin balance is not charged again.");
+    const snapshot=state(),time=now();
+    for(const [id,card] of inventoryCards){
+      const item=ITEMS[id], owned=supplyCount(meta,id),targets=supplyTargets(snapshot,item,time);
+      const choices=JSON.stringify(targets.map(t=>[t.key,t.label]));
+      if(choices!==card.options){
+        const current=card.select.value;
+        const none=el("option",targets.length?"Select target":"No eligible target");none.value="";
+        const options=targets.map(({key,label})=>{const option=el("option",label);option.value=key;return option;});
+        card.select.replaceChildren(none,...options);
+        if(targets.some(t=>t.key===current))card.select.value=current;
+        else if(targets.length===1)card.select.value=targets[0].key;
+        card.options=choices;
+      }
+      text(card.count,owned+" owned");
+      card.select.disabled=!owned||!targets.length||busy;
+      card.button.disabled=!owned||!card.select.value||!canTransact();
+    }
+  }
   async function transact(action,input,report){
     busy=true;
     const current=account, version=session, requestId=crypto.randomUUID();
     render();
-    report(action==="use"?"Using speedup…":"Applying "+ITEMS[input.item].name+"…");
+    report(action==="use"?"Using "+ITEMS[input.item].name+"…":"Applying "+ITEMS[input.item].name+"…");
     try{
       const result=await saves.shopPurchase((revision,uid)=>{
         if(current.user.uid!==uid)throw Error("Account changed.");
+        if(!canSpend())throw Error("Return to your capital to use the item shop.");
         return call(action,{...input,requestId,revision},current);
       });
       if(result&&version===session){balance=result.balance;meta=result.meta;report(result.message);return true;}
@@ -168,14 +223,15 @@ export function mountShop(root,{now,state,saves,grossRate}) {
     text(q("[data-city]"),"City tile "+meta.city.x+", "+meta.city.y+(meta.boostUntil>now()?" · Speed bonus active":""));
     text(q("[data-shop-boost]"),meta.boostUntil>now()?"Builder’s Momentum · "+durationLabel(Math.ceil((meta.boostUntil-now())/1000))+" left":"");
     renderSpeedups();
+    renderInventory();
     const panel=q("#shop-panel");
     if(!panel||panel.hidden)return;
     const currentState=state();
     if(q("[data-shop-refresh]"))q("[data-shop-refresh]").disabled=busy||!!refreshPromise||!account;
     for(const [id,{button,help}] of buttons){
       const item=ITEMS[id],offer=itemOffer(currentState,meta,request(id),now(),grossRate);
-      const details=item.kind==="speed"?item.description+" "+speedupCount(meta,id)+" owned.":item.kind==="crate"?"One hour of gross production, up to available room."+(offer.amount?" Adds "+offer.amount+".":""):item.description;
-      const block=(saves.isLoading()?"Loading your city.":"")||offer.error||(!account||balance===null?"Connect your wallet.":!shopAvailable?"Purchases are temporarily unavailable.":balance<item.price?"Not enough Star Coins.":"");
+      const details=SUPPLIES.includes(id)?item.description+" "+supplyCount(meta,id)+" owned.":item.kind==="speed"?item.description+" "+speedupCount(meta,id)+" owned.":item.kind==="crate"?"One hour of gross production, up to available room."+(offer.amount?" Adds "+offer.amount+".":""):item.description;
+      const block=(saves.isLoading()?"Loading your city.":"")||(!canSpend()?"Return to your capital to use the shop.":"")||offer.error||(!account||balance===null?"Connect your wallet.":!shopAvailable?"Purchases are temporarily unavailable.":balance<item.price?"Not enough Star Coins.":"");
       const anchor=COIN_PACKS.find(p=>p.coins===10000);
       const equivalent=money.format(item.price*anchor.priceCents/(100*anchor.coins));
       text(help,details+" About "+equivalent+" at the 10,000-coin pack rate."+(block?" "+block:""));

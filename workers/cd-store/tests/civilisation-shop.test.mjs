@@ -91,3 +91,38 @@ test("shop round trip preserves an upgraded village and its active troop order",
  const again=await f.call(speed);
  assert.deepEqual(again.village.state,result.village.state);
 });
+
+test("hero XP purchases and use are atomic, cap XP and reject a different receipt target",async()=>{
+ const f=fixture();
+ const saved=restoreCivilisation({economyVersion:10,buildings:{tavern:2},heroes:{reed:{xp:59990,role:"idle",baseLevel:1},ink:{xp:25,role:"idle",baseLevel:2}}},at);
+ f.docs.set(v,{updateTime:"1",fields:fields({state:saved,revision:1})});
+ const purchase={...speed,item:"heroXp250"};
+ const [a,b]=await Promise.all([f.call(purchase),f.call(purchase)]);
+ for(const result of [a,b]){
+   assert.equal(result.balance,4700);assert.equal(result.meta.supplies.heroXp250,1);
+   assert.equal(result.village.state.heroes.reed.xp,59990);
+ }
+ const use={...purchase,action:"use",target:"hero",job:"reed",revision:2,requestId:two};
+ await assert.rejects(f.call({...use,job:"lotus"}),/hired hero/);
+ const [used,replayed]=await Promise.all([f.call(use),f.call(use)]);
+ for(const result of [used,replayed]){
+   assert.equal(result.balance,4700);assert.equal(result.meta.supplies.heroXp250,0);
+   assert.equal(result.village.state.heroes.reed.xp,60025);
+   assert.equal(result.village.state.heroes.ink.xp,25);
+ }
+ assert.equal(f.count(),2);
+ await assert.rejects(f.call({...use,job:"ink"}),/reference already used/);
+});
+test("one troop order is completed by a real authoritative inventory use",async()=>{
+ const f=fixture();
+ const saved=restoreCivilisation({economyVersion:6,population:5,huts:4,techLevels:{musterGrounds:1,garrisonNetwork:1},troops:{warrior:2},training:{1:{id:"warrior",count:1,finishesAt:at+25000}}},at);
+ f.docs.set(v,{updateTime:"1",fields:fields({state:saved,revision:1})});
+ const purchase={...speed,item:"armyTrain15"};
+ const owned=await f.call(purchase);
+ assert.equal(owned.meta.supplies.armyTrain15,1);assert.equal(owned.village.state.troops.warrior,2);
+ const use={...purchase,action:"use",target:"training",job:"1:warrior:"+(at+25000),revision:2,requestId:two};
+ await assert.rejects(f.call({...use,job:"2:warrior:"+(at+25000)}),/finished or changed/);
+ const result=await f.call(use);
+ assert.equal(result.balance,4500);assert.equal(result.meta.supplies.armyTrain15,0);
+ assert.equal(result.village.state.troops.warrior,3);assert.equal(result.village.state.training[1],undefined);
+});

@@ -1,7 +1,7 @@
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {advanceCivilisation,restoreCivilisation,grossProductionRate,serializeCivilisation} from "../../script/axolotl-civilisation-core.mjs";
-import {applyItem,emptyShop,itemOffer,serverFor,ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
+import {applyItem,emptyShop,itemOffer,serverFor,validItemUse,ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
 
 const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -29,8 +29,7 @@ function verifyRequest(input) {
   if(input.action==="state")return;
   if(!["buy","use"].includes(input.action)||!uuid.test(input.requestId||"")||!Number.isSafeInteger(input.revision)||input.revision<1
     ||!Object.hasOwn(ITEMS,input.item))fail("Invalid item request.",400);
-  if(input.action==="use"&&(ITEMS[input.item].kind!=="speed"||!["construction","research"].includes(input.target)
-    ||typeof input.job!=="string"||input.job.length<1||input.job.length>100))fail("Invalid speedup target.",400);
+  if(input.action==="use"&&!validItemUse(ITEMS[input.item],input))fail("Invalid item target.",400);
 }
 export async function civilisationWithStorage({read,commit,root,uid,input,clock=Date.now,randomTile=(count)=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/2**32*count)}) {
   verifyRequest(input);
