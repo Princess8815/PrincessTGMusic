@@ -43,7 +43,7 @@ export const STARTER_QUESTS=[
   starter("first-barracks","Ready to defend","Build a Barracks on a City plot. The reward covers one Warrior.","city",s=>cityBarracks(s).length>0,10,{wood:100,food:80,iron:50}),
   starter("first-training","The first recruit","Train one Warrior at the Barracks. If Free Pop is 0, briefly lower the four production sliders in Town Hall to free a resident, then raise them again after queuing.","barracks",s=>army(s)>0,12,{food:50,wood:25}),
   starter("first-field-upgrade","Make the most of it","Select any built field and upgrade it to level 2.","fields",s=>FIELD_BUILDINGS.some(id=>Object.values(s?.fieldLevels?.[id]??{}).some(n=>n>=2)),12,{wood:20,stone:20},1),
-  starter("second-city","Two ponds are better than one","Use Found City beside the account bar. Your first city stays intact and the arrows switch between them.","found",(_s,empire)=>empire.cities.length>0,15,{wood:25}),
+  starter("second-city","Two ponds are better than one","Unlock the next city slot beside the account bar, then choose a Plains tile. Your first city stays intact.","found",(_s,empire)=>empire.cities.length>0,15,{wood:25}),
 ];
 export const DAILY=Object.freeze({
   build:{title:"Build or upgrade a city building",need:1},

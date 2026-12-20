@@ -30,12 +30,22 @@ export const ITEMS = Object.freeze(Object.fromEntries(Object.entries({
   heroXp250:{name:"Hero XP Bottle", price:300, kind:"heroXp", xp:250, description:"Give one hired hero up to 250 XP. Open Army & Hero Inventory to choose who uses it."},
   heroXp1000:{name:"Greater Hero XP Bottle", price:1000, kind:"heroXp", xp:1000, description:"Give one hired hero 1,000 XP."},
   heroReset:{name:"Hero Reset", price:500, kind:"heroReset", description:"Return all assigned points on one hired hero, including points assigned before hiring. XP, level, and base stats stay the same."},
+  builderScript:{name:"Builder’s Script",price:300,kind:"portableCampaign",description:"Unlocks one eligible late-level building or field upgrade in your Solo campaign."},
+  starterMedalBox:{name:"Starter Medal Box",price:500,kind:"portableCampaign",medals:Object.freeze({cross:3,rose:2,lion:1}),description:"3 Cross Medals, 2 Rose Medals, and 1 Lion Medal. Fixed contents."},
+  veteranMedalBox:{name:"Veteran Medal Box",price:950,kind:"portableCampaign",medals:Object.freeze({honor:2,courage:2,wisdom:1}),description:"2 Honor Medals, 2 Courage Medals, and 1 Wisdom Medal. Fixed contents."},
+  royalMedalBox:{name:"Royal Medal Box",price:1600,kind:"portableCampaign",medals:Object.freeze({freedom:2,justice:1,nation:1}),description:"2 Freedom Medals, 1 Justice Medal, and 1 Nation Medal. Fixed contents."},
   armyTrain15:{name:"Barracks Orders", price:500, kind:"armyOrder", target:"training", ms:900000, description:"Take up to 15 minutes off one active barracks training order."},
   armyMedkit25:{name:"Field Medkit", price:400, kind:"medkit", troops:25, description:"Return up to 25 wounded troops of one type from the hospital to your army without spending gold."},
   armyFort15:{name:"Fortification Orders", price:500, kind:"armyOrder", target:"fort", ms:900000, description:"Take up to 15 minutes off the active wall-defense construction order."},
   randomTp:{name:"Random Teleport", price:500, kind:"randomTp", description:"Move your city to a different random tile."},
   advancedTp:{name:"Advanced Teleport", price:1250, kind:"advancedTp", description:"Move your city to the tile you choose."},
 }).map(([id,item])=>[id,Object.freeze(item)])));
+export const PORTABLE_CAMPAIGN_ITEMS = Object.freeze(Object.keys(ITEMS).filter(id=>ITEMS[id].kind==="portableCampaign"));
+export function portableCampaignOffer(id){
+  if(!PORTABLE_CAMPAIGN_ITEMS.includes(id))return null;
+  const item=ITEMS[id],contents=item.medals?{medals:item.medals}:{builderScripts:1};
+  return {...item,contents,reference:item.price+":"+JSON.stringify(contents)};
+}
 export const emptyShop = () => ({city:{x:16,y:16}, boostUntil:0, shieldUntil:0, shieldReadyAt:0, speedups:{}});
 export const hasCityShield = (meta, now) => (meta?.shieldUntil ?? 0) > now;
 export const timedJobDuration = (meta, now, ms) => (meta?.boostUntil ?? 0) > now ? Math.ceil(ms/2) : ms;
@@ -87,6 +97,7 @@ export function itemOffer(state, meta, request, now, grossRate = () => 0) {
   const item = Object.hasOwn(ITEMS,request.item) ? ITEMS[request.item] : null;
   if (!server || server.locked || !server.shop) return {error:"This server is locked or has no item shop."};
   if (!item) return {error:"Unknown shop item."};
+  if (item.kind === "portableCampaign") return {error:"Buy this for a specific Solo campaign from its city shop."};
   if (item.kind === "shield") return {error:"City Shields unlock when multiplayer opens."};
   if (request.action==="use"&&!validItemUse(item,request))return {error:"Invalid item target."};
   if (SUPPLIES.includes(request.item)) {

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {restoreCivilisation,serializeCivilisation,populationLimit,effectivePopulationLimit,nextPopulationBatch,cityBuildQuote,startCityBuilding,advanceCivilisation} from "../script/axolotl-civilisation-core.mjs";
+import {classicBuildGate} from "../script/axolotl-civilisation-build-requirements.mjs";
+import {plotQuote} from "../script/axolotl-civilisation-fields.mjs";
 import {cityPlot} from "../script/axolotl-civilisation-city-plots.mjs";
 const at=10_000,opts={upgradeAcademy:true,soloLoyalty:true,classicHousing:true};
 const source={economyVersion:17,resources:{wood:100,stone:100,food:100},buildings:{townHall:1},city:{base:{townHall:1}}};
@@ -72,4 +74,20 @@ test("a saved six-minute timer resumes safely after switching to 60 seconds",()=
  advanceCivilisation(city,at+1000,{unlimitedOffline:true});
  assert.equal(city.population,5);
  assert.deepEqual(nextPopulationBatch(city),{count:5,seconds:60});
+});
+test("Solo House, Hospital and fields require another script at every tenth level",()=>{
+ const raw={...source,keptStock:true,buildings:{townHall:10,house:1,hospital:1,farm:1},fieldLevels:{farm:{0:29}},
+   city:{base:{townHall:1},lots:{22:{id:"house",level:19},23:{id:"hospital",level:1}}},
+   resources:{food:1e12,wood:1e12,stone:1e12,iron:1e12,gold:1e12}};
+ const city=restoreCivilisation(raw,at,opts);
+ assert.equal(cityBuildQuote(city,22,"house",{scripts:1}).allowed,false);
+ assert.equal(cityBuildQuote(city,22,"house",{scripts:2}).scriptCost,2);
+ assert.equal(cityBuildQuote(city,22,"house",{scripts:2}).allowed,true);
+ assert.match(cityBuildQuote(city,22,"house",{scripts:1}).reason,/2 Builder.s Scripts/);
+ assert.equal(plotQuote(city,"farm",0,{scripts:3}).scriptCost,3);
+ assert.equal(plotQuote(city,"farm",0,{scripts:2}).requirements.length,1);
+ for(const [level,need] of [[9,0],[10,1],[11,0],[20,2],[30,3],[100,10],[101,0]]){
+   assert.equal(classicBuildGate(city,"hospital",level,100).scriptCost,need);
+ }
+ assert.equal(classicBuildGate({...city,classicHousing:false},"house",20,0).scriptCost,0);
 });

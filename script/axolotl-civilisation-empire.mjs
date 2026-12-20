@@ -1,3 +1,5 @@
+import {canOccupySoloSlot,soloCityCapacity,soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs";
+import {normalizePortableCampaignReceipts} from "./axolotl-civilisation-portable-shop.mjs?v=portable-campaign-1";
 import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,legacyTerrainAt,barbarianTile,CITY_SECTOR_SIZE,CITY_SECTORS} from "./axolotl-civilisation-world-map.mjs";
@@ -17,7 +19,7 @@ function canonicalSettlement(site){
 export const DAILY_IDS=["build","fields","research","train","campaign","gather"];
 const keys=["build","fields","research","train","campaign","gather"];
 const positiveRecord=(source,keys)=>Object.fromEntries(keys.map(key=>[key,int(source?.[key])]));
-export function restoreEmpire(raw){
+export function restoreEmpire(raw,{solo=false}={}){
   const list=Array.isArray(raw?.cities)?raw.cities:[];
   const cities=[];
   for(const item of list){
@@ -34,7 +36,8 @@ export function restoreEmpire(raw){
   }
   const sieges=Object.fromEntries(Object.entries(raw?.sieges??{}).filter(([region,data])=>/^[1-9]\d*$/.test(region)&&data&&typeof data==="object").map(([region,data])=>[region,Object.fromEntries(Object.entries(data).filter(([id,row])=>barbarianTile(id)&&row&&typeof row==="object"))]));
   const d=raw?.daily,day=typeof d?.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)?d.day:"";
-  return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),builderScripts:int(raw?.builderScripts),...(int(raw?.dynamite)?{dynamite:Math.min(999,int(raw.dynamite))}:{}),
+  return {cities,...(solo||Number.isSafeInteger(raw?.cityCapacity)?{cityCapacity:soloCityCapacity({...raw,cities})}:{}),active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),builderScripts:int(raw?.builderScripts),...(int(raw?.dynamite)?{dynamite:Math.min(999,int(raw.dynamite))}:{}),
+    ...(raw?.portableShopReceipts||raw?.builderScriptReceipts?{portableShopReceipts:normalizePortableCampaignReceipts([...(Array.isArray(raw.portableShopReceipts)?raw.portableShopReceipts:[]),...(Array.isArray(raw.builderScriptReceipts)?raw.builderScriptReceipts:[])])}:{}),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
     ...(Array.isArray(raw?.achievements)?{achievements:[...new Set(raw.achievements.filter(id=>typeof id==="string"&&/^[a-z][a-z-]{0,47}$/.test(id)))].slice(0,100)}:{}),
     tutorial:["new","dismissed","complete"].includes(raw?.tutorial)?raw.tutorial:"new",seen,
@@ -45,6 +48,10 @@ export const cityGoal=count=>{
   return {prestige:Math.min(Number.MAX_SAFE_INTEGER,100+150*(n-1)*n),medals:Math.min(Number.MAX_SAFE_INTEGER,n*(n+1)),medalTier:MEDAL_TIERS[Math.min(n-1,MEDAL_TIERS.length-1)],...(n===2?{townHall:5}:{})};
 };
 export function citySlot(empire,totals){
+  if(Number.isSafeInteger(empire?.cityCapacity)){
+    const quote=soloExpansionQuote(empire,totals), available=canOccupySoloSlot(empire);
+    return {goal:quote.goal,available,requirements:available?[]:[quote.maxed?"The 12-city Solo limit has been reached.":"Unlock a city slot manually beside the city selector."]};
+  }
   const goal=cityGoal((empire?.cities?.length??0)+1), requirements=[];
   if(goal.townHall&&!(totals?.townHall>=goal.townHall))requirements.push("Town Hall "+goal.townHall);
   if(!(totals?.prestige>=goal.prestige))requirements.push(goal.prestige.toLocaleString("en-US")+" Prestige");
@@ -103,7 +110,8 @@ export function addEmpireCity(empire,state,totals,home=CAPITAL,conquered=null){
   const site=conquered??nextCitySite(empire,home);
   if(!site)return null;
   const id=empire.cities.length+2, city={...site,id,label:"City "+id,state};
-  empire.medals[goal.medalTier]-=goal.medals;empire.cities.push(city);empire.active=id;
+  if(!Number.isSafeInteger(empire.cityCapacity))empire.medals[goal.medalTier]-=goal.medals;
+  empire.cities.push(city);empire.active=id;
   return city;
 }
 function chance(source,cityId,report){
@@ -113,10 +121,10 @@ function chance(source,cityId,report){
   h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);
   return ((h^(h>>>16))>>>0)%10000;
 }
-export function observeMedals(empire,state,time){
-  const id=empire.active, seen=empire.seen[id]??{battle:0,resource:0};
+export function observeMedals(empire,state,time,id=empire.active){
+  const seen=empire.seen[id]??{battle:0,resource:0};
   const battle=state?.expeditions?.lastBattle, gathered=state?.expeditions?.lastResource;
-  let changed=false;
+  let changed=false,builderScripts=0;
   const tiers=[];
   function earn(source,level,report){
     const tier=medalDropTier(level,chance(source+":tier",id,report));
@@ -125,6 +133,11 @@ export function observeMedals(empire,state,time){
   if(battle?.route&&battle.homeAt>0&&battle.homeAt<=time&&battle.at>seen.battle){
     changed=true;seen.battle=battle.at;
     const tile=battleTile(battle.route.toX,battle.route.toY);
+    if(state.classicResources&&tile?.kind==="barbarian"&&tile.level===10&&battle.won&&battle.rounds>0&&battle.buildersScript===true){
+      const previous=int(empire.builderScripts);
+      empire.builderScripts=Math.min(Number.MAX_SAFE_INTEGER,previous+1);
+      builderScripts=empire.builderScripts-previous;
+    }
     if(tile?.kind==="barbarian"&&battle.won&&battle.rounds>0&&chance("battle",id,battle)<600+tile.level*30)earn("battle",tile.level,battle);
   }
   if(gathered?.completedAt>0&&gathered.at>seen.resource){
@@ -133,5 +146,5 @@ export function observeMedals(empire,state,time){
     if(amount>0&&chance("resource",id,gathered)<150+int(gathered.level)*12)earn("resource",gathered.level,gathered);
   }
   if(changed)empire.seen[id]=seen;
-  return {changed,found:tiers.length,tiers};
+  return {changed,found:tiers.length,tiers,...(builderScripts?{builderScripts}:{})};
 }

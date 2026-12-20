@@ -1,5 +1,5 @@
 import {marchFoodCost} from "./axolotl-civilisation-march-food.mjs";
-import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
+import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
 import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
@@ -34,7 +34,7 @@ export function settlementQuote({state,empire,totals,roster,place,target,busy=fa
   const from=worldCity(place), requirements=[];
   const slot=citySlot(empire,totals), goal=slot.goal;
   if(!site)requirements.push("Choose an empty Plains tile.");
-  for(const requirement of slot.requirements)requirements.push("Requires "+requirement+" for an open city slot.");
+  for(const requirement of slot.requirements)requirements.push(Number.isSafeInteger(empire?.cityCapacity)?requirement:"Requires "+requirement+" for an open city slot.");
   if(busy||state?.expeditions?.march)requirements.push("Finish your active march first.");
   if(marchCapacity(state??{})<SETTLEMENT_WORKERS)requirements.push("Build a Rally Spot to send the settlers.");
   const workers=Number.isSafeInteger(state?.troops?.worker)?state.troops.worker:0;

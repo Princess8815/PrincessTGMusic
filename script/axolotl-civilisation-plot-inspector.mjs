@@ -1,11 +1,11 @@
-import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
+import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {CITY_WALL_INDEX,HOUSE_CAPACITY} from "./axolotl-civilisation-city-plots.mjs";
 const UNLISTED=new Set(["townHall","researchFacility","walls"]);
 const UTILITIES=new Set(["townHall","barracks","hospital","tavern","feastingHall","walls","rallyStation","workshop","school","storehouse"]);
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
 const describeCost=q=>q?[
   ...Object.entries(q.costs).filter(([,n])=>n>0).map(([id,n])=>fmt.format(n)+" "+id),
-  ...(q.scriptCost>0?[q.scriptCost+" "+BUILDER_SCRIPT]:[]),
+  ...(q.scriptCost>0?[builderScriptLabel(q.scriptCost)]:[]),
   ...(q.land>0?[fmt.format(q.land)+" land"]:[]),
   ...(q.instant?["Instant"]:q.seconds>0?[fmt.format(q.seconds)+"s"]:[]),
 ].join(" · "):"";

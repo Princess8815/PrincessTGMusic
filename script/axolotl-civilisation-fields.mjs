@@ -1,4 +1,4 @@
-import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
+import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 import {fieldCrew,fieldCrewTotal,CLASSIC_WORKERS_PER_CREW,CLASSIC_OUTPUT_PER_CREW,CLASSIC_CAPACITY_PER_CREW} from "./axolotl-civilisation-classic-resources.mjs";

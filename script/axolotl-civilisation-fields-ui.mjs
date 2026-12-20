@@ -1,5 +1,5 @@
-import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs";
-import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
+import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs?v=decade-scripts-1";
+import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs";
 import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs?v=level-zero-fence-1";
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
@@ -44,7 +44,7 @@ export function mountFields(root,actions){
     }
     return result;
   }
-  const price=q=>[...(q.scriptCost?[q.scriptCost+" "+BUILDER_SCRIPT]:[]),...Object.entries(q.costs).map(([id,n])=>fmt.format(n)+" "+id),...(q.land?[q.land+" land"]:[]),actions.duration(q,time)].join(" · ");
+  const price=q=>[...(q.scriptCost?[builderScriptLabel(q.scriptCost)]:[]),...Object.entries(q.costs).map(([id,n])=>fmt.format(n)+" "+id),...(q.land?[q.land+" land"]:[]),actions.duration(q,time)].join(" · ");
   function requirements(q){
     const lacking=Object.entries(q?.costs??{}).flatMap(([id,amount])=>{
       const missing=Math.round((amount-state.resources[id])*100)/100;

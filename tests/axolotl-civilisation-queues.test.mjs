@@ -7,7 +7,7 @@ test("city queue shows live work, target levels, and outbound versus return time
    research:{id:"agriculture",finishesAt:6000},techLevels:{agriculture:2},
    expeditions:{march:{level:1,troops:{warrior:4},wounded:{warrior:2},arrivesAt:7000}},troops:{warrior:23}};
  const [building,research,march]=cityQueueRows(state,1000);
- assert.deepEqual(building,{kind:"building",label:"Farm",detail:"Upgrading Farm to Lv 4",direction:"up",time:"2s"});
+ assert.deepEqual(building,{kind:"building",label:"Farm",detail:"Upgrading Farm to Lv 4",target:4,direction:"up",time:"2s"});
  assert.equal(research.label,"Agriculture");assert.equal(research.detail,"Researching Agriculture to Lv 3");assert.equal(research.direction,"up");assert.equal(research.time,"5s");
  assert.match(march.detail,/Outbound.*4 troops.*2 wounded/);
  state.expeditions.march.returnsAt=9000;
@@ -53,17 +53,28 @@ test("city queue describes placement, special lots, and the exact teardown desti
  const state={construction:{id:"hut",plot:4,finishesAt:2000},city:{lots:{},levels:{},base:{}},buildings:{}};
  const row=()=>cityQueueRows(state,0)[0];
  assert.equal(row().detail,"Building Hut to Lv 1");
- assert.equal(row().direction,null);
+ assert.equal(row().direction,"up");
+ assert.equal(row().target,1);
  state.city.lots[4]={id:"hut",level:3};
  assert.equal(row().detail,"Upgrading Hut to Lv 4");
  state.construction={...state.construction,downgrade:true,level:3};
  assert.equal(row().detail,"Downgrading Hut to Lv 2");
+ assert.equal(row().target,2);
  assert.equal(row().direction,"down");
  state.construction={id:"farm",field:0,downgrade:true,level:1,finishesAt:2000};
  assert.equal(row().detail,"Removing Farm");
+ assert.equal(row().target,0);
  assert.equal(row().direction,"down");
 });
 test("research queue respects its saved target level even if the shared level is higher",()=>{
  const state={research:{id:"agriculture",targetLevel:3,finishesAt:3000},techLevels:{agriculture:5}};
  assert.equal(cityQueueRows(state,1000)[1].detail,"Researching Agriculture to Lv 3");
+ assert.equal(cityQueueRows(state,1000)[1].target,3);
+});
+test("fixed Town Hall slot targets the next level in old and new city saves",()=>{
+ const state={construction:{id:"townHall",plot:0,finishesAt:2000},city:{lots:{},base:{}},buildings:{townHall:1}};
+ assert.equal(cityQueueRows(state,0)[0].target,2);
+ state.city.base.townHall=1;
+ state.buildings.townHall=5;
+ assert.equal(cityQueueRows(state,0)[0].target,6);
 });

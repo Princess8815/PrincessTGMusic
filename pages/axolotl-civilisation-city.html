@@ -11,12 +11,12 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=march-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=world-frontier-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=age-two-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=portable-campaign-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-direction-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-level-2">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=presence-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=building-art-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=portable-campaign-2"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -37,6 +37,7 @@
     </div>
     <div class="civ-empire-expansion">
       <span data-empire-req></span>
+      <button type="button" class="ptg-theme-exempt" data-empire-unlock hidden>Unlock City Slot</button>
       <button type="button" class="ptg-theme-exempt" data-empire-found>Choose City Site</button>
     </div>
     <span class="civ-empire-status" data-empire-status role="status"></span>
@@ -132,6 +133,7 @@
     <p data-dynamite-stock></p>
     <button type="button" class="ptg-theme-exempt" data-buy-dynamite>Buy Dynamite &middot; 75 Gold</button>
     <p data-dynamite-status role="status"></p>
+    <section class="civ-portable-shop"><h3>Star Coin shop</h3><p data-portable-balance>Sign in with a verified account to use Star Coins.</p><div data-portable-shop-items></div><p data-portable-shop-status role="status"></p><a href="star-coin-store.html" data-civ-nav>Get Star Coins</a></section>
   </dialog>
   <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-building-teardown aria-labelledby="teardown-title">
     <div class="civ-building-dialog-bar"><strong id="teardown-title" data-teardown-title>Downgrade building</strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Cancel</button></form></div>
@@ -426,7 +428,7 @@
       <details class="civ-exp-card civ-medal-case"><summary>Medal collection</summary><p>Explore the listed site levels. Medals are rare drops from victorious barbarian expeditions or resource deliveries.</p><ul data-medal-collection aria-label="Medal tiers and balances"></ul></details>
       <div class="civ-quest-layout">
         <section class="civ-exp-card"><h2>Starter quests</h2><p>Complete these in City 1. Claim each reward to unlock the next quest.</p><ol data-quest-starter></ol></section>
-        <section class="civ-exp-card"><h2>Daily tasks</h2><p>Resets at local midnight. Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script for a level 10 upgrade.</p><p data-quest-scripts></p><ul data-quest-daily></ul></section>
+        <section class="civ-exp-card"><h2>Daily tasks</h2><p>Resets at local midnight. Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script for milestone upgrades.</p><p data-quest-scripts></p><ul data-quest-daily></ul></section>
       </div>
       <section class="civ-quest-expansion" aria-label="Age II quests and achievements" data-quest-expansion hidden>
         <h2>Age II quests</h2>

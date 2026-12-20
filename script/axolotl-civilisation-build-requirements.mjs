@@ -1,6 +1,7 @@
 import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 
 export const BUILDER_SCRIPT="Builder’s Script";
+export const builderScriptLabel=count=>count+" "+BUILDER_SCRIPT+(count===1?"":"s");
 const FIELD_IDS=new Set(["farm","woodcutter","quarry","ironMine"]);
 const CLASSIC_IDS=new Set(["townHall","walls","house","barracks","tavern","feastingHall","school","storehouse","marketplace",
   "rallyStation","workshop","forge","stable","beaconTower","embassy","reliefStation",...FIELD_IDS]);
@@ -30,7 +31,9 @@ export function classicBuildGate(state,id,level,scripts=0){
   if(id==="feastingHall"&&!(state.buildings?.tavern>0))missing.push("Inn level 1");
   // Period player notes require a Stable for Relief Station upgrades; no higher matching Stable tier is verified.
   if(id==="reliefStation"&&level>1&&!cityLevel(state,"stable"))missing.push("Stable level 1");
-  const scriptCost=level===10&&CLASSIC_IDS.has(id)?1:0;
-  if(scriptCost&&!(scripts>=scriptCost))missing.push(BUILDER_SCRIPT+" (from Daily tasks at Town Hall 9+)");
+  const solo=state.classicHousing===true;
+  const eligible=CLASSIC_IDS.has(id)||(solo&&id==="hospital");
+  const scriptCost=eligible&&Number.isSafeInteger(level)&&level>0&&level%10===0&&(solo||level===10)?level/10:0;
+  if(scriptCost&&!(scripts>=scriptCost))missing.push(builderScriptLabel(scriptCost)+(solo?" (from quests, the Star Coin shop, or a rare Level 10 Barbarian drop)":" (from Daily tasks at Town Hall 9+)"));
   return {missing,scriptCost};
 }

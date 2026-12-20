@@ -629,6 +629,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(battle.enemyIntel!==false&&Object.hasOwn(battle,"enemyBefore"))field("Defenders at start",positive(battle.enemyBefore,names)||"None");
     if(battle.enemyIntel!==false&&Object.hasOwn(battle,"enemyAfter"))field("Defenders remaining",positive(battle.enemyAfter,names)||"None");
     if(Object.hasOwn(battle,"loot"))field("Loot",positive(battle.loot,valleyOutputs)||"None");
+    if(battle.buildersScript)field("Rare loot","1 Builder’s Script, credited on return.");
     if(Number.isFinite(battle.homeAt)&&battle.homeAt>0)field("Return scheduled",new Date(eventDate(battle.homeAt)).toLocaleString());
     reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail,facts));
   }

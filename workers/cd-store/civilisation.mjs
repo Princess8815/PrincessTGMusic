@@ -2,10 +2,11 @@ import {civilisationPresenceService} from "./civilisation-presence.mjs";
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {advanceCivilisation,restoreCivilisation,grossProductionRate,serializeCivilisation} from "../../script/axolotl-civilisation-core.mjs";
-import {applyItem,emptyShop,itemOffer,serverFor,validItemUse,ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
+import {applyItem,emptyShop,itemOffer,serverFor,validItemUse,ITEMS,PORTABLE_CAMPAIGN_ITEMS,portableCampaignOffer} from "../../script/axolotl-civilisation-shop-core.mjs";
 
 const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const campaignId=id=>typeof id==="string"&&/^[A-Za-z0-9-]{1,80}$/.test(id);
 const integer=n=>({integerValue:String(n)});
 const str=s=>({stringValue:s});
 const pre=d=>d?{updateTime:d.updateTime}:{exists:false};
@@ -30,12 +31,52 @@ function verifyRequest(input) {
   const server=serverFor(input?.server);
   if(!server||server.locked||!server.shop)fail("Server closed or shop unavailable.",403);
   if(input.action==="state")return;
+  if(input.action==="buy-portable"){
+    if(input.server!=="solo"||!PORTABLE_CAMPAIGN_ITEMS.includes(input.item)||!campaignId(input.campaignId)||
+      !uuid.test(input.requestId||"")||typeof input.expectedOffer!=="string"||input.expectedOffer.length>180||(input.quantity!==undefined&&input.quantity!==1))fail("Invalid Solo purchase request.",400);
+    return;
+  }
+  if(PORTABLE_CAMPAIGN_ITEMS.includes(input.item))fail("Choose a Solo campaign before buying this item.",400);
   if(!["buy","use"].includes(input.action)||!uuid.test(input.requestId||"")||!Number.isSafeInteger(input.revision)||input.revision<1
     ||!Object.hasOwn(ITEMS,input.item))fail("Invalid item request.",400);
   if(input.action==="use"&&!validItemUse(ITEMS[input.item],input))fail("Invalid item target.",400);
 }
+async function buyPortableCampaignItem({read,commit,root,uid,input,clock}){
+  const user="users/"+uid, walletPath=user+"/wallets/starCoins", id=input.requestId.toLowerCase();
+  const receiptPath=user+"/civilisationShopReceipts/"+id, item=portableCampaignOffer(input.item);
+  const {price,contents,reference}=item;
+  const granted={id,campaignId:input.campaignId,item:input.item,quantity:1,contents};
+  const message=item.name+" purchased for this Solo campaign.";
+  for(let attempt=0;attempt<4;attempt++){
+    const [account,wallet,receipt]=await Promise.all([read(user),read(walletPath),read(receiptPath)]);
+    if(!account?.updateTime||(account.fields?.status?.stringValue||"active")!=="active"||account.fields?.role?.stringValue==="banned")
+      fail("Active verified account required.",403);
+    const balance=Number(wallet?.fields?.balance?.integerValue||0);
+    if(!Number.isSafeInteger(balance)||balance<0)fail("Wallet unavailable.",503);
+    if(receipt){
+      const saved=receipt.fields;
+      if(saved?.action?.stringValue!=="buy-portable"||saved.item?.stringValue!==granted.item||
+         saved.server?.stringValue!=="solo"||saved.campaignId?.stringValue!==granted.campaignId)
+        fail("Purchase reference already used.",409);
+      return {balance,receipt:{...granted,contents:decode(saved.contents)??contents},message:saved.message?.stringValue??message,serverNow:clock()};
+    }
+    if(input.expectedOffer!==reference)fail("The price or contents changed. Refresh the shop before buying.",409);
+    if(balance<price)fail("Not enough Star Coins.",409);
+    const writes=[
+      {verify:root+"/"+user,currentDocument:pre(account)},
+      {update:{name:root+"/"+walletPath,fields:{currency:str("starCoins"),balance:integer(balance-price)}},
+        updateMask:{fieldPaths:["balance","currency"]},currentDocument:pre(wallet)},
+      {update:{name:root+"/"+receiptPath,fields:{item:str(granted.item),server:str("solo"),message:str(message),
+        price:integer(price),action:str("buy-portable"),campaignId:str(granted.campaignId),quantity:integer(1),contents:encode(contents)}},
+        currentDocument:{exists:false}},
+    ];
+    if(await commit(writes))return {balance:balance-price,receipt:granted,message,serverNow:clock()};
+  }
+  fail("Purchase could not be confirmed. Retry the same purchase from this campaign.",409);
+}
 export async function civilisationWithStorage({read,commit,root,uid,input,clock=Date.now,randomTile=(count)=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/2**32*count)}) {
   verifyRequest(input);
+  if(input.action==="buy-portable")return buyPortableCampaignItem({read,commit,root,uid,input,clock});
   const user="users/"+uid, slot=serverFor(input.server).saveId;
   const walletPath=user+"/wallets/starCoins", villagePath=user+"/civilisationSaves/"+slot;
   const shopPath=user+"/civilisationShop/"+slot;

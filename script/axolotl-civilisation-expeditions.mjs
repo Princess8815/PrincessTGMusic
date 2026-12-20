@@ -31,6 +31,24 @@ function canonicalBattleSite(target){
   return site&&(!target.id||target.id===site.id)?site:null;
 }
 const barbarianTemplate=site=>BARBARIAN_CITIES[site.level-1];
+// Stable by march origin, destination and scheduled arrival; reloading cannot reroll.
+export const BUILDER_SCRIPT_DROP_CHANCE = 0.005;
+function builderScriptRoll(route,at){
+  if(!route||!Number.isSafeInteger(at)||at<=0)return false;
+  const site=battleTile(route.toX,route.toY);
+  if(!isBarbarian(site)||site.level!==10)return false;
+  let hash=2166136261;
+  for(const char of "builder-script:"+site.id+":"+route.fromX+":"+route.fromY+":"+at)
+    hash=Math.imul(hash^char.charCodeAt(0),16777619);
+  hash=Math.imul(hash^(hash>>>16),0x85ebca6b);
+  hash=Math.imul(hash^(hash>>>13),0xc2b2ae35);
+  return ((hash^(hash>>>16))>>>0)/0x100000000 < BUILDER_SCRIPT_DROP_CHANCE;
+}
+function fullyFortifiedBarbarian(tile,defense){
+  if(!isBarbarian(tile)||tile.level!==10||!defense||defense.captured)return false;
+  const full=barbarianTemplate(tile);
+  return defense.wallHp===full.wallHp&&Object.entries(full.forts).every(([id,n])=>defense.forts?.[id]===n);
+}
 const rosterIds = TROOPS.map(t => t.id);
 const count = (n,max) => Number.isFinite(n) ? Math.max(0,Math.min(max,Math.trunc(n))) : 0;
 const stamp = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -139,6 +157,9 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
     if(reportRoute){lastBattle.route=reportRoute;lastBattle.stockLeft=count(last.stockLeft,MAX_STORAGE);}
     lastBattle.homeAt=Math.min(stamp(last.homeAt),lastBattle.at+(reportRoute?.travelMs??RETURN_MS));
     if(lastBattle.won) lastBattle.loot=splitLoot(lastBattle.loot,lastBattle.capacity);
+    if(last.buildersScript===true&&lastBattle.level===10&&lastBattle.won&&lastBattle.rounds>0&&
+      lastBattle.at===last.at&&lastBattle.wallBefore===BARBARIAN_CITIES[9].wallHp&&builderScriptRoll(reportRoute,lastBattle.at))
+      lastBattle.buildersScript=true;
   }
   if(march && stamp(m.returnsAt)) {
     if(lastBattle?.level===march.level && lastBattle.at===m.arrivesAt && lastBattle.homeAt===m.returnsAt &&
@@ -236,6 +257,7 @@ export function finishExpedition(state) {
   const target=barbarian?barbarianTemplate(tile):DUNGEONS[level-1];
   const defense=tile ? expeditionSiteStatus(state,tile,arrivesAt) : dungeonStatus(state,level,arrivesAt);
   const stock=tile?defense.stock:target.loot;
+  const scriptEligible=level===10&&fullyFortifiedBarbarian(tile,defense);
   const battle=resolveDungeonBattle({attackers:troops,defenders:defense.troops,
     attackerTech:state.techLevels,heroAttack:heroStats(state,hero)?.attack ?? 0,defenderTech:target.tech,wallHp:defense.wallHp,forts:defense.forts,classic:!!state.classicResources&&barbarian,defenseWallLevel:barbarian?level:undefined});
   const returned=roster(battle.attackers), enemyAfter=roster(battle.defenders), casualties={};
@@ -283,7 +305,7 @@ export function finishExpedition(state) {
     ...(state.buildings.hospital?{wounded,recoveryPercent:NPC_RECOVERY_PERCENT}:{}),
     ...(state.classicResources&&!attackReportHasIntel(defense.troops,enemyAfter)?{enemyIntel:false}:
       {enemyBefore:defense.troops,enemyAfter,wallBefore:defense.wallHp,wallAfter:Math.max(0,Math.floor(battle.wallHp))}),
-    rounds:battle.rounds,...(route?{route,stockLeft:lootTotal(remaining)}:{}),...(hero?{hero,heroXp}:{})};
+    rounds:battle.rounds,...(scriptEligible&&battle.won&&battle.rounds>0&&builderScriptRoll(route,arrivesAt)?{buildersScript:true}:{}),...(route?{route,stockLeft:lootTotal(remaining)}:{}),...(hero?{hero,heroXp}:{})};
   state.expeditions.march=homeAt ? {level,arrivesAt,returnsAt:homeAt,troops:{...returned},...(hasWounded?{wounded}:{}),...(route?{route}:{}),...(hero?{hero}:{})} : null;
 }
 

@@ -54,6 +54,7 @@ export function mountShop(root,{now,state,saves,grossRate,canSpend=()=>true}) {
     if(!dialog.open)dialog.showModal();
   }
   for(const [id,item] of listing?Object.entries(ITEMS):[]){
+    if(item.kind==="portableCampaign")continue;
     const group=SUPPLIES.includes(id)?"supplies":item.kind==="crate"?"resources":["speed","boost"].includes(item.kind)?"timers":"city";
     const card=el("article"), button=el("button"), title=el("h3",item.name);
     const cost=el("span",coins.format(item.price)+" SC");

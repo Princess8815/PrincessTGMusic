@@ -14,27 +14,28 @@ import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs";
-import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from "./axolotl-civilisation-settlement.mjs?v=march-food-1";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from "./axolotl-civilisation-settlement.mjs?v=manual-expansion-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs";
-import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=age-two-1";
+import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=age-two-1";
+import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=manual-expansion-2";
 import {applyAgeTwoQuest} from "./axolotl-civilisation-age-two-quests.mjs?v=overflow-1";
 import {creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=quest-overflow-1";
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs";
-import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-resources-1";
+import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=manual-expansion-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
 import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navigation.mjs";
-import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=third-city-1";
+import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=manual-expansion-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=queue-direction-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=level-zero-fence-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=queue-level-2";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=decade-scripts-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
@@ -45,7 +46,9 @@ import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-loyalty-1";
 import {hireHero,assignHero,heroCapacity,mayorId,mayorStat} from "./axolotl-civilisation-heroes.mjs";
-import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=uncapped-heroes-1";
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=portable-campaign-1";
+import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,PORTABLE_CAMPAIGN_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=portable-campaign-1";
+import {ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=builder-script-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
@@ -53,16 +56,16 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyFoodPerSecond,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=troop-dismiss-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=troop-dismiss-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=classic-combat-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=decade-scripts-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
-import {lootCapacity,splitLoot,marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=classic-combat-1";
+import {lootCapacity,splitLoot,marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=decade-scripts-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=classic-resources-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-resources-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=decade-scripts-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=solo-pop-minute-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=decade-scripts-1";
 export * from "./axolotl-civilisation-core.mjs?v=territories-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
@@ -195,7 +198,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   let shop;
 
-  let realmKey=null, realm=restoreEmpire(campaign?.empire), capitalRaw=saved, empireNotice="";
+  let realmKey=null, realm=restoreEmpire(campaign?.empire,{solo:fileMode}), capitalRaw=saved, empireNotice="";
   const soloReportPrefix=campaign?"ptg:civilisation:reports:"+encodeURIComponent(campaign.id+":city:"):"";
   if(campaign?.reports){try{
     const storage=getStorage();
@@ -213,6 +216,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(hadAttack)endSoloProtection(ai,"attack",now());
   }
   if(fileMode){
+    if(campaign.settlement&&!Number.isSafeInteger(campaign.empire?.cityCapacity))campaign.settlement.legacyExpansion=true;
     const oldMap=campaign.worldVersion!==2;
     campaign.territory=restoreTerritoryHoldings(campaign.territory,{legacy:oldMap});
     if(oldMap&&campaign.settlement?.destination&&legacyTerrainAt(campaign.settlement.destination.worldX,campaign.settlement.destination.worldY)==="plains")
@@ -278,11 +282,24 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     return {...campaign,capital,empire,ai,reports,difficulty:ai.difficulty,gameOver:!!ai.gameOver,savedAt:wallNow()};
   }
   let switchingSoloTab=false;
+  const shopReceiptIds=value=>normalizePortableCampaignReceipts(value?.portableShopReceipts??value?.builderScriptReceipts);
+  const hasNewShopReceipts=(current,next)=>{
+    const ids=new Set(shopReceiptIds(current));
+    return shopReceiptIds(next).some(id=>!ids.has(id));
+  };
   function retainCampaign(force=false,view=realm){
     if(switchingSoloTab)return false;
     const time=wallNow();
     if(!force&&time-lastLocalSave<3000)return true;
-    try{writeSoloContinue(getStorage(),SOLO_CONTINUE,campaignSnapshot(view));lastLocalSave=time;return true;}
+    try{
+      const storage=getStorage(), latest=JSON.parse(storage.getItem(SOLO_CONTINUE)??"null");
+      // Never autosave over a paid receipt delivered in another tab.
+      if(latest?.id===campaign.id&&hasNewShopReceipts(view,latest.empire)){
+        switchingSoloTab=true;globalThis.location.reload();return false;
+      }
+      if(latest?.id&&latest.id!==campaign.id){switchingSoloTab=true;globalThis.location.reload();return false;}
+      writeSoloContinue(storage,SOLO_CONTINUE,campaignSnapshot(view));lastLocalSave=time;return true;
+    }
     catch{empireNotice="This browser couldn't keep Continue. Use Save Game to keep a file.";return false;}
   }
   function loyaltyRecords(id,create=false){
@@ -470,7 +487,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(site)site.plainLevel=target.legacyTerrain?(target.plainLevel??legacyResourceTile(site.worldX,site.worldY,origin)?.level??1):(valleyFor(site.worldX,site.worldY,origin,at)?.level??1);
     const fresh=restoreCivilisation(null,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode}), existing=cityState();
     setTownPlan(fresh,existing.city?.plan?.hall!=null?existing.city.plan:{hall:3,roads:[]});
-    const next=restoreEmpire(realm), newCity=site&&addEmpireCity(next,packNewCity(fresh),totals(),shopHome(),site);
+    const next=restoreEmpire(realm);
+    // Complete a pre-update in-flight order under its original medal rules.
+    const legacySlot=order.legacyExpansion===true&&next.cities.length+1===next.cityCapacity&&next.cityCapacity<12;
+    if(legacySlot)delete next.cityCapacity;
+    const newCity=site&&addEmpireCity(next,packNewCity(fresh),totals(),shopHome(),site);
+    if(legacySlot)next.cityCapacity=soloCityCapacity(next);
     if(newCity){
       next.active=realm.active;realm=next;
       empireNotice=newCity.label+" founded on the Plains at "+site.worldX+", "+site.worldY+".";
@@ -809,8 +831,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }});
       saveCity();
       if(city.expeditions.lastBattle?.at!==before.battle)syncSieges(time,city,place,false);
-      const medal=observeMedals({...realm,active:place.id},city,time);
-      if(medal.found)empireNotice="Found: "+medal.tiers.map(tier=>medalName(tier)).join(", ")+".";
+      const medal=observeMedals(realm,city,time,place.id);
+      if(medal.found||medal.builderScripts)empireNotice="Found: "+[...medal.tiers.map(tier=>medalName(tier)),...(medal.builderScripts?[BUILDER_SCRIPT]:[])].join(", ")+".";
       if(city.expeditions.lastBattle?.at!==before.battle&&city.expeditions.lastBattle?.won&&city.expeditions.lastBattle.rounds)
         campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
       const dayChanged=recordDaily(realm,questEvents(before,city,time),eventDate(time));
@@ -865,7 +887,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     finally{fileBusy=false;}
   }
   function writeRealm(value=realm){
-    if(fileMode){try{writeSoloContinue(getStorage(),SOLO_CONTINUE,{...campaignSnapshot(),empire:value});return true;}catch{empireNotice="This browser couldn’t keep the city changes.";return false;}}
+    if(fileMode)return retainCampaign(true,value);
     if(!realmKey)return false;
     try{getStorage().setItem(realmKey,JSON.stringify(value));return true;}
     catch{empireNotice="This browser couldn't save the city changes.";return false;}
@@ -917,7 +939,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       // The reports are generated by actual completed game orders, including after reload.
       if(state.expeditions.lastBattle?.at!==before.battle)syncSieges(time);
       const medal=observeMedals(realm,state,time);
-      if(medal.found)empireNotice="Found: "+medal.tiers.map(tier=>medalName(tier)).join(", ")+".";
+      if(medal.found||medal.builderScripts)empireNotice="Found: "+[...medal.tiers.map(tier=>medalName(tier)),...(medal.builderScripts?[BUILDER_SCRIPT]:[])].join(", ")+".";
       if(fileMode&&state.expeditions.lastBattle?.at!==before.battle&&state.expeditions.lastBattle?.won&&state.expeditions.lastBattle.rounds)
         campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
       const dayChanged=recordDaily(realm,questEvents(before,state,time),eventDate(time));
@@ -954,9 +976,23 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const count=realm.cities.length+1;
     if(count>1)showCity(((realm.active-1+delta+count)%count)+1,restoreEmpire(realm));
   }
+  function unlockExpansion(){
+    if(!fileMode||busy()||ai?.gameOver||catchingUp()||switchingSoloTab)return false;
+    const initial=soloExpansionQuote(realm,totals());
+    if(!initial.allowed||!globalThis.confirm(initial.reason))return false;
+    return action(()=>{
+      const next=restoreEmpire(realm);
+      if(soloExpansionQuote(next,totals()).next!==initial.next)return false;
+      const result=unlockSoloCitySlot(next,totals());
+      if(!result.ok||!writeRealm(next))return false;
+      realm=next;
+      empireNotice=result.reason;
+      return true;
+    });
+  }
   function foundCity(){
     if(busy()||ai?.gameOver||root.querySelector("dialog[open]"))return;
-    if(fileMode){hall.setView("map",true);empireNotice="Choose a vacant Plains tile, then send 250 Workers and 100 of each resource.";render(now());return;}
+    if(fileMode){if(!citySlot(realm,totals()).available)return;hall.setView("map",true);empireNotice="Choose a vacant Plains tile, then send 250 Workers and 100 of each resource.";render(now());return;}
     if(advanceCity(now()))cacheCity();
     const score=totals();
     if(!citySlot(realm,score).available)return;
@@ -998,6 +1034,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(!cost)return run();
     if(realm.builderScripts<cost)return false;
     const before=realm, next={...realm,builderScripts:realm.builderScripts-cost};
+    if(fileMode){
+      // Persist the construction order and script debit together.
+      const original=state;
+      state=structuredClone(state);
+      if(!run()||!retainCampaign(true,next)){state=original;return false;}
+      realm=next;
+      return true;
+    }
     if(!writeRealm(next))return false;
     realm=next;
     const ok=run();
@@ -1285,7 +1329,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   alignRealm(saved);
   if(realm.active!==1)state=restoreCivilisation(realm.cities[realm.active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
   updateValleyRates();
-  const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,claim:claimQuest,claimAgeTwo,open:openQuest,tutorial:status=>{
+  const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,unlock:unlockExpansion,claim:claimQuest,claimAgeTwo,open:openQuest,tutorial:status=>{
     if(paused())return;
     const progress=restoreEmpire(realm);progress.tutorial=status;
     if(writeRealm(progress))realm=progress;
@@ -1379,7 +1423,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(event.key!==SOLO_CONTINUE||!event.newValue)return;
       try{
         const latest=JSON.parse(event.newValue);
-        if(latest.id===campaign.id&&JSON.stringify(latest.clock??null)===JSON.stringify(campaign.clock??null))return;
+        if(latest.id===campaign.id&&!hasNewShopReceipts(realm,latest.empire)&&JSON.stringify(latest.clock??null)===JSON.stringify(campaign.clock??null))return;
         switchingSoloTab=true;globalThis.location.reload();
       }catch{}
     });
@@ -1402,7 +1446,44 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   });
   root.querySelector("[data-restore-solo]")?.addEventListener("click",()=>saves.restorePreviousSolo());
   const cdn = "https://www.gstatic.com/firebasejs/13.2.0/";
-  // Preview tabs aren't real players. The Worker still enforces verified identity and owner access.
+  const campaignShop=root.querySelector("[data-portable-shop-items]");
+  const portableButtons=[];
+  if(fileMode&&campaignShop){
+    const doc=root.ownerDocument, status=soloShop.querySelector("[data-portable-shop-status]"),
+      balance=soloShop.querySelector("[data-portable-balance]");
+    const showBalance=n=>text(balance,"Wallet: "+displayNum(n)+" Star Coins");
+    for(const id of PORTABLE_CAMPAIGN_ITEMS){
+      const item=ITEMS[id], card=doc.createElement("article"), name=doc.createElement("strong"), description=doc.createElement("p"), button=doc.createElement("button");
+      name.textContent=item.name;description.textContent=item.description;button.type="button";button.className="ptg-theme-exempt";
+      button.dataset.portableItem=id;
+      card.append(name,description,button);campaignShop.append(card);
+      let control;
+      control=mountPortableCampaignItem(button,{
+        item:id,campaignId:()=>campaign.id,
+        canBuy:()=>!paused()&&!ai.gameOver&&!switchingSoloTab&&!portableButtons.some(other=>other!==control&&other.busy()),
+        status,onBalance:showBalance,grant:receipt=>{
+          if(switchingSoloTab||receipt.campaignId!==campaign.id)return false;
+          const next=restoreEmpire(realm);
+          if(!applyPortableCampaignReceipt(campaign.id,next,receipt)||!retainCampaign(true,next))return false;
+          realm=next;render(now());return true;
+        },
+      });
+      portableButtons.push(control);
+    }
+    let account=null;
+    Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
+      .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
+        onIdTokenChanged(auth,user=>{
+          const verified=!usingLocalFirebaseEmulators&&user?.emailVerified&&!user?.isAnonymous?user:null;account=verified;
+          for(const control of portableButtons)control.connect(verified);
+          text(balance,verified?"Checking Star Coin balance…":"Sign in with a verified account to use Star Coins.");
+          if(verified)void firestoreWalletReader(sdk,db)(verified.uid)
+            .then(n=>{if(account===verified)showBalance(n);})
+            .catch(()=>{if(account===verified)text(balance,"Star Coin balance unavailable.");});
+        });
+      }).catch(()=>text(status,"Account connection unavailable."));
+  }
+  // Preview tabs aren’t real players. The Worker still enforces verified identity and owner access.
   if(fileMode&&["princesstg-creations.com","www.princesstg-creations.com"].includes(globalThis.location?.hostname)){
     const presence=mountCivilisationPresence(root,{isPlaying:()=>!ai.gameOver&&!paused()&&!switchingSoloTab});
     Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")])
@@ -1427,6 +1508,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     cityGrid.update(state,time);
     cityQueues.render(state,time);
     plotInspector.refresh();
+    if(soloShop?.open)for(const control of portableButtons)control.refresh();
     const restoreSolo=root.querySelector("[data-restore-solo]");
     if(restoreSolo)restoreSolo.hidden=fileMode||!saves.isFreshSolo();
     if(fileMode){

@@ -1,6 +1,7 @@
 import {STARTER_QUESTS,dailyQuests,starterHomeName,starterQuestDescription,starterQuestHint} from "./axolotl-civilisation-quests.mjs?v=quest-hint-1";
 import {ageTwoQuestRows,ageTwoRewardLabel} from "./axolotl-civilisation-age-two-quests.mjs";
-import {citySlot} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
+import {citySlot} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
+import {soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";
 const format=new Intl.NumberFormat("en-US");
 const guide=[
@@ -108,12 +109,13 @@ function mountQuestExpansion(panel,claim){
     }
   };
 }
-export function mountEmpireUi(root,{cycle,found,claim,claimAgeTwo,open,tutorial}={}){
+export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tutorial}={}){
   const doc=root.ownerDocument, header=doc?.querySelector("[data-civ-empire]"), panel=root.querySelector('[data-civ-view-panel="quests"]');
   if(!panel||!header)return {render(){}};
   const h=s=>header.querySelector('[data-empire-'+s+']');
   const group=panel.querySelector("[data-quest-guide]"), starter=panel.querySelector("[data-quest-starter]"), daily=panel.querySelector("[data-quest-daily]");
-  const city=h("name"), prev=h("prev"),next=h("next"),foundButton=h("found"),req=h("req"),status=h("status");
+  const city=h("name"), prev=h("prev"),next=h("next"),foundButton=h("found"),unlockButton=h("unlock"),req=h("req"),status=h("status");
+  unlockButton?.addEventListener("click",()=>unlock?.());
   prev.addEventListener("click",()=>cycle(-1));next.addEventListener("click",()=>cycle(1));foundButton.addEventListener("click",()=>found());
   const collection=panel.querySelector("[data-medal-collection]");
   const medalRows=new Map(MEDAL_TIERS.map(tier=>{
@@ -160,18 +162,35 @@ export function mountEmpireUi(root,{cycle,found,claim,claimAgeTwo,open,tutorial}
   return {render({empire,capital,totals,busy=false,message="",expansion}){
     current=empire;questCity=capital;drawGuide();
     copy(panel.querySelector("[data-quest-scripts]"),"Builder’s Scripts: "+format.format(empire.builderScripts));
-    const count=empire.cities.length+1, {goal,available}=citySlot(empire,totals);
+    const count=empire.cities.length+1;
     copy(city,"City "+empire.active+" / "+count);
     prev.disabled=next.disabled=count<2||busy;
+    const solo=Number.isSafeInteger(empire.cityCapacity), expansionQuote=solo?soloExpansionQuote(empire,totals):null;
+    const {goal,available}=solo?{goal:expansionQuote.goal,available:expansionQuote.open>0}:citySlot(empire,totals);
     for(const [tier,{row,quantity}] of medalRows){
       copy(quantity,format.format(empire.medals[tier]));
-      row.dataset.required=String(tier===goal.medalTier);
+      row.dataset.required=String(tier===goal?.medalTier);
     }
-    const owned=empire.medals[goal.medalTier];
-    const summary="Next city: "+format.format(totals.prestige)+" / "+format.format(goal.prestige)+" Prestige · "+format.format(owned)+" / "+format.format(goal.medals)+" "+medalName(goal.medalTier,goal.medals);
-    copy(req,summary+(goal.townHall?" · Town Hall "+totals.townHall+" / "+goal.townHall:""));copy(status,message);
-    foundButton.disabled=busy||!available;
-    foundButton.title=foundButton.disabled?req.textContent:"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile to found City "+(count+1);
+    const summary=goal?format.format(totals.prestige)+" / "+format.format(goal.prestige)+" Prestige · "+
+      format.format(empire.medals[goal.medalTier])+" / "+format.format(goal.medals)+" "+medalName(goal.medalTier,goal.medals)+
+      (goal.townHall?" · Town Hall "+totals.townHall+" / "+goal.townHall:""):"";
+    if(solo){
+      copy(req,expansionQuote.owned+" / "+expansionQuote.capacity+" unlocked ("+expansionQuote.max+" max)"+
+        (goal?" · Slot "+expansionQuote.next+": "+summary:""));
+      if(unlockButton){
+        unlockButton.hidden=expansionQuote.maxed;
+        unlockButton.disabled=busy||!expansionQuote.allowed;
+        unlockButton.title=expansionQuote.reason;
+        copy(unlockButton,"Unlock Slot "+(expansionQuote.next??""));
+      }
+      foundButton.hidden=!available;
+      foundButton.title=available?"Choose a vacant Plains tile for your already unlocked city slot.":"Unlock a city slot first.";
+    }else{
+      copy(req,"Next city: "+summary);
+      foundButton.hidden=false;
+      foundButton.title=available?"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile.":req.textContent;
+    }
+    copy(status,message);foundButton.disabled=busy||!available;
     const nextStarter=STARTER_QUESTS.find(q=>!empire.claims.includes(q.id));
     const starterReady=!!nextStarter?.done(capital,empire);
     drawStarterStrip(nextStarter,starterReady,busy,capital);

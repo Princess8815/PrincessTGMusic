@@ -21,7 +21,7 @@ const routine=[
   goal("routine-officer","Promote an officer","Raise any hero’s level to 10.",c=>cities(c).some(s=>Object.values(s.heroes??{}).some(h=>h.xp>=2025)),60,{resources:{gold:1200}}),
 ];
 const crown=[
-  goal("crown-rise","Rise through the ranks","Reach 100 Prestige and earn two Cross Medals, or already have a second city.",c=>c.totals.prestige>=100&&(c.empire.medals.cross>=2||c.empire.cities.length>0),20),
+  goal("crown-rise","Rise through the ranks","Reach 100 Prestige and earn two Cross Medals, or already have a second city.",c=>c.totals.prestige>=100&&(c.empire.medals.cross>=2||c.empire.cityCapacity>=2||c.empire.cities.length>0),20),
   goal("crown-expand","A second seat","Control at least two cities.",c=>c.empire.cities.length>=1,35,{resources:{food:1000,wood:1000},scripts:1}),
   goal("crown-secure","Banner over the keep","Conquer and hold a level 8 or higher Barbarian City.",c=>ownsBarbarian(c,8),80,{medal:{id:"honor",count:1}}),
   goal("crown-siege","Raise the royal standard","Conquer and hold a level 10 Barbarian City.",c=>ownsBarbarian(c,10),140,{scripts:1}),

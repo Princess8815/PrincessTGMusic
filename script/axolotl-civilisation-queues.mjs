@@ -17,16 +17,18 @@ export function cityQueueRows(state,now){
   if(job){
     const label=CITY_CATALOG[job.id]?.label??FIELD_INFO[job.id]?.label??job.id;
     const plot=job.plot===undefined?null:cityPlot(state,job.plot);
-    const current=job.field!==undefined?fieldLevel(state,job.id,job.field):plot?.level??0;
+    const current=job.field!==undefined?fieldLevel(state,job.id,job.field):job.plot!==undefined?
+      (plot?.id===job.id?plot.level:undefined)??(job.id==="townHall"&&job.plot===0?state.buildings?.townHall??1:0):
+      job.id==="townHall"?(state.buildings?.townHall??1):0;
     const target=job.downgrade?Math.max(0,(job.level??current)-1):current+1;
-    const direction=job.downgrade?"down":current?"up":null;
-    const detail=target===0?"Removing "+label:(direction==="down"?"Downgrading ":direction==="up"?"Upgrading ":"Building ")+label+" to Lv "+n.format(target);
-    building={kind:"building",label,detail,direction,time:remaining(job.finishesAt,now)};
+    const direction=job.downgrade?"down":"up";
+    const detail=target===0?"Removing "+label:(direction==="down"?"Downgrading ":current?"Upgrading ":"Building ")+label+" to Lv "+n.format(target);
+    building={kind:"building",label,detail,target,direction,time:remaining(job.finishesAt,now)};
   }
   if(tech){
     const label=TECH[tech.id]?.label??tech.id;
     const target=tech.targetLevel??((state.techLevels?.[tech.id]??0)+1);
-    research={kind:"research",label,detail:"Researching "+label+" to Lv "+n.format(target),direction:"up",time:remaining(tech.finishesAt,now)};
+    research={kind:"research",label,target,detail:"Researching "+label+" to Lv "+n.format(target),direction:"up",time:remaining(tech.finishesAt,now)};
   }
   const level=state.buildings?.rallyStation??0,cap=marchCapacity(state);
   const stationed=count(state.troops), ready=Math.min(stationed,cap);
@@ -104,14 +106,17 @@ export function mountCityQueues(root){
   for(const kind of ["building","research"]){
     const node=panel.querySelector('[data-city-queue="'+kind+'"]');
     const summary=doc.createElement("div"), arrow=doc.createElement("span"), copy=doc.createElement("span");
+    const transition=doc.createElement("span"), target=doc.createElement("span");
     summary.className="civ-queue-summary";
     summary.hidden=true;
     summary.setAttribute("aria-hidden","true");
     arrow.className="civ-queue-arrow";
     copy.className="civ-queue-copy";
-    summary.append(arrow,copy);
+    transition.className="civ-queue-transition";
+    transition.append(target,arrow);
+    summary.append(copy,transition);
     node.querySelector(".civ-queue-heading").after(summary);
-    visibleDetails.set(kind,{summary,arrow,copy});
+    visibleDetails.set(kind,{summary,arrow,copy,target});
   }
   let previousState,wasHidden;
   return {render(state,time){
@@ -137,7 +142,9 @@ export function mountCityQueues(root){
         visible.summary.hidden=Boolean(row.idle);
         const direction=row.direction??"";
         if(visible.summary.dataset.direction!==direction)visible.summary.dataset.direction=direction;
-        if(visible.copy.textContent!==row.detail)visible.copy.textContent=row.detail;
+        const label=row.idle?"":row.label, target=row.idle?"":">> "+n.format(row.target);
+        if(visible.copy.textContent!==label)visible.copy.textContent=label;
+        if(visible.target.textContent!==target)visible.target.textContent=target;
         const arrow=direction==="up"?"↑":direction==="down"?"↓":"";
         visible.arrow.hidden=!arrow;
         if(visible.arrow.textContent!==arrow)visible.arrow.textContent=arrow;

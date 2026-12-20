@@ -1,6 +1,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import {portableCampaignOffer} from "../../../script/axolotl-civilisation-shop-core.mjs";
 import {civilisationWithStorage} from "../civilisation.mjs";
 import {withCivilisationCoinOffers,digitalStart} from "../digital-packs.mjs";
 import {restoreCivilisation} from "../../../script/axolotl-civilisation.mjs";
@@ -164,4 +165,37 @@ test("Hero Reset returns assigned points without rerolling or rebilling; only el
  assert.equal(heroStats(restored,"reed").unspent,before.unspent+6);
  await assert.rejects(f.call({...use,job:"ink"}),/reference already used/);
  await assert.rejects(f.call({...use,revision:3,requestId:"00000000-0000-4000-8000-000000000003"}),/don't own/);
+});
+
+
+test("portable Builder’s Script charges once and never reads or writes a shared cloud village",async()=>{
+ const f=fixture(610);
+ f.docs.delete(v);
+ const req={action:"buy-portable",server:"solo",requestId:one,item:"builderScript",campaignId:"local-campaign-1",expectedOffer:portableCampaignOffer("builderScript").reference};
+ await assert.rejects(f.call({...req,expectedOffer:"stale-price"}),/price or contents changed/);
+ assert.equal(f.count(),0);
+ const [first,retry]=await Promise.all([f.call(req),f.call(req)]);
+ assert.deepEqual(first,retry);
+ assert.equal(first.balance,310);
+ assert.deepEqual(first.receipt,{id:one,item:"builderScript",campaignId:"local-campaign-1",quantity:1,contents:{builderScripts:1}});
+ assert.equal(f.count(),1);
+ assert.equal(f.docs.has(v),false);
+ await assert.rejects(f.call({...req,campaignId:"a-different-file"}),/reference already used/);
+ await assert.rejects(f.call({...req,action:"buy",revision:1}),/Choose a Solo campaign/);
+ await assert.rejects(f.call({...req,requestId:two,quantity:2}),/Invalid Solo purchase/);
+});
+
+test("portable Medal Boxes grant fixed contents, protect funds, and reuse the original receipt",async()=>{
+ const f=fixture(1500), req={action:"buy-portable",server:"solo",requestId:one,item:"veteranMedalBox",campaignId:"medals-campaign",expectedOffer:portableCampaignOffer("veteranMedalBox").reference};
+ const result=await f.call(req);
+ assert.equal(result.balance,550);
+ assert.deepEqual(result.receipt.contents,{medals:{honor:2,courage:2,wisdom:1}});
+ assert.equal(result.receipt.item,"veteranMedalBox");
+ const document=f.docs.get(u+"/civilisationShopReceipts/"+one);
+ document.fields.contents.mapValue.fields.medals.mapValue.fields.honor={integerValue:"3"};
+ assert.deepEqual((await f.call(req)).receipt.contents,{medals:{honor:3,courage:2,wisdom:1}},"replay uses receipt’s pinned contents, not the latest catalog");
+ await assert.rejects(f.call({...req,item:"royalMedalBox"}),/reference already used/);
+ await assert.rejects(f.call({...req,item:"royalMedalBox",requestId:two,expectedOffer:portableCampaignOffer("royalMedalBox").reference}),/Not enough Star Coins/);
+ assert.equal(f.count(),1);
+ assert.equal(f.docs.get(v).fields.revision.integerValue,"1");
 });

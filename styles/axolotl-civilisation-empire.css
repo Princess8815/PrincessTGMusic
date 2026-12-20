@@ -65,3 +65,7 @@
 .civ-quest-expansion .civ-medal-case li{display:flex;padding:.55rem .65rem}
 .civ-quest-expansion .civ-medal-case li span{grid-row:auto}
 .civ-quest-expansion [data-achievement-count]{font-size:.78rem;color:#d8cfee;margin-left:.4rem}
+
+.civ-empire-expansion button[hidden]{display:none!important}
+
+.civ-portable-shop{margin-top:.8rem;border-top:1px solid #566684;padding-top:.65rem}.civ-portable-shop h3{margin:0}.civ-portable-shop p{margin:.25rem 0;font-size:.8rem}.civ-portable-shop [data-portable-shop-items]{display:grid;gap:.45rem;margin:.4rem 0}.civ-portable-shop article{padding:.45rem .55rem;border:1px solid #566684;border-radius:.38rem}.civ-portable-shop [data-portable-shop-status]:empty{display:none}
