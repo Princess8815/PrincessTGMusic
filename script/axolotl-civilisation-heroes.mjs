@@ -1,5 +1,5 @@
 import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-// Fixed, original candidates; only player progress is stored.
+// Candidate identities and legacy stats stay fixed; modern recruits roll from these templates.
 export const HEROES = Object.freeze({
   reed: Object.freeze({name:"Reed Hartgill", icon:"🛡️", politics:14, attack:34, intelligence:18, gold:20, recruitLevel:1}),
   lotus: Object.freeze({name:"Lotus Amberfin", icon:"👑", politics:34, attack:12, intelligence:21, gold:25, recruitLevel:3}),
@@ -24,22 +24,33 @@ const startingLevel=(state,id)=>isModern(state)?
   Math.min(50,1+Math.max(0,innLevel(state)-1)*3+(HEROES[id].recruitLevel-1)%4):
   Math.min(HEROES[id].recruitLevel,innLevel(state)+2);
 
-// A veteran has spent their early levels already. Stats are stable for each
-// candidate, and a rookie can direct those levels into a single chosen stat.
-function recruitPoints(id,level){
-  const points={politics:0,attack:0,intelligence:0};
-  const offset=(HEROES[id].recruitLevel-1)%HERO_ATTRIBUTES.length;
-  for(let n=0;n<level-1;n++)points[HERO_ATTRIBUTES[(n+offset)%HERO_ATTRIBUTES.length]]++;
-  return points;
+function recruitSeed(scope,id){
+  let seed=2166136261;
+  for(const character of scope+":"+id)seed=Math.imul(seed^character.codePointAt(0),16777619);
+  return seed>>>0;
+}
+// A stable gameplay roll per city/recruit: previewing or reloading never rerolls it.
+function rollRecruit(id,seed,level){
+  const draw=limit=>{
+    seed=(seed+0x6D2B79F5)>>>0;
+    let n=Math.imul(seed^(seed>>>15),seed|1);
+    n^=n+Math.imul(n^(n>>>7),n|61);
+    return Math.floor(((n^(n>>>14))>>>0)/4294967296*limit);
+  };
+  const base=Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,HEROES[id][key]+draw(17)-8]));
+  const assigned={politics:0,attack:0,intelligence:0};
+  for(let n=1;n<level;n++)assigned[HERO_ATTRIBUTES[draw(HERO_ATTRIBUTES.length)]]++;
+  return {base,assigned};
 }
 export const canLeadArmy=(state,id)=>HERO_IDS.includes(id)&&!!state.heroes?.[id]&&state.heroes[id].role!=="mayor"&&state.expeditions?.march?.hero!==id;
-export function heroCandidate(state,id) {
+export function heroCandidate(state,id,scope="") {
   const row=HEROES[id];
   if(!row)return null;
   const level=startingLevel(state,id);
-  if(!isModern(state))return {...row,level};
-  const assigned=recruitPoints(id,level);
-  return {...row,level,assigned,politics:row.politics+assigned.politics,attack:row.attack+assigned.attack,intelligence:row.intelligence+assigned.intelligence};
+  if(!isModern(state))return {...row,level,...Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,row[key]+level-1]))};
+  const {base,assigned}=rollRecruit(id,recruitSeed(scope,id),level);
+  return {name:row.name,icon:row.icon,gold:row.gold,level,
+    ...Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,base[key]+assigned[key]]))};
 }
 export function heroHireRequirement(state,id){
   if(!HERO_IDS.includes(id)||state.heroes?.[id])return "Hero unavailable.";
@@ -66,6 +77,7 @@ export function restoreHeroes(saved, tavern) {
     const row={xp,role};
     if(Number.isInteger(item.baseLevel)&&item.baseLevel>=1&&item.baseLevel<=level){
       row.baseLevel=item.baseLevel;
+      if(row.baseLevel===1&&Number.isInteger(item.rollSeed)&&item.rollSeed>=0&&item.rollSeed<=0xffffffff)row.rollSeed=item.rollSeed;
       let remaining=level-row.baseLevel;
       row.points={};
       for(const key of HERO_ATTRIBUTES){
@@ -73,17 +85,20 @@ export function restoreHeroes(saved, tavern) {
         remaining-=row.points[key];
       }
     }
+    if(!row.baseLevel){row.baseLevel=level;row.points={politics:0,attack:0,intelligence:0};}
     heroes[id]=row;
   }
   return heroes;
 }
-export function hireHero(state,id) {
+export function hireHero(state,id,scope="") {
   if (!canHireHero(state,id)) return false;
   state.resources.gold = (Math.round(state.resources.gold * 100) - HEROES[id].gold * 100) / 100;
   const level=startingLevel(state,id);
   const modern=isModern(state);
+  const rollSeed=recruitSeed(scope,id);
   state.heroes[id] = {xp:heroThreshold(level),role:"idle",baseLevel:modern?1:level,
-    points:modern?recruitPoints(id,level):{politics:0,attack:0,intelligence:0}};
+    points:modern?rollRecruit(id,rollSeed,level).assigned:{politics:0,attack:0,intelligence:0},
+    ...(modern?{rollSeed}:{})};
   state.economyVersion=Math.max(state.economyVersion,10);
   return true;
 }
@@ -99,7 +114,8 @@ export function heroStats(state,id) {
   if (!HERO_IDS.includes(id) || !row) return null;
   const level=heroLevel(row.xp);
   const spent=HERO_ATTRIBUTES.reduce((sum,key)=>sum+(row.points?.[key]??0),0);
-  const attrs=Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,HEROES[id][key]+(row.baseLevel??level)-1+(row.points?.[key]??0)]));
+  const base=row.rollSeed===undefined?HEROES[id]:rollRecruit(id,row.rollSeed,1).base;
+  const attrs=Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,base[key]+(row.baseLevel??level)-1+(row.points?.[key]??0)]));
   return {...row,...attrs,level,unspent:row.baseLevel?level-row.baseLevel-spent:0,nextXp:level<50?heroThreshold(level+1):null};
 }
 export function investHeroPoint(state,id,attribute) {
@@ -120,6 +136,7 @@ export function awardHeroBattleXp(state,id,defeated,won) {
 export function awardHeroXp(state,id,xp) {
   if (!id||!state.heroes?.[id]) return 0;
   const hero=state.heroes[id], before=hero.xp;
+  if(!hero.baseLevel){hero.baseLevel=heroLevel(before);hero.points={politics:0,attack:0,intelligence:0};}
   hero.xp=Math.min(HERO_MAX_XP,hero.xp+xp);
   return hero.xp-before;
 }

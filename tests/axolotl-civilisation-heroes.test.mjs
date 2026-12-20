@@ -142,19 +142,45 @@ test("already-hired heroes keep their roles and experience when their Inn no lon
  assert.ok(hireHero(s,"lotus"));
 });
 
-test("higher Inns offer higher starting levels, but rookies can specialize more freely",()=>{
+test("Inn rolls stable current stats, pre-spending exactly one random point per starting level",()=>{
  const makeCity=tavern=>restoreCivilisation({economyVersion:17,buildings:{tavern},city:{base:{townHall:1,tavern:1},levels:{feastingHall:2}},resources:{gold:100}},NOW);
- const low=makeCity(1),high=makeCity(4);
- const rookie=heroCandidate(low,"reed"),veteran=heroCandidate(high,"reed");
+ const scope="test-city", low=makeCity(1),high=makeCity(4);
+ const stats=h=>[h.politics,h.attack,h.intelligence];
+ const rookie=heroCandidate(low,"reed",scope),veteran=heroCandidate(high,"reed",scope);
  assert.ok(veteran.level>rookie.level);
- assert.ok(veteran.attack>rookie.attack);
- assert.ok(hireHero(low,"reed")&&hireHero(high,"reed"));
+ assert.deepEqual(veteran,heroCandidate(high,"reed",scope));
+ assert.ok(!("base" in rookie)&&!("assigned" in veteran));
+ const sum=h=>stats(h).reduce((a,b)=>a+b,0);
+ assert.equal(sum(veteran)-sum(rookie),veteran.level-rookie.level);
+ const bases=new Set(), distributions=new Set();
+ for(let i=0;i<20;i++){
+  const other="city-"+i, base=heroCandidate(low,"reed",other), ready=heroCandidate(high,"reed",other);
+  bases.add(stats(base).join());
+  distributions.add(stats(ready).map((value,j)=>value-stats(base)[j]).join());
+ }
+ assert.ok(bases.size>1&&distributions.size>1);
+ assert.ok(hireHero(low,"reed",scope)&&hireHero(high,"reed",scope));
+ assert.deepEqual(stats(heroStats(high,"reed")),stats(veteran));
  assert.equal(heroStats(high,"reed").unspent,0);
- assert.equal(heroStats(high,"reed").attack,veteran.attack);
- awardHeroXp(low,"reed",heroStats(high,"reed").xp);
- for(let points=heroStats(low,"reed").unspent;points;points--)assert.ok(investHeroPoint(low,"reed","attack"));
- assert.equal(heroStats(low,"reed").level,heroStats(high,"reed").level);
- assert.ok(heroStats(low,"reed").attack>heroStats(high,"reed").attack);
+ awardHeroXp(high,"reed",25*veteran.level**2-heroStats(high,"reed").xp);
+ assert.equal(heroStats(high,"reed").unspent,1);
+ assert.deepEqual(stats(heroStats(high,"reed")),stats(veteran));
  const loaded=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(high))),NOW);
  assert.deepEqual(heroStats(loaded,"reed"),heroStats(high,"reed"));
+ assert.ok(investHeroPoint(loaded,"reed","attack"));
+ assert.equal(heroStats(loaded,"reed").attack,veteran.attack+1);
+ assert.equal(investHeroPoint(loaded,"reed","attack"),false);
+ awardHeroXp(low,"reed",25*(veteran.level-1)**2);
+ for(let points=heroStats(low,"reed").unspent;points;points--)assert.ok(investHeroPoint(low,"reed","attack"));
+ assert.equal(heroStats(low,"reed").level,veteran.level);
+ assert.ok(heroStats(low,"reed").attack>=veteran.attack);
+});
+
+test("legacy heroes with no allocation metadata retain current stats and earn future points",()=>{
+ const v=restoreCivilisation({economyVersion:17,buildings:{tavern:1},heroes:{reed:{xp:100,role:"idle"}}},NOW);
+ assert.equal(heroStats(v,"reed").attack,36);
+ assert.equal(heroStats(v,"reed").unspent,0);
+ awardHeroXp(v,"reed",125);
+ assert.equal(heroStats(v,"reed").attack,36);
+ assert.equal(heroStats(v,"reed").unspent,1);
 });

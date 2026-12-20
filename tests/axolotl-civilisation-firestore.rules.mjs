@@ -207,9 +207,13 @@ test("modern city saves accept Feasting Hall slots and preserve old Inn-era rost
   const user="feasting-hall-owner", store=firestoreVillageStore(sdk,auth(user));
   const model=restoreCivilisation({economyVersion:17,resources:{gold:100},buildings:{tavern:1},
     city:{base:{townHall:1,tavern:1},levels:{feastingHall:3}},
-    heroes:{reed:{xp:0,role:"idle"},lotus:{xp:100,role:"idle"},ink:{xp:25,role:"idle"}}},1000);
+    heroes:{reed:{xp:0,role:"idle",baseLevel:1,rollSeed:4294967295,points:{politics:0,attack:0,intelligence:0}},lotus:{xp:100,role:"idle"},ink:{xp:25,role:"idle"}}},1000);
   const city=serializeCivilisation(model);
+  assert.equal(city.heroes.reed.rollSeed,4294967295);
   assert.equal(await assertSucceeds(store.save(user,city,0)),1);
+  const invalidRoll=structuredClone(city);
+  invalidRoll.heroes.reed.rollSeed=4294967296;
+  await assertFails(store.save(user,invalidRoll,1));
   const tooMany=structuredClone(city);
   tooMany.city.levels.feastingHall=2;
   await assertFails(store.save(user,tooMany,1));

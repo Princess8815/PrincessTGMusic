@@ -18,7 +18,7 @@ import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
-import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hall-capacity-1";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-rolls-1";
 import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=army-supplies-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
@@ -89,8 +89,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const storageSummary = root.querySelector("#storage-panel [data-storage-summary]");
   const landButton = root.querySelector?.("#civ-acquire-land");
   const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
+  const recruitScope=()=>saves.deviceKey()+":city:"+realm.active;
   const tavern = mountTavern(root,{
-    hire:id=>action(()=>hireHero(state,id)),
+    recruitScope,
+    hire:id=>action(()=>hireHero(state,id,recruitScope())),
     assign:(id,role)=>action(()=>assignHero(state,id,role)),
     invest:(id,attribute)=>action(()=>investHeroPoint(state,id,attribute)),
   });

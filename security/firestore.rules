@@ -1126,7 +1126,8 @@ service cloud.firestore {
         return ['reed','lotus','ink','pearl','fern','dusk','moss','rain','ember','star'];
       }
       function validHero(h) {
-        return h == null || (h is map && h.keys().hasOnly(['role','xp','baseLevel','points'])
+        return h == null || (h is map && h.keys().hasOnly(['role','xp','baseLevel','points','rollSeed'])
+          && (!h.keys().hasAny(['rollSeed']) || (h.baseLevel == 1 && wholeIn(h.rollSeed, 0, 4294967295)))
           && h.role in ['idle','mayor','military'] && wholeIn(h.xp, 0, 60025)
           && (!h.keys().hasAny(['baseLevel','points']) || (wholeIn(h.baseLevel, 1, 50) && validHeroPoints(h.points, h.baseLevel, h.xp)));
       }
