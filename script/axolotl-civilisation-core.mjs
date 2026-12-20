@@ -1,9 +1,10 @@
+import {classicConstructionEnabled,classicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs";
 import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=relief-riding-1";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=classic-housing-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,fieldSlotRequirement,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs?v=field-cap-1";
+import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,fieldSlotRequirement,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
@@ -73,9 +74,10 @@ export function gather(resources, id, cap = RESOURCE_CAP) {
   return true;
 }
 
+const classicBuildSeconds=(state,id,target)=>classicConstructionEnabled(state)?classicConstructionSeconds(id,target):null;
 export function buildingQuote(id, owned, state = null) {
   if (!isBuilding(id)) return null;
-  if(id==="townHall")return hallQuote(owned);
+  if(id==="townHall"){const quote=hallQuote(owned);return {...quote,seconds:classicBuildSeconds(state,id,owned+1)??quote.seconds};}
   if(id==="hospital")return hospitalQuote(owned);
   if(state?.economyVersion>=FIELDS_VERSION&&isField(id))return plotQuote(state,id);
   const {wood, land, seconds, multiplier, timeMultiplier, resource, materials, supplies, onePlot} = BUILDINGS[id];
@@ -263,7 +265,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const building = saved?.construction?.id ?? "hut";
   const count = building === "hut" ? huts : buildings[building];
   const field=saved?.construction?.field;
-  const placementState={buildings,fieldLevels,economyVersion:modern?FIELDS_VERSION:0};
+  const placementState={buildings,fieldLevels,economyVersion:modern?FIELDS_VERSION:0,classicHousing,classicResources};
   const pendingQuote=modern&&field!==undefined?(Number.isSafeInteger(field)?plotQuote(placementState,building,field):null):buildingQuote(building,count,placementState);
   const construction = !!pendingQuote && isBuilding(building) && (!BUILDINGS[building].requires || techLevels[BUILDINGS[building].requires] > 0)
     && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < buildingMax(building,modern)
@@ -712,6 +714,8 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
       quote={costs:{wood:Math.round(50*scale),stone:Math.round(25*scale),iron:Math.round(15*scale)},seconds:Math.round(20*scale),land:0};
     }
   }
+  const baseSeconds=classicBuildSeconds(state,id,level+1);
+  if(baseSeconds!==null)quote={...quote,seconds:baseSeconds};
   const modernAcademy=state.economyVersion>=ACADEMY_VERSION;
   const requirement=modernAcademy?null:BUILDINGS[id]?.requires;
   const town=state.buildings.townHall;

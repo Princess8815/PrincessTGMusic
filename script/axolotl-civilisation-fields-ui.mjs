@@ -1,4 +1,4 @@
-import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,fieldSlotRequirement,isField} from "./axolotl-civilisation-fields.mjs?v=field-cap-1";
+import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,fieldSlotRequirement,isField} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs?v=level-zero-fence-1";
@@ -141,7 +141,7 @@ export function mountFields(root,actions){
     }else{
       text(title,slotLock?"No open plots":"Build on this field");
       const land=plotQuote(state,"farm").land?" Uses 1 land.":"";
-      text(info,slotLock||(surveyedField(state)?"Choose a resource building.":"Beyond the "+fmt.format(surveyed)+" surveyed fields: +5 wood and +2 seconds.")+land);
+      text(info,slotLock||(surveyedField(state)?"Choose a resource building.":"Beyond the "+fmt.format(surveyed)+" surveyed fields: "+(state.classicHousing&&state.classicResources?"+5 wood.":"+5 wood and +2 seconds."))+land);
       for(const row of build.querySelectorAll("[data-field-choice]")){
         const id=row.dataset.fieldChoice,q=plotQuote(state,id), button=row.querySelector("button"), lock=row.querySelector("[data-field-lock]");
         const canBuild=!busy&&actions.canBuild(id);

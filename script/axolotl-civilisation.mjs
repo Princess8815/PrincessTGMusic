@@ -36,11 +36,11 @@ import {cityWorldId,worldPointForCityId,parseMapCoordinates} from "./axolotl-civ
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=saved-city-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
-import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=field-cap-1";
+import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=march-recall-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=field-cap-1";
-import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-times-1";
+import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs?v=1";
@@ -76,8 +76,8 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=field-cap-1";
-export * from "./axolotl-civilisation-core.mjs?v=field-cap-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=classic-times-1";
+export * from "./axolotl-civilisation-core.mjs?v=classic-times-1";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now, accountSession = null) {

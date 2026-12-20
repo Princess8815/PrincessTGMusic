@@ -4,8 +4,8 @@ import {cityResourceTotal} from "./axolotl-civilisation-resource-display.mjs?v=1
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=field-cap-1";
-import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs";
+import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-times-1";
+import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
 import {TECH,techUnlocked,techMaxLevel} from "./axolotl-civilisation-tech.mjs";
 import {DUNGEONS,nearestDungeonSite,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
