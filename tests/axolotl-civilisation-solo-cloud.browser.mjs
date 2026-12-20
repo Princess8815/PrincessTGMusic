@@ -70,6 +70,13 @@ try {
   const {freshCampaign,SOLO_CONTINUE}=await import("/script/axolotl-civilisation-solo-campaign.mjs");
   const old=freshCampaign("normal",Date.now(),${JSON.stringify(plan)});
   old.capital.resources.wood=712;old.capital.buildings.farm=1;old.capital.fieldLevels={farm:{0:2}};old.capital.population=45;old.capital.troops.warrior=120;old.capital.buildings.house=1;old.capital.city.lots[28]={id:"house",level:3};
+  const {createSoloAi}=await import("/script/axolotl-civilisation-solo-ai.mjs");
+  const {BARBARIAN_TILES}=await import("/script/axolotl-civilisation-world-map.mjs");
+  const {transferNpcCity}=await import("/script/axolotl-civilisation-npc-world.mjs");
+  old.ai=createSoloAi("normal",Date.now());
+  Object.assign(old.ai.rivals[0],{tier:4,prestige:500});
+  const site=BARBARIAN_TILES.find(t=>t.level===1);
+  if(!transferNpcCity(old.ai,"rival-1",{...site,region:1,name:"Marshwatch Captured Fort"},Date.now()))throw Error("fixture did not capture");
   localStorage.setItem(SOLO_CONTINUE,JSON.stringify(old));return true;
  })()`);
  await c("Page.navigate",{url:city});
@@ -126,6 +133,14 @@ try {
   await click("[data-civ-view="+page+"]");
   await ready('!document.querySelector("[data-civ-view-panel='+page+']").hidden');
  }
+ await click("[data-civ-view=map]");
+ const found=await v('Array.from(document.querySelectorAll(".civ-exp-map-legend optgroup option")).find(o=>o.textContent.includes("Marshwatch Captured Fort"))?.value');
+ assert.ok(found?.startsWith("npc-city-"));
+ await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value='+JSON.stringify(found)+';p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ await ready('document.querySelector("#civ-map-tile-title").textContent==="Marshwatch Captured Fort"');
+ assert.ok(await v('Array.from(document.querySelectorAll("[data-rival-city]")).some(t=>t.dataset.rivalCity==='+JSON.stringify(found)+'&&!t.hasAttribute("data-barbarian-city")&&t.getBoundingClientRect().width>0)'));
+ await click(".civ-map-tile-close");
+ await click("[data-civ-view=city]");
  await click("[data-solo-alliance]");
  await ready('document.querySelector("#solo-alliance-dialog").open');
  await v('document.querySelector("#solo-alliance-dialog").close()');

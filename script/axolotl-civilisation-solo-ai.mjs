@@ -1,4 +1,5 @@
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs";
 import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
@@ -245,6 +246,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{hasLaunchedAttack=f
       ...(e.allianceId?{allianceId:recordKey(e.allianceId)}:{}),...(e.targetId?{targetId:recordKey(e.targetId)}:{}),
       won:typeof e.won==="boolean"?e.won:undefined})),
     gameOver:source.gameOver===true};
+  const world=restoreNpcWorld(source.npcWorld,rivals,ai.updatedAt);if(world)ai.npcWorld=world;
   // Cancel undersized marches from older saves, but keep genuine armies and completed reports.
   const feints=new Set(ai.incoming.filter(order=>total(order.troops)<MIN_ATTACK_TROOPS).map(order=>order.id));
   if(feints.size){
@@ -266,7 +268,7 @@ function marchTroops(r,kind,difficulty){
 }
 function defender(ai,at){
   const a=playersAlliance(ai);
-  return a?.members.map(id=>rivalFor(ai,id)).filter(r=>r?.readyAt<=at&&r.power>=30).sort((x,y)=>y.power-x.power)[0];
+  return a?.members.map(id=>rivalFor(ai,id)).filter(r=>isActiveRival(ai,r)&&r.readyAt<=at&&r.power>=30).sort((x,y)=>y.power-x.power)[0];
 }
 function reinforcement(ai,order,at){
   const ally=defender(ai,at);
@@ -298,9 +300,10 @@ export function loseRivalScouts(ai,id,count,at=Date.now()){
   rival.scoutRecoverAt=wounds.next||at+SCOUT_RECOVERY;
   return damage;
 }
+const isActiveRival=(ai,r)=>r&&(!ai.npcWorld||npcCityCount(ai,r.id)>0);
 function canScout(ai,rival,kind,at){
   const own=playersAlliance(ai);
-  return rival&&rival.readyAt<=at&&(!own||rival.allianceId!==own.id)&&
+  return isActiveRival(ai,rival)&&rival.readyAt<=at&&(!own||rival.allianceId!==own.id)&&
     rivalScoutCount(ai,rival,at)>=3&&total(marchTroops(rival,kind,ai.difficulty))>=MIN_ATTACK_TROOPS;
 }
 function dispatchRivalScout(ai,rival,cityId,kind,at,reaction=false){
@@ -348,7 +351,7 @@ function followScoutReport(ai,order,city,outcome,at){
   if(!order.attackKind||outcome?.enemyWiped||!outcome?.intel||
     ai.incoming.length>=12||ai.incoming.some(active=>sameCity(active.cityId,city.id)))return;
   const rival=rivalFor(ai,order.attacker), own=playersAlliance(ai);
-  if(!rival||rival.readyAt>at||own&&rival.allianceId===own.id)return;
+  if(!isActiveRival(ai,rival)||rival.readyAt>at||own&&rival.allianceId===own.id)return;
   const kind=ai.difficulty==="easy"?"raid":order.attackKind;
   const troops=marchTroops(rival,kind,ai.difficulty);
   if(total(troops)<MIN_ATTACK_TROOPS||!favorableBattle(troops,outcome.intel,outcome.wallLevel,ai.difficulty))return;
@@ -381,7 +384,7 @@ export function soloRivalDefense(ai,rivalId,{at=Date.now(),reinforce=false}={}){
   if(reinforce&&rival.allianceId){
     const alliance=allianceFor(ai,rival.allianceId);
     if(alliance?.members.includes(rivalId)){
-      const ally=alliance.members.map(id=>rivalFor(ai,id)).filter(r=>r&&r.id!==rivalId&&r.allianceId===alliance.id&&r.readyAt<=at&&r.power>=30).sort((a,b)=>b.power-a.power)[0];
+      const ally=alliance.members.map(id=>rivalFor(ai,id)).filter(r=>isActiveRival(ai,r)&&r.id!==rivalId&&r.allianceId===alliance.id&&r.readyAt<=at&&r.power>=30).sort((a,b)=>b.power-a.power)[0];
       if(ally&&random(ai)<(ai.difficulty==="hard"?.65:.46)){
         ally.readyAt=at+16*MINUTE;
         result.support=marchTroops(ally,"raid","normal");
@@ -429,7 +432,7 @@ function declareWar(ai,source,target,at){
   return true;
 }
 function scheduleWarPlan(ai,source,target,at){
-  const rival=source.members.map(id=>rivalFor(ai,id)).filter(r=>r?.readyAt<=at&&r.power>=32).sort((a,b)=>b.power-a.power)[0];
+  const rival=source.members.map(id=>rivalFor(ai,id)).filter(r=>isActiveRival(ai,r)&&r.readyAt<=at&&r.power>=32).sort((a,b)=>b.power-a.power)[0];
   if(!rival||ai.plans.length>=20)return null;
   const plan={id:idOf(ai),source:source.id,target:target.id,rival:rival.id,arrivesAt:at+4*MINUTE,power:rival.power};
   rival.readyAt=at+13*MINUTE;
@@ -437,14 +440,22 @@ function scheduleWarPlan(ai,source,target,at){
   emit(ai,"plan",at,rival.name+" is marching against "+target.name+".",{allianceId:source.id,targetId:target.id});
   return plan;
 }
-function finishWarPlan(ai,plan,at){
+function finishWarPlan(ai,plan,at,territory){
   const source=allianceFor(ai,plan.source),target=allianceFor(ai,plan.target),rival=rivalFor(ai,plan.rival);
-  if(!source||!target||!rival||rival.allianceId!==source.id)return;
-  const victim=target.members.map(id=>rivalFor(ai,id)).filter(Boolean).sort((a,b)=>a.power-b.power)[0];
+  if(!source||!target||!isActiveRival(ai,rival)||rival.allianceId!==source.id)return;
+  const victim=target.members.map(id=>rivalFor(ai,id)).filter(r=>isActiveRival(ai,r)).sort((a,b)=>a.power-b.power)[0];
   if(!victim)return;
   const won=(plan.power*(.82+random(ai)*.42))>=victim.power;
   if(won){victim.power=Math.max(0,victim.power-Math.floor(plan.power*.20));rival.power=Math.max(0,rival.power-Math.floor(plan.power*.06));}
   else rival.power=Math.max(0,rival.power-Math.floor(plan.power*.25));
+  if(won&&territory){
+    const blocked=territory.blocked();
+    const city=npcCities(ai).filter(c=>c.owner===victim.id&&!blocked.some(p=>p.region===c.region&&p.x===c.x&&p.y===c.y)).sort((a,b)=>a.loyalty-b.loyalty||a.level-b.level)[0];
+    if(city){
+      const outcome=npcSiegeVictory(ai,rival.id,city,at);
+      if(outcome.captured)emit(ai,"plan",at,rival.name+" conquered "+city.name+" at "+city.x+", "+city.y+".",{allianceId:source.id,targetId:target.id,won:true});
+    }
+  }
   const owner=playersAlliance(ai);
   if(owner?.id===plan.source||owner?.id===plan.target)
     emit(ai,"plan",at,rival.name+(won?" defeated ":" was repelled by ")+victim.name+" in an alliance battle.",{allianceId:source.id,targetId:target.id,won});
@@ -459,9 +470,9 @@ function offerTask(ai,stats,at){
   if(ai.tasks.length>8)ai.tasks.shift();
   emit(ai,"task",at,(playersAlliance(ai)?.name??"Your alliance")+" offered a task: "+name+".");
 }
-function tickAlliance(ai,stats,at){
+function tickAlliance(ai,stats,at,allowWars=!soloProtectionActive(ai)){
   const player=playersAlliance(ai);
-  const free=ai.rivals.filter(r=>!r.allianceId&&r.readyAt<=at);
+  const free=ai.rivals.filter(r=>isActiveRival(ai,r)&&!r.allianceId&&r.readyAt<=at);
   if(ai.alliances.length<7&&free.length>=4&&random(ai)<.30){
     const id="coalition-"+idOf(ai);
     const group=free.slice(0,3);
@@ -481,7 +492,7 @@ function tickAlliance(ai,stats,at){
   if(player?.owner==="npc")offerTask(ai,stats,at);
   // NPC diplomacy does not obey the player-vs-NPC attack difficulty.
   const actors=ai.alliances.filter(a=>a.owner==="npc");
-  if(!soloProtectionActive(ai)&&actors.length>1&&random(ai)<.44){
+  if(allowWars&&actors.length>1&&random(ai)<.44){
     const source=actors[Math.floor(random(ai)*actors.length)];
     const targets=actors.filter(a=>a!==source&&!source.wars.includes(a.id));
     if(targets.length)declareWar(ai,source,targets[Math.floor(random(ai)*targets.length)],at);
@@ -493,9 +504,10 @@ function stat(stats,key){
   return typeof current==="object"?total(current):number(current);
 }
 
-export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),resolveScout=()=>null,loseCity=()=>{}}={}){
+export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),resolveScout=()=>null,loseCity=()=>{},territory=null}={}){
   if(!ai||ai.gameOver||!Number.isSafeInteger(now)||now<=ai.updatedAt)return [];
   const before=ai.serial, cfg=rules(ai), owned=playerCities(cities);
+  const world=territory?startNpcWorld(ai):null;
   if(soloProtectionActive(ai))clearProtectedMarches(ai);
   if(stat(stats,"townHall")>=5||owned.some(city=>city.state?.buildings?.townHall>=5))endSoloProtection(ai,"townHall",now);
   const protectedCampaign=soloProtectionActive(ai);
@@ -510,14 +522,16 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     const nextIncoming=ai.incoming.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextScout=ai.scouts.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextOutgoing=ai.plans.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
-    const next=Math.min(ai.nextTick,ai.nextAlliance,protectedCampaign?Infinity:ai.nextPlan,!protectedCampaign&&cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing,nextScout);
+    const next=Math.min(world?.nextAt??Infinity,ai.nextTick,ai.nextAlliance,protectedCampaign&&!territory?Infinity:ai.nextPlan,!protectedCampaign&&cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing,nextScout);
     if(next>now){exhausted=false;break;}
     const at=Math.max(floor,next);processed=at;
+    const allowNpcWars=territory?ai.difficulty!=="normal"||(territory.wallTime?.(at)??at)>=ai.startedAt+72*60*MINUTE:!protectedCampaign;
+    if(world&&world.nextAt<=at)nextNpcWorldStep(ai,at,territory,(message)=>emit(ai,"plan",at,message));
     const due=ai.incoming.filter(order=>order.arrivesAt<=at);
     ai.incoming=ai.incoming.filter(order=>order.arrivesAt>at);
     for(const order of due){
       const ci=owned.findIndex(c=>sameCity(c.id,order.cityId));
-      if(ci<0||protectedCampaign||!cfg.interval)continue;
+      if(ci<0||protectedCampaign||!cfg.interval||!isActiveRival(ai,rivalFor(ai,order.attacker)))continue;
       const city=owned[ci];
       const result=resolveRaid(order,city)??{};
       const won=result.won===true, lost=reportLosses(result.lost), lootFields=raidLootFields(result), rounds=int(result.rounds,0,1000);
@@ -531,7 +545,9 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       if(!p){p={cityId:city.id,count:0,at};ai.pressure.push(p);}
       if(won){p.count++;p.at=at;}
       else {p.count=Math.max(0,p.count-1);p.at=at;}
-      if(p.count>=cfg.losses&&loseCity(city.id,order)!==false){
+      const transferSite=territory?.playerSite(city,at);
+      if(p.count>=cfg.losses&&(!territory||(transferSite&&npcSlotOpen(ai,order.attacker)))&&loseCity(city.id,order)!==false){
+        if(territory)transferNpcCity(ai,order.attacker,transferSite,at);
         owned.splice(ci,1);ai.pressure=ai.pressure.filter(p=>!sameCity(p.cityId,city.id));
         ai.incoming=ai.incoming.filter(p=>!sameCity(p.cityId,city.id));
         ai.scouts=ai.scouts.filter(p=>!sameCity(p.cityId,city.id));
@@ -557,9 +573,10 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     }
     const plans=ai.plans.filter(plan=>plan.arrivesAt<=at);
     ai.plans=ai.plans.filter(plan=>plan.arrivesAt>at);
-    for(const plan of plans)finishWarPlan(ai,plan,at);
+    for(const plan of plans)if(!territory||allowNpcWars)finishWarPlan(ai,plan,at,territory);
     if(ai.nextTick<=at){
       for(const r of ai.rivals){
+        if(!isActiveRival(ai,r))continue;
         const minutes=Math.floor((at-ai.startedAt)/MINUTE);
         const starterGrowth=ai.difficulty==="hard"?2:ai.difficulty==="normal"?1:Number(minutes%(ai.difficulty==="easy"?2:3)===0);
         const growth=ai.pacingVersion===1?starterGrowth:Math.floor(cfg.growth*(1+(r.tier-1)*.08));
@@ -572,12 +589,12 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       ai.nextTick=at+MINUTE;
     }
     if(ai.nextAlliance<=at){
-      tickAlliance(ai,stats,at);
+      tickAlliance(ai,stats,at,allowNpcWars);
       ai.nextAlliance=at+8*MINUTE;
     }
-    if(!protectedCampaign&&ai.nextPlan<=at){
+    if((!protectedCampaign||territory)&&ai.nextPlan<=at){
       const actors=ai.alliances.filter(a=>a.owner==="npc"&&a.wars.length);
-      if(actors.length){
+      if(allowNpcWars&&actors.length){
         const player=playersAlliance(ai);
         const source=player?.owner==="npc"&&player.wars.length?player:actors[Math.floor(random(ai)*actors.length)];
         const target=allianceFor(ai,source.wars[Math.floor(random(ai)*source.wars.length)]);

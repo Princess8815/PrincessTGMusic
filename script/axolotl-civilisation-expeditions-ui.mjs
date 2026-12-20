@@ -716,15 +716,15 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     rivalGroup.hidden=!found.length;
     if(selectedSite?.kind==="rival-city")selectedSite=npcMarkers.get(coord(selectedSite))??null;
     if(selectedSite?.kind==="resource")selectedSite=liveValley(selectedSite);
-    if(isBarbarian(selectedSite)&&homeMarkers.has(coord(selectedSite))){
-      selectedSite=homeMarkers.get(coord(selectedSite));directory.value="";
+    if(isBarbarian(selectedSite)&&(homeMarkers.has(coord(selectedSite))||npcMarkers.has(coord(selectedSite)))){
+      selectedSite=homeMarkers.get(coord(selectedSite))??npcMarkers.get(coord(selectedSite));directory.value="";
       if(raidCity)returnRaidLayout();
     }
     const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";")+"|"+[...npcMarkers].map(([key,marker])=>key+":"+marker.id+":"+marker.level+":"+marker.relation).join(";")+"|"+(valleyStamp?.(currentTime)??"");
     if(key!==lastMap){
       for(const option of directory.options)if(option.value){
         const npc=BARBARIAN_TILES.find(t=>t.id===option.value);
-        if(npc)option.disabled=homeMarkers.has(coord(npc));
+        if(npc)option.disabled=homeMarkers.has(coord(npc))||npcMarkers.has(coord(npc));
       }
       const grid=[];
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
