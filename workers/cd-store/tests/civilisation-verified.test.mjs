@@ -125,6 +125,7 @@ test("dungeon target, march food and resolution are controlled by the command se
  row.fields.payload.stringValue=JSON.stringify(serverState);
  await assert.rejects(f.cmd(1,2,"dungeon",{level:1,troops:{warrior:121}}),{status:409});
  const sent=await f.cmd(1,3,"dungeon",{level:1,troops:{warrior:100}});
+ assert.equal(sent.campaign.world.protected,true);
  const order=sent.campaign.city.expeditions.march;
  assert.equal(order.troops.warrior,100);
  assert.equal(sent.campaign.city.troops.warrior,20);
@@ -133,6 +134,7 @@ test("dungeon target, march food and resolution are controlled by the command se
  f.move(order.arrivesAt-f.now());
  const after=await f.load();
  assert.equal(after.campaign.city.expeditions.lastBattle.won,true);
+ assert.equal(after.campaign.world.protected,true);
 });
 
 function patchServer(f,fn){

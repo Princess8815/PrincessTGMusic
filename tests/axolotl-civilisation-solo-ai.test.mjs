@@ -2,7 +2,7 @@ import {battleTile,terrainAt} from "../script/axolotl-civilisation-world-map.mjs
 import {ancientTile} from "../script/axolotl-civilisation-ancient.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSoloAi,recordSoloScoutReport,loseRivalScouts,endSoloProtection,soloProtectionActive,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {createSoloAi,breaksSoloTruce,recordSoloScoutReport,loseRivalScouts,endSoloProtection,soloProtectionActive,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
 const game=id=>restoreSoloAi({startedAt:started,protectionEndedBy:"townHall",protectionEndedAt:started},id,started);
@@ -500,4 +500,16 @@ test("restoring a save cancels old two-troop marches without deleting past battl
  const restored=restoreSoloAi(ai,"normal",started);
  assert.equal(restored.incoming.length,0);
  assert.deepEqual(restored.events.map(e=>e.id),["past-battle"]);
+});
+
+test("PvE clears and legacy Barbarian reports do not end a truce on restore",()=>{
+ const pve=[{id:"1",type:"playerAttack",at:started+min,message:"Won at the Barbarian city. Loyalty: 80%.",detail:"Barbarian city at 5, 7."},
+   {id:"2",type:"playerAttack",at:started+2*min,attackTarget:"abandoned",message:"Conquered the abandoned site."}];
+ const borrowed={startedAt:started,events:pve};
+ assert.equal(soloProtectionActive(restoreSoloAi(borrowed,"normal",started+3*min)),true);
+ assert.equal(soloProtectionActive(restoreSoloAi(restoreSoloAi(borrowed,"normal",started+3*min),"normal",started+4*min)),true);
+ const rival={id:"3",type:"playerAttack",at:started+3*min,attackTarget:"rival",message:"Won at the rival-held Barbarian City."};
+ assert.equal(soloProtectionActive(restoreSoloAi({...borrowed,events:[...pve,rival]},"normal",started+4*min)),false);
+ for(const kind of ["abandoned","barbarian","dungeon","scout",undefined])assert.equal(breaksSoloTruce(kind),false);
+ for(const kind of ["rival","ancient","territory","alliance"])assert.equal(breaksSoloTruce(kind),true);
 });

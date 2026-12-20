@@ -11,7 +11,7 @@ export const SOLO_ALLIANCE_CAP=10;
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
   peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
   easy:{name:"Easy",description:"Rivals grow slowly. After beginner protection, they can raid for supplies but cannot conquer cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
-  normal:{name:"Normal",description:"Rivals grow steadily. No attacks until an owned Town Hall reaches level 5 or you attack first.",growth:18,interval:26,grace:30,siege:.55,losses:3},
+  normal:{name:"Normal",description:"Rivals grow steadily. No attacks until an owned Town Hall reaches level 5 or you launch a qualifying attack. Dungeons and Barbarian cities do not break truce.",growth:18,interval:26,grace:30,siege:.55,losses:3},
   hard:{name:"Hard",description:"Rivals grow quickly. Once beginner protection ends, they can launch frequent attacks and conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
@@ -87,6 +87,13 @@ const amounts=o=>Object.fromEntries(troopKeys.flatMap(key=>{
 const total=bag=>Object.values(bag??{}).reduce((sum,n)=>sum+number(n),0);
 const difficultyId=id=>Object.hasOwn(SOLO_DIFFICULTIES,id)?id:"normal";
 const rules=ai=>SOLO_DIFFICULTIES[ai.difficulty];
+export const breaksSoloTruce=kind=>["rival","ancient","territory","alliance"].includes(kind);
+function isTruceBreakingReport(event){
+  if(event?.type!=="playerAttack")return false;
+  if(typeof event.attackTarget==="string")return breaksSoloTruce(event.attackTarget);
+  // Older abandoned-city reports used the ordinary attack report type.
+  return !/^Barbarian city at /i.test(event.detail??"")&&!/\bBarbarian city\b/i.test(event.message??"");
+}
 export const soloProtectionActive=ai=>ai?.protectionActive===true&&rules(ai)?.interval>0;
 function clearProtectedMarches(ai){
   const cancelled=new Set(ai.incoming.map(order=>order.id));
@@ -209,7 +216,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{hasLaunchedAttack=f
   // actually met an unlock condition. An old false boolean alone is not proof.
   const savedEnd=["townHall","attack"].includes(source.protectionEndedBy)&&
     Number.isSafeInteger(source.protectionEndedAt)&&source.protectionEndedAt>=start;
-  const attacked=hasLaunchedAttack||list(source.events).some(event=>event?.type==="playerAttack");
+  const attacked=hasLaunchedAttack||list(source.events).some(isTruceBreakingReport);
   const endReason=savedEnd?source.protectionEndedBy:attacked?"attack":hasReachedTownHall?"townHall":null;
   const endAt=savedEnd?source.protectionEndedAt:now;
   const protectionActive=cfg.interval>0&&!endReason;
@@ -239,7 +246,8 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{hasLaunchedAttack=f
       .map(t=>({id:text(t.id,24),name:text(t.name,85),kind:t.kind,target:int(t.target,1,100_000_000),reward:int(t.reward,0,10_000),claimed:t.claimed===true})),
     events:list(source.events).filter(e=>eventKinds.has(e?.type)).slice(-72).map(e=>({id:text(e.id,24),type:e.type,at:timestamp(e.at,start),
       message:text(e.message,250).replace(e.type==="incoming"?/(\b(?:marching to|will) )(?:raid|besiege)\b/g:/(?!)/g,"$1attack"),cityId:cityKey(e.cityId),attackerName:text(e.attackerName),kind:e.kind==="siege"?"siege":e.kind==="raid"?"raid":undefined,
-      ...(e.orderId?{orderId:text(e.orderId,24)}:{}),...(e.arrivesAt?{arrivesAt:timestamp(e.arrivesAt,0)}:{}),
+      ...(e.orderId?{orderId:text(e.orderId,24)}:{}),
+      ...(["rival","ancient","territory","abandoned"].includes(e.attackTarget)?{attackTarget:e.attackTarget}:{}),...(e.arrivesAt?{arrivesAt:timestamp(e.arrivesAt,0)}:{}),
       ...(Array.isArray(e.facts)?{facts:reportFacts(e.facts)}:{}),
       ...(e.lost?{lost:reportLosses(e.lost)}:{}),...raidLootFields(e),
       ...(e.rounds?{rounds:int(e.rounds,0,1000)}:{}),...(e.detail?{detail:text(e.detail,480)}:{}),
@@ -405,7 +413,7 @@ export function soloRivalAttack(ai,rivalId,{cityId,cityName,now=Date.now(),won=f
   const alliance=allianceFor(ai,attacked.allianceId), own=playersAlliance(ai);
   let message=won?"Won the attack on "+attacked.name+".":attacked.name+" repelled the attack.";
   const detail=attackersRemaining==null?"":total(attackersRemaining)+" troops returning.";
-  emit(ai,"playerAttack",now,message,{cityId,attackerName:attacked.name,won:!!won,detail});
+  emit(ai,"playerAttack",now,message,{cityId,attackerName:attacked.name,attackTarget:"rival",won:!!won,detail});
   if(!alliance)return {ok:true,message,retaliation:null};
   if(own?.id===alliance.id){
     if(own.owner==="npc"){ai.playerAlliance=null;ai.tasks=[];message+=" "+own.name+" expelled you for attacking a member.";}

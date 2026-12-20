@@ -12,7 +12,7 @@ import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort} from "../../scrip
 import {worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedExpansionView,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
-import {endSoloProtection,soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
+import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
 
@@ -149,7 +149,6 @@ function command(record,progress,action,args,t,now){
       if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
       const home=worldCity(active), target=nearestDungeonSite(state,args.level,t,home);
       if(!target||!dispatchDungeon(state,args.level,args.troops,t,"",target,home,()=>true,{chargeFood:true}))return false;
-      endSoloProtection(record.ai,"attack",t);
       return true;
     }
     case "gather":{

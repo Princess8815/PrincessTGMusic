@@ -813,7 +813,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     captureStatus.hidden=!slot;
     if(slot)txt(captureStatus,slot.reason);
     openLevel.hidden=["resource","owned-city","rival-city","terrain"].includes(selectedSite?.kind);
-    const rival=selectedSite?.kind==="rival-city"&&(selectedSite.historic||selectedSite.abandoned||/^rival-\d+$/.test(selectedSite.id));
+    const rival=selectedSite?.kind==="rival-city"&&(selectedSite.ownerId||selectedSite.historic||selectedSite.abandoned||/^rival-\d+$/.test(selectedSite.id));
     const valley=selectedSite?.valley, landBattle=!!(valley?.resource&&!valley.holding?.owner);
     gatherForm.hidden=!(rival||landBattle?typeof fightRival==="function"&&typeof rivalQuote==="function":
       selectedSite?.resource&&(!valley||valley.controlled)&&typeof gatherResource==="function"&&typeof quoteResource==="function");

@@ -69,7 +69,7 @@ try {
  await v(`(async()=>{
   const {freshCampaign,SOLO_CONTINUE}=await import("/script/axolotl-civilisation-solo-campaign.mjs");
   const old=freshCampaign("normal",Date.now(),${JSON.stringify(plan)});
-  old.capital.resources.wood=712;old.capital.buildings.farm=1;old.capital.fieldLevels={farm:{0:2}};old.capital.population=45;old.capital.troops.warrior=120;old.capital.buildings.house=1;old.capital.city.lots[28]={id:"house",level:3};
+  old.capital.resources.wood=712;old.capital.buildings.farm=1;old.capital.fieldLevels={farm:{0:2}};old.capital.population=45;old.capital.troops.warrior=120;old.capital.resources.food=14000;old.capital.buildings.rallyStation=1;old.capital.city.base.rallyStation=1;old.capital.buildings.house=1;old.capital.city.lots[28]={id:"house",level:3};
   const {createSoloAi}=await import("/script/axolotl-civilisation-solo-ai.mjs");
   const {BARBARIAN_TILES}=await import("/script/axolotl-civilisation-world-map.mjs");
   const {transferNpcCity}=await import("/script/axolotl-civilisation-npc-world.mjs");
@@ -140,6 +140,34 @@ try {
  await ready('document.querySelector("#civ-map-tile-title").textContent==="Marshwatch Captured Fort"');
  assert.ok(await v('Array.from(document.querySelectorAll("[data-rival-city]")).some(t=>t.dataset.rivalCity==='+JSON.stringify(found)+'&&!t.hasAttribute("data-barbarian-city")&&t.getBoundingClientRect().width>0)'));
  await click(".civ-map-tile-close");
+
+ const protectedUi='document.querySelector("[data-solo-truce]").hidden===false';
+ const sendExpedition=async qty=>{
+  await v('(()=>{const f=document.querySelector(".civ-exp-order"),i=f.querySelectorAll("input")[1];i.value='+qty+';i.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await ready('document.querySelector(".civ-exp-order button[type=submit]").disabled===false');
+  await click(".civ-exp-order button[type=submit]");
+  await ready('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march?.arrivesAt>0');
+  assert.ok(await v(protectedUi));
+  assert.equal(await v('window.confirmCount'),0);
+ };
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:"window.confirmCount=0;window.confirm=()=>{window.confirmCount++;return false;};"});
+ await c("Page.reload");
+ await ready(protectedUi);
+ await click("[data-civ-view=dungeon]");
+ await sendExpedition(20);
+ await c("Page.reload");
+ await ready(protectedUi);
+ const dungeonReturn=await v('(()=>{const m=JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march;return m.arrivesAt+m.route.travelMs+2000;})()');
+ await v('window.ts='+dungeonReturn);
+ await ready('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march===null');
+ assert.ok(await v(protectedUi));
+ await click("[data-civ-view=map]");
+ await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value=Array.from(p.options).find(o=>/^b/.test(o.value)&&!o.disabled).value;p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ await v('Array.from(document.querySelectorAll(".civ-map-tile-popup button")).find(b=>b.textContent==="Attack"&&!b.hidden).click()');
+ await sendExpedition(20);
+ await c("Page.reload");
+ await ready(protectedUi);
+
  await click("[data-civ-view=city]");
  await click("[data-solo-alliance]");
  await ready('document.querySelector("#solo-alliance-dialog").open');

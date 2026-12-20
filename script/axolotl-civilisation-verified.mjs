@@ -102,7 +102,7 @@ function updateWorld(disabled){
   }
   const message=get("[data-world-status]");
   message.textContent=world.gameOver?"Campaign ended: City 1 fell.":campaign.catchingUp?"Catching up on offline activity.":world.protected?
-    "Beginner truce: until Town Hall 5 or your first attack.":world.incoming?.length?"Under attack. Check Defense and reports.":"";
+    "Beginner truce: until Town Hall 5 or a rival attack. Dungeons are exempt.":world.incoming?.length?"Under attack. Check Defense and reports.":"";
   const gates=get("[data-gates]");gates.textContent=s.gatesOpen===false?"Open gates":"Close gates";gates.disabled=disabled;
   formBy.fort.querySelector("button").disabled=disabled||!!s.expeditions.fortJob;
   const form=formBy.rival.elements;
@@ -219,7 +219,7 @@ for(const [id,form] of Object.entries(formBy)){
       void send(id,{id:args.id,kind:args.kind,troops:{[args.unit]:Number(args.qty)}});return;
     }
     if(id==="dungeon"){
-      if(campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;void send(id,{level:Number(args.level),troops:{[args.unit]:Number(args.qty)}});return;}
+      void send(id,{level:Number(args.level),troops:{[args.unit]:Number(args.qty)}});return;}
     for(const key of ["rate","qty","slot","index","x","y"])if(key in args)args[key]=args[key]==="new"?null:Number(args[key]);
     void send(id,args);
   });
