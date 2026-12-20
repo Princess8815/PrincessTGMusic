@@ -287,7 +287,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const state = {
     ...(plotted?{city}:{}),
     ...(classicHousing?{classicHousing:true}:{}),
-    ...(classicResources?{classicResources:true}:{}),
+    ...(classicResources?{classicResources:true,gatesOpen:saved?.gatesOpen!==false}:{}),
     ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
     economyVersion: academy ? ACADEMY_VERSION : plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-direction-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=presence-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=classic-resources-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=classic-combat-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -252,6 +252,7 @@
       <section class="civ-wall-yard" aria-labelledby="civ-wall-yard-title">
         <h3 id="civ-wall-yard-title">Wall fortifications</h3>
         <p data-wall-status></p>
+        <label data-city-gates hidden><input type="checkbox" data-open-city-gates checked> Open gates to fight with your city troops</label>
         <form data-fort-form>
           <label>Defense <select data-fort-type aria-label="Defense type"></select></label>
           <label>Quantity <input data-fort-quantity type="number" min="1" max="55000" value="1" required></label>

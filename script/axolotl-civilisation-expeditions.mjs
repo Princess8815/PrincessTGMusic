@@ -7,7 +7,7 @@ import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_REC
 import {DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "./axolotl-civilisation-heroes.mjs";
 
-import {FORTS,emptyForts,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
+import {FORTS,emptyForts,attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
 import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
 import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
@@ -126,7 +126,7 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
     ? {id:f.id,count:fortCount,finishesAt:Math.min(f.finishesAt,now+FORTS[f.id].seconds*fortCount*1000)} : null;
   const lastBattle=last && Number.isInteger(last.level) && DUNGEONS[last.level-1] && stamp(last.at) ? {
     level:last.level,won:last.won===true,at:Math.min(last.at,now),returned:roster(last.returned),
-    losses:roster(last.losses),...(last.wounded?{wounded:roster(last.wounded),recoveryPercent:count(last.recoveryPercent,65)}:{}),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:count(last.rounds,100),
+    losses:roster(last.losses),...(last.wounded?{wounded:roster(last.wounded),recoveryPercent:count(last.recoveryPercent,65)}:{}),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:count(last.rounds,100),...(last.enemyIntel===false?{enemyIntel:false}:{}),
     ...(HERO_IDS.includes(last.hero)?{hero:last.hero,heroXp:count(last.heroXp,HERO_XP_INTEGER_LIMIT)}:{})
   } : null;
   if(lastBattle && Number.isSafeInteger(last.capacity)) {
@@ -237,7 +237,7 @@ export function finishExpedition(state) {
   const defense=tile ? expeditionSiteStatus(state,tile,arrivesAt) : dungeonStatus(state,level,arrivesAt);
   const stock=tile?defense.stock:target.loot;
   const battle=resolveDungeonBattle({attackers:troops,defenders:defense.troops,
-    attackerTech:state.techLevels,heroAttack:heroStats(state,hero)?.attack ?? 0,defenderTech:target.tech,wallHp:defense.wallHp,forts:defense.forts});
+    attackerTech:state.techLevels,heroAttack:heroStats(state,hero)?.attack ?? 0,defenderTech:target.tech,wallHp:defense.wallHp,forts:defense.forts,classic:!!state.classicResources&&barbarian,defenseWallLevel:barbarian?level:undefined});
   const returned=roster(battle.attackers), enemyAfter=roster(battle.defenders), casualties={};
   for(const [id,quantity] of Object.entries(troops)) if(quantity>(returned[id]??0)) casualties[id]=quantity-(returned[id]??0);
   const {losses,wounded}=splitCasualties(state,casualties);
@@ -281,7 +281,8 @@ export function finishExpedition(state) {
   const heroXp=awardHeroBattleXp(state,hero,defeated,battle.won&&!defense.captured);
   state.expeditions.lastBattle={level,won:battle.won,at:arrivesAt,homeAt,returned,losses,land,loot,capacity,
     ...(state.buildings.hospital?{wounded,recoveryPercent:NPC_RECOVERY_PERCENT}:{}),
-    enemyBefore:defense.troops,enemyAfter,wallBefore:defense.wallHp,wallAfter:Math.max(0,Math.floor(battle.wallHp)),
+    ...(state.classicResources&&!attackReportHasIntel(defense.troops,enemyAfter)?{enemyIntel:false}:
+      {enemyBefore:defense.troops,enemyAfter,wallBefore:defense.wallHp,wallAfter:Math.max(0,Math.floor(battle.wallHp))}),
     rounds:battle.rounds,...(route?{route,stockLeft:lootTotal(remaining)}:{}),...(hero?{hero,heroXp}:{})};
   state.expeditions.march=homeAt ? {level,arrivesAt,returnsAt:homeAt,troops:{...returned},...(hasWounded?{wounded}:{}),...(route?{route}:{}),...(hero?{hero}:{})} : null;
 }

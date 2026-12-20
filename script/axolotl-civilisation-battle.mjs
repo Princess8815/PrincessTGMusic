@@ -15,6 +15,20 @@ export const FORTS = Object.freeze({
 export const emptyForts = () => Object.fromEntries(Object.keys(FORTS).map(id=>[id,0]));
 
 export const MAX_BATTLE_ROUNDS = 100;
+// Classic Evony's published August 22, 2009 combat-report rule.
+export function attackReportHasIntel(before={},after={}){
+  let troops=0,removed=0;
+  for(const {id} of TROOPS){
+    const n=Number.isSafeInteger(before[id])?Math.max(0,before[id]):0;
+    troops+=n;
+    removed+=Math.max(0,n-(Number.isSafeInteger(after[id])?Math.max(0,after[id]):0));
+  }
+  return troops===0||removed*10>=troops;
+}
+export function classicOpeningDistance(attackerRange,defenderRange,forts={},wallLevel=0){
+  if(forts.trap||forts.abatis||forts.trebuchet)return Math.max(5000,attackerRange,defenderRange);
+  return Math.max(200,attackerRange,defenderRange,forts.archerTower?Math.round(1300*(1+.045*wallLevel)):0,forts.rollingLog?1300:0);
+}
 const count = (value,limit=TROOP_MAX) => Number.isSafeInteger(value) ? Math.max(0,Math.min(limit,value)) : 0;
 const active = army => army.some(unit=>unit.n);
 const ranged = unit => unit.stats.range > 150;
@@ -60,16 +74,20 @@ function attackDamage(attacker,target) {
  * Defenders save surviving counts, wall HP and forts; injured troops recover
  * between separate expeditions. Untriggered one-use forts are preserved.
  */
-export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={},defenderStackLimit=TROOP_MAX}={}) {
+export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={},defenderStackLimit=TROOP_MAX,classic=false,defenseWallLevel,defenderHeroAttack=0}={}) {
   const a = TROOPS.map(t=>stack(t,attackers[t.id],attackerTech));
   if (heroAttack) for (const stack of a) stack.stats.attack = Math.round(stack.stats.attack * (1 + heroAttack / 100));
   const b = TROOPS.map(t=>stack(t,defenders[t.id],defenderTech,Math.min(20_000_000,defenderStackLimit)));
+  if(defenderHeroAttack)for(const unit of b)unit.stats.attack=Math.round(unit.stats.attack*(1+defenderHeroAttack/100));
   const fortState = Object.fromEntries(Object.keys(FORTS).map(id=>[id,count(forts[id])]));
   let towerWounds = 0;
   let wall = Number.isSafeInteger(wallHp) ? Math.max(0,wallHp) : 0;
   // Walls and towers keep shooting until their respective defenses are gone.
-  const wallLevel = wall ? Math.max(1,Math.min(10,Math.ceil(wall/650))) : 0;
-  let distance = Math.max(200,maxRange(a),maxRange(b),...Object.keys(FORTS).map(id=>fortState[id] ? FORTS[id].range : 0));
+  const wallLevel = wall ? ((classic?defenseWallLevel:undefined)??Math.max(1,Math.min(10,Math.ceil(wall/650)))) : 0;
+  if(classic&&wallLevel)for(const unit of b)if(ranged(unit))unit.stats.range=Math.round(unit.stats.range*(1+.045*wallLevel));
+  let distance = classic?classicOpeningDistance(maxRange(a),maxRange(b),fortState,wallLevel):
+    Math.max(200,maxRange(a),maxRange(b),...Object.keys(FORTS).map(id=>fortState[id] ? FORTS[id].range : 0));
+  const openingDistance=distance;
   let rounds = 0;
 
   while (rounds < MAX_BATTLE_ROUNDS && active(a) && (active(b) || wall || fortState.archerTower)) {
@@ -79,16 +97,19 @@ export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},
     if (distance > 10) {
       // Close under fire as well. Slow siege keeps approaching even when
       // nobody currently has a valid target.
-      const step = Math.max(15,Math.floor((move(a)+(!wall ? move(b) : 0))/(anyReach ? 12 : 5)));
+      const motion=move(a)+(!wall?move(b):0);
+      const step=classic?Math.max(15,Math.floor(motion/(anyReach?4:1))):Math.max(15,Math.floor(motion/(anyReach?12:5)));
       distance = Math.max(10,distance-step);
     }
     for (const [id,def] of Object.entries(FORTS)) {
       const n = fortState[id];
-      if (!n || distance>def.range) continue;
+      const reach=classic&&id==="archerTower"?Math.round(1300*(1+.045*wallLevel)):
+        classic&&id==="rollingLog"?1300:def.range;
+      if (!n || distance>reach) continue;
       const target = front(a,distance>20,def.target);
       if (!target) continue;
       const triggered = def.consumable ? Math.min(n,target.n) : n;
-      hurt(target,triggered*def.attack);
+      hurt(target,triggered*(classic&&id==="archerTower"?300:def.attack));
       if (def.consumable) fortState[id] -= triggered;
     }
 
@@ -118,12 +139,13 @@ export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},
       wall = Math.max(0,wall-breach);
       if (towerHit) {
         towerWounds += towerHit;
-        fortState.archerTower = Math.max(0,fortState.archerTower-Math.floor(towerWounds / FORTS.archerTower.hp));
-        towerWounds %= FORTS.archerTower.hp;
+        const hp=classic?2000:FORTS.archerTower.hp;
+        fortState.archerTower = Math.max(0,fortState.archerTower-Math.floor(towerWounds / hp));
+        towerWounds %=hp;
       }
       for (const [target,damage] of hits) hurt(target,damage);
     }
   }
   const won = active(a) && !active(b) && !wall && !fortState.archerTower;
-  return {won,attackers:roster(a),defenders:roster(b),wallHp:wall,forts:won ? emptyForts() : fortState,rounds};
+  return {won,attackers:roster(a),defenders:roster(b),wallHp:wall,forts:won ? emptyForts() : fortState,rounds,...(classic?{openingDistance}:{})};
 }

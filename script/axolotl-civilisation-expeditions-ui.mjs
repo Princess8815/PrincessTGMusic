@@ -348,7 +348,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   });
   const scoutingEnabled=typeof quoteScout==="function"&&typeof sendScout==="function";
   const scoutForm=el("form","civ-exp-gather");scoutForm.hidden=true;scoutForm.dataset.civScoutForm="";
-  const scoutHeading=el("h2","","Spy on city"),scoutHint=el("p","civ-exp-muted");
+  const scoutHeading=el("h2","","Spy mission"),scoutHint=el("p","civ-exp-muted");
   scoutHint.setAttribute("role","status");
   const scoutCount=el("input"),scoutLabel=el("label","civ-exp-unit","Scouts to send"),scoutAvailable=el("small");
   scoutCount.type="number";scoutCount.min="1";scoutCount.step="1";scoutCount.value="1";scoutCount.inputMode="numeric";scoutCount.required=true;
@@ -357,7 +357,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   scoutForm.append(scoutHeading,el("p","civ-exp-muted","Send Scouts only. A successful mission files its findings under Reports."),scoutLabel,scoutHint,scoutButton);
   let scoutKey="",scoutError="";
   function drawScout(home){
-    const key=scoutingEnabled&&scoutableMapCity(selectedSite)&&coord(selectedSite)!==coord(home)
+    const key=scoutingEnabled&&(scoutableMapCity(selectedSite)||selectedSite?.kind==="resource"&&!selectedSite?.valley?.holding?.owner)&&coord(selectedSite)!==coord(home)
       ?selectedSite.id+":"+coord(selectedSite):"";
     if(scoutKey!==key){scoutKey=key;scoutCount.value="1";scoutError="";}
     scoutForm.hidden=!key;
@@ -372,7 +372,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const blocker=canSend?.()===false?(marchBlocker?.()||"Finish your active march or save first."):
       !available?"Train Scouts before sending a scouting mission.":
       !valid?"Choose a whole number of Scouts.":q?.allowed===false?(q.reason||q.requirements?.[0]||"This scouting mission is unavailable."):
-      !max||qty>max?"Choose a quantity within the scouting limit.":!q?"Scouts cannot march to this city.":"";
+      !max||qty>max?"Choose a quantity within the scouting limit.":!q?"Scouts cannot reach this tile.":"";
     scoutButton.disabled=!!blocker;
     const travel=Number.isFinite(q?.travelMs)?secondsLabel(q.travelMs)+" each way":"";
     txt(scoutHint,scoutError||(blocker?(q?.foodAllowed===false?blocker+ rationLine(q):blocker):travel+rationLine(q)));
@@ -380,7 +380,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   scoutCount.addEventListener("input",()=>{scoutError="";updateMap();});
   scoutForm.addEventListener("submit",event=>{
     event.preventDefault();
-    if(scoutForm.hidden||scoutButton.disabled||!scoutableMapCity(selectedSite))return;
+    if(scoutForm.hidden||scoutButton.disabled||!(scoutableMapCity(selectedSite)||selectedSite?.kind==="resource"&&!selectedSite?.valley?.holding?.owner))return;
     const quantity=Number(scoutCount.value);
     if(!Number.isSafeInteger(quantity)||quantity<1||quantity>Number(scoutCount.max)||canSend?.()===false)return;
     if(sendScout(selectedSite,quantity)){scoutCount.value="1";scoutError="";closeTilePopup(true);}
@@ -625,8 +625,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(Object.hasOwn(battle,"returned"))field("Survivors",positive(battle.returned,names)||"None");
     if(Object.hasOwn(battle,"losses"))field("Troops lost",positive(battle.losses,names)||"None");
     if(Object.hasOwn(battle,"wounded"))field("Wounded",positive(battle.wounded,names)||"None");
-    if(Object.hasOwn(battle,"enemyBefore"))field("Defenders at start",positive(battle.enemyBefore,names)||"None");
-    if(Object.hasOwn(battle,"enemyAfter"))field("Defenders remaining",positive(battle.enemyAfter,names)||"None");
+    if(battle.enemyIntel===false)field("Enemy intelligence","Withheld: fewer than 10% of defending troops defeated.");
+    if(battle.enemyIntel!==false&&Object.hasOwn(battle,"enemyBefore"))field("Defenders at start",positive(battle.enemyBefore,names)||"None");
+    if(battle.enemyIntel!==false&&Object.hasOwn(battle,"enemyAfter"))field("Defenders remaining",positive(battle.enemyAfter,names)||"None");
     if(Object.hasOwn(battle,"loot"))field("Loot",positive(battle.loot,valleyOutputs)||"None");
     if(Number.isFinite(battle.homeAt)&&battle.homeAt>0)field("Return scheduled",new Date(eventDate(battle.homeAt)).toLocaleString());
     reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail,facts));
@@ -1013,9 +1014,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       resultWounded.hidden=!battle.wounded;
       if(battle.wounded)txt(resultWounded,(pending?"Wounded en route: ":"Admitted to Hospital: ")+(positive(battle.wounded,names)||"None")+" · "+battle.recoveryPercent+"% eligible before bed limits");
       enemy.hidden=!modern;
-      txt(enemyBefore,"At start: "+(positive(battle.enemyBefore,names)||"None"));
-      txt(enemyAfter,"Remaining: "+(positive(battle.enemyAfter,names)||"None"));
-      walls.hidden=!battle.wallBefore;
+      txt(enemyBefore,battle.enemyIntel===false?"Enemy intelligence withheld: fewer than 10% of defending troops defeated.":"At start: "+(positive(battle.enemyBefore,names)||"None"));
+      enemyAfter.hidden=battle.enemyIntel===false;
+      txt(enemyAfter,battle.enemyIntel===false?"":"Remaining: "+(positive(battle.enemyAfter,names)||"None"));
+      walls.hidden=battle.enemyIntel===false||!battle.wallBefore;
       txt(walls,"Wall HP: "+format(battle.wallBefore)+" → "+format(battle.wallAfter));
       const gathered=positive(battle.loot);
       txt(resultLand,battle.won?(pending?"In transit: ":"Delivered: ")+(gathered||"No loot"):
