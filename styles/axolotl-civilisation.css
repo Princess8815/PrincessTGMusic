@@ -280,3 +280,13 @@
 .civ-town-production-grid input{grid-column:1/-1;width:100%;min-width:0}
 
 .civ-hero-points:not([hidden]){display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;margin-top:.5rem;font-size:.8rem}
+
+.civ-tabs{flex-wrap:wrap}
+.civ-prestige h2{margin:0;color:#f7d481}.civ-prestige h2 output{margin-left:.45em}
+.civ-prestige h3{margin:.9rem 0 .25rem}.civ-prestige p{font-size:.9rem;margin:.4rem 0 .65rem}
+.civ-prestige-actions{display:flex;align-items:end;gap:.45rem;flex-wrap:wrap}
+.civ-prestige-actions label{display:grid;gap:.24rem;font-size:.85rem}
+.civ-prestige-actions input{max-width:100%;min-width:0;box-sizing:border-box;background:#192335;color:#f4efff;border:1px solid #687793;border-radius:.4rem;padding:.42rem .55rem}
+.civ-prestige-actions button{min-height:36px}
+.civ-prestige table:not([hidden]){width:100%;border-collapse:collapse;text-align:left;font-size:.88rem}
+.civ-prestige th,.civ-prestige td{padding:.43rem .35rem;border-bottom:1px solid #637085;overflow-wrap:anywhere}

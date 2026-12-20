@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=tavern-2">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=barbarian-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=barbarian-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=prestige-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=prestige-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=prestige-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -66,7 +66,7 @@
       </button>
     </nav>
     <h1>Axolotl Civilisation <span class="civ-version">Alpha 0.0.1</span></h1>
-    <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span></p>
+    <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span> <span data-village="prestige">Prestige 0</span></p>
     <div class="civ-save-row">
       <button type="button" id="civ-save">Save Game</button>
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
@@ -117,6 +117,7 @@
     <button type="button" id="tech-tab" role="tab" aria-selected="false" aria-controls="tech-panel" tabindex="-1">Tech</button>
     <button type="button" id="military-tab" role="tab" aria-selected="false" aria-controls="military-panel" tabindex="-1">Military</button>
     <button type="button" id="management-tab" role="tab" aria-selected="false" aria-controls="management-panel" tabindex="-1">Management</button>
+    <button type="button" id="prestige-tab" role="tab" aria-selected="false" aria-controls="prestige-panel" tabindex="-1">Prestige</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
     <div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
@@ -266,6 +267,7 @@
   </section>
   <section id="management-panel" class="civ-panel civ-management" role="tabpanel" aria-labelledby="management-tab" tabindex="0" hidden>
     <div class="civ-town-hall">
+      <div data-town-art class="civ-town-art" aria-hidden="true"></div>
       <h2>Town Hall <span data-town-hall-level>Level 1 / 10</span></h2>
       <p data-field-count></p>
       <div class="civ-town-actions">
@@ -320,6 +322,22 @@
         <button type="button" data-worker-job="researchFacility" data-direction="1" aria-label="Assign researcher" disabled>+</button>
       </div>
     </div>
+  </section>
+  <section id="prestige-panel" class="civ-panel civ-prestige" data-prestige-panel role="tabpanel" aria-labelledby="prestige-tab" tabindex="0" hidden>
+    <h2>Prestige <output data-prestige-score>0</output></h2>
+    <p>Earn Prestige by completing buildings, research, troop training, fortifications, and winning battles. Losses do not erase it.</p>
+    <h3>Solo rankings</h3>
+    <p>Optional Alpha standings based on cloud saves, not a competitive multiplayer ladder. Other signed-in players can see the nickname you choose, your published Prestige, and Town Hall level.</p>
+    <form class="civ-prestige-actions">
+      <label>Ranking nickname <input type="text" autocomplete="off" maxlength="24" data-rank-name required></label>
+      <button type="submit" data-rank-publish>Save &amp; publish</button>
+      <button type="button" data-rank-refresh>Refresh rankings</button>
+      <button type="button" data-rank-remove hidden>Remove my entry</button>
+    </form>
+    <p role="status" data-rank-status>Sign in to view or join Solo rankings.</p>
+    <table hidden><caption class="civ-sr-only">Top 25 Solo Prestige rankings</caption>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th><th scope="col">Town Hall</th></tr></thead><tbody></tbody>
+    </table>
   </section>
   </div>
   <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>

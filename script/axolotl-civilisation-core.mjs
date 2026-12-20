@@ -1,3 +1,5 @@
+import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
+import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=upkeep-per-second-1';
@@ -229,7 +231,7 @@ export function restoreCivilisation(saved, now) {
   }
   const state = {
     expeditions, heroes, legacyFields, production:restoreProduction(saved?.production),
-    economyVersion: hired ? (saved?.economyVersion===11?11:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    economyVersion: hired ? ([10,11,PRESTIGE_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
@@ -260,18 +262,22 @@ export function restoreCivilisation(saved, now) {
   if ((saved?.populationTrend ?? state.populationTrend) !== state.populationTrend) state.growthSeconds = 0;
   for (const id of JOB_IDS) state.workers[id] = clampInt(saved?.workers?.[id], workerLimit(state, id));
   trimWorkers(state);
+  state.prestige=Number.isSafeInteger(saved?.prestige)&&saved?.economyVersion===PRESTIGE_VERSION ? clampInt(saved.prestige,MAX_PRESTIGE) : legacyPrestige(state,TROOPS,FORTS);
   return state;
 }
 
 export function serializeCivilisation(state) {
-  if(state.economyVersion>=10)return state;
+  if(state.economyVersion>=PRESTIGE_VERSION)return state;
+  const {prestige,...withoutPrestige}=state;
+  if(state.economyVersion>=10)return withoutPrestige;
   if (state.economyVersion === TOWN_VERSION || state.legacyFields || state.buildings.townHall>1 ||
       state.buildings.workshop || ["townHall","workshop"].includes(state.construction?.id) ||
       Object.values(state.production).some(n=>n!==100)) {
     state.economyVersion=TOWN_VERSION;
-    return state;
+    withoutPrestige.economyVersion=TOWN_VERSION;
+    return withoutPrestige;
   }
-  const {legacyFields,production,...oldSnapshot}=state;
+  const {legacyFields,production,...oldSnapshot}=withoutPrestige;
   const {townHall,workshop,...oldBuildings}=state.buildings;
   oldSnapshot.buildings=oldBuildings;
   if (state.economyVersion === 8) return oldSnapshot;
@@ -387,13 +393,14 @@ export function advanceCivilisation(state, now) {
     simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
     if (type === "research") {
       awardHeroXp(state,mayorId(state),Math.min(600,5+Math.ceil(researchQuote(state,entry.id).cost*1.5)));
-      finishResearch(state); syncPopulationTrend(state);
+      finishResearch(state); addPrestige(state,researchPrestige(state.techLevels[entry.id])); syncPopulationTrend(state);
     }
     else if (type === "construction") {
       const quote=buildingQuote(entry.id,owned(state,entry.id));
       awardHeroXp(state,mayorId(state),Math.min(600,4+Math.ceil(Object.values(quote.costs).reduce((a,b)=>a+b,0)/4)));
       if (entry.id === "hut") state.huts++;
       else state.buildings[entry.id]++;
+      addPrestige(state,buildingPrestige(entry.id,owned(state,entry.id)));
       state.construction = null;
       syncPopulationTrend(state);
     } else if (type === "march") {
@@ -404,8 +411,15 @@ export function advanceCivilisation(state, now) {
         events.sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
       }
     } else if (type === "return") finishReturn(state);
-    else if (type === "fort") finishFort(state);
-    else finishTraining(state,type);
+    else if (type === "fort") {
+      const {id,count}=state.expeditions.fortJob;
+      finishFort(state);
+      addPrestige(state,fortPrestige(count,FORTS[id].wallLevel));
+    } else {
+      const {id,count}=state.training[type];
+      finishTraining(state,type);
+      addPrestige(state,troopPrestige(count,TROOP_BY_ID[id].barracks));
+    }
     changed = true;
   }
   const elapsed = Math.max(0, Math.floor((economyUntil - state.lastTickAt) / 1000));

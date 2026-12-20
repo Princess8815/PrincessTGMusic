@@ -1,3 +1,5 @@
+import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
+import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
 import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,marchQuote} from "./axolotl-civilisation-world-map.mjs";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
@@ -20,8 +22,8 @@ const coord=tile=>tile.x+", "+tile.y;
 export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
+  const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
   if(toolbar) {
-    const measure=()=>root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");
     measure();
     if(globalThis.ResizeObserver) new ResizeObserver(measure).observe(toolbar);
   }
@@ -210,6 +212,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
 
   function setView(next,focus=false) {
     if(!Object.hasOwn(panels,next)) return false;
+    measure();
     if(next!==view) error="";
     if(next!=="map"&&raidCity)returnRaidLayout();
     view=next;
@@ -249,7 +252,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     if(!state)return;
     const city=worldCity(cityTile?.());
     if(!center)center=city;
-    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"");
+    const hall=townHallLevel(state);
+    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall;
     if(key!==lastMap){
       const grid=[];
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
@@ -268,7 +272,13 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
             updateMap();mapGrid.querySelector('['+(isBarbarian(site)?'data-barbarian-city':'data-dungeon-site')+'="'+site.id+'"]')?.focus({preventScroll:true});
           });
         }
-        if(home)cell.dataset.city="";
+        if(home||isBarbarian(site)){
+          if(home){cell.dataset.city="";cell.textContent="";cell.setAttribute("aria-label","Your city, Town Hall "+hall);}
+          const level=home?hall:site.level;
+          cell.dataset.cityTier=cityTier(level);
+          cell.append(createCitySprite(document,level,!home));
+          const badge=el("small","civ-exp-city-level",String(level));cell.append(badge);
+        }
         grid.push(cell);
       }
       mapGrid.replaceChildren(...grid);

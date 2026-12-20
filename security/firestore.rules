@@ -1179,7 +1179,7 @@ service cloud.firestore {
             && (id != 'workshop' || b.workshop == 0) && (id != 'townHall' || townConstructionReady(s, hall)));
       }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8,9,10,11];
+        let v6 = s.economyVersion in [6,7,8,9,10,11,12];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1192,7 +1192,7 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
@@ -1217,23 +1217,44 @@ service cloud.firestore {
             && !tech.keys().hasAny(villageExpansionTech()) && (s.construction == null || !(s.construction.id in ['bigHouse','tavern']))))
           && (!v6 || (s.economyVersion >= 10 || buildings.get('tavern', 0) <= 1))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) < (s.economyVersion >= 10 ? 10 : 1))
-          && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s);
+          && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s)
+          && (s.economyVersion == 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige']));
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
         && request.resource.data.revision == 1;
       allow update: if ownsVillage() && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.state.economyVersion >= resource.data.state.economyVersion
+        && request.resource.data.state.get('prestige', 0) >= resource.data.state.get('prestige', 0)
         && validSave(request.resource.data);
       allow list, delete: if false;
     }
 
+    // Optional signed-in Solo rankings. Only the projection below is shared, never the village save.
+    match /civilisationSoloPrestige/{uid} {
+      function signedInPlayer() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      function validStanding(d) {
+        let village = get(/databases/$(database)/documents/users/$(uid)/civilisationSaves/village).data.state;
+        return d.keys().hasOnly(['alias','prestige','townHall','updatedAt'])
+          && d.alias is string && d.alias.matches('^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$')
+          && d.prestige is int && d.prestige > 0 && d.prestige <= 1000000000
+          && d.townHall is int && d.townHall >= 1 && d.townHall <= 10
+          && d.updatedAt == request.time && village.economyVersion == 12
+          && d.prestige == village.prestige && d.townHall == village.buildings.townHall;
+      }
+      allow get: if signedInPlayer();
+      allow list: if signedInPlayer() && request.query.limit <= 25;
+      allow create, update: if signedInPlayer() && request.auth.uid == uid && validStanding(request.resource.data);
+      allow delete: if signedInPlayer() && request.auth.uid == uid;
+    }
     match /users/{uid}/privateGames/{gameId} {
       allow read, write: if false;
     }

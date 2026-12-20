@@ -68,3 +68,10 @@
 .civ-exp-world-tile[data-barbarian-city][aria-pressed=true]{background:#aa514f;border-color:#fff2d1}
 .civ-exp-map-raid{margin-top:1rem}
 .civ-exp-map-raid > button{margin-bottom:.65rem}
+
+.civ-exp-world-tile[data-city-tier]{position:relative;overflow:hidden;padding:0;color:transparent}
+.civ-exp-world-tile .civ-city-art{width:100%;height:100%;max-height:100%;position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 1px 1px #18203990);pointer-events:none}
+.civ-exp-city-level{position:absolute;right:1px;bottom:1px;padding:1px 3px;background:#1f1c27;border-radius:4px;color:#fff;font-size:clamp(.51rem,1.45vw,.7rem);line-height:1}
+.civ-town-art{float:right;width:clamp(58px,12vw,96px);height:auto;pointer-events:none}
+.civ-town-art svg{width:100%;height:auto}
+.civ-town-hall::after{content:"";display:block;clear:both}

@@ -1,3 +1,6 @@
+import {mountPrestige,firestorePrestigeBoard} from "./axolotl-civilisation-rankings.mjs";
+import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
+import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,heroCapacity} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=terrain-heroes-1";
@@ -7,16 +10,16 @@ import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=barbarian-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=prestige-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=barbarian-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=prestige-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=fixed-world-tabs-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=barbarian-1";
-export * from "./axolotl-civilisation-core.mjs?v=barbarian-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=prestige-1";
+export * from "./axolotl-civilisation-core.mjs?v=prestige-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -52,6 +55,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const productionSliders=byData("[data-production-limit]","productionLimit");
   const productionValues=byData("[data-production-value]","productionValue");
   const fieldCounts=[...root.querySelectorAll("[data-field-count]")];
+  const townArt=root.querySelector("[data-town-art]");
   const townLevel=root.querySelector("[data-town-hall-level]"), townNext=root.querySelector("[data-town-next]");
   const tax = root.querySelector?.("#civ-tax");
   const saveButton = root.querySelector?.("#civ-save");
@@ -105,6 +109,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   let shop;
+  const prestige=mountPrestige(root,{save:()=>{
+    if(saves.isLoading()||saves.isShopBusy())return null;
+    if(state.prestige>0)state.economyVersion=Math.max(state.economyVersion,PRESTIGE_VERSION);
+    return saves.saveNow();
+  }});
   const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
     send:(level,troops,hero,target)=>action(time=>dispatchDungeon(state,level,troops,time,hero,target,shop?.meta()?.city)),
     canSend:()=>!saves.isLoading() && !saves.isShopBusy(),
@@ -157,6 +166,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
         const store = firestoreVillageStore(sdk, db);
         onAuthStateChanged(auth, user => {
+          prestige.connect(user&&!user.isAnonymous?firestorePrestigeBoard(sdk,db,user.uid):null);
           shop.connect(user,auth,usingLocalFirebaseEmulators,firestoreWalletReader(sdk,db));
           void saves.select(user && !user.isAnonymous ? {
             uid:user.uid, scope:app.options.projectId + (usingLocalFirebaseEmulators ? "-preview" : ""), store,
@@ -166,6 +176,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function render(time) {
     hall.render(state,time);
+    prestige.render(state);
+    text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
     tavern.render(state,saves.isLoading() || saves.isShopBusy());
     text(root.querySelector("[data-house-effect]"),"+"+(5 + state.techLevels.homeExtensions + 2*state.techLevels.upperStories)+" max pop");
     if(fortForm) {
@@ -233,6 +245,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     const hallLevel=townHallLevel(state), required=hallRequirements(state), used=fieldsUsed(state.buildings), capacity=fieldsAllowed(state);
     text(townLevel,"Level "+hallLevel+" / "+TOWN_HALL_MAX);
+    if(townArt&&Number(townArt.dataset.tier)!==cityTier(hallLevel)){
+      townArt.dataset.tier=cityTier(hallLevel);
+      townArt.replaceChildren(createCitySprite(root.ownerDocument,hallLevel));
+    }
     for (const field of fieldCounts) text(field,used+" / "+capacity+" resource fields"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
       (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall for more fields.":""));
     text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):

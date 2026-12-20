@@ -1,3 +1,4 @@
+import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
 import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
@@ -212,7 +213,7 @@ export function finishExpedition(state) {
   const priorClears=state.expeditions.stages[level]?.clears??0;
   const remaining=Object.fromEntries(MATERIALS.map(id=>[id,(stock[id]??0)-(loot[id]??0)]));
   if(barbarian){
-    state.economyVersion=11;
+    state.economyVersion=Math.max(state.economyVersion,11);
     state.expeditions.barbarians??={};
     state.expeditions.barbarians[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
       reserveAt:defense.readyAt||(lootTotal(loot)>0?arrivesAt+BARBARIAN_RESERVE_MS:0),
@@ -229,6 +230,7 @@ export function finishExpedition(state) {
       readyAt:battle.won ? arrivesAt+DUNGEON_REGEN_MS : 0,clears:Math.min(1_000_000,priorClears+Number(battle.won))};
   }
   const defeated=Object.entries(defense.troops).reduce((sum,[id,n])=>sum+n-(battle.defenders[id]??0),0);
+  if(battle.won&&battle.rounds>0&&!defense.captured)addPrestige(state,(barbarian?40:25)*level+Math.min(2000,Math.floor(defeated/10)));
   const heroXp=awardHeroBattleXp(state,hero,defeated,battle.won&&!defense.captured);
   state.expeditions.lastBattle={level,won:battle.won,at:arrivesAt,homeAt,returned,losses,land,loot,capacity,
     enemyBefore:defense.troops,enemyAfter,wallBefore:defense.wallHp,wallAfter:Math.max(0,Math.floor(battle.wallHp)),

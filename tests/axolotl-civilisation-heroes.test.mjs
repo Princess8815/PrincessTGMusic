@@ -57,7 +57,7 @@ test("Tavern recruitment charges gold once, mayor is exclusive and stats affect 
   assert.ok(assignHero(v,"reed","mayor"));
   assert.equal(v.heroes.lotus.role,"idle");
   const saved=serializeCivilisation(v);
-  assert.equal(saved.economyVersion,10);
+  assert.equal(saved.economyVersion,12);
   assert.deepEqual(restoreCivilisation(saved,NOW).heroes,v.heroes);
   const armySave=serializeCivilisation(make());
   assert.equal(armySave.economyVersion,6);

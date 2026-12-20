@@ -27,7 +27,7 @@ test("starts with a free level 1 Town Hall; timed upgrades add exactly 3 resourc
  assert.equal(fieldsAllowed(r),16);
  assert.equal(townHallLevel(r),2);
  assert.ok(canBuild(r,"farm"));
- assert.equal(serializeCivilisation(r).economyVersion,9);
+ assert.equal(serializeCivilisation(r).economyVersion,12);
 });
 test("classic prerequisites and scaling gate later levels",()=>{
  const s=make();s.buildings.townHall=2;

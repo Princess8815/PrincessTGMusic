@@ -42,7 +42,7 @@ test("a standalone city raid uses the shared rally slot, survives reload, and ne
  assert.equal(arriving.resources.wood,100+battle.loot.wood);
  assert.equal(resourceCap(arriving),100);
  assert.equal(restoreCivilisation(save(arriving),home).resources.wood,arriving.resources.wood);
- assert.equal(save(arriving).economyVersion,11);
+ assert.equal(save(arriving).economyVersion,12);
  assert.equal(lootTotal(barbarianCityStatus(arriving,tile,at+time+BARBARIAN_DEFENSE_MS).stock),battle.stockLeft);
  assert.equal(barbarianCityStatus(arriving,tile,at+time+BARBARIAN_DEFENSE_MS).troops.warrior,50);
  assert.equal(lootTotal(barbarianCityStatus(arriving,tile,at+time+BARBARIAN_RESERVE_MS).stock),215000);

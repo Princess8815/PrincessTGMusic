@@ -30,7 +30,7 @@ test("nearest keeps partial loot, then switches after a full clear; return survi
   assert.equal(nearestDungeonSite(v,1,at+60000).id,first.id);
   assert.ok(nearestDungeonSite(v,2,at+60000));
   assert.ok(setProduction(v,"food",50));
-  assert.equal(snapshot(v).economyVersion,10);
+  assert.equal(snapshot(v).economyVersion,12);
   v=restoreCivilisation(snapshot(v),at+62000);
   advanceCivilisation(v,at+120000);
   assert.equal(v.expeditions.march,null);

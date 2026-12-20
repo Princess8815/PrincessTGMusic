@@ -33,7 +33,7 @@ export function firestoreVillageStore(sdk, db, server = "solo") {
 
 const safeRevision = value => Number.isSafeInteger(value) && value >= 0;
 const validRemote = data => data != null && safeRevision(data.revision) && data.revision > 0
-  && [3,4,5,6,7,8,9,10,11].includes(data.state?.economyVersion) && typeof data.state === "object";
+  && [3,4,5,6,7,8,9,10,11,12].includes(data.state?.economyVersion) && typeof data.state === "object";
 
 function withLoadDeadline(promise, ms = 4500) {
   let timer;
@@ -135,6 +135,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
       account.dirty = account.playCount !== playCount;
       cache(snapshot());
       message = account.dirty ? "Saved. Newer moves are still on this device." : "Saved to your account.";
+      return {uid:account.uid, prestige:state.prestige, townHall:state.buildings?.townHall};
     } catch (error) {
       account.conflict = error instanceof SaveConflict;
       message = account.conflict ? "Another device saved newer progress. Your local copy is safe."

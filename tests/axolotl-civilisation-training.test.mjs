@@ -42,7 +42,7 @@ test("training jobs survive reload and grant each batch once",()=>{
   assert.deepEqual(loaded.training,{});
   advanceCivilisation(loaded,18000000);
   assert.equal(loaded.troops.worker,3);
-  assert.equal(loaded.economyVersion,6);
+  assert.equal(loaded.economyVersion,12);
 });
 
 test("recruiting makes room for growth; over-cap loss mirrors births and preserves assignments when possible",()=>{

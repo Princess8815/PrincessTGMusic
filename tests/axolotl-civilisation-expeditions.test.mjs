@@ -159,7 +159,7 @@ test("report shows survivors, enemy losses and home time without delivering carg
   assert.equal(b.homeAt,at+120000);
   assert.equal(state.resources.wood,100);
   assert.equal(state.expeditions.hasPlunder,false);
-  assert.equal(serializeCivilisation(state).economyVersion,8);
+  assert.equal(serializeCivilisation(state).economyVersion,12);
   advanceCivilisation(state,at+120000);
   assert.equal(state.resources.wood,100+b.loot.wood);
   assert.equal(state.expeditions.hasPlunder,true);
