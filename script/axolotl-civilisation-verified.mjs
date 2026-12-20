@@ -1,5 +1,5 @@
-import {verifiedSoloSession} from "./axolotl-civilisation-verified-session.mjs?v=1";
-import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=rank-difficulty-1";
+import {verifiedSoloSession} from "./axolotl-civilisation-verified-session.mjs?v=normal-prestige-1";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=normal-prestige-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {cityResourceTotal} from "./axolotl-civilisation-resource-display.mjs?v=1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";

@@ -149,6 +149,16 @@ try {
  await v('document.querySelector("[data-solo-difficulty]").value="easy"');
  await click("[data-solo-new] button[type=submit]");
  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+ await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await ready('document.querySelector("[data-city-grid]").getBoundingClientRect().width<=390');
+ await v('document.querySelector("#management-panel").showModal()');
+ await ready('!document.querySelector("[data-town-build-time]").hidden && document.querySelector("[data-town-build-time]").textContent==="Upgrade time: 30m."');
+ await v('document.querySelector("#management-panel").close()');
+ await click("[data-solo-alliance]");
+ await ready('document.querySelector("[data-solo-alliance-dialog]").open');
+ await click("[data-solo-alliance-close]");
+ await ready('!document.querySelector("[data-solo-alliance-dialog]").open');
+ await c("Emulation.setDeviceMetricsOverride",{width:1920,height:1000,deviceScaleFactor:1,mobile:false});
  await click('[data-plan-cell="19"]');
  await ready('document.querySelector(".civ-plot-dialog")?.open');
  await click('[data-building-choice="house"] button');

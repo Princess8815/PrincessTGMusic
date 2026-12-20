@@ -14,7 +14,7 @@ import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expe
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
 import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs";
-import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=normal-prestige-1";
 import {buildExtraTrees,mountResearchTree} from "./axolotl-civilisation-tree.mjs";
 import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";

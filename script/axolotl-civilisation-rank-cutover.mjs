@@ -1,5 +1,5 @@
-// Keep disabled until normal Solo gameplay and paid-item effects have server parity.
-export const NORMAL_SOLO_AUTHORITY=false;
+// New normal Solo campaigns use authoritative Firebase saves. Existing backups remain playable.
+export const NORMAL_SOLO_AUTHORITY=true;
 
 /** An outage is not the same as there being no ranked campaign. Never hide either save. */
 export async function resolveNormalSolo({authority,loadLegacy,forceLegacy=false}){

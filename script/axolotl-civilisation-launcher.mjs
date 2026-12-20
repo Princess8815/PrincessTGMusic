@@ -8,7 +8,7 @@ import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 
-import {NORMAL_SOLO_AUTHORITY} from "./axolotl-civilisation-rank-cutover.mjs";
+import {NORMAL_SOLO_AUTHORITY} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=npc-pacing-truce-1";
 
 const root=document.querySelector("#civ-launcher");
@@ -156,7 +156,7 @@ async function openFirebaseMenu(){
   try{
     if(rankedUid!==owner.uid){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
     if(NORMAL_SOLO_AUTHORITY&&!rankedAuthority){
-      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs");
+      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=normal-prestige-1");
       if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid)return;
       rankedAuthority=verifiedSoloSession({currentUser:()=>firebaseAuth.currentUser});rankedUid=owner.uid;
     }
