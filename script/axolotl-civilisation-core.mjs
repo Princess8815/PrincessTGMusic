@@ -27,6 +27,10 @@ const EXPANSION_TECH = ["homeExtensions","upperStories","bigHouse","irrigation",
 const MAX_BUILDINGS = 1000;
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
 const GROWTH_INTERVAL = 60;
+// Age I players recorded arrivals of 5% of full housing every six minutes.
+// Use the same batch for departures, bounded by the loyalty-adjusted target.
+const CLASSIC_GROWTH_INTERVAL = 6 * 60;
+const growthInterval = state => state.classicHousing ? CLASSIC_GROWTH_INTERVAL : GROWTH_INTERVAL;
 export const OFFLINE_ECONOMY_LIMIT_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_LOSS_SEED = 0x4c92c693;
 const common = {wood: 10, land: 1, seconds: 2, multiplier: 1.01};
@@ -163,10 +167,12 @@ export function startTraining(state,id,quantity,destination,now) {
 
 export function nextPopulationBatch(state) {
   const remaining = effectivePopulationLimit(state) - state.population;
+  if (!remaining) return null;
   const distance = Math.abs(remaining);
-  return !remaining ? null : {
-    count: Math.sign(remaining) * Math.min(distance, Math.max(1,Math.floor(distance/100))),
-    seconds: GROWTH_INTERVAL - state.growthSeconds,
+  const size = Math.floor(state.classicHousing ? populationLimit(state)/20 : distance/100);
+  return {
+    count: Math.sign(remaining) * Math.min(distance, Math.max(1,size)),
+    seconds: growthInterval(state) - state.growthSeconds,
   };
 }
 
@@ -303,7 +309,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     workers: {},
     taxRate: clampInt(saved?.taxRate, 100),
     ...(loyal?{loyalty:soloLoyalty?restoreCityLoyalty(saved?.loyalty,clampInt(saved?.taxRate,100),now):restoreLoyalty(saved?.loyalty,clampInt(saved?.taxRate,100)),...(soloLoyalty?{cityLoyaltyV2:true}:{})}:{}),
-    growthSeconds: clampInt(saved?.growthSeconds, GROWTH_INTERVAL - 1),
+    growthSeconds: clampInt(saved?.growthSeconds, growthInterval({classicHousing}) - 1),
     starvationCarry: modern ? 0 : clampInt(saved?.starvationCarry, 99),
     lossSeed: clampInt(saved?.lossSeed, 0xffffffff, DEFAULT_LOSS_SEED),
     lastTickAt,
@@ -428,7 +434,7 @@ function simulateSecond(state, armyUpkeep) {
   changed = syncPopulationTrend(state) || changed;
   const batch = nextPopulationBatch(state);
   if (batch) {
-    if (++state.growthSeconds >= GROWTH_INTERVAL) {
+    if (++state.growthSeconds >= growthInterval(state)) {
       if (batch.count < 0) applyPopulationLoss(state,-batch.count,true);
       else state.population += batch.count;
       if(state.economyVersion>=FIELDS_VERSION)refitFieldWorkers(state);
@@ -461,7 +467,7 @@ function steadySeconds(state,count,armyUpkeep) {
   if (loyalty&&(loyalty.seconds!==0||(!state.cityLoyaltyV2&&loyalty.grievance)||loyalty.value!==target(loyalty,state.taxRate))) return null;
   const trend=populationDirection(state);
   if (trend!==state.populationTrend || (!trend&&state.growthSeconds)) return null;
-  const seconds=trend?Math.min(count,GROWTH_INTERVAL-state.growthSeconds-1):count;
+  const seconds=trend?Math.min(count,growthInterval(state)-state.growthSeconds-1):count;
   if (seconds<2) return null;
   const rates=resourceRateUnits(state);
   rates.food-=armyUpkeep*100;
