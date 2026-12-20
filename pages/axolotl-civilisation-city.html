@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axolotl Civilisation | Beta 1.0.0</title>
+<link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
+<link rel="stylesheet" href="../styles/auth.css">
+<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/auth.js"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=march-tabs-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=world-frontier-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=expansion-tooltip-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-level-2">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-wheel-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=cloud-backup-1"></script>
+</head>
+<body class="civ-world-page">
+<header class="civ-world-header" data-civ-world-header>
+  <nav class="civ-world-tabs" data-civ-world role="tablist" aria-label="Play area">
+    <button type="button" class="ptg-theme-exempt" id="civ-view-city" data-civ-view="city" role="tab" aria-selected="true" aria-controls="civ-city-view">City</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
+      <button type="button" id="civ-view-reports" data-civ-view="reports" role="tab" aria-controls="civ-reports-view" aria-selected="false" tabindex="-1">Reports</button>
+    <button type="button" class="ptg-theme-exempt" data-solo-alliance aria-haspopup="dialog" aria-controls="solo-alliance-dialog">Alliance</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-quests" data-civ-view="quests" role="tab" aria-controls="civ-quests-view" aria-selected="false" tabindex="-1">Quests</button>
+  </nav>
+
+  <section class="civ-empire-bar" data-civ-empire aria-label="Cities and expansion">
+    <div class="civ-empire-cycle">
+      <button type="button" class="ptg-theme-exempt" data-empire-prev aria-label="Previous city">‹</button>
+      <strong data-empire-name>City 1 / 1</strong>
+      <button type="button" class="ptg-theme-exempt" data-empire-next aria-label="Next city">›</button>
+    </div>
+    <div class="civ-empire-expansion">
+      <span data-empire-req></span>
+      <button type="button" class="ptg-theme-exempt" data-empire-unlock hidden>Unlock City Slot</button>
+      <button type="button" class="ptg-theme-exempt" data-empire-found>Choose City Site</button>
+    </div>
+    <span class="civ-empire-status" data-empire-status role="status"></span>
+  </section>
+  <div id="auth-container"></div>
+</header>
+<div class="civ-world-spacer" aria-hidden="true"></div>
+<main class="civ" id="civilisation" data-solo-campaign>
+  <header class="civ-heading civ-city-heading">
+    <nav class="civ-city-shortcuts" aria-label="City shortcuts">
+      <a class="civ-cart-link ptg-theme-exempt" href="axolotl-civilisation-shop.html?server=solo" aria-label="Item Shop" title="Item Shop" data-civ-nav><svg class="civ-cart-art" aria-hidden="true" viewBox="0 0 100 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cart-metal" x1="17" y1="18" x2="86" y2="71" gradientUnits="userSpaceOnUse"><stop stop-color="#fff5f8"/><stop offset=".45" stop-color="#cfdaed"/><stop offset=".8" stop-color="#93a5c8"/><stop offset="1" stop-color="#e9e7fa"/></linearGradient>
+    <linearGradient id="cart-grip" x1="10" y1="11" x2="20" y2="20" gradientUnits="userSpaceOnUse"><stop stop-color="#ffd4ec"/><stop offset=".55" stop-color="#db8ac4"/><stop offset="1" stop-color="#b261a3"/></linearGradient>
+    <linearGradient id="cart-tire" x2="0" y2="1"><stop stop-color="#303a55"/><stop offset="1" stop-color="#13192a"/></linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 30 41 19l52-2-3 10M43 20l7 13m8-14 6 12m8-13 6 11m7-11 5 7" stroke="#8196bc" stroke-width="2.4"/>
+    <path d="m92 18-1 9-8 34-9 3" stroke="#889cbf" stroke-width="3.2"/>
+    <path d="M9 15h10q4 0 5 6l10 45q1 5 7 5h36l7-5" stroke="#222d48" stroke-width="7"/>
+    <path d="M9 15h10q4 0 5 6l10 45q1 5 7 5h36l7-5" stroke="url(#cart-metal)" stroke-width="4.3"/>
+    <path d="m27 31 64-4-10 30-46 4Z" stroke="#26324c" stroke-width="6.6"/>
+    <path d="m28 42 58-5m-55 15 52-5m-44-16 7 29m5-30 5 29m7-30 3 29m8-30 1 29m10-30-3 26" stroke="#b7c6de" stroke-width="2.1" opacity=".95"/>
+    <path d="m27 31 64-4-10 30-46 4Z" stroke="url(#cart-metal)" stroke-width="3.5"/>
+    <path d="m29 30 58-4M39 62l38-4M37 68q2 2 7 2h29" stroke="#f8f1ff" stroke-opacity=".76" stroke-width="1.15"/>
+    <path d="M6 14h11" stroke="#4f365d" stroke-width="7.4"/>
+    <path d="M6 14h11" stroke="url(#cart-grip)" stroke-width="5.4"/>
+    <path d="M6.5 12.6h9" stroke="#ffe5f4" stroke-width="1.2"/>
+    <path d="M43 72v6m30-6v6" stroke="#b1c1da" stroke-width="3.4"/>
+    <circle cx="43" cy="79" r="7.4" fill="url(#cart-tire)" stroke="#c7d2e7" stroke-width="2.1"/>
+    <circle cx="73" cy="79" r="7.4" fill="url(#cart-tire)" stroke="#c7d2e7" stroke-width="2.1"/>
+    <circle cx="43" cy="79" r="3.15" fill="#d9dff2"/><circle cx="73" cy="79" r="3.15" fill="#d9dff2"/>
+    <path d="M38.5 77.3q1-2.4 4.4-3m25.6 3q1-2.4 4.4-3" stroke="#f7f4ff" stroke-opacity=".65" stroke-width="1.1"/>
+  </g>
+</svg></a>
+      <a class="civ-back-server" href="axolotl-civilisation.html?solo=1">Solo Menu</a>
+      <button type="button" class="civ-radio-link ptg-theme-exempt" data-civ-radio aria-label="Radio" title="Radio" aria-expanded="false" aria-controls="civ-radio-panel">
+        <svg viewBox="0 0 100 92" aria-hidden="true" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="radio-metal" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#aab8d5"/><stop offset=".35" stop-color="#546a91"/><stop offset="1" stop-color="#2d3f62"/></linearGradient><radialGradient id="radio-speaker"><stop stop-color="#425776"/><stop offset=".7" stop-color="#263650"/><stop offset="1" stop-color="#162235"/></radialGradient></defs>
+          <path d="M19 35 77 8" stroke="#e7ebff" stroke-width="3.5" stroke-linecap="round"/><circle cx="77" cy="8" r="3" fill="#f4c4df"/>
+          <path d="M35 37v-7q0-5 5-5h20q5 0 5 5v7" stroke="#a6b7d7" stroke-width="4"/>
+          <rect x="8" y="36" width="84" height="47" rx="8" fill="url(#radio-metal)" stroke="#c4cce4" stroke-width="2.6"/>
+          <rect x="14" y="41" width="72" height="36" rx="5" fill="#273953" stroke="#8295b6"/>
+          <circle cx="31" cy="59" r="13" fill="url(#radio-speaker)" stroke="#b3c2dc" stroke-width="1.4"/>
+          <circle cx="31" cy="59" r="9" stroke="#83a0bd" stroke-opacity=".55"/><circle cx="31" cy="59" r="4" fill="#23354e" stroke="#718aa9"/>
+          <rect x="50" y="48" width="27" height="9" rx="2" fill="#16253b" stroke="#90a5c3"/>
+          <path d="M54 52.5h18m-13-2v4m8-4v4" stroke="#f5b5dd" stroke-width="1.3" stroke-linecap="round"/>
+          <circle cx="57" cy="67" r="4" fill="#afbdd6" stroke="#172338"/><circle cx="72" cy="67" r="4" fill="#afbdd6" stroke="#172338"/>
+        </svg>
+      </button>
+    </nav>
+    <h1>Axolotl Civilisation <span class="civ-version">Beta 1.0.0</span></h1>
+    <aside class="civ-player-counts" data-civ-player-counts hidden aria-label="Civilisation player counts (owner only)"></aside>
+    <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span> <span data-village="prestige">Prestige 0</span></p>
+    <div class="civ-save-row">
+      <button type="button" id="civ-save">Download Save</button>
+      <button type="button" data-solo-account-save hidden>Save to Firebase</button>
+      <span data-solo-account-status role="status"></span>
+      <button type="button" data-civ-attack-alert hidden aria-pressed="false">Attack beep: Off</button>
+      <button type="button" data-solo-pause hidden aria-pressed="false" aria-haspopup="dialog" aria-controls="solo-pause-dialog">Pause</button>
+      <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
+      <span id="civ-save-status" role="status">Continue also keeps a copy in this browser.</span>
+      <span data-solo-mode></span><span data-solo-objective></span><span data-solo-truce hidden></span>
+      <output data-solo-territory-bonuses hidden></output>
+      <button type="button" data-open-mayor-prison hidden aria-haspopup="dialog" aria-controls="civ-mayor-prison">Prisoners</button>
+      <button type="button" data-army-inventory-open>Army &amp; Hero Inventory</button>
+      <output data-speedup-total class="civ-speedup-total"></output>
+    </div>
+    <section id="civ-radio-panel" class="civ-panel civ-radio-panel" hidden aria-label="City radio">
+      <label>Station <select data-radio-station aria-label="Radio station"></select></label>
+      <button type="button" data-radio-toggle disabled>Play</button>
+      <label>Volume <input data-radio-volume type="range" min="0" max="100" value="55"></label>
+      <output data-radio-status role="status">Choose a station.</output>
+      <audio data-radio-audio preload="none"></audio>
+    </section>
+  </header>
+  <dialog class="civ-panel civ-solo-menu" id="civ-mayor-prison" data-mayor-prison aria-labelledby="civ-mayor-prison-title">
+    <div class="civ-building-dialog-bar"><strong id="civ-mayor-prison-title">Captured Mayors</strong><form method="dialog"><button>Close</button></form></div>
+    <p>You can release captive mayors or recruit them after 24 game-hours if you have a hero slot. A successful attack can free a prisoner first.</p>
+    <div data-mayor-prison-body></div><p data-mayor-prison-status role="status"></p>
+  </dialog>
+  <dialog class="civ-panel civ-solo-menu" data-solo-pause-dialog id="solo-pause-dialog" closedby="none" aria-labelledby="solo-pause-title">
+    <h2 id="solo-pause-title">Solo paused</h2>
+    <p>Resources, construction, marches, and NPC activity are frozen. Your game stays paused if you leave.</p>
+    <p data-paused-truce></p>
+    <div class="civ-solo-actions">
+      <button type="button" data-solo-resume autofocus>Resume</button>
+      <button type="button" data-paused-save>Save Game</button>
+      <a href="axolotl-civilisation.html?solo=1">Solo Menu</a>
+    </div>
+    <p data-paused-status role="status"></p>
+  </dialog>
+  <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-solo-shop aria-labelledby="solo-shop-title">
+    <div class="civ-building-dialog-bar"><strong id="solo-shop-title">Solo Item Shop</strong><form method="dialog"><button class="ptg-theme-exempt">Close</button></form></div>
+    <p>Buy Dynamite with in-game Gold. Use one to instantly remove a building from its plot.</p>
+    <p data-dynamite-stock></p>
+    <button type="button" class="ptg-theme-exempt" data-buy-dynamite>Buy Dynamite &middot; 75 Gold</button>
+    <p data-dynamite-status role="status"></p>
+    <button type="button" class="ptg-theme-exempt" data-open-prize-wheel>Daily Prize Wheel</button>
+    <section class="civ-portable-shop"><h3>Star Coin shop</h3><p data-portable-balance>Sign in with a verified account to use Star Coins.</p><div data-portable-shop-items></div><p data-portable-shop-status role="status"></p><a href="star-coin-store.html" data-civ-nav>Get Star Coins</a></section>
+  </dialog>
+  <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-prize-wheel></dialog>
+  <dialog id="marketplace-panel" class="civ-panel civ-building-dialog civ-solo-menu civ-marketplace" aria-labelledby="civ-market-heading">
+    <div class="civ-building-dialog-bar"><strong id="civ-market-heading">Marketplace</strong><form method="dialog"><button type="submit" class="ptg-theme-exempt">Close</button></form></div>
+    <p>Trade with NPC merchants. Buys and sells both take 30 minutes. Each Marketplace level adds one shipment slot.</p>
+    <p data-market-summary></p>
+    <form data-market-order>
+      <label>NPC offer <select data-market-offer required></select></label>
+      <label>Quantity <input type="number" min="1" step="1" value="1" required data-market-amount></label>
+      <p data-market-preview></p>
+      <button type="submit" class="ptg-theme-exempt" data-market-place>Send trade</button>
+    </form>
+    <h3>Shipments</h3><p data-market-empty>No shipments in transit.</p><ul data-market-orders></ul>
+    <p data-market-status role="status"></p>
+  </dialog>
+  <dialog id="relief-panel" class="civ-panel civ-building-dialog civ-solo-menu civ-marketplace" aria-labelledby="civ-relief-heading">
+    <div class="civ-building-dialog-bar"><strong id="civ-relief-heading">Relief Station</strong><form method="dialog"><button type="submit" class="ptg-theme-exempt">Close</button></form></div>
+    <p data-relief-summary></p><form data-relief-aid>
+      <label>NPC alliance member <select data-relief-target required></select></label>
+      <label>Supplies <select data-relief-resource><option value="food">Food</option><option value="wood">Wood</option><option value="stone">Stone</option><option value="iron">Iron</option><option value="gold">Gold</option></select></label>
+      <label>Quantity <input type="number" min="1" step="1" value="100" data-relief-quantity required></label>
+      <p data-relief-preview></p><button type="submit" class="ptg-theme-exempt" data-relief-send>Send Aid</button>
+    </form>
+    <ul data-relief-orders></ul><p data-relief-status role="status"></p>
+  </dialog>
+  <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-building-teardown aria-labelledby="teardown-title">
+    <div class="civ-building-dialog-bar"><strong id="teardown-title" data-teardown-title>Downgrade building</strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Cancel</button></form></div>
+    <p data-teardown-details></p>
+    <div class="civ-planner-inspector-actions">
+      <button type="button" class="ptg-theme-exempt" data-start-downgrade>Downgrade</button>
+      <button type="button" class="ptg-theme-exempt" data-destroy-building hidden>Destroy &middot; 1 Dynamite</button>
+    </div>
+    <p data-teardown-note role="status"></p>
+  </dialog>
+  <dialog class="civ-panel civ-solo-menu" id="solo-alliance-dialog" data-solo-alliance-dialog aria-labelledby="solo-alliance-heading">
+    <h2 id="solo-alliance-heading">Alliances</h2>
+    <p data-solo-alliance-status role="status"></p>
+    <div data-solo-alliance-body></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog class="civ-panel civ-solo-menu" data-solo-victory aria-labelledby="solo-victory-heading">
+    <h2 id="solo-victory-heading">Solo Victory</h2>
+    <p>You own the level 18 Ancient Capital at (0, 0). The campaign objective is complete.</p>
+    <form method="dialog"><button>Keep playing</button></form>
+  </dialog>
+  <dialog class="civ-panel civ-solo-menu" data-solo-defeat aria-labelledby="solo-defeat-heading">
+    <h2 id="solo-defeat-heading">Game Over</h2>
+    <p>Your last city fell. Start again or load an earlier .axociv file from the Solo menu.</p>
+    <button data-solo-save-final type="button">Save final game file</button>
+    <p data-solo-defeat-status role="status"></p>
+    <a href="axolotl-civilisation.html?solo=1">Solo Menu</a>
+  </dialog>
+  <dialog data-army-inventory class="civ-panel civ-speedup-dialog" aria-labelledby="civ-army-inventory-title">
+    <h2 id="civ-army-inventory-title">Army &amp; Hero Inventory</h2>
+    <p data-army-inventory-info></p>
+    <div data-army-inventory-items class="civ-shop-grid"></div>
+    <p data-army-inventory-status role="status"></p>
+    <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
+    <button type="button" data-army-inventory-close>Close</button>
+  </dialog>
+  <dialog data-speedup-dialog class="civ-panel civ-speedup-dialog" aria-labelledby="civ-speedup-title">
+    <h2 id="civ-speedup-title" data-speedup-title>Speed up job</h2>
+    <p data-speedup-time></p>
+    <p data-speedup-instructions></p>
+    <div data-speedup-choices></div>
+    <p data-speedup-status role="status"></p>
+    <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
+    <button type="button" data-speedup-close>Close</button>
+  </dialog>
+  <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
+
+
+  <aside class="civ-resources civ-city-resources" aria-label="Resources" data-city-resources>
+    <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
+    <dl id="civ-resource-totals" class="civ-counts">
+      <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd><dd class="civ-rate" data-rate="wood" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd><dd class="civ-rate" data-rate="iron" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd><dd class="civ-rate" data-rate="gold" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
+      <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
+    </dl>
+  </aside>
+  <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
+    <ul>
+      <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
+        <div class="civ-queue-heading"><span>Building</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-building-queue-details" data-queue-description></span>
+      </li>
+      <li data-city-queue="research" data-idle="true" aria-describedby="civ-research-queue-details">
+        <div class="civ-queue-heading"><span>Research</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-research-queue-details" data-queue-description></span>
+      </li>
+      <li data-city-queue="march" data-idle="true" aria-describedby="civ-march-queue-details">
+        <div class="civ-queue-heading"><span>Marching</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-march-queue-details" data-queue-description></span>
+      </li>
+    </ul>
+  </aside>
+
+  <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">
+    <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
+    <button type="button" id="prestige-tab" role="tab" aria-selected="false" aria-controls="prestige-panel" tabindex="-1">Prestige</button>
+  </div>
+  <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
+    <div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
+      <button type="button" id="city-grid-tab" role="tab" aria-selected="true" aria-controls="city-grid-panel">City</button>
+      <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resource Fields</button>
+    </div>
+    <dialog id="tavern-panel" class="civ-subpanel civ-building-dialog" aria-labelledby="civ-hero-dialog-title">
+    <div class="civ-building-dialog-bar"><strong id="civ-hero-dialog-title" data-hero-dialog-title>Inn</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close hero menu">Close</button></form></div>
+      <p data-tavern-intro>Recruit heroes here; the Feasting Hall sets your capacity.</p>
+      <div data-civ-heroes class="civ-hero-roster" hidden></div>
+    </dialog>
+    <div id="city-grid-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="city-grid-tab" data-city-grid></div>
+    <div id="resources-panel" class="civ-subpanel civ-field-panel" role="tabpanel" aria-labelledby="resources-tab" data-resource-fields hidden>
+      <header class="civ-field-header"><div><h2>Resource Fields</h2><p>Select a plot to build, or a field to upgrade.</p></div><span data-field-page></span></header>
+      <div class="civ-field-grid" data-field-grid role="group" aria-label="Resource field plots"></div>
+      <nav class="civ-field-pages" aria-label="Resource field districts" hidden><button type="button" data-field-prev aria-label="Previous field district">‹</button><span data-field-district></span><button type="button" data-field-next aria-label="Next field district">›</button></nav>
+      <dialog class="civ-building-dialog civ-field-dialog" aria-labelledby="civ-field-dialog-title" data-field-dialog>
+        <div class="civ-building-dialog-bar"><strong id="civ-field-dialog-title" data-field-selected></strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Close</button></form></div>
+        <p data-field-details></p>
+        <p class="civ-building-lock" data-field-upgrade-lock hidden></p>
+        <ul data-field-place class="civ-building-list" aria-label="Resource buildings">
+          <li class="civ-building-choice" data-field-choice="farm"><div><strong>Farm</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-farm" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="farm" aria-label="Build Farm" aria-describedby="civ-field-lock-farm">Build</button></li>
+          <li class="civ-building-choice" data-field-choice="woodcutter"><div><strong>Sawmill</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-woodcutter" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="woodcutter" aria-label="Build Sawmill" aria-describedby="civ-field-lock-woodcutter">Build</button></li>
+          <li class="civ-building-choice" data-field-choice="quarry"><div><strong>Quarry</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-quarry" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="quarry" aria-label="Build Quarry" aria-describedby="civ-field-lock-quarry">Build</button></li>
+          <li class="civ-building-choice" data-field-choice="ironMine"><div><strong>Iron Mine</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-ironMine" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="ironMine" aria-label="Build Iron Mine" aria-describedby="civ-field-lock-ironMine">Build</button></li>
+        </ul>
+        <button type="button" class="ptg-theme-exempt civ-field-upgrade" data-field-upgrade hidden>Upgrade</button>
+        <button type="button" class="ptg-theme-exempt" data-field-teardown hidden>Downgrade</button>
+      </dialog>
+    </div>
+    <dialog id="storage-panel" class="civ-subpanel civ-building-dialog" aria-label="Warehouse">
+    <div class="civ-building-dialog-bar"><strong>Warehouse</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Warehouse">Close</button></form></div>
+      <span class="civ-storage-summary" data-storage-summary>100 capacity per resource · Next: 110</span>
+    </dialog>
+    <dialog id="defenses-panel" class="civ-subpanel civ-defenses civ-building-dialog" aria-label="Walls & Rally Spot">
+    <div class="civ-building-dialog-bar"><strong>Walls & Rally Spot</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Walls & Rally Spot">Close</button></form></div>
+      <span data-rally-status></span>
+      <section class="civ-wall-yard" aria-labelledby="civ-wall-yard-title">
+        <h3 id="civ-wall-yard-title">Wall fortifications</h3>
+        <p data-wall-status></p>
+        <label data-city-gates hidden><input type="checkbox" data-open-city-gates checked> Open gates to fight with your city troops</label>
+        <form data-fort-form>
+          <label>Defense <select data-fort-type aria-label="Defense type"></select></label>
+          <label>Quantity <input data-fort-quantity type="number" min="1" max="55000" value="1" required></label>
+          <button type="submit" class="ptg-theme-exempt" data-build-fort>Build</button>
+        </form>
+        <p data-fort-quote></p><p data-fort-note></p>
+        <ul data-fort-roster aria-label="Built wall fortifications"></ul>
+      </section>
+    </dialog>
+    <p class="civ-sr-only" data-village="building" role="status"></p>
+  </section>
+  <dialog id="tech-panel" class="civ-panel civ-tech civ-building-dialog" aria-label="Academy">
+    <p data-shared-research-note hidden>Completed research applies to every city. Each city queues research in its own Academy.</p>
+    <div class="civ-building-dialog-bar"><strong>Academy</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Academy">Close</button></form></div>
+    <div class="civ-subtabs civ-research-tabs" data-civ-tabs role="tablist" aria-label="Research trees">
+      <button type="button" class="ptg-theme-exempt" id="economy-tree-tab" role="tab" aria-selected="true" aria-controls="economy-tree-panel">Economy</button>
+      <button type="button" class="ptg-theme-exempt" id="military-tree-tab" role="tab" aria-selected="false" aria-controls="military-tree-panel" tabindex="-1">Military</button>
+    </div>
+    <div id="economy-tree-panel" role="tabpanel" aria-labelledby="economy-tree-tab">
+    <div class="civ-tree-frame">
+      <div class="civ-tech-viewport" data-tech-viewport aria-label="Research tree. Drag to pan, or use controller stick.">
+        <div class="civ-tech-canvas">
+    <div class="civ-tech-root">
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="agriculture" aria-disabled="true" aria-labelledby="tech-label-agriculture" aria-describedby="tech-info-agriculture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 5C7 15 4 12 4 7c5 0 8 3 8 8Zm0-4c0-5 3-8 8-8 0 5-3 8-8 8ZM5 21h14"/></svg><strong class="civ-sr-only" id="tech-label-agriculture" data-tech-label="agriculture">Agriculture 0/10</strong><span class="civ-sr-only" id="tech-info-agriculture" data-tech-info="agriculture">Farm output ×1.00 · 1 TP · 5s</span></button>
+    </div>
+    <div class="civ-tech-branches" role="group" aria-label="Research unlocked by Agriculture 1">
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="forestry" aria-disabled="true" aria-labelledby="tech-label-forestry" aria-describedby="tech-info-forestry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 5 7h-3l5 6h-4l4 4H5l4-4H5l5-6H7l5-7Zm0 17v3"/></svg><strong class="civ-sr-only" id="tech-label-forestry" data-tech-label="forestry">Forestry 0/10</strong><span class="civ-sr-only" id="tech-info-forestry" data-tech-info="forestry">Wood output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="stoneworking" aria-disabled="true" aria-labelledby="tech-label-stoneworking" aria-describedby="tech-info-stoneworking"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 18 4-8 5-2 5 3 5 7-2 3H5l-3-3Zm5-6 3 5 4 4m2-10-3 5 6 2"/></svg><strong class="civ-sr-only" id="tech-label-stoneworking" data-tech-label="stoneworking">Stoneworking 0/10</strong><span class="civ-sr-only" id="tech-info-stoneworking" data-tech-info="stoneworking">Stone output ×1.00 · Requires Agriculture 1</span></button>
+      <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="metallurgy" aria-disabled="true" aria-labelledby="tech-label-metallurgy" aria-describedby="tech-info-metallurgy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 10-10M5 3c6 0 10 3 14 9l-3 2c-3-5-6-8-11-9V3Zm14 10 3 4M2 22l2-2"/></svg><strong class="civ-sr-only" id="tech-label-metallurgy" data-tech-label="metallurgy">Metallurgy 0/10</strong><span class="civ-sr-only" id="tech-info-metallurgy" data-tech-info="metallurgy">Iron output ×1.00 · Requires Agriculture 1</span></button>
+    </div>
+    <div data-resource-research aria-label="Resource upgrades"></div>
+    <div data-extra-economy-tree aria-label="Advanced economy research"></div>
+        </div>
+      </div>
+      <div class="civ-tree-tooltip" data-tree-tooltip aria-hidden="true" hidden><strong></strong><span></span></div>
+    </div>
+    <p class="civ-tree-hint">Drag to pan · Controller: stick to pan, D-pad to select</p>
+    </div>
+    <div id="military-tree-panel" role="tabpanel" aria-labelledby="military-tree-tab" hidden>
+      <div class="civ-tree-frame">
+        <div class="civ-tech-viewport" data-tech-viewport aria-label="Military research tree. Drag to pan, or use controller stick.">
+          <div class="civ-tech-canvas civ-war-tree" data-military-tree></div>
+        </div>
+        <div class="civ-tree-tooltip" data-tree-tooltip aria-hidden="true" hidden><strong></strong><span></span></div>
+      </div>
+      <p class="civ-tree-hint">Drag or use the left stick to pan. Upgrade the Academy to unlock higher tiers.</p>
+    </div>
+  </dialog>
+  <dialog id="military-panel" class="civ-panel civ-military civ-building-dialog" aria-label="Military">
+    <div class="civ-building-dialog-bar"><strong>Military</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Military">Close</button></form></div>
+    <div class="civ-military-header">
+      <h2>Troops</h2><p><span data-barracks-status></span> · <span data-army-upkeep>Army upkeep: 0 food/s</span></p>
+    </div>
+    <div class="civ-troops" data-troop-list role="group" aria-label="Troop types"></div>
+    <form class="civ-training" data-training-form>
+      <h3 data-training-heading>Training</h3>
+      <div class="civ-training-controls">
+        <label>Quantity <input data-training-quantity type="number" min="1" max="6000" value="1" required></label>
+        <label>Training queue <select data-training-destination></select></label>
+        <button type="submit" class="ptg-theme-exempt" data-train>Train</button>
+      </div>
+      <p class="civ-training-cost" data-training-cost></p>
+      <p data-training-note></p>
+      <div class="civ-training-queues" data-training-queues aria-label="Active training orders"></div>
+    </form>
+    <section class="civ-hospital" data-civ-hospital aria-label="Military hospital">
+      <h3>Hospital</h3>
+      <p data-hospital-summary>Build a Hospital to recover wounded troops.</p>
+      <p data-hospital-honor></p>
+      <p data-hospital-stock></p>
+      <form class="civ-hospital-controls" hidden>
+        <label>Wounded troops <select data-hospital-unit></select></label>
+        <label>Quantity <input data-hospital-quantity type="number" min="1" value="1" required></label>
+        <button type="submit" data-hospital-heal>Heal</button>
+        <p data-hospital-detail></p>
+      </form>
+    </section>
+  </dialog>
+  <dialog id="management-panel" class="civ-panel civ-management civ-building-dialog" aria-label="Town Hall">
+    <div class="civ-building-dialog-bar"><strong>Town Hall</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Town Hall">Close</button></form></div>
+    <div class="civ-town-hall">
+      <div data-town-art class="civ-town-art" aria-hidden="true"></div>
+      <h2>Town Hall <span data-town-hall-level>Level 1 / 10</span></h2>
+      <button type="button" class="ptg-theme-exempt" data-hall-downgrade hidden>Downgrade Town Hall</button>
+      <p data-field-count></p>
+      <div class="civ-town-actions">
+        <span class="civ-build-slot">
+  <p data-builder-scripts></p>
+  <button type="button" class="ptg-theme-exempt" data-build-action="true" data-build="townHall" aria-disabled="true" aria-describedby="townHall-tooltip">Upgrade Town Hall</button>
+  <span class="civ-build-tooltip" role="tooltip" id="townHall-tooltip"><span data-quote="townHall"></span><span data-build-info="townHall"></span><span>Each upgrade surveys 3 more resource fields</span></span>
+</span>
+      </div>
+      <p data-town-next></p>
+    </div>
+    <div class="civ-tax">
+      <label for="civ-tax">Gold Tax</label><output for="civ-tax" data-village="tax">0%</output>
+      <input type="range" id="civ-tax" min="0" max="100" step="1" value="0">
+    </div>
+    <p class="civ-city-loyalty"><strong>Loyalty:</strong> <span data-village="loyalty">100%</span> · <strong>Public Grievance:</strong> <span data-village="grievance">0</span><br><small data-village="loyalty-target"></small><br><small>Taxes set your loyalty target. Public Grievance lowers its maximum. Loyalty shifts by one point each minute.</small></p>
+    <fieldset data-hall-loyalty-actions hidden>
+      <legend>Levy &amp; Comforting</legend>
+      <label>Resource to levy <select data-levy-resource>
+        <option value="gold">Gold</option><option value="food">Food</option><option value="wood">Wood</option>
+        <option value="stone">Stone</option><option value="iron">Iron</option>
+      </select></label>
+      <div class="civ-town-actions">
+        <button type="button" class="ptg-theme-exempt" data-levy>Levy</button>
+        <button type="button" class="ptg-theme-exempt" data-comfort>Comforting</button>
+      </div>
+      <p>Levy costs 15 Loyalty. Comforting restores up to 15 Loyalty and removes up to 3 Public Grievance. Shared 15-minute cooldown.</p>
+      <p data-hall-loyalty-status role="status"></p>
+    </fieldset>
+    <details class="civ-town-production">
+      <summary>Field labor &amp; production limits</summary>
+      <p>Fields automatically use free villagers. Lower a limit to release workers for training or other jobs.</p>
+      <div class="civ-town-production-grid">
+        <label for="civ-output-food">Food <output data-production-value="food" for="civ-output-food">100%</output><input id="civ-output-food" data-production-limit="food" type="range" min="0" max="100" value="100"></label>
+        <label for="civ-output-wood">Wood <output data-production-value="wood" for="civ-output-wood">100%</output><input id="civ-output-wood" data-production-limit="wood" type="range" min="0" max="100" value="100"></label>
+        <label for="civ-output-stone">Stone <output data-production-value="stone" for="civ-output-stone">100%</output><input id="civ-output-stone" data-production-limit="stone" type="range" min="0" max="100" value="100"></label>
+        <label for="civ-output-iron">Iron <output data-production-value="iron" for="civ-output-iron">100%</output><input id="civ-output-iron" data-production-limit="iron" type="range" min="0" max="100" value="100"></label>
+      </div>
+    </details>
+    <div class="civ-jobs" role="group" aria-label="Assign workers">
+      <div class="civ-job">
+        <span>Farm</span><output data-workers="farm" aria-label="Farm workers assigned out of capacity">0 / 0</output>
+      </div>
+      <div class="civ-job">
+        <span>Sawmill</span><output data-workers="woodcutter" aria-label="Sawmill workers assigned out of capacity">0 / 0</output>
+      </div>
+      <div class="civ-job">
+        <span>Quarry</span><output data-workers="quarry" aria-label="Quarry workers assigned out of capacity">0 / 0</output>
+      </div>
+      <div class="civ-job">
+        <span>Iron Mine</span><output data-workers="ironMine" aria-label="Iron Mine workers assigned out of capacity">0 / 0</output>
+      </div>
+    </div>
+    <button type="button" data-solo-abandon hidden>Abandon City</button>
+    <details data-legacy-solo-options><summary>Solo save options</summary><p>Start a fresh city on this device without changing your cloud city or Star Coins.</p><button type="button" data-reset-solo>Start fresh Solo city</button> <button type="button" data-restore-solo hidden>Restore previous city</button></details>
+  </dialog>
+  <section id="prestige-panel" class="civ-panel civ-prestige" data-prestige-panel role="tabpanel" aria-labelledby="prestige-tab" tabindex="0" hidden>
+    <h2>Prestige <output data-prestige-score>0</output></h2>
+    <p>Earn Prestige by completing buildings, research, troop training, fortifications, and winning battles. Losses do not erase it.</p>
+    <h3>Solo rankings</h3>
+    <p>Optional Alpha standings based on cloud saves, not a competitive multiplayer ladder. Other signed-in players can see the nickname you choose, your published Prestige, and Town Hall level.</p>
+    <form class="civ-prestige-actions">
+      <label>Ranking nickname <input type="text" autocomplete="off" maxlength="24" data-rank-name required></label>
+      <button type="submit" data-rank-publish>Save &amp; publish</button>
+      <button type="button" data-rank-refresh>Refresh rankings</button>
+      <button type="button" data-rank-remove hidden>Remove my entry</button>
+    </form>
+    <p role="status" data-rank-status>Sign in to view or join Solo rankings.</p>
+    <table hidden><caption class="civ-sr-only">Top 25 Solo Prestige rankings</caption>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th><th scope="col">Town Hall</th></tr></thead><tbody></tbody>
+    </table>
+  </section>
+  </div>
+  <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>
+  <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden></div>
+  <div id="civ-reports-view" data-civ-view-panel="reports" role="tabpanel" aria-labelledby="civ-view-reports" hidden></div>
+
+  <div id="civ-quests-view" data-civ-view-panel="quests" role="tabpanel" aria-labelledby="civ-view-quests" hidden>
+    <div class="civ-exp-content civ-quests">
+      <header class="civ-exp-intro"><span class="civ-exp-eyebrow">Your next steps</span><h1>Quests</h1><p>Build a thriving first city, then found your second. Later medals are rare rewards from defeating barbarian garrisons and bringing resources home from map tiles.</p></header>
+      <section class="civ-exp-card civ-quest-guide" data-quest-guide aria-label="Brook's quick tutorial">
+        <div class="civ-guide-art" data-guide-art></div>
+        <div><p class="civ-exp-eyebrow">Brook, your axolotl guide</p><h2 data-guide-title></h2><p data-guide-copy></p>
+          <div class="civ-quest-actions"><button type="button" class="civ-exp-button ptg-theme-exempt" data-guide-go></button><button type="button" class="civ-exp-button ptg-theme-exempt" data-guide-next>Next tip</button><button type="button" class="civ-exp-button ptg-theme-exempt" data-guide-dismiss>Skip tips</button></div>
+        </div>
+      </section>
+      <button type="button" class="civ-exp-button ptg-theme-exempt" data-quest-replay hidden>Show Brook’s tips</button>
+      <details class="civ-exp-card civ-medal-case"><summary>Medal collection</summary><p>Explore the listed site levels. Medals are rare drops from victorious barbarian expeditions or resource deliveries.</p><ul data-medal-collection aria-label="Medal tiers and balances"></ul></details>
+      <div class="civ-quest-layout">
+        <section class="civ-exp-card"><h2>Starter quests</h2><p>Complete these in City 1. Claim each reward to unlock the next quest.</p><ol data-quest-starter></ol></section>
+        <section class="civ-exp-card"><h2>Daily tasks</h2><p>Resets at local midnight. Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script for milestone upgrades.</p><p data-quest-scripts></p><ul data-quest-daily></ul></section>
+      </div>
+      <section class="civ-quest-expansion" aria-label="Age II quests and achievements" data-quest-expansion hidden>
+        <h2>Age II quests</h2>
+        <div class="civ-quest-layout">
+          <details class="civ-exp-card civ-medal-case"><summary>Routine quests</summary><p>Develop your cities, defenses, and officers.</p><ol data-age-two-quests="routine"></ol></details>
+          <details class="civ-exp-card civ-medal-case"><summary>Crown Campaign</summary><p>Claim each chapter to unlock the next, from city expansion to the Ancient Capital.</p><ol data-age-two-quests="crown"></ol></details>
+          <details class="civ-exp-card civ-medal-case"><summary>Donations</summary><p>One-time contributions. Donations come from the city you are playing.</p><ol data-age-two-quests="donations"></ol></details>
+        </div>
+        <h2>Achievements and milestones</h2>
+        <div class="civ-quest-layout">
+          <details class="civ-exp-card civ-medal-case"><summary>Achievements <span data-achievement-count="achievement"></span></summary><ul data-achievement-list="achievement"></ul></details>
+          <details class="civ-exp-card civ-medal-case"><summary>Milestones <span data-achievement-count="milestone"></span></summary><ul data-achievement-list="milestone"></ul></details>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="civ-controller-hint" data-controller-hint hidden>D-pad / left stick: Move · A: Select · B: Back to tabs · LB / RB: Switch tabs</p>
+</main>
+</body>
+</html>

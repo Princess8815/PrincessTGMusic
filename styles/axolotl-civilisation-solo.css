@@ -1,0 +1,20 @@
+.civ-solo-menu{max-inline-size:min(38rem, calc(100vw - 2rem));max-block-size:85vh;overflow:auto;padding:1.15rem;border:1px solid #786b98;border-radius:1rem;background:#201d34;color:#fbf2ff}
+.civ-solo-menu::backdrop{background:#100b2099}
+.civ-solo-menu h2,.civ-solo-menu h3{margin:.25rem 0 .55rem}.civ-solo-menu form,.civ-solo-actions{margin-block:.75rem}.civ-solo-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.civ-solo-menu button,.civ-solo-menu select,.civ-solo-menu input:not([hidden]){font:inherit;margin:.2rem .3rem .2rem 0;padding:.4rem .6rem;border-radius:.4rem}
+.civ-solo-menu [data-solo-alliance-body] section{border-top:1px solid #776b8c;padding:.55rem 0}
+.civ-solo-menu label{display:block}
+.civ-solo-threat{border-inline-start:.21rem solid #ff6a80;padding-inline-start:.6rem}
+[data-civ-view=reports][data-solo-alert=true]{outline:2px solid #ff687c;outline-offset:1px;animation:civ-solo-alert 1s ease-in-out infinite alternate}
+@keyframes civ-solo-alert{from{background:#3e1b30}to{background:#852037;color:white}}
+@media(prefers-reduced-motion:reduce){[data-civ-view=reports][data-solo-alert=true]{animation:none;background:#852037;color:white}}
+.civ-solo-recovery{list-style:none;padding:0;margin:.5rem 0}
+.civ-solo-recovery:empty{display:none}
+.civ-solo-recovery li{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .65rem;padding:.45rem 0;border-block-end:1px solid #63567b}
+.civ-solo-recovery li span{font-size:.85rem}
+[data-civ-player-counts]:not([hidden]){
+  display:flex;flex-wrap:wrap;gap:.3rem .55rem;margin:.45rem 0 .65rem;
+  font-size:.8rem;color:#d5daeb
+}
+[data-civ-player-counts] span{padding:.25rem .55rem;border:1px solid #67708e;border-radius:.45rem;background:#20283b}
+[data-civ-player-counts] strong{color:#fbefef;font-variant-numeric:tabular-nums}

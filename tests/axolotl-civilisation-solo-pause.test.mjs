@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {normalizeSoloClock,pauseSoloClock,resumeSoloClock,soloGameTime,soloPaused,soloWallTime} from "../script/axolotl-civilisation-solo-clock.mjs";
+import {encodeSoloFile,decodeSoloFile} from "../script/axolotl-civilisation-solo-files.mjs";
+import {advanceSoloAi,restoreSoloAi,soloProtectionActive,endSoloProtection} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {freshCampaign} from "../script/axolotl-civilisation-solo-campaign.mjs";
+const start=1_800_000_000_000, h=3600000;
+test("Pause survives the portable save and excludes paused hours from offline progress",()=>{
+ const campaign=freshCampaign("normal",start), at=start+h;
+ const clock=pauseSoloClock(undefined,at);
+ const saved=decodeSoloFile(encodeSoloFile({...campaign,clock,savedAt:at+3*h}));
+ assert.ok(soloPaused(saved.clock));
+ assert.equal(soloGameTime(saved.clock,at+35*h),at);
+ const resumed=resumeSoloClock(saved.clock,at+35*h);
+ assert.equal(soloGameTime(resumed,at+35*h),at);
+ assert.equal(soloGameTime(resumed,at+37*h),at+2*h);
+ assert.equal(soloWallTime(resumed,at-1),at-1);
+ assert.equal(soloWallTime(resumed,at+2*h),at+37*h);
+ assert.deepEqual(normalizeSoloClock(resumed,at+35*h),resumed);
+});
+test("Normal protection survives paused calendar time and waits for game progress",()=>{
+ const campaign=freshCampaign("normal",start);
+ const pausedAt=start+4*h, now=start+105*h, ai=campaign.ai;
+ ai.updatedAt=pausedAt;
+ const clock=pauseSoloClock(undefined,pausedAt);
+ assert.equal(soloGameTime(clock,now),pausedAt);
+ const resumed=resumeSoloClock(clock,now);
+ assert.equal(soloGameTime(resumed,now),pausedAt);
+ const copy=restoreSoloAi(ai,"normal",pausedAt,{realAt:now});
+ assert.ok(soloProtectionActive(copy));
+ advanceSoloAi(copy,pausedAt+1,{stats:{townHall:4}});
+ assert.ok(soloProtectionActive(copy));
+ assert.equal(copy.updatedAt,pausedAt+1);
+ assert.ok(endSoloProtection(copy,"townHall",pausedAt+2));
+ assert.equal(soloProtectionActive(copy),false);
+ assert.equal(copy.protectionEndedAt,pausedAt+2);
+});
+test("an incoming march keeps its remaining game time across pause",()=>{
+ const realAt=start+80*h, arrival=realAt+30000;
+ const clock=resumeSoloClock(pauseSoloClock(undefined,realAt),realAt+4*h);
+ assert.equal(arrival-soloGameTime(clock,realAt+4*h),30000);
+ assert.equal(soloWallTime(clock,arrival),arrival+4*h);
+ assert.throws(()=>normalizeSoloClock({pausedAt:realAt+1},realAt),/clock/);
+});

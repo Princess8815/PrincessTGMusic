@@ -5,6 +5,7 @@ compatibility_date = "2026-11-24"
 [vars]
 FIREBASE_PROJECT = "music-and-poetry"
 STORE_MODE = "live"
+CIVILISATION_VERIFIED = "yes"
 # Matches the owner-confirmed classification on the existing digital catalog.
 # Keep recurring checkout and credit sales off until the launch preflight passes.
 MEMBERSHIP_TIER_TAX_CODE = "txcd_10000000"

@@ -1,0 +1,2000 @@
+import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
+import {migrateSharedResearch,mergeSharedResearch,applySharedResearch,sharedResearchBlock} from "./axolotl-civilisation-shared-research.mjs?v=1";
+import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs";
+import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
+import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyBattle,recordHeroLoyaltyRecruit} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
+import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=2";
+import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
+import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
+import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud} from "./axolotl-civilisation-solo-cloud.mjs?v=1";
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
+import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
+import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=cloud-backup-1";
+import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
+import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
+import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
+import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from "./axolotl-civilisation-settlement.mjs?v=manual-expansion-1";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
+import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
+import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
+import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs";
+import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=market-wheel-1";
+import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
+import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=expansion-tooltip-1";
+import {applyAgeTwoQuest} from "./axolotl-civilisation-age-two-quests.mjs?v=overflow-1";
+import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=quest-overflow-1";
+import {achievementRows} from "./axolotl-civilisation-achievements.mjs";
+import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=manual-expansion-1";
+import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
+import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navigation.mjs";
+import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=manual-expansion-1";
+import {battleTile} from "./axolotl-civilisation-world-map.mjs";
+import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
+import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=queue-level-2";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=decade-scripts-1";
+import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
+import {healTroops} from "./axolotl-civilisation-hospital.mjs";
+import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
+import {mountPrestige,firestorePrestigeBoard} from "./axolotl-civilisation-rankings.mjs";
+import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
+import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
+import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
+import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-loyalty-1";
+import {hireHero,assignHero,heroCapacity,mayorId,mayorStat} from "./axolotl-civilisation-heroes.mjs";
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=portable-campaign-1";
+import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,PORTABLE_CAMPAIGN_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=trade-express-1";
+import {ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=trade-express-1";
+import {MARKET_ORDER_CAP,restoreMarketplace,marketplaceOffers,marketplaceLevel,quoteMarketplaceOrder,placeMarketplaceOrder,finishMarketplaceOrders,finishMarketplaceOrderNow} from "./axolotl-civilisation-marketplace.mjs";
+import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs";
+import {restorePrizeWheel,buyWheelTicket,spinPrizeWheel,WHEEL_PRIZES,WHEEL_TICKET_PRICE,WHEEL_PAID_CAP} from "./axolotl-civilisation-prize-wheel.mjs";
+import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
+import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteReliefAid,sendReliefAid,advanceReliefAid} from "./axolotl-civilisation-relief.mjs";
+import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
+import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
+import {armyFoodPerSecond,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=troop-dismiss-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=troop-dismiss-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=market-wheel-1";
+import {FORTS} from "./axolotl-civilisation-battle.mjs";
+import {lootCapacity,splitLoot,marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=decade-scripts-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
+
+import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
+import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=hide-built-1";
+export * from "./axolotl-civilisation-core.mjs?v=territories-1";
+
+export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
+  let saved;
+  try { saved = JSON.parse(getStorage().getItem(SAVE_KEY+":fresh-solo")??getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
+  const fileMode=!!root.hasAttribute?.("data-solo-campaign");
+  let campaign=null;
+  if(fileMode){
+    try{const storage=getStorage();campaign=repairFreshSoloPlan(storage,currentCampaign(storage));}catch{}
+    campaign??=freshCampaign("normal",realNow());
+    campaign.id??=globalThis.crypto?.randomUUID?.()??("solo-"+realNow());
+    migrateSharedResearch(campaign);
+    saved=campaign.capital;
+  }
+  const wallNow=()=>fileMode?Math.max(realNow(),campaign.savedAt,campaign.clock?.pausedAt??0):realNow();
+  const now=()=>soloGameTime(campaign?.clock,wallNow());
+  const paused=()=>soloPaused(campaign?.clock);
+  const eventDate=gameAt=>soloWallTime(campaign?.clock,gameAt);
+  let state = restoreCivilisation(saved, now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+  let buildWake = null, buildDeadline = null;
+  for (const toggle of root.querySelectorAll("[data-resource-toggle]")) {
+    const panel=root.querySelector("#"+toggle.getAttribute("aria-controls"));
+    if(!panel)continue;
+    const key="ptg:civilisation:resource-panel:"+toggle.dataset.resourceToggle;
+    const setExpanded=expanded=>{
+      panel.hidden=!expanded;
+      toggle.setAttribute("aria-expanded",String(expanded));
+    };
+    try {setExpanded(getStorage().getItem(key)!=="closed");} catch {setExpanded(true);}
+    toggle.addEventListener("click",()=>{
+      const expanded=panel.hidden;
+      setExpanded(expanded);
+      try {getStorage().setItem(key,expanded?"open":"closed");} catch { /* No storage. */ }
+    });
+  }
+  const byData = (selector, key) => new Map([...root.querySelectorAll(selector)]
+    .filter(el => el.dataset[key]).map(el => [el.dataset[key], el]));
+  const buttons = byData("[data-gather]", "gather");
+  const counters = byData("[data-resource]", "resource");
+  const rates = byData("[data-rate]", "rate");
+  const fields = byData("[data-village]", "village");
+  const builds = byData("[data-build]", "build");
+  const quotes = byData("[data-quote]", "quote");
+  const buildInfo = byData("[data-build-info]", "buildInfo");
+  const workerFields = byData("[data-workers]", "workers");
+  const jobs = [...root.querySelectorAll("[data-worker-job]")].filter(el => el.dataset.workerJob);
+  const productionSliders=byData("[data-production-limit]","productionLimit");
+  const productionValues=byData("[data-production-value]","productionValue");
+  const fieldCounts=[...root.querySelectorAll("[data-field-count]")];
+  const townArt=root.querySelector("[data-town-art]");
+  const townLevel=root.querySelector("[data-town-hall-level]"), townNext=root.querySelector("[data-town-next]");
+  const tax = root.querySelector?.("#civ-tax");
+  const hallLoyalty=root.querySelector("[data-hall-loyalty-actions]");
+  const levyResource=hallLoyalty?.querySelector("[data-levy-resource]");
+  const levyButton=hallLoyalty?.querySelector("[data-levy]");
+  const comfortButton=hallLoyalty?.querySelector("[data-comfort]");
+  const loyaltyNote=hallLoyalty?.querySelector("[data-hall-loyalty-status]");
+  const loyaltyOptions=()=>({resource:levyResource?.value,populationLimit:populationLimit(state),resourceCapacity:resourceCap(state,levyResource?.value??"gold")});
+  if(hallLoyalty)hallLoyalty.hidden=!fileMode;
+  const performLoyalty=kind=>action(at=>fileMode&&Boolean(applyCityLoyaltyAction(state,kind,at,loyaltyOptions())));
+  levyResource?.addEventListener("change",()=>render(now()));
+  levyButton?.addEventListener("click",()=>performLoyalty("levy"));
+  comfortButton?.addEventListener("click",()=>performLoyalty("comfort"));
+  const saveButton = root.querySelector?.("#civ-save");
+  const loadButton = root.querySelector?.("#civ-load-cloud");
+  const saveStatus = root.querySelector?.("#civ-save-status");
+  const tabGroups = [...root.querySelectorAll("[data-civ-tabs]")].filter(group => group.querySelectorAll);
+  buildExtraTrees(root,TECH,techRequirements);
+  const techRank = byData("[data-tech-rank]", "techRank");
+  const techButtons = byData("[data-tech]", "tech");
+  const techInfo = byData("[data-tech-info]", "techInfo");
+  const techLabel = byData("[data-tech-label]", "techLabel");
+  const storageSummary = root.querySelector("#storage-panel [data-storage-summary]");
+  const landButton = root.querySelector?.("#civ-acquire-land");
+  const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
+  const recruitScope=()=>saves.deviceKey()+":city:"+realm.active;
+  const tavern = mountTavern(root,{
+    displayHeroName:id=>fileMode?recruitedMayorName(campaign,cityId(currentPlace()),id):null,
+    recruitScope,
+    hire:id=>action(()=>{
+      const place=cityId(currentPlace());
+      if(fileMode&&isMayorHeld(campaign,place,id))return false;
+      const hired=hireHero(state,id,recruitScope());
+      if(hired&&fileMode)recordHeroLoyaltyRecruit(loyaltyRecords(place,true),id);
+      return hired;
+    }),
+    loyalty:id=>fileMode?heroLoyaltyRewardQuote(state,loyaltyRecords(cityId(currentPlace())),id,now()):null,
+    reward:id=>action(at=>fileMode&&rewardHeroLoyalty(state,loyaltyRecords(cityId(currentPlace()),true),id,at).allowed),
+    assign:(id,role)=>action(()=>assignHero(state,id,role)),
+    invest:(id,attribute)=>action(()=>investHeroPoint(state,id,attribute)),
+  });
+  const hospital=mountHospital(root,{heal:(id,n)=>action(()=>healTroops(state,id,n))});
+  const military = mountMilitary(root,{
+    dismiss:fileMode?(id,quantity)=>action(()=>dismissTroops(state,id,quantity)):null,
+    state:()=>state, free:()=>freePopulation(state), busy:()=>saves.isLoading() || saves.isShopBusy(),
+    train:(id,qty,target)=>action(time=>{
+      const before=state.troops[id], started=startTraining(state,id,qty,target,time);
+      if(started&&fileMode&&state.troops[id]>before)recordDaily(realm,{train:1},eventDate(time));
+      return started;
+    }),
+  });
+  const text = (el, value) => { if (el && el.textContent !== value) el.textContent = value; };
+  const disable = (el, disabled) => { if (el && el.disabled !== disabled) el.disabled = disabled; };
+  const displayNum = value => value.toLocaleString("en-US", {maximumFractionDigits: 2});
+  function setTab(tabs, active, focus = false) {
+    for (const tab of tabs) {
+      const selected = active === tab;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    for (const tab of tabs) {
+      const panel = root.querySelector("#" + tab.getAttribute("aria-controls"));
+      if (panel) panel.hidden = tab !== active;
+    }
+    if (focus) active.focus();
+  }
+  for (const group of tabGroups) {
+    const tabs = [...group.querySelectorAll('[role="tab"]')];
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener("click", () => setTab(tabs, tab));
+    tab.addEventListener("keydown", event => {
+      const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+        : delta ? (index + delta + tabs.length) % tabs.length : null;
+      if (next === null) return;
+      event.preventDefault();
+      setTab(tabs, tabs[next], true);
+      });
+    }
+  }
+  let shop;
+
+  let realmKey=null, realm=restoreEmpire(campaign?.empire,{solo:fileMode}), capitalRaw=saved, empireNotice="";
+  const soloReportPrefix=campaign?"ptg:civilisation:reports:"+encodeURIComponent(campaign.id+":city:"):"";
+  if(campaign?.reports){try{
+    const storage=getStorage();
+    for(const [key,value] of Object.entries(campaign.reports))if(key.startsWith(soloReportPrefix))storage.setItem(key,JSON.stringify(value));
+  }catch{}}
+  const priorCities=fileMode?[campaign.capital,...realm.cities.map(city=>city.state)]:[];
+  const hasLaunchedAttack=fileMode&&((campaign.attacksWon??0)>0||
+    Object.values(campaign.rivalMarches??{}).some(march=>march&&march.kind!=="scout")||priorCities.some(city=>{
+      const data=city?.expeditions,march=data?.march;
+      return !!(data?.lastBattle?.rounds||march&&march.kind!=="resource");
+    }));
+  let ai=fileMode?restoreSoloAi(campaign.ai,campaign.difficulty,now(),{
+    hasLaunchedAttack,hasReachedTownHall:priorCities.some(city=>city&&townHallLevel(city)>=5),
+  }):null;
+  if(ai&&campaign.gameOver)ai.gameOver=true;
+  if(fileMode){
+    if(campaign.settlement&&!Number.isSafeInteger(campaign.empire?.cityCapacity))campaign.settlement.legacyExpansion=true;
+    const oldMap=campaign.worldVersion!==2;
+    campaign.territory=restoreTerritoryHoldings(campaign.territory,{legacy:oldMap});
+    if(oldMap&&campaign.settlement?.destination&&legacyTerrainAt(campaign.settlement.destination.worldX,campaign.settlement.destination.worldY)==="plains")
+      campaign.settlement.destination.legacyTerrain=true;
+    campaign.worldVersion=2;
+    campaign.marketplaces=Object.fromEntries(Object.entries(campaign.marketplaces??{}).filter(([id])=>/^\d{1,16}$/.test(id))
+      .map(([id,market])=>[id,restoreMarketplace(market,{cityKey:campaign.id+":"+id,now:0})]));
+    campaign.marketReports=Object.fromEntries(Object.entries(campaign.marketReports??{}).filter(([id,items])=>/^\d{1,16}$/.test(id)&&Array.isArray(items)).map(([id,items])=>[id,items.slice(-50)]));
+    campaign.prizeWheel=restorePrizeWheel(campaign.prizeWheel,localDay(wallNow()));
+    campaign.reliefAid=normalizeRelief(campaign.reliefAid);
+    campaign.abandoned=Object.fromEntries(Object.entries(campaign.abandoned??{}).flatMap(([key,row])=>{
+      const record=restoreAbandonedRecord(row,now());return record?.id===key?[[key,record]]:[];
+    }));
+  }
+  let fileHandle=null, fileBusy=false, lastLocalSave=-Infinity;
+  let allianceUi=null;
+  const modeText=()=>ai?SOLO_DIFFICULTIES[ai.difficulty].name:"";
+  const defeat=root.querySelector("[data-solo-defeat]"), victory=root.querySelector("[data-solo-victory]");
+  let victoryShown=!!campaign?.victory;
+  const soloAlerts=()=>ai?.incoming??[];
+  const empireEnabled=!!root.querySelector('[data-civ-view-panel="quests"]');
+  const pack=s=>JSON.parse(JSON.stringify(serializeCivilisation(s)));
+  const packNewCity=s=>{if(fileMode)applySharedResearch(s,campaign.sharedResearch);return pack(s);};
+  const shopHome=()=>campaign?.home??shop?.meta()?.city??{x:16,y:16};
+  const roster=()=>cityRoster(realm,shopHome());
+  const currentPlace=()=>roster()[realm.active-1]??roster()[0];
+  const mapCities=()=>roster().filter(city=>city.region===currentPlace().region).map(city=>({...city,level:city.ancient?ancientCity(city.ancient)?.level:townHallLevel(city.id===realm.active?state:city.state??capitalRaw)}));
+  const isOwnCityTile=tile=>mapCities().some(city=>{const place=worldCity(city);return place.x===tile?.x&&place.y===tile?.y;});
+  const totals=()=>empireTotals(realm,state,capitalRaw);
+  const busy=()=>paused()||saves.isLoading()||saves.isShopBusy();
+  const catchingUp=()=>!!ai&&now()-ai.updatedAt>15000;
+  const cityId=cityWorldId;
+  const lostSites=region=>(ai?.events??[]).filter(e=>e.type==="lost").flatMap(e=>{
+    const point=worldPointForCityId(e.cityId);return point?.region===region?[{...e,...point}]:[];
+  });
+  let territoryRevision=0;
+  function valleyFor(x,y,place=currentPlace(),time=now()){
+    if(!ai)return null;
+    const key=territoryKey(place.region,x,y), holding=campaign.territory[key];
+    const profile=territoryTile(x,y,place,{now:time,cycleStartedAt:ai.startedAt,holding,seed:campaign.id});
+    return profile?{...profile,holding,controlled:holding?.owner===cityId(place)}:null;
+  }
+  function updateValleyRates(city=state,place=currentPlace()){
+    if(ai)city.territoryRates=territoryBonuses(campaign.territory,cityId(place));
+    return city;
+  }
+  function valleyStamp(time){
+    if(!ai)return "";
+    return territoryRevision+":"+Math.floor((time-ai.startedAt)/TERRITORY_LEVEL_PERIOD_MS)+":"+
+      Object.values(campaign.territory).filter(h=>h.owner===null).map(h=>Math.floor((time-h.vacatedAt)/TERRITORY_LEVEL_PERIOD_MS)).join(",");
+  }
+  const aiCities=()=>roster().map(city=>({...city,id:cityId(city),name:city.label,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state}));
+  const aiStats=()=>{
+    const cities=aiCities(), stats=totals();
+    return {...stats,embassyLevel:Math.max(0,...cities.map(c=>cityLevel(c.state??{},"embassy"))),cityCount:cities.length,troops:cities.reduce((sum,c)=>sum+Object.values(c.state?.troops??{}).reduce((n,x)=>n+x,0),0),
+      attacksWon:campaign?.attacksWon??0};
+  };
+  function campaignSnapshot(view=realm){
+    const capital=view.active===1?pack(state):capitalRaw;
+    const empire=view.active>1?{...view,cities:view.cities.map(c=>c.id===view.active?{...c,state:pack(state)}:c)}:view;
+    const reports={...campaign.reports};
+    try{
+      const bag=getStorage();
+      for(let i=0;i<bag.length;i++){
+        const key=bag.key(i);if(key?.startsWith(soloReportPrefix)){const raw=JSON.parse(bag.getItem(key));if(raw)reports[key]=raw;}
+      }
+    }catch{}
+    return {...campaign,capital,empire,ai,reports,difficulty:ai.difficulty,gameOver:!!ai.gameOver,savedAt:wallNow()};
+  }
+  let switchingSoloTab=false, soloCloudOwner=null, soloCloudStore=null, soloCloudBusy=false;
+  const accountSave=root.querySelector("[data-solo-account-save]");
+  const accountStatus=root.querySelector("[data-solo-account-status]");
+  let cloudSavedAt=0, cloudBlocked=false;
+  async function saveSoloAccount(interactive=false){
+    const owner=soloCloudOwner, store=soloCloudStore;
+    if(!owner||!store||soloCloudBusy||switchingSoloTab||!campaign?.id)return false;
+    let rev=soloCloudBinding(globalThis.sessionStorage,owner.uid,campaign.id);
+    if(!interactive&&(rev===null||cloudBlocked||wallNow()-cloudSavedAt<60_000||lastLocalSave<=cloudSavedAt))return false;
+    soloCloudBusy=true;accountSave.disabled=true;
+    if(interactive)text(accountStatus,"Saving to Firebase…");
+    try{
+      if(interactive){
+        const current=await store.head(owner.uid);
+        if(owner!==soloCloudOwner||switchingSoloTab)return false;
+        if(current&&current.revision!==rev&&!globalThis.confirm("Replace the Firebase backup with this browser’s current city? You can continue the existing Firebase backup from Solo Menu instead.")){
+          text(accountStatus,"Firebase backup unchanged.");return false;
+        }
+        rev=current?.revision??0;
+      }
+      if(rev===null)return false;
+      const snapshot=campaignSnapshot();
+      const saved=await store.save(owner.uid,snapshot,rev);
+      if(owner!==soloCloudOwner||switchingSoloTab)return false;
+      bindSoloCloud(globalThis.sessionStorage,owner.uid,campaign.id,saved.revision);
+      cloudSavedAt=snapshot.savedAt;cloudBlocked=false;
+      text(accountStatus,"Saved to Firebase. Continue on another device from Solo Menu.");
+      return true;
+    }catch(e){
+      if(owner===soloCloudOwner){
+        if(e?.code==="solo-cloud-conflict")cloudBlocked=true;
+        text(accountStatus,cloudBlocked?"A newer Firebase save exists. No backup was overwritten.":"Firebase unavailable. Your browser copy is unchanged.");
+      }
+      return false;
+    }finally{soloCloudBusy=false;accountSave.disabled=!soloCloudOwner;}
+  }
+  const truceEndedInAnotherTab=latest=>soloProtectionActive(ai)&&
+    ["townHall","attack"].includes(latest?.ai?.protectionEndedBy)&&Number.isSafeInteger(latest?.ai?.protectionEndedAt);
+  const shopReceiptIds=value=>normalizePortableCampaignReceipts(value?.portableShopReceipts??value?.builderScriptReceipts);
+  const hasNewShopReceipts=(current,next)=>{
+    const ids=new Set(shopReceiptIds(current));
+    return shopReceiptIds(next).some(id=>!ids.has(id));
+  };
+  function retainCampaign(force=false,view=realm){
+    if(switchingSoloTab)return false;
+    const time=wallNow();
+    if(!force&&time-lastLocalSave<3000)return true;
+    try{
+      const storage=getStorage(), latest=JSON.parse(storage.getItem(SOLO_CONTINUE)??"null");
+      // Never autosave over a paid receipt or a truce ending in another tab.
+      if(latest?.id===campaign.id&&(hasNewShopReceipts(view,latest.empire)||truceEndedInAnotherTab(latest))){
+        switchingSoloTab=true;globalThis.location.reload();return false;
+      }
+      if(latest?.id&&latest.id!==campaign.id){switchingSoloTab=true;globalThis.location.reload();return false;}
+      writeSoloContinue(storage,SOLO_CONTINUE,campaignSnapshot(view));lastLocalSave=time;return true;
+    }
+    catch{empireNotice="This browser couldn't keep Continue. Use Save Game to keep a file.";return false;}
+  }
+  function loyaltyRecords(id,create=false){
+    if(!campaign)return {};
+    const key=String(id);
+    if(!create)return campaign.heroLoyalty?.[key]??{};
+    return ((campaign.heroLoyalty??={})[key]??={});
+  }
+  const ownedParty=place=>({kind:"player",id:cityId(place),name:place.label});
+  const npcParty=(id,name,barbarian=false)=>({kind:barbarian?"barbarian":"rival",id,name});
+  function updatePrisonCity(id,at,apply){
+    const place=roster().find(slot=>String(cityId(slot))===String(id));
+    if(!place)return null;
+    const city=place.id===realm.active?state:restoreCivilisation(place.id===1?capitalRaw:place.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const changed=apply(city,place);
+    if(changed&&place.id!==realm.active){if(place.id===1)capitalRaw=pack(city);else realm.cities[place.id-2].state=pack(city);}
+    return changed;
+  }
+  function returnCaptiveHero(row){
+    const capital=roster()[0], at=now();
+    if(updatePrisonCity(row.defender.id,at,city=>restoreCapturedHero(row,city)))return true;
+    const next=capital?cityId(capital):null;
+    if(!next||!updatePrisonCity(next,at,city=>restoreCapturedHero(row,city)))return false;
+    const source=loyaltyRecords(row.defender.id)[row.mayor.id];
+    if(source)loyaltyRecords(next,true)[row.mayor.id]={...source};
+    return true;
+  }
+  function resolveCityMayors(attacker,defender,won,attackingSurvivors,defendingSurvivors,wallRemaining,at,kind="attack",defenderState=null){
+    if(!fileMode||!won)return {detail:"",facts:[]};
+    const info={mode:"solo",kind,won,attackingSurvivors,defendingSurvivors,wallRemaining,at,attacker,defender,defenderState};
+    const rescued=rescueMayors(campaign,{...info,kind:"attack",returnHero:returnCaptiveHero});
+    const officer=defenderState?mayorId(defenderState):null;
+    const captive=captureCityMayor(campaign,{...info,loyalty:officer?heroLoyalty(loyaltyRecords(defender.id),officer):undefined});
+    const notes=[...rescued,...(captive?[captive]:[])].map(mayorCaptureSummary);
+    return {detail:notes.join(" "),facts:notes.map(value=>({label:"Mayor",value}))};
+  }
+  function processMayorTransfers(at){
+    if(!campaign.mayorCaptives?.some(row=>row.status==="recruiting"&&row.recruitAt<=at||row.returnPending))return false;
+    const recruited=advanceMayorCaptives(campaign,at,row=>updatePrisonCity(row.attacker.id,at,city=>
+      recruitCapturedMayor(row,city,row.attacker.id,{heroAllowed:id=>!isMayorHeld(campaign,row.attacker.id,id)})));
+    const returned=returnRescuedHeroes(campaign,returnCaptiveHero);
+    if(recruited.length){
+      for(const row of recruited)recordHeroLoyaltyRecruit(loyaltyRecords(row.recruited.cityId,true),row.recruited.heroId,{captured:true});
+      empireNotice=recruited.map(mayorCaptureSummary).join(" ");
+    }
+    return recruited.length>0||returned>0;
+  }
+  let scoutCasualties=false;
+  function resolveNpcScout(order,target){
+    const slot=roster().find(c=>String(cityId(c))===String(target.id));
+    if(!slot)return null;
+    const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    if(slot.id===realm.active)advanceCity(order.arrivesAt);
+    else advanceCivilisation(updateValleyRates(city,slot),order.arrivesAt,{unlimitedOffline:true});
+    const rival=ai.rivals.find(row=>row.id===order.attacker);
+    const result=resolveScouting({attackers:order.troops,defenders:city.troops,
+      attackerInformatics:Math.min(10,Math.floor((rival?.tier??1)/2)),classic:true,gatesOpen:city.gatesOpen!==false,
+      details:{wallHp:wallDurability(city),forts:city.expeditions.forts,tech:city.techLevels},
+      attackerTech:rival?soloRivalDefense(ai,rival.id,{at:order.arrivesAt})?.tech:{},defenderTech:city.techLevels,defenderHeroAttack:mayorStat(city,"attack")});
+    if(!result)return null;
+    if(result.defenderLosses>0){
+      city.troops.scout=result.defenderSurvivors;scoutCasualties=true;
+      if(slot.id!==realm.active){if(slot.id===1)capitalRaw=pack(city);else realm.cities[slot.id-2].state=pack(city);}
+    }
+    const defense=result.defenseReport;
+    return {enemyLosses:defense.eliminated,enemyWiped:result.attackerSurvivors===0,
+      intel:result.attackReport.intel,wallLevel:wallLevel(city),
+      facts:[{label:"Enemy Scouts sent",value:displayNum(defense.sent)},
+        {label:"Enemy Scouts eliminated",value:displayNum(defense.eliminated)},
+        {label:"Enemy Scouts escaped",value:displayNum(result.attackerSurvivors)},
+        {label:"Your Scout losses",value:displayNum(defense.lost)}]};
+  }
+  const battleLosses=(before,after)=>Object.fromEntries(Object.entries(before??{}).flatMap(([id,count])=>{
+    const lost=Math.max(0,count-(after?.[id]??0));return lost?[[id,lost]]:[];
+  }));
+  const armyFact=roster=>Object.entries(roster??{}).filter(([id,n])=>n>0&&TROOP_BY_ID[id]).map(([id,n])=>
+    TROOP_BY_ID[id].name+" "+displayNum(n)).join(", ")||"None";
+  function attackIntelFacts(before,battle,own){
+    return [{label:"Your losses",value:armyFact(battleLosses(own,battle.attackers))},
+      ...(attackReportHasIntel(before,battle.defenders)?[
+        {label:"Defenders at start",value:armyFact(before)},
+        {label:"Defenders remaining",value:armyFact(battle.defenders)}
+      ]:[{label:"Enemy intelligence",value:"Withheld: fewer than 10% of defending troops defeated."}])];
+  }
+  function resolveNpcRaid(order,target){
+    const slot=roster().find(c=>cityId(c)===target.id);
+    if(!slot)return {won:false};
+    const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    if(slot.id===realm.active)advanceCity(order.arrivesAt);else advanceCivilisation(updateValleyRates(city,slot),order.arrivesAt,{unlimitedOffline:true});
+    const support=order.support??{}, home={...city.troops};
+    const gatesOpen=city.gatesOpen!==false;
+    const defenders=Object.fromEntries(Object.entries(home).map(([id,n])=>[id,gatesOpen?n+(support[id]??0):0]));
+    const battle=resolveDungeonBattle({attackers:order.troops,defenders,defenderTech:city.techLevels,wallHp:wallDurability(city),forts:city.expeditions.forts,
+      classic:true,defenseWallLevel:wallLevel(city),defenderHeroAttack:mayorStat(city,"attack")});
+    city.expeditions.forts=battle.forts;
+    const lost={};
+    for(const [id,n] of Object.entries(home)){
+      const survivors=battle.defenders[id]??0;
+      const own=gatesOpen?Math.min(n,Math.ceil(survivors*n/Math.max(1,defenders[id]))):n;
+      city.troops[id]=own;if(n>own)lost[id]=n-own;
+    }
+    if(city.hospital)admitWounded(city,splitCasualties(city,lost,recoveryPercent({defending:true})).wounded);
+    let loot=0;
+    const lootByResource={food:0,wood:0,stone:0,iron:0,gold:0};
+    if(battle.won){
+      const carry=lootCapacity({techLevels:{}},battle.attackers);
+      // Settle to hundredths once, retaining the existing Solo difficulty's raid share.
+      const raidStock=Object.fromEntries(["food","wood","stone","iron","gold"].map(id=>[id,Math.floor(Math.round(city.resources[id]*100)*12/100)]));
+      const cargo=splitLoot(raidStock,carry*100);
+      if(city.loyalty)applyCityRaidGrievance(city.loyalty);
+      const officer=mayorId(city);
+      if(officer)resolveHeroLoyaltyBattle(loyaltyRecords(target.id,true),officer,{won:false,at:order.arrivesAt});
+      for(const resource of ["wood","stone","iron","gold","food"]){
+        const amount=(cargo[resource]??0)/100;
+        city.resources[resource]=Math.round((city.resources[resource]-amount)*100)/100;loot+=amount;
+        lootByResource[resource]=amount;
+      }
+    }
+    adjustSoloRivalHonor(ai,order.attacker,honorDelta({pvp:true,won:battle.won,lost:battleLosses(order.troops,battle.attackers),defeated:lost}));
+    const captured=resolveCityMayors(npcParty(order.attacker,order.attackerName),ownedParty(slot),battle.won,
+      battle.attackers,battle.defenders,battle.wallHp,order.arrivesAt,order.kind,city);
+    if(slot.id!==realm.active){if(slot.id===1)capitalRaw=pack(city);else realm.cities[slot.id-2].state=pack(city);}
+    return {won:battle.won,lost,loot,lootByResource,rounds:battle.rounds,...captured,
+      facts:[{label:"Enemy troops sent",value:armyFact(order.troops)},
+        {label:"Enemy casualties",value:armyFact(battleLosses(order.troops,battle.attackers))},...(captured.facts??[])]};
+  }
+  function loseSoloCity(id,order){
+    const owned=roster(), lost=owned.find(c=>cityId(c)===id);if(!lost)return;
+    if(lost.ancient&&campaign.ancients)delete campaign.ancients[lost.ancient];
+    for(const [key,holding] of Object.entries(campaign.territory))if(holding.owner===id){campaign.territory[key]={...holding,owner:null,vacatedAt:order?.arrivesAt??now()};territoryRevision++;}
+    if(owned.length===1){ai.gameOver=true;return;}
+    const previous=realm.active, remaining=owned.filter(c=>c.id!==lost.id);
+    const snapshot=pack(state);
+    const field=c=>c.id===previous?snapshot:c.id===1?capitalRaw:c.state;
+    const nextCapital=remaining[0];capitalRaw=field(nextCapital);
+    if(lost.id===1)campaign.home={x:nextCapital.x,y:nextCapital.y,region:nextCapital.region,...(nextCapital.worldX!=null?{worldX:nextCapital.worldX,worldY:nextCapital.worldY,npc:nextCapital.npc,ancient:nextCapital.ancient,settlement:nextCapital.settlement,plainLevel:nextCapital.plainLevel}:{})};
+    const seen={};remaining.forEach((c,i)=>{if(realm.seen[c.id])seen[i+1]=realm.seen[c.id];});
+    const active=Math.max(1,remaining.findIndex(c=>c.id===previous)+1);
+    realm={...realm,active,seen,cities:remaining.slice(1).map((c,i)=>({...c,id:i+2,label:"City "+(i+2),state:field(c)}))};
+    state=restoreCivilisation(active===1?capitalRaw:realm.cities[active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    updateValleyRates();
+    hall.resetCity?.();
+  }
+  function rivalPlaces(){
+    if(!ai)return [];
+    const currentRegion=currentPlace().region;
+    return [
+      ...Object.values(campaign.abandoned).filter(row=>row.region===currentRegion&&!row.captured).map(row=>({...row,tier:row.level,relation:"barbarian"})),
+      ...(currentRegion===1?[...ai.rivals.map(r=>({...r,relation:soloRivalRelation(ai,r)})),...ANCIENT_CITIES.map(s=>({...s,tier:s.level}))]:[]),
+      ...lostSites(currentRegion).map(e=>({
+        id:"occupied-"+e.cityId,name:e.attackerName+" Outpost",relation:soloRivalRelation(ai,ai.rivals.find(r=>r.name===e.attackerName)),
+        tier:townHallLevel(state),prestige:ai.rivals.find(r=>r.name===e.attackerName)?.prestige??0,
+        honor:ai.rivals.find(r=>r.name===e.attackerName)?.honor??0,x:e.x,y:e.y,
+      })),
+    ];
+  }
+  const occupiedPlaces=()=>[...roster(),...rivalPlaces().map(r=>({...r,kind:"rival-city",region:currentPlace().region}))];
+  const ownSettlement=()=>campaign?.settlement?.origin===cityId(currentPlace())?campaign.settlement:null;
+  function quoteSettlement(target){
+    if(!ai||ai.gameOver)return null;
+    return settlementQuote({state,empire:realm,totals:totals(),roster:occupiedPlaces(),place:currentPlace(),target,
+      busy:busy()||catchingUp()||!!ownRivalMarch()||!!campaign.settlement,chargeFood:true});
+  }
+  function sendSettlement(target){
+    return action(time=>{
+      const q=quoteSettlement(target);
+      if(!reserveSettlement(state,q))return false;
+      const s=q.settlement;
+      campaign.settlement={origin:cityId(currentPlace()),destination:s,kind:"settlement",name:"Plains settlement",level:1,
+        troops:q.troops,foodSpent:q.foodCost,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
+      empireNotice="250 Workers are marching to establish a city.";
+      return true;
+    });
+  }
+  function runSettlement(time){
+    const order=campaign.settlement;
+    if(!order||!Number.isSafeInteger(order.arrivesAt)||order.arrivesAt>time)return false;
+    campaign.settlement=null;
+    const origin=roster().find(c=>cityId(c)===order.origin);
+    if(!origin){empireNotice="The settling party was lost when its home city fell.";return true;}
+    const target=order.destination, at=order.arrivesAt;
+    const rivalTiles=[
+      ...(origin.region===1?[...ai.rivals,...ANCIENT_CITIES].map(r=>({...r,kind:"rival-city",region:1})):[]),
+      ...lostSites(origin.region).map(e=>({
+        kind:"rival-city",region:origin.region,x:e.x,y:e.y,
+      })),
+    ];
+    for(const row of Object.values(campaign.abandoned))if(row.region===origin.region&&!row.captured)rivalTiles.push({...row,kind:"rival-city"});
+    const site=settlementSite({roster:[...roster(),...rivalTiles],place:origin,target});
+    if(site)site.plainLevel=target.legacyTerrain?(target.plainLevel??legacyResourceTile(site.worldX,site.worldY,origin)?.level??1):(valleyFor(site.worldX,site.worldY,origin,at)?.level??1);
+    const fresh=restoreCivilisation(null,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode}), existing=cityState();
+    setTownPlan(fresh,existing.city?.plan?.hall!=null?existing.city.plan:{hall:3,roads:[]});
+    const next=restoreEmpire(realm);
+    // Complete a pre-update in-flight order under its original medal rules.
+    const legacySlot=order.legacyExpansion===true&&next.cities.length+1===next.cityCapacity&&next.cityCapacity<12;
+    if(legacySlot)delete next.cityCapacity;
+    const newCity=site&&addEmpireCity(next,packNewCity(fresh),totals(),shopHome(),site);
+    if(legacySlot)next.cityCapacity=soloCityCapacity(next);
+    if(newCity){
+      next.active=realm.active;realm=next;
+      empireNotice=newCity.label+" founded on the Plains at "+site.worldX+", "+site.worldY+".";
+    }else{
+      const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+      refundSettlement(city,order.foodSpent);
+      if(origin.id!==realm.active){if(origin.id===1)capitalRaw=pack(city);else origin.state=pack(city);}
+      empireNotice="The city site became unavailable. Workers and unused supplies were returned.";
+    }
+    return true;
+  }
+  const ownRivalMarch=()=>campaign?.rivalMarches?.[cityId(currentPlace())];
+  function rivalQuote(tile,troops){
+    if(!ai||ai.gameOver||state.expeditions.march||ownRivalMarch()||ownSettlement())return null;
+    const marker=rivalPlaces().find(r=>r.x===tile?.x&&r.y===tile?.y);
+    const valley=tile?.kind==="resource"&&!marker?valleyFor(tile.x,tile.y):null;
+    const target=marker?.id===tile?.id?marker:valley;
+    if(!target||isOwnCityTile(tile))return null;
+    if(valley&&(!valley.resource||valley.holding?.owner))return null;
+    if(!valley&&!ancientCity(target.id)&&!campaign.abandoned[target.id]&&!ai.rivals.some(r=>r.id===target.id))return null;
+    const units=TROOPS.filter(t=>troops[t.id]>0);
+    if(!units.length||units.some(t=>!Number.isSafeInteger(troops[t.id])||troops[t.id]>(state.troops[t.id]??0)))return null;
+    const quantity=units.reduce((n,t)=>n+troops[t.id],0);
+    if(quantity>marchCapacity(state))return null;
+    const origin=worldCity(currentPlace()), speed=Math.min(...units.map(t=>troopStats(state,t).speed));
+    const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000);
+    return {travelMs,...quoteMarchFood(state,troops,travelMs),from:origin,quantity,kind:valley?"territory":ancientCity(tile.id)?"ancient":campaign.abandoned[tile.id]?"abandoned":"rival"};
+  }
+  function scoutTarget(tile,origin=currentPlace()){
+    if(!tile?.id||roster().some(c=>c.region===origin.region&&worldCity(c).x===tile.x&&worldCity(c).y===tile.y))return null;
+    const barbarian=battleTile(tile.x,tile.y);
+    if(barbarian?.kind==="barbarian"&&barbarian.id===tile.id)return {...barbarian,scoutKind:"barbarian"};
+    const abandoned=campaign.abandoned?.[tile.id];
+    if(abandoned&&!abandoned.captured&&abandoned.region===origin.region&&abandoned.x===tile.x&&abandoned.y===tile.y)
+      return {...abandoned,scoutKind:"abandoned"};
+    const valley=valleyFor(tile.x,tile.y,origin);
+    if(valley&&!valley.holding?.owner&&tile.id==="r"+tile.x+"-"+tile.y)return {...valley,id:tile.id,scoutKind:"valley"};
+    if(origin.region!==1)return null;
+    const historic=ancientCity(tile.id);
+    if(historic&&historic.x===tile.x&&historic.y===tile.y)return {...historic,scoutKind:"ancient"};
+    const rival=ai?.rivals.find(row=>row.id===tile.id&&row.x===tile.x&&row.y===tile.y);
+    return rival?{...rival,level:rival.tier,scoutKind:"rival"}:null;
+  }
+  function quoteScout(site,quantity){
+    const target=scoutTarget(site), requirements=[], from=worldCity(currentPlace());
+    const maxQty=Math.min(state.troops.scout??0,marchCapacity(state));
+    if(!target)requirements.push("Choose an enemy city or an unoccupied valley.");
+    if(busy()||catchingUp()||state.expeditions.march||ownRivalMarch()||ownSettlement())requirements.push("Finish the active order first.");
+    if(!marchCapacity(state))requirements.push("Build a Rally Spot first.");
+    if(!maxQty)requirements.push("Train Scouts before sending a mission.");
+    else if(!Number.isSafeInteger(quantity)||quantity<1||quantity>maxQty)requirements.push("Choose between 1 and "+displayNum(maxQty)+" Scouts.");
+    const speed=troopStats(state,TROOP_BY_ID.scout).speed;
+    const travelMs=target?Math.max(1000,Math.ceil(worldDistance(from,target)*2400/speed)*1000):0;
+    const food=Number.isSafeInteger(quantity)&&quantity>0&&quantity<=maxQty&&travelMs?quoteMarchFood(state,{scout:quantity},travelMs):{};
+    if(food.foodAllowed===false)requirements.push("Need "+displayNum(food.foodShort)+" more Food for the trip.");
+    return {allowed:!requirements.length,maxQty,travelMs,...food,requirements,reason:requirements[0]??"",target,from};
+  }
+  function sendScout(site,quantity){
+    return action(at=>{
+      const quote=quoteScout(site,quantity);
+      if(!quote.allowed||!spendMarchFood(state,quote.foodCost??0))return false;
+      const {target,from,travelMs}=quote;
+      state.troops.scout-=quantity;
+      (campaign.rivalMarches??={})[cityId(currentPlace())]={kind:"scout",target:target.id,name:site.label??target.name??"City",
+        troops:{scout:quantity},level:site.level??target.level??1,route:{fromX:from.x,fromY:from.y,toX:target.x,toY:target.y},
+        arrivesAt:at+travelMs,travelMs};
+      return true;
+    });
+  }
+  function scoutMission(march,origin,at){
+    const target=scoutTarget({id:march.target,x:march.route.toX,y:march.route.toY},origin);
+    const home=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    let garrison=null;
+    if(target?.scoutKind==="valley")garrison={troops:target.troops};
+    if(target?.scoutKind==="rival")garrison=soloRivalDefense(ai,target.id,{at});
+    if(target?.scoutKind==="ancient")garrison=ancientDefense(target,campaign.ancients?.[target.id],at);
+    if(target?.scoutKind==="abandoned")garrison=abandonedDefense(campaign.abandoned[target.id],at);
+    if(target?.scoutKind==="barbarian")garrison=barbarianCityStatus(home,target,at);
+    const result=garrison?resolveScouting({attackers:march.troops,defenders:garrison.troops,
+      attackerInformatics:home.techLevels.informatics,attackerTech:home.techLevels,defenderTech:garrison.tech,
+      classic:true,valleyLevel:target.scoutKind==="valley"?target.level:0,details:garrison}):null;
+    const targetName=march.name||"the city", facts=[];
+    if(!result){
+      recordSoloScoutReport(ai,"scoutAttack",{at,cityId:cityId(origin),targetId:march.target,message:"Scouts could not reach "+targetName+". They are returning."});
+      return march.troops;
+    }
+    if(result.defenderLosses&&target.scoutKind==="rival")loseRivalScouts(ai,target.id,result.defenderLosses,at);
+    if(result.defenderLosses&&target.scoutKind==="ancient"){
+      (campaign.ancients??={})[target.id]={...garrison,troops:{...garrison.troops,scout:result.defenderSurvivors},updatedAt:at};
+    }
+    // Age I Barbarian profiles have no Scout garrisons. Existing abandoned cities inherit those rosters.
+    const {attackReport}=result;
+    facts.push({label:"Scouts sent",value:displayNum(attackReport.sent)},{label:"Your Scouts lost",value:displayNum(attackReport.lost)},
+      {label:"Your Scouts returning",value:displayNum(attackReport.survived)});
+    if(attackReport.intel){
+      facts.push({label:"Informatics",value:"Level "+attackReport.intel.level});
+      for(const unit of attackReport.intel.troops){
+        const value=unit.count!==undefined?displayNum(unit.count):unit.band?unit.band+(unit.band==="Giga"?" (10,000+)":" ("+displayNum(unit.min)+"–"+displayNum(unit.max)+")"):"Present";
+        facts.push({label:TROOP_BY_ID[unit.id]?.name??unit.id,value});
+      }
+      if(!attackReport.intel.troops.length)facts.push({label:"Garrison",value:"No troops detected"});
+      if(attackReport.intel.wallHp)facts.push({label:"Wall durability",value:displayNum(attackReport.intel.wallHp)});
+      if(attackReport.intel.fortifications?.length)facts.push({label:"Wall fortifications",value:attackReport.intel.fortifications.map(unit=>
+        (FORTS[unit.id]?.label??unit.id)+": "+(unit.band??displayNum(unit.count))).join(", ")});
+      if(Object.keys(attackReport.intel.research??{}).length)facts.push({label:"Defender research",value:Object.entries(attackReport.intel.research)
+        .map(([id,n])=>(TECH[id]?.label??id)+" "+n).join(", ")});
+    }
+    const message=attackReport.disclosed?"Scouts surveyed "+targetName+".":"Scouts found no usable intel at "+targetName+".";
+    recordSoloScoutReport(ai,"scoutAttack",{at,cityId:cityId(origin),targetId:target.id,message,won:attackReport.disclosed,facts});
+    return result.attackerSurvivors?{scout:result.attackerSurvivors}:{};
+  }
+  const advanceProtectionOnAttack=()=>endSoloProtection(ai,"attack",now());
+  const confirmProtectionAttack=()=>!soloProtectionActive(ai)||globalThis.confirm?.("Launching this attack ends your beginner truce for this campaign. Send the army?")===true;
+  function startRivalMarch(tile,troops){
+    return action(time=>{
+      const q=rivalQuote(tile,troops);if(!q?.foodAllowed||!confirmProtectionAttack()||!spendMarchFood(state,q.foodCost))return false;
+      const sent=Object.fromEntries(TROOPS.filter(t=>troops[t.id]>0).map(t=>[t.id,troops[t.id]]));
+      for(const [id,count] of Object.entries(sent))state.troops[id]-=count;
+      const id=cityId(currentPlace());
+      campaign.rivalMarches??={};
+      campaign.rivalMarches[id]={target:tile.id,name:tile.label,kind:q.kind,troops:sent,level:tile.level,
+        route:{fromX:q.from.x,fromY:q.from.y,toX:tile.x,toY:tile.y},arrivesAt:time+q.travelMs,travelMs:q.travelMs};
+      advanceProtectionOnAttack();
+      return true;
+    });
+  }
+  function assaultAncient(site,march,origin,at){
+    campaign.ancients??={};
+    const saved=campaign.ancients[site.id], info=ancientDefense(site,saved,at);
+    if(info.captured||roster().some(city=>city.ancient===site.id))return {attackers:march.troops,won:false,message:site.name+" is already yours."};
+    const battle=resolveDungeonBattle({attackers:march.troops,defenders:info.troops,wallHp:info.wallHp,forts:info.forts,defenderTech:info.tech,defenderStackLimit:20_000_000,classic:true,defenseWallLevel:site.level});
+    const capture=resolveCityMayors(ownedParty(origin),npcParty(site.id,site.name),battle.won,battle.attackers,battle.defenders,battle.wallHp,at);
+    const desired=ancientAssault(site,saved,{...battle,allowCapture:!campaign.settlement},at);
+    let conquered=null;
+    if(desired.captured){
+      const plan=cityState().city?.plan;
+      const level=10, building={townHall:level,storehouse:4,rallyStation:level,workshop:1,school:1,farm:1,woodcutter:1,quarry:1,ironMine:1};
+      const captured=restoreCivilisation({economyVersion:17,buildings:building,city:{base:{townHall:1,storehouse:4,rallyStation:1,workshop:1,school:1},levels:{walls:10}},
+        fieldLevels:{farm:{0:site.level},woodcutter:{1:site.level},quarry:{2:site.level},ironMine:{3:site.level}},lastTickAt:at},at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+      if(plan?.hall!=null)setTownPlan(captured,plan);
+      const next=restoreEmpire(realm);
+      conquered=addEmpireCity(next,packNewCity(captured),totals(),shopHome(),{ancient:site.id,x:Math.floor(site.x/5),y:Math.floor(site.y/5),worldX:site.x,worldY:site.y,region:1});
+      if(conquered){next.active=realm.active;realm=next;}
+    }
+    const outcome=desired.captured&&!conquered?ancientAssault(site,saved,{...battle,allowCapture:false},at):desired;
+    campaign.ancients[site.id]=outcome;
+    const message=conquered?"Conquered "+site.name+(site.objective?" at (0, 0). Solo campaign won.":"."):
+      outcome.unclaimed?site.name+" is breached. "+(campaign.settlement?"A settlement has reserved the next city slot.":conquestSlot(realm,totals()).reason):
+      battle.won?site.name+" defeated. Loyalty: "+outcome.loyalty+"%.":site.name+" repelled the assault. Garrison and wall damage persist.";
+    if(conquered&&site.objective)campaign.victory??={at};
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:cityId(origin),message,won:battle.won,
+      detail:capture.detail||"",facts:[...attackIntelFacts(info.troops,battle,march.troops),...(capture.facts??[])]});
+    if(ai.events.length>72)ai.events.shift();
+    return {...battle,message};
+  }
+  function plainAtCity(place,time=now()){
+    if(!ai||place.ancient||place.npc)return 0;
+    const tile=worldCity(place);
+    if(terrainAt(tile.x,tile.y)!=="plains"&&(!place.settlement||legacyTerrainAt(tile.x,tile.y)!=="plains"))return 0;
+    return place.plainLevel??territoryTile(tile.x,tile.y,{region:place.region,worldX:(tile.x+1)%WORLD_SIZE,worldY:tile.y},{
+      now:time,cycleStartedAt:ai.startedAt,seed:campaign.id
+    })?.level??1;
+  }
+  function abandonPlace(){
+    if(!ai||ai.gameOver||paused()||catchingUp())return;
+    const place=currentPlace(), level=plainAtCity(place);
+    if(!level)return;
+    const {x,y}=worldCity(place), record=abandonedCity({region:place.region,worldX:x,worldY:y,plainLevel:level},{now:now()});
+    if(!record)return;
+    if(!globalThis.confirm("Abandon "+place.label+"? Its buildings, troops, and resources will be lost. This tile becomes a level "+level+" Barbarian city."+(roster().length===1?" This is your last city and will end the campaign.":"")))return;
+    root.querySelector("#management-panel")?.close();
+    campaign.abandoned[record.id]=record;
+    loseSoloCity(cityId(place),{arrivesAt:now()});
+    if(ai.gameOver)ai.incoming=[];
+    empireNotice="A level "+level+" Barbarian city now occupies "+x+", "+y+".";
+    retainCampaign(true);render(now());
+  }
+  function assaultAbandoned(record,march,origin,at){
+    const info=abandonedDefense(record,at);
+    if(!info||info.captured)return {attackers:march.troops,won:false,message:"That Barbarian city is already owned."};
+    const battle=resolveDungeonBattle({attackers:march.troops,defenders:info.troops,wallHp:info.wallHp,forts:info.forts,defenderTech:info.tech,classic:true,defenseWallLevel:record.level});
+    const capture=resolveCityMayors(ownedParty(origin),npcParty(record.id,record.name??"Barbarian city",true),
+      battle.won,battle.attackers,battle.defenders,battle.wallHp,at);
+    const desired=abandonedAssault(record,{...battle,allowCapture:!campaign.settlement},at);
+    let captured=null;
+    if(desired.captured){
+      const inherited=inheritBarbarianCity({allowed:true,tile:{...record,kind:"barbarian"},status:{stock:{}}},at);
+      const next=restoreEmpire(realm);
+      if(inherited)captured=addEmpireCity(next,packNewCity(inherited.state),totals(),shopHome(),{
+        x:Math.floor(record.x/5),y:Math.floor(record.y/5),worldX:record.x,worldY:record.y,region:record.region,settlement:true,plainLevel:record.level,
+      });
+      if(captured){next.active=realm.active;realm=next;}
+    }
+    const outcome=desired.captured&&!captured?abandonedAssault(record,{...battle,allowCapture:false},at):desired;
+    campaign.abandoned[record.id]=outcome;
+    const message=captured?"Conquered level "+record.level+" Barbarian city at "+record.x+", "+record.y+".":
+      outcome.unclaimed?"Barbarian city breached. "+(campaign.settlement?"A settlement has reserved the next city slot.":conquestSlot(realm,totals()).reason):
+      battle.won?"Won at the Barbarian city. Loyalty: "+outcome.loyalty+"%.":"The Barbarian city repelled the assault.";
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:cityId(origin),message,won:battle.won,detail:"Barbarian city at "+record.x+", "+record.y+"."+(capture.detail?" "+capture.detail:""),facts:[...attackIntelFacts(info.troops,battle,march.troops),...(capture.facts??[])]});
+    if(ai.events.length>72)ai.events.shift();
+    return {...battle,message};
+  }
+  function assaultValley(march,origin,at){
+    const tile=valleyFor(march.route?.toX,march.route?.toY,origin,at);
+    if(!tile?.resource||tile.holding?.owner||roster().some(c=>c.region===origin.region&&worldCity(c).x===tile.x&&worldCity(c).y===tile.y))
+      return {attackers:march.troops,won:false,message:"That valley is no longer available. Your army is returning."};
+    const battle=resolveDungeonBattle({attackers:march.troops,defenders:tile.troops,classic:true});
+    let message=tile.label+" level "+tile.level+" repelled your army.";
+    if(battle.won){
+      const village=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+      if(origin.id!==realm.active){
+        advanceCivilisation(updateValleyRates(village,origin),at,{unlimitedOffline:true});
+        if(origin.id===1)capitalRaw=pack(village);else origin.state=pack(village);
+      }
+      campaign.territory[tile.key]={region:origin.region,x:tile.x,y:tile.y,level:tile.level,terrain:tile.type,owner:cityId(origin),acquiredAt:at};
+      territoryRevision++;
+      if(origin.id===realm.active)updateValleyRates();
+      message=origin.label+" conquered "+tile.label+" level "+tile.level+". +"+tile.level+"% gross "+tile.resource+" production.";
+    }
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:cityId(origin),message,won:battle.won,detail:"Valley at "+tile.x+", "+tile.y+".",facts:attackIntelFacts(tile.troops,battle,march.troops)});
+    if(ai.events.length>72)ai.events.shift();
+    return {...battle,message};
+  }
+  function runRivalMarches(time){
+    let changed=false;
+    for(const [id,march] of Object.entries(campaign.rivalMarches??{})){
+      if(!march||(!["territory","scout"].includes(march.kind)&&!campaign.abandoned[march.target]&&!/^rival-\d+$/.test(march.target??"")&&!ancientCity(march.target))||!Number.isSafeInteger(march.arrivesAt)||!Number.isSafeInteger(march.travelMs)||march.travelMs<1000){
+        delete campaign.rivalMarches[id];changed=true;continue;
+      }
+      const slot=roster().find(c=>String(cityId(c))===id);
+      if(!slot){delete campaign.rivalMarches[id];changed=true;continue;}
+      const home=slot.id===realm.active?state:null;
+      if(!march.returnsAt&&march.arrivesAt<=time){
+        const at=march.arrivesAt, ancient=ancientCity(march.target);
+        let battle, message;
+        if(march.kind==="scout"){
+          march.troops=scoutMission(march,slot,at);changed=true;
+          if(!march.troops.scout){delete campaign.rivalMarches[id];continue;}
+          march.returnsAt=at+march.travelMs;
+        }else{
+        if(march.kind==="territory"){battle=assaultValley(march,slot,at);message=battle.message;}
+        else if(march.kind==="abandoned"&&campaign.abandoned[march.target]){battle=assaultAbandoned(campaign.abandoned[march.target],march,slot,at);message=battle.message;}
+        else if(ancient){battle=assaultAncient(ancient,march,slot,at);message=battle.message;}
+        else{
+          const info=soloRivalDefense(ai,march.target,{at,reinforce:true})??{}, garrison=info.troops??{};
+          const defenders=Object.fromEntries(TROOPS.map(t=>[t.id,(garrison[t.id]??0)+(info.support?.[t.id]??0)]));
+          const origin=home??restoreCivilisation(slot.id===1?capitalRaw:slot.state,at,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+          battle=resolveDungeonBattle({attackers:march.troops,defenders,attackerTech:origin.techLevels,defenderTech:info.tech??{},wallHp:info.wallHp??0,classic:true});
+          const survivors=Object.fromEntries(TROOPS.map(({id:key})=>[key,
+            Math.min(garrison[key]??0,Math.ceil((battle.defenders[key]??0)*(garrison[key]??0)/Math.max(1,defenders[key])))]));
+          adjustSoloRivalHonor(ai,march.target,honorDelta({pvp:true,won:!battle.won,defending:true,lost:battleLosses(garrison,survivors),defeated:battleLosses(march.troops,battle.attackers)}));
+          const capture=resolveCityMayors(ownedParty(slot),npcParty(march.target,march.name),battle.won,battle.attackers,battle.defenders,battle.wallHp,at);
+          const outcome=soloRivalAttack(ai,march.target,{cityId:Number(id),cityName:slot.label,now:at,won:battle.won,defendersRemaining:survivors,attackersRemaining:battle.attackers});
+          const event=ai.events.findLast(e=>e.type==="playerAttack"&&e.cityId===Number(id)&&e.at===at);
+          if(event){
+            const intel=attackReportHasIntel(defenders,battle.defenders);
+            event.facts=attackIntelFacts(defenders,battle,march.troops);
+            if(intel&&info.supportName)event.detail=(event.detail?event.detail+" ":"")+info.supportName+" sent allied reinforcements.";
+            if(capture.detail){event.detail=(event.detail?event.detail+" ":"")+capture.detail;event.facts.push(...(capture.facts??[]));}
+          }
+          message=outcome?.message;
+        }
+        march.troops=battle.attackers;march.returnsAt=at+march.travelMs;
+        if(battle.won)campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
+        if(message)empireNotice=message;
+        changed=true;
+        }
+      }
+      if(march.returnsAt&&march.returnsAt<=time){
+        const city=home??restoreCivilisation(slot.id===1?capitalRaw:slot.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+        if(!home)advanceCivilisation(updateValleyRates(city,slot),time,{unlimitedOffline:true});
+        for(const t of TROOPS){
+          const n=march.troops?.[t.id];
+          if(Number.isSafeInteger(n)&&n>0)city.troops[t.id]=Math.min(TROOP_MAX,city.troops[t.id]+n);
+        }
+        if(!home){if(slot.id===1)capitalRaw=pack(city);else realm.cities[slot.id-2].state=pack(city);}
+        delete campaign.rivalMarches[id];changed=true;
+      }
+    }
+    return changed;
+  }
+  function hallProtectionDeadline(){
+    if(!soloProtectionActive(ai))return Infinity;
+    let deadline=Infinity;
+    for(const city of aiCities()){
+      const cityState=city.state;
+      const level=townHallLevel(cityState);
+      if(level>=5)return ai.updatedAt;
+      const pending=cityState?.construction;
+      if(level===4&&pending?.id==="townHall"&&!pending.downgrade&&Number.isSafeInteger(pending.finishesAt))
+        deadline=Math.min(deadline,pending.finishesAt);
+    }
+    return deadline;
+  }
+  function soloResearchSites(otherOnly=false){
+    if(!fileMode)return [];
+    return roster().filter(city=>!otherOnly||city.id!==realm.active).map(city=>{
+      const raw=city.id===realm.active?state:city.id===1?capitalRaw:city.state;
+      return {city,raw,order:raw?.research};
+    }).filter(row=>row.order);
+  }
+  function researchElsewhere(id,otherOrders=soloResearchSites(true)){
+    return sharedResearchBlock(id,otherOrders.map(({order,city})=>({...order,cityName:city.label})));
+  }
+  function publishSharedResearch(){
+    const states=[state,...roster().filter(city=>city.id!==realm.active).map(city=>city.id===1?capitalRaw:city.state)];
+    const before=campaign.sharedResearch;
+    const earned=mergeSharedResearch(before,states);
+    let changed=JSON.stringify(before)!==JSON.stringify(earned);
+    campaign.sharedResearch=earned;
+    for(const wallet of states)if(wallet)changed=applySharedResearch(wallet,earned)||changed;
+    if(changed){priorCapital=null;capitalView=null;}
+    return changed;
+  }
+  function otherCityMarches(){
+    return roster().filter(city=>city.id!==realm.active).map(city=>{
+      const raw=city.id===1?capitalRaw:city.state, march=raw?.expeditions?.march;
+      return {city,raw,at:march?.returnsAt??march?.arrivesAt};
+    }).filter(row=>Number.isSafeInteger(row.at));
+  }
+  function runOtherCityMarches(time,researchBoundary=false){
+    let changed=false;
+    const work=researchBoundary?roster().filter(city=>city.id!==realm.active).map(city=>({city,raw:city.id===1?capitalRaw:city.state,at:time})):otherCityMarches();
+    for(const {city:place,raw,at} of work){
+      if(at>time)continue;
+      const city=restoreCivilisation(raw,time,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+      updateValleyRates(city,place);
+      const before=watchQuestEvents(city);
+      const saveCity=()=>{
+        if(place.id===1)capitalRaw=pack(city);else realm.cities[place.id-2].state=pack(city);
+      };
+      syncSieges(time,city,place,false);
+      const advanced=advanceCivilisation(city,time,{unlimitedOffline:true,onBattle:(report,at)=>{
+        saveCity();
+        automaticConquest(report,at,city,place);
+      }});
+      saveCity();
+      if(city.expeditions.lastBattle?.at!==before.battle)syncSieges(time,city,place,false);
+      const medal=observeMedals(realm,city,time,place.id);
+      if(medal.found||medal.builderScripts)empireNotice="Found: "+[...medal.tiers.map(tier=>medalName(tier)),...(medal.builderScripts?[BUILDER_SCRIPT]:[])].join(", ")+".";
+      if(city.expeditions.lastBattle?.at!==before.battle&&city.expeditions.lastBattle?.won&&city.expeditions.lastBattle.rounds)
+        campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
+      const dayChanged=recordDaily(realm,questEvents(before,city,time),eventDate(time));
+      changed=advanced||medal.changed||dayChanged||changed;
+    }
+    return changed;
+  }
+  const marketAt=place=>{
+    const id=String(cityId(place));
+    return campaign.marketplaces[id]??restoreMarketplace(null,{cityKey:campaign.id+":"+id,now:0});
+  };
+  const marketDeadlines=()=>Object.values(campaign.marketplaces).flatMap(market=>market.orders.map(order=>order.arrivesAt));
+  function addMarketReports(place,orders){
+    const id=String(cityId(place)), history=campaign.marketReports[id]??[];
+    const next=orders.map(order=>({id:"trade:"+order.id,type:"trade",at:order.completedAt,
+      title:(order.side==="buy"?"Purchase delivered":"Sale delivered")+" · "+order.merchant,
+      detail:displayNum(order.quantity)+" "+order.resource+" · "+displayNum(order.gold)+" Gold",
+      facts:[{label:"Delivered",value:displayNum(order.deliveryAmount)+" "+order.deliveryResource},
+        {label:"City",value:place.label}]}));
+    campaign.marketReports[id]=[...history,...next].slice(-50);
+  }
+  function commitMarket(place,market,draft,progress=realm){
+    const id=String(cityId(place)),oldState=state,old=campaign.marketplaces[id],oldReports=campaign.marketReports[id];
+    campaign.marketplaces[id]=market;state=draft;
+    if(!retainCampaign(true,progress)){
+      state=oldState;
+      if(old)campaign.marketplaces[id]=old;else delete campaign.marketplaces[id];
+      if(oldReports)campaign.marketReports[id]=oldReports;else delete campaign.marketReports[id];
+      return false;
+    }
+    realm=progress;
+    return true;
+  }
+  function runMarketDeliveries(time){
+    let changed=false;
+    for(const place of roster()){
+      const market=campaign.marketplaces[String(cityId(place))];
+      if(!market?.orders.some(order=>order.arrivesAt<=time))continue;
+      updatePrisonCity(cityId(place),time,city=>{
+        if(place.id!==realm.active)advanceCivilisation(updateValleyRates(city,place),time,{unlimitedOffline:true});
+        const deliveries=finishMarketplaceOrders(market,city,time);
+        if(!deliveries.length)return false;
+        addMarketReports(place,deliveries);changed=true;return true;
+      });
+    }
+    return changed;
+  }
+  function runRelief(time){
+    if(!campaign.reliefAid.orders.length)return false;
+    const ownCities=roster(), drafts=new Map();
+    const findOrigin=order=>ownCities.find(place=>reliefOriginMatches(place,order));
+    const resolved=advanceReliefAid({relief:campaign.reliefAid,ai,now:time,getCity:(_id,order)=>{
+      const origin=findOrigin(order);
+      if(!origin)return null;
+      if(origin.id===realm.active)return state;
+      if(drafts.has(origin.id))return drafts.get(origin.id);
+      const city=restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,
+        {upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+      advanceCivilisation(updateValleyRates(city,origin),time,{unlimitedOffline:true});
+      drafts.set(origin.id,city);return city;
+    }});
+    for(const [index,city] of drafts){if(index===1)capitalRaw=pack(city);else realm.cities[index-2].state=pack(city);}
+    for(const order of resolved){
+      const origin=findOrigin(order);
+      if(!origin)continue;
+      const key=String(cityId(origin)),items=campaign.marketReports[key]??[];
+      campaign.marketReports[key]=[...items,{id:"relief:"+order.id,type:"trade",at:order.at,
+        title:order.status==="delivered"?"Aid delivered to "+order.targetName:"Relief supplies returned",
+        detail:displayNum(order.amount)+" "+order.resource+" · "+(order.status==="delivered"?"NPC ally":"Alliance changed"),
+        facts:[{label:"Origin",value:origin.label}]}].slice(-50);
+    }
+    return resolved.length>0;
+  }
+  function runSolo(time){
+    if(!ai||ai.gameOver||paused())return false;
+    const researchTimes=soloResearchSites().map(({order})=>order.finishesAt).filter(Number.isSafeInteger);
+    const due=[...researchTimes,...marketDeadlines(),...campaign.reliefAid.orders.filter(o=>!o.refundPending).map(o=>o.arrivesAt),campaign.settlement?.arrivesAt,...otherCityMarches().map(row=>row.at),...Object.values(campaign.rivalMarches??{}).map(row=>row?.returnsAt??row?.arrivesAt),
+      ...(campaign.mayorCaptives??[]).filter(row=>row.status==="recruiting").map(row=>row.recruitAt)]
+      .filter(at=>Number.isSafeInteger(at)&&at>ai.updatedAt);
+    const hallDeadline=hallProtectionDeadline();
+    const unlockedBefore=hallDeadline<=ai.updatedAt&&endSoloProtection(ai,"townHall",ai.updatedAt);
+    const horizon=Math.min(time,...due,hallDeadline<=ai.updatedAt?Infinity:hallDeadline);
+    const wasCatchingUp=catchingUp();
+    scoutCasualties=false;
+    const scoutsBefore=ai.scouts.map(order=>order.id).join();
+    const events=advanceSoloAi(ai,horizon,{cities:aiCities(),stats:aiStats(),resolveRaid:resolveNpcRaid,resolveScout:resolveNpcScout,loseCity:(id,order)=>ai.difficulty==="easy"?false:loseSoloCity(id,order)});
+    if(events?.length)empireNotice=events.at(-1).message??empireNotice;
+    if(ai.gameOver){retainCampaign(true);return true;}
+    const deliveredAt=Math.min(time,ai.updatedAt);
+    const sharedBoundary=researchTimes.some(at=>at<=deliveredAt);
+    const knownCityCount=realm.cities.length;
+    const advanced=advanceCity(deliveredAt);
+    const backgroundMarches=runOtherCityMarches(deliveredAt,sharedBoundary);
+    const learned=sharedBoundary?publishSharedResearch():false;
+    const marches=runRivalMarches(deliveredAt), settled=runSettlement(deliveredAt), transferred=processMayorTransfers(deliveredAt), traded=runMarketDeliveries(deliveredAt), relieved=runRelief(deliveredAt);
+    const newCityKnowledge=knownCityCount!==realm.cities.length||settled?publishSharedResearch():false;
+    const unprotected=hallDeadline<=deliveredAt&&endSoloProtection(ai,"townHall",hallDeadline);
+    if(scoutsBefore!==ai.scouts.map(order=>order.id).join()||relieved||traded||learned||newCityKnowledge||unlockedBefore||unprotected||marches||backgroundMarches||settled||transferred||scoutCasualties||events?.length||wasCatchingUp&&!catchingUp())retainCampaign(true);
+    return advanced||relieved||traded||learned||newCityKnowledge||marches||backgroundMarches||settled||transferred||scoutCasualties||unlockedBefore||unprotected||!!events?.length;
+  }
+  function advanceForOrder(time){
+    if(!fileMode)return advanceCity(time);
+    let changed=runSolo(time);
+    for(let i=0;i<21&&ai.updatedAt<time&&!ai.gameOver;i++)changed=runSolo(time)||changed;
+    return changed;
+  }
+  async function saveCampaign(){
+    if(fileBusy)return;
+    const snapshot=campaignSnapshot();
+    const report=value=>{text(saveStatus,value);text(root.querySelector("[data-solo-defeat-status]"),value);text(root.querySelector("[data-paused-status]"),value);};
+    fileBusy=true;
+    try{
+      const result=await saveSoloFile(snapshot,{handle:fileHandle??undefined});
+      if(result.method==="cancelled")return;
+      fileHandle=result.handle??null;
+      const cached=retainCampaign(true);
+      report((result.method==="file"?"Saved ":"Downloaded ")+result.filename+(cached?".":". Continue couldn't be updated in this browser."));
+    }catch(error){report(error.message||"The game file couldn't be saved.");}
+    finally{fileBusy=false;}
+  }
+  function writeRealm(value=realm){
+    if(fileMode)return retainCampaign(true,value);
+    if(!realmKey)return false;
+    try{getStorage().setItem(realmKey,JSON.stringify(value));return true;}
+    catch{empireNotice="This browser couldn't save the city changes.";return false;}
+  }
+  function alignRealm(rawCapital){
+    capitalRaw=rawCapital;
+    if(fileMode){realmKey=SOLO_CONTINUE+":"+campaign.id;return;}
+    if(!empireEnabled)return;
+    const key=saves.deviceKey()+":empire";
+    if(realmKey!==key){
+      realmKey=key;empireNotice="";
+      try{realm=restoreEmpire(JSON.parse(getStorage().getItem(key)));}catch{realm=restoreEmpire();}
+    }
+  }
+  // The quest panel only needs a read-only view of inactive capital stats.
+  let priorCapital, capitalView;
+  const cityState=()=>{
+    if(realm.active===1)return state;
+    if(priorCapital!==capitalRaw||!capitalView){priorCapital=capitalRaw;capitalView=restoreCivilisation(capitalRaw,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});}
+    return capitalView;
+  };
+  function cacheCity(played=false){
+    if(fileMode)return retainCampaign(played);
+    if(realm.active===1)return saves.cache(state,played);
+    realm.cities[realm.active-2].state=pack(state);
+    return writeRealm();
+  }
+  function syncSieges(time,city=state,place=currentPlace(),persist=true){
+    if(!empireEnabled||!realmKey)return;
+    const region=place.region, current=city.expeditions.barbarians??{}, known=realm.sieges[region]??{};
+    const latest={...known};
+    for(const [id,row] of Object.entries(current)){
+      const marker=item=>Math.max(item?.loyaltyAt??0,item?.defenseAt??0,item?.reserveAt??0);
+      if(!known[id]||(row.loyaltyAt??0)>(known[id].loyaltyAt??0)||
+        (!(row.loyaltyAt||known[id].loyaltyAt)&&marker(row)>marker(known[id])))latest[id]=row;
+    }
+    if(!Object.keys(latest).length)return;
+    const safe=restoreExpeditions({barbarians:latest},time,true).barbarians??{};
+    const currentText=JSON.stringify(current), safeText=JSON.stringify(safe);
+    if(currentText!==safeText)city.expeditions.barbarians=safe;
+    if(JSON.stringify(known)!==safeText){realm.sieges[region]=safe;if(persist)writeRealm();}
+  }
+  function advanceCity(time){
+    if(!empireEnabled)return advanceCivilisation(state,time);
+    const pending=state.construction;
+    const before=watchQuestEvents(state), advanced=advanceCivilisation(state,time,{onBattle:automaticConquest,unlimitedOffline:fileMode});
+    if(townHallLevel(state)>=5)endSoloProtection(ai,"townHall",pending?.id==="townHall"?Math.min(time,pending.finishesAt):time);
+    if(empireEnabled){
+      // The reports are generated by actual completed game orders, including after reload.
+      if(state.expeditions.lastBattle?.at!==before.battle)syncSieges(time);
+      const medal=observeMedals(realm,state,time);
+      if(medal.found||medal.builderScripts)empireNotice="Found: "+[...medal.tiers.map(tier=>medalName(tier)),...(medal.builderScripts?[BUILDER_SCRIPT]:[])].join(", ")+".";
+      if(fileMode&&state.expeditions.lastBattle?.at!==before.battle&&state.expeditions.lastBattle?.won&&state.expeditions.lastBattle.rounds)
+        campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
+      const dayChanged=recordDaily(realm,questEvents(before,state,time),eventDate(time));
+      if(medal.changed||dayChanged)writeRealm();
+    }
+    return advanced;
+  }
+  function showCity(id,proposed=realm){
+    if(id===realm.active&&proposed===realm)return false;
+    const time=now();
+    if(realm.active===1){capitalRaw=pack(state);if(!fileMode)saves.cache(capitalRaw);}
+    else{
+      const snapshot=pack(state);
+      realm.cities[realm.active-2].state=snapshot;
+      proposed.cities[realm.active-2].state=snapshot;
+    }
+    proposed.sieges=realm.sieges;
+    proposed.active=id;
+    if(!fileMode&&!writeRealm(proposed)){proposed.active=realm.active;render(time);return false;}
+    realm=proposed;
+    state=restoreCivilisation(id===1?capitalRaw:realm.cities[id-2].state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    if(fileMode)retainCampaign(true);
+    updateValleyRates();
+    syncSieges(time);
+    if(advanceCity(time))cacheCity();
+    hall.resetCity?.();
+    hall.setView("city",true);
+    render(time);
+    return true;
+  }
+  function cycleCity(delta){
+    if(busy()||root.querySelector("dialog[open]"))return;
+    if(advanceForOrder(now()))cacheCity();
+    const count=realm.cities.length+1;
+    if(count>1)showCity(((realm.active-1+delta+count)%count)+1,restoreEmpire(realm));
+  }
+  function unlockExpansion(){
+    if(!fileMode||busy()||ai?.gameOver||catchingUp()||switchingSoloTab)return false;
+    const initial=soloExpansionQuote(realm,totals());
+    if(!initial.allowed||!globalThis.confirm(initial.reason))return false;
+    return action(()=>{
+      const next=restoreEmpire(realm);
+      if(soloExpansionQuote(next,totals()).next!==initial.next)return false;
+      const result=unlockSoloCitySlot(next,totals());
+      if(!result.ok||!writeRealm(next))return false;
+      realm=next;
+      empireNotice=result.reason;
+      return true;
+    });
+  }
+  function foundCity(){
+    if(busy()||ai?.gameOver||root.querySelector("dialog[open]"))return;
+    if(fileMode){if(!citySlot(realm,totals()).available)return;hall.setView("map",true);empireNotice="Choose a vacant Plains tile, then send 250 Workers and 100 of each resource.";render(now());return;}
+    if(advanceCity(now()))cacheCity();
+    const score=totals();
+    if(!citySlot(realm,score).available)return;
+    const next=restoreEmpire(realm), fresh=restoreCivilisation(null,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const capital=cityState();
+    setTownPlan(fresh,capital.city?.plan?.hall!=null?capital.city.plan:{hall:3,roads:[]});
+    const city=addEmpireCity(next,packNewCity(fresh),score,shopHome());
+    if(city&&showCity(city.id,next)){empireNotice="City "+city.id+" founded on this device.";render(now());}
+  }
+  function automaticConquest(report,time,originState=state,origin=currentPlace()){
+    if(fileMode&&report?.hero&&report.won===false)
+      resolveHeroLoyaltyBattle(loyaltyRecords(cityId(origin),true),report.hero,{won:false,at:time});
+    const marker=battleTile(report?.route?.toX,report?.route?.toY);
+    if(ai&&marker?.kind==="barbarian"&&report.won){
+      const output=resolveCityMayors(ownedParty(origin),npcParty(marker.id,"Barbarian city level "+marker.level,true),
+        report.won,report.returned,report.enemyAfter,report.wallAfter,time);
+      if(output.detail){
+        ai.events.push({id:String(++ai.serial),type:"playerAttack",at:time,cityId:cityId(origin),message:"Mayor report: Barbarian city",
+          detail:output.detail,facts:output.facts,won:true});
+        if(ai.events.length>72)ai.events.shift();
+      }
+    }
+    const outcome=conquestCheck({state:originState,empire:realm,totals:totals(),roster:roster(),place:origin,report,time});
+    if(!outcome)return;
+    if(campaign?.settlement){empireNotice="The current settlement has reserved the next city slot.";return;}
+    if(!outcome.allowed){empireNotice="Loyalty reached 0%. "+outcome.reason;return;}
+    const inherited=inheritBarbarianCity(outcome,time), proposed=restoreEmpire(realm);
+    if(!inherited)return;
+    const city=addEmpireCity(proposed,packNewCity(inherited.state),totals(),shopHome(),{...inherited.site,region:origin.region});
+    if(!city)return;
+    // Keep the player in the attacking city; the surviving army and its raid cargo can return normally.
+    proposed.active=realm.active;
+    if(!writeRealm(proposed))return;
+    realm=proposed;
+    empireNotice="Barbarian City level "+outcome.tile.level+" conquered automatically. It is now City "+city.id+".";
+  }
+  const permitLimits=()=>({scripts:realm.builderScripts,recordTiming:fileMode});
+  function useBuilderScript(cost,run){
+    if(!cost)return run();
+    if(realm.builderScripts<cost)return false;
+    const before=realm, next={...realm,builderScripts:realm.builderScripts-cost};
+    if(fileMode){
+      // Persist the construction order and script debit together.
+      const original=state;
+      state=structuredClone(state);
+      if(!run()||!retainCampaign(true,next)){state=original;return false;}
+      realm=next;
+      return true;
+    }
+    if(!writeRealm(next))return false;
+    realm=next;
+    const ok=run();
+    if(!ok){realm=before;writeRealm(before);}
+    return ok;
+  }
+  function beginCityOrder(plot,id,time){
+    const limits=permitLimits(), q=cityBuildQuote(state,plot,id,limits);
+    if(!q?.allowed)return false;
+    return useBuilderScript(q.scriptCost,()=>startCityBuilding(state,plot,id,time,shop?.meta(),limits));
+  }
+  function beginFieldUpgrade(id,index,time){
+    const limits=permitLimits(), q=plotQuote(state,id,index,limits);
+    if(!canUpgradeField(state,id,index,q))return false;
+    return useBuilderScript(q.scriptCost,()=>startFieldUpgrade(state,id,index,time,shop?.meta(),limits));
+  }
+  function claimQuest(id,daily){
+    if(busy())return;
+    const time=now();
+    advanceForOrder(time);
+    const capital=cityState(), progress=restoreEmpire(realm);
+    const quest=daily?dailyQuests(totals().townHall).find(q=>q.id===id):STARTER_QUESTS.find(q=>!realm.claims.includes(q.id));
+    if(!quest||quest.id!==id||
+      (daily?(progress.daily.claims.includes(id)||progress.daily.counts[id]<quest.need):!quest.done(capital,progress)))return;
+    if(daily)progress.daily.claims.push(id);else progress.claims.push(id);
+    const hall=totals().townHall;
+    const scriptEarned=daily&&hall>=9&&!progress.daily.scriptAwarded&&dailyQuests(hall).every(q=>progress.daily.claims.includes(q.id));
+    if(scriptEarned){progress.daily.scriptAwarded=true;progress.builderScripts++;}
+
+    if(quest.medals)grantMedal(progress,quest.medalTier,quest.medals);
+    if(!writeRealm(progress)){render(time);return;}
+    realm=progress;
+    const rewarded=daily?state:capital;
+    addPrestige(rewarded,quest.prestige);
+    creditQuestResources(rewarded,quest.resources);
+    if(rewarded!==state){capitalRaw=pack(rewarded);saves.cache(capitalRaw,true);}
+    else cacheCity(true);
+    empireNotice=scriptEarned?"Daily tasks complete. You earned a "+BUILDER_SCRIPT+".":"Quest reward claimed.";
+    render(time);
+  }
+  const questExpansion=(progress=realm,active=state,capital=cityState())=>({
+    empire:progress,active,capital,totals:totals(),roster:roster(),home:shopHome(),
+    attacksWon:campaign?.attacksWon,victory:campaign?.victory,allied:!!ai?.playerAlliance,
+  });
+  function recordAchievements(context){
+    const previous=context.empire.achievements??[];
+    context.badges=achievementRows(context);
+    const earned=context.badges.filter(row=>row.earned&&!previous.includes(row.id)).map(row=>row.id);
+    if(earned.length){
+      context.empire.achievements=[...previous,...earned];
+      retainCampaign(true);
+    }
+  }
+  function claimAgeTwo(id){
+    if(!fileMode||busy()||ai?.gameOver||catchingUp()||switchingSoloTab)return;
+    const time=now();advanceForOrder(time);
+    if(ai?.gameOver||catchingUp())return;
+    const progress=restoreEmpire(realm), draft=structuredClone(state);
+    const q=applyAgeTwoQuest(id,questExpansion(progress,draft,realm.active===1?draft:cityState()));
+    if(!q)return;
+    const before=state, pendingName=q.group==="donations"?"Donation sent: ":"Reward claimed: ";
+    state=draft;
+    if(!retainCampaign(true,progress)){state=before;render(time);return;}
+    realm=progress;
+    empireNotice=pendingName+q.title+".";
+    render(time);
+  }
+  function openQuest(target){
+    if(target==="found"){root.ownerDocument.querySelector("[data-empire-found]")?.focus();return;}
+    if(realm.active!==1){if(advanceForOrder(now()))cacheCity();if(!showCity(1,restoreEmpire(realm)))return;}
+    hall.setView("city",true);
+    root.querySelector(target==="fields"?"#resources-tab":"#city-grid-tab")?.click();
+    if(target==="hall")openCityBuilding("townHall",0);
+    if(target==="barracks"&&freePopulation(state)===0){openCityBuilding("townHall",0);return;}
+    if(target==="academy"||target==="barracks"){
+      const id=target==="academy"?"school":"barracks", plot=firstCityPlot(state,id);
+      if(plot!==null)openCityBuilding(id,plot);
+    }
+  }
+  const openCityBuilding=(id,plot)=>{
+    const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",feastingHall:"tavern",
+      walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"tech",storehouse:"storage",marketplace:"marketplace",reliefStation:"relief"};
+    if(id==="marketplace"&&fileMode){marketUI.open();renderMarket(now());return true;}
+    if(!fileMode&&(id==="reliefStation"||id==="marketplace"))return false;
+    const name=names[id];
+    if(!name)return false;
+    if(name==="tavern"){tavern.setMode(id==="feastingHall"?"hall":"inn");tavern.render(state,busy());}
+    const dialog=root.querySelector("#"+name+"-panel");
+    if(dialog&&!dialog.open)dialog.showModal?.();
+    if(id==="reliefStation")renderRelief(now());
+    if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
+    if(id==="hospital")root.querySelector("[data-hospital-summary]")?.scrollIntoView?.({block:"nearest"});
+    return Boolean(dialog);
+  };
+  const marketUI=mountMarketplace(root.querySelector("#marketplace-panel"),{
+    quote:request=>quoteMarketplaceOrder(marketAt(currentPlace()),state,request,now()),
+    place:request=>action(time=>{
+      const place=currentPlace(),market=structuredClone(marketAt(place)),draft=structuredClone(state);
+      const result=placeMarketplaceOrder(market,draft,request,time);
+      return result.ok&&commitMarket(place,market,draft);
+    }),
+    express:id=>action(time=>{
+      if(!(realm.tradeExpress>0))return false;
+      const place=currentPlace(),market=structuredClone(marketAt(place)),draft=structuredClone(state);
+      const result=finishMarketplaceOrderNow(market,draft,id,time);
+      if(!result.ok)return false;
+      const previous=campaign.marketReports[String(cityId(place))];
+      addMarketReports(place,[result.order]);
+      const progress={...realm,tradeExpress:realm.tradeExpress-1};
+      if(commitMarket(place,market,draft,progress))return true;
+      if(previous)campaign.marketReports[String(cityId(place))]=previous;else delete campaign.marketReports[String(cityId(place))];
+      return false;
+    }),
+  });
+  function renderMarket(time){
+    if(!fileMode||!root.querySelector("#marketplace-panel")?.open)return;
+    const market=marketAt(currentPlace()),level=marketplaceLevel(state);
+    marketUI.render({level,slots:level,offers:marketplaceOffers(market,time),shipments:market.orders,
+      stock:state.resources,cap:MARKET_ORDER_CAP,now:time,expressItems:realm.tradeExpress??0,blocked:busy()||catchingUp()});
+  }
+  const reliefDialog=root.querySelector("#relief-panel"),reliefForm=reliefDialog?.querySelector("[data-relief-aid]");
+  const reliefPick=reliefDialog?.querySelector("[data-relief-target]"), reliefResource=reliefDialog?.querySelector("[data-relief-resource]"),
+    reliefAmount=reliefDialog?.querySelector("[data-relief-quantity]"), reliefSend=reliefDialog?.querySelector("[data-relief-send]");
+  const reliefStatus=reliefDialog?.querySelector("[data-relief-status]");
+  let reliefTargetsKey="",reliefRowsKey="";
+  const reliefRequest=(time,relief=campaign.reliefAid,city=state)=>({relief,ai,city,origin:currentPlace(),
+    targetId:reliefPick.value,resource:reliefResource.value,amount:Number(reliefAmount.value),now:time});
+  function renderRelief(time){
+    if(!fileMode||!reliefDialog?.open)return;
+    const origin=currentPlace(), targets=reliefTargets(ai,origin);
+    const key=targets.map(ally=>ally.id+":"+ally.name).join(";");
+    if(key!==reliefTargetsKey||!reliefPick.options.length){
+      const chosen=reliefPick.value;
+      reliefPick.replaceChildren(...targets.map(ally=>new Option(ally.name,ally.id)));
+      if(targets.some(ally=>ally.id===chosen))reliefPick.value=chosen;
+      reliefTargetsKey=key;
+    }
+    const speed=reliefSpeed(cityLevel(state,"reliefStation")),quote=quoteReliefAid(reliefRequest(time));
+    text(reliefDialog.querySelector("[data-relief-summary]"),"Outgoing aid travels at "+speed+"× normal speed. Only current NPC alliance members can receive supplies.");
+    text(reliefDialog.querySelector("[data-relief-preview]"),quote.ok?
+      "Arrival in "+durationLabel(Math.ceil(quote.travelMs/1000))+" · improves your ally’s readiness.":quote.message);
+    reliefSend.disabled=busy()||catchingUp()||!quote.ok;
+    const list=reliefDialog.querySelector("[data-relief-orders]"),orders=campaign.reliefAid.orders.filter(row=>reliefOriginMatches(origin,row));
+    const rows=orders.map(row=>row.targetName+" · "+displayNum(row.amount)+" "+row.resource+" · "+
+      (row.refundPending?"Refund pending":durationLabel(Math.max(0,Math.ceil((row.arrivesAt-time)/1000)))));
+    const rowsKey=rows.join(";");
+    if(rowsKey!==reliefRowsKey){reliefRowsKey=rowsKey;list.replaceChildren(...rows.map(label=>{
+      const li=root.ownerDocument.createElement("li");li.textContent=label;return li;
+    }));}
+  }
+  reliefForm?.addEventListener("input",()=>{text(reliefStatus,"");renderRelief(now());});
+  reliefForm?.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(!fileMode||reliefSend.disabled)return;
+    if(action(time=>{
+      const draft=structuredClone(state), aid=structuredClone(campaign.reliefAid), result=sendReliefAid(reliefRequest(time,aid,draft));
+      if(!result.ok){text(reliefStatus,result.message);return false;}
+      const before=state,old=campaign.reliefAid;
+      state=draft;campaign.reliefAid=aid;
+      if(!retainCampaign(true)){state=before;campaign.reliefAid=old;return false;}
+      text(reliefStatus,result.message);return true;
+    }))renderRelief(now());
+  });
+  const soloShop=root.querySelector("[data-solo-shop]"), teardownDialog=root.querySelector("[data-building-teardown]");
+  const soloCart=root.querySelector(".civ-cart-link"), buyDynamite=soloShop?.querySelector("[data-buy-dynamite]");
+  const downgradeButton=teardownDialog?.querySelector("[data-start-downgrade]"), destroyButton=teardownDialog?.querySelector("[data-destroy-building]");
+  const DYNAMITE_PRICE=75, stock=()=>realm.dynamite??0;
+  const wheelDialog=root.querySelector("[data-prize-wheel]");
+  function wheelTransaction(kind){
+    if(!fileMode||busy()||ai.gameOver||catchingUp()||switchingSoloTab)return false;
+    const time=now();advanceForOrder(time);
+    if(ai.gameOver||catchingUp())return false;
+    const before=state, oldWheel=campaign.prizeWheel, draft=structuredClone(state), next=restoreEmpire(realm);
+    const day=localDay(wallNow());
+    const outcome=kind==="buy"?buyWheelTicket(oldWheel,draft.resources.gold,day):spinPrizeWheel(oldWheel,day);
+    if(!outcome)return false;
+    const reward=outcome.reward;
+    if(kind==="buy")draft.resources.gold=outcome.gold;
+    else if(reward.type==="resource")creditQuestResources(draft,{[reward.item]:reward.quantity});
+    else if(reward.type==="medal")grantMedal(next,reward.item,reward.quantity);
+    else if(reward.type==="builderScript")next.builderScripts=Math.min(Number.MAX_SAFE_INTEGER,next.builderScripts+reward.quantity);
+    state=draft;campaign.prizeWheel=outcome.wheel;
+    if(!retainCampaign(true,next)){state=before;campaign.prizeWheel=oldWheel;return false;}
+    realm=next;render(now());
+    return reward?{prizeId:reward.id,label:reward.label}:true;
+  }
+  const prizeUI=wheelDialog?mountPrizeWheel(wheelDialog,{spin:()=>wheelTransaction("spin"),buy:()=>wheelTransaction("buy")}):{open(){},render(){}};
+  function renderWheel(){
+    if(!fileMode)return;
+    const wheel=restorePrizeWheel(campaign.prizeWheel,localDay(wallNow()));
+    prizeUI.render({prizes:WHEEL_PRIZES,tickets:wheel.paid,freeAvailable:wheel.free,gold:state.resources.gold,
+      price:WHEEL_TICKET_PRICE,cap:WHEEL_PAID_CAP,lastPrize:WHEEL_PRIZES.find(p=>p.id===wheel.last?.prize)?.label,
+      blocked:busy()||catchingUp()||ai.gameOver});
+  }
+  root.querySelector("[data-open-prize-wheel]")?.addEventListener("click",()=>{
+    if(!fileMode||busy())return;
+    soloShop?.close();renderWheel();prizeUI.open();
+  });
+  let teardownSelection=null;
+  function refreshTeardown(){
+    if(soloShop?.open){
+      text(soloShop.querySelector("[data-dynamite-stock]"),"Gold: "+displayNum(state.resources.gold)+" · Dynamite: "+stock());
+      buyDynamite.disabled=busy()||state.resources.gold<DYNAMITE_PRICE||stock()>=999;
+    }
+    if(!teardownDialog?.open||!teardownSelection)return;
+    const {id,index,field,level}=teardownSelection;
+    const quote=buildingTeardownQuote(state,id,index,{field});
+    if(!quote||quote.level!==level){teardownDialog.close();return;}
+    const destroy=buildingTeardownQuote(state,id,index,{field,destroy:true});
+    text(downgradeButton,quote.next?"Downgrade to Level "+quote.next:"Downgrade and clear plot");
+    downgradeButton.disabled=busy()||!quote.allowed;
+    destroyButton.hidden=!stock()||id==="townHall";
+    destroyButton.disabled=busy()||!destroy?.allowed;
+    const duration=quote.duration?new Intl.NumberFormat("en-US",{maximumFractionDigits:3}).format(quote.duration/1000)+"s":"Instant";
+    text(teardownDialog.querySelector("[data-teardown-details]"),
+      (quote.allowed?"One level down: "+duration+". ":quote.reason+" ")+
+      (!destroyButton.hidden?"Destroy clears every level instantly. ":"")+"No resources are refunded.");
+    text(teardownDialog.querySelector("[data-teardown-note]"),!destroyButton.hidden&&!destroy?.allowed&&quote.allowed?destroy.reason:"");
+  }
+  const hallDowngrade=root.querySelector("[data-hall-downgrade]");
+  hallDowngrade?.addEventListener("click",()=>openTeardown("townHall",0,false,hallDowngrade.closest("dialog")));
+  function openTeardown(id,index,field,source){
+    if(!fileMode||!teardownDialog)return;
+    const quote=buildingTeardownQuote(state,id,index,{field});
+    if(!quote)return;
+    teardownSelection={id,index,field,level:quote.level,source};
+    text(teardownDialog.querySelector("[data-teardown-title]"),FIELD_INFO[id]?.label??CITY_CATALOG[id]?.label??id);
+    teardownDialog.showModal();
+    refreshTeardown();
+  }
+  function submitTeardown(destroy){
+    if(!teardownSelection)return;
+    const {id,index,field,level,source}=teardownSelection;
+    if(action(time=>{
+      const q=buildingTeardownQuote(state,id,index,{field,destroy});
+      if(!q?.allowed||q.level!==level)return false;
+      if(!destroy)return startBuildingDowngrade(state,id,index,time,field);
+      if(!stock()||!destroyCityBuilding(state,id,index,field))return false;
+      realm.dynamite=stock()-1;return true;
+    })){
+      if(teardownDialog.open)teardownDialog.close();
+      if(source?.open)source.close();
+    }
+  }
+  downgradeButton?.addEventListener("click",()=>submitTeardown(false));
+  destroyButton?.addEventListener("click",()=>submitTeardown(true));
+  if(fileMode&&soloShop&&soloCart){
+    soloCart.setAttribute("aria-label","Solo Item Shop");soloCart.title="Solo Item Shop";
+    soloCart.setAttribute("aria-haspopup","dialog");
+    soloCart.addEventListener("click",event=>{
+      event.preventDefault();
+      if(!soloShop.open)soloShop.showModal();
+      text(soloShop.querySelector("[data-dynamite-status]"),"");refreshTeardown();
+    });
+    buyDynamite.addEventListener("click",()=>{
+      const bought=action(()=>{
+        if(state.resources.gold<DYNAMITE_PRICE||stock()>=999)return false;
+        state.resources.gold=(Math.round(state.resources.gold*100)-DYNAMITE_PRICE*100)/100;
+        realm.dynamite=stock()+1;return true;
+      });
+      if(bought)text(soloShop.querySelector("[data-dynamite-status]"),"Dynamite added. Select a building to use it.");
+    });
+  }
+  const plotInspector=mountPlotInspector(root,{
+    catalog:fileMode?Object.fromEntries(Object.entries(CITY_CATALOG).filter(([id])=>!isRemovedSoloHousing(id))):CITY_CATALOG,
+    getHousing:()=>({population:state.population,base:populationLimit(state),capacityForLevel:fileMode?soloHouseCapacity:null,
+      loyalty:state.loyalty?.value??100-state.taxRate,research:(state.techLevels.homeExtensions??0)+2*(state.techLevels.upperStories??0)}),
+    getPlot:plot=>cityPlot(state,plot),
+    quote:(plot,id)=>{
+      const q=cityBuildQuote(state,plot,id,permitLimits());
+      if(!q)return q;
+      const unavailable=saves.isLoading()?"Wait for your city to finish loading.":saves.isShopBusy()?"Wait for the current shop action to finish.":"";
+      const seconds=Math.ceil(timedJobDuration(shop?.meta(),now(),constructionMillis(state,q))/1000);
+      return {...q,seconds,instant:q.seconds>0&&!seconds,
+        allowed:q.allowed&&!unavailable,requirements:[unavailable,...(q.requirements??[q.reason])].filter(Boolean)};
+    },
+    build:(plot,id)=>action(time=>beginCityOrder(plot,id,time)),
+    open:openCityBuilding,
+    teardown:fileMode?(id,index,source)=>openTeardown(id,index,false,source):null,
+    speedup:plot=>{
+      const job=state.construction;
+      if(job?.plot===plot&&!job.downgrade&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);
+    },
+  });
+  const cityQueues=mountCityQueues(root);
+  const sharedResearchNote=root.querySelector("[data-shared-research-note]");if(sharedResearchNote)sharedResearchNote.hidden=!fileMode;
+  const cityGrid=mountTownPlanner(root.querySelector("[data-city-grid]"),{
+    read:()=>state.city?.plan,
+    getPlot:cityPlot,
+    onBuild:plot=>plotInspector.open(plot),
+    onOpen:openCityBuilding,
+  });
+  const fieldUI=mountFields(root,{
+    scripts:()=>realm.builderScripts,
+    teardown:fileMode?(id,index,source)=>openTeardown(id,index,true,source):null,
+    canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index,plotQuote(state,id,index,permitLimits())),
+    duration:(quote,time)=>{const seconds=Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000);return seconds?durationLabel(seconds):"Instant";},
+    place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta(),permitLimits()));},
+    upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>beginFieldUpgrade(id,index,time));},
+  });
+  const prestige=mountPrestige(root,{save:()=>{
+    if(saves.isLoading()||saves.isShopBusy())return null;
+    if(state.prestige>0)state.economyVersion=Math.max(state.economyVersion,PRESTIGE_VERSION);
+    return saves.saveNow();
+  }});
+  const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
+    send:(level,troops,hero,target)=>!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(target)&&action(time=>{
+      if(battleTile(target?.x,target?.y)?.kind==="barbarian"){
+        const states=[realm.active!==1?capitalRaw:null,...realm.cities.filter(c=>c.id!==realm.active&&c.region===currentPlace().region).map(c=>c.state)];
+        if(states.some(s=>{const route=s?.expeditions?.march?.route;return battleTile(route?.toX,route?.toY)?.kind==="barbarian";})){
+          empireNotice="Return to the city with your active barbarian raid before sending another.";return false;
+        }
+        syncSieges(time);
+      }
+      const sent=dispatchDungeon(state,level,troops,time,hero,target,currentPlace(),confirmProtectionAttack,{chargeFood:fileMode});
+      if(sent)advanceProtectionOnAttack();
+      return sent;
+    }),
+    conquestSlot:()=>conquestSlot(realm,totals()),
+    gatherResource:(tile,troops)=>(!ai||valleyFor(tile.x,tile.y)?.controlled)&&!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(tile)&&action(time=>dispatchResourceExpedition(state,troops,time,tile,currentPlace(),{chargeFood:fileMode})),
+    quoteResource:(tile,troops)=>ai&&!valleyFor(tile.x,tile.y)?.controlled||ownRivalMarch()||ownSettlement()||isOwnCityTile(tile)?null:resourceExpeditionQuote(state,troops,tile,currentPlace(),{chargeFood:fileMode}),
+    ownedCities:mapCities,
+    eventDate,
+    reportsKey:()=>fileMode?campaign.id+":city:"+cityId(currentPlace()):saves.deviceKey()+":city:"+realm.active,
+    allMarches:ai?()=>collectSoloMarches(roster().map(city=>({...city,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state})),{
+      rivalMarches:campaign.rivalMarches,settlement:campaign.settlement,incoming:ai.incoming,rivals:ai.rivals,at:Math.min(now(),ai.updatedAt)
+    }):null,
+    soloReports:()=>ai?{incoming:ai.incoming,events:ai.events,cityId:cityId(currentPlace()),difficulty:ai.difficulty,rivalMarch:ownRivalMarch()??ownSettlement(),marketReports:campaign.marketReports[String(cityId(currentPlace()))]??[]}:null,
+    fightRival:startRivalMarch,rivalQuote,quoteScout:fileMode?quoteScout:null,sendScout:fileMode?sendScout:null,
+    rivalCities:rivalPlaces,
+    scoutAncient:id=>ai?ancientDefense(id,campaign.ancients?.[id],now()):null,
+    scoutAbandoned:id=>campaign?.abandoned?.[id]?abandonedDefense(campaign.abandoned[id],now()):null,
+    valleyFor, valleyStamp,
+    quoteSettlement,sendSettlement,chargeMarchFood:fileMode,
+    canSend:()=>!saves.isLoading() && !saves.isShopBusy()&&!ownRivalMarch()&&!ownSettlement()&&!catchingUp(),
+    marchBlocker:()=>catchingUp()?"Waiting for offline activity to catch up.":"",
+    onView:view=>{ const header=root.querySelector(".civ-city-heading"); if(header)header.inert=view!=="city"; },
+    cityTile:()=>currentPlace(),
+  }) : {render() {}};
+  const gatesToggle=root.querySelector("[data-open-city-gates]");
+  const gatesControl=root.querySelector("[data-city-gates]");
+  if(gatesControl)gatesControl.hidden=!fileMode;
+  gatesToggle?.addEventListener("change",()=>action(()=>{
+    if(!fileMode||state.gatesOpen===gatesToggle.checked)return false;
+    state.gatesOpen=gatesToggle.checked;
+    return true;
+  }));
+  const fortForm = root.querySelector("[data-fort-form]");
+  const defenseType = fortForm?.querySelector("[data-fort-type]");
+  const defenseQty = fortForm?.querySelector("[data-fort-quantity]");
+  const defenseButton = fortForm?.querySelector("[data-build-fort]");
+  const defenseList = root.querySelector("[data-fort-roster]");
+  if (fortForm) {
+    for(const [id,item] of Object.entries(FORTS)) {
+      const option=root.ownerDocument.createElement("option"), status=root.ownerDocument.createElement("li");
+      option.value=id;option.textContent=item.label;defenseType.append(option);
+      status.dataset.fortId=id;defenseList.append(status);
+    }
+    fortForm.addEventListener("submit",event=>{
+      event.preventDefault();action(time=>startFort(state,defenseType.value,Number(defenseQty.value),time));
+    });
+    defenseType.addEventListener("change",()=>render(now()));
+    defenseQty.addEventListener("input",()=>render(now()));
+  }
+  const saves = createVillageSaves({
+    storage:getStorage,
+    apply(raw) {
+      alignRealm(raw);
+      state = restoreCivilisation(realm.active===1?raw:realm.cities[realm.active-2].state, now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+      syncSieges(now());
+      render(now());
+    },
+    snapshot() {
+      if(realm.active!==1)return capitalRaw??pack(restoreCivilisation(null,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode}));
+      advanceCity(now());
+      return pack(state);
+    },
+    notify({message, saving, loading, conflict}) {
+      text(saveStatus, message);
+      if (saveButton) saveButton.disabled = saving || loading || conflict;
+      if (loadButton) {
+        loadButton.hidden = !conflict;
+        loadButton.disabled = saving || loading;
+      }
+      render(now());
+    },
+  });
+  alignRealm(saved);
+  if(realm.active!==1)state=restoreCivilisation(realm.cities[realm.active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+  updateValleyRates();
+  const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,unlock:unlockExpansion,claim:claimQuest,claimAgeTwo,open:openQuest,tutorial:status=>{
+    if(paused())return;
+    const progress=restoreEmpire(realm);progress.tutorial=status;
+    if(writeRealm(progress))realm=progress;
+    render(now());
+  }});
+  const cityShopSaves={...saves,isLoading:()=>realm.active!==1||saves.isLoading(),shopPurchase:run=>{
+    if(realm.active!==1)throw Error("Star Coin purchases are available in City 1.");
+    return saves.shopPurchase(run);
+  }};
+  shop = mountShop(root,{now,state:()=>state,saves:cityShopSaves,canSpend:()=>realm.active===1,grossRate:grossProductionRate});
+  saveButton?.addEventListener("click", () => {
+    if(fileMode){void saveCampaign();return;}
+    if(realm.active===1){void saves.saveNow();return;}
+    advanceCity(now());
+    text(saveStatus,cacheCity(true)?"Saved on this device.":"This browser blocked the device save.");
+    render(now());
+  });
+  loadButton?.addEventListener("click", () => void saves.loadCloud());
+  const prison=root.querySelector("[data-mayor-prison]"), prisonBody=root.querySelector("[data-mayor-prison-body]");
+  const prisonButton=root.querySelector("[data-open-mayor-prison]");
+  if(prisonButton&&prison){
+    prisonButton.hidden=!fileMode;
+    prisonButton.addEventListener("click",()=>{if(!paused()&&!prison.open){prison.showModal();render(now());}});
+  }
+  function redrawPrison(time){
+    if(!prison?.open)return;
+    const status=prison.querySelector("[data-mayor-prison-status]");
+    renderMayorCaptives(prisonBody,campaign, {now:time,onRelease:row=>action(at=>{
+      const released=releaseMayor(campaign,row.id,at);
+      if(released)text(status,mayorCaptureSummary(released));
+      return Boolean(released);
+    }),onRecruit:row=>action(at=>{
+      const slot=roster().find(place=>String(cityId(place))===row.attacker.id);
+      const target=slot?.id===realm.active?state:slot?.id===1?capitalRaw:slot?.state;
+      if(!target||!(target.buildings?.tavern>0)||Object.keys(target.heroes??{}).length>=heroCapacity(target)){
+        text(status,"The holding city needs an Inn and an open Feasting Hall slot.");return false;
+      }
+      const scheduled=scheduleMayorRecruitment(campaign,row.id,at);
+      if(scheduled)text(status,"Recruitment started. You can still release the mayor before it completes.");
+      return Boolean(scheduled);
+    })});
+  }
+  const pauseButton=root.querySelector("[data-solo-pause]"), pauseDialog=root.querySelector("[data-solo-pause-dialog]");
+  const attackAlert=fileMode?mountCivilisationAttackAlert(root,{scope:()=>campaign.id,paused:()=>paused()||ai.gameOver||switchingSoloTab,now}):null;
+  const attackToggle=root.querySelector("[data-civ-attack-alert]");
+  if(attackToggle)attackToggle.hidden=!attackAlert;
+  function updatePauseUi(){
+    if(!fileMode)return;
+    if(pauseButton){
+      pauseButton.hidden=!!ai.gameOver;
+      pauseButton.disabled=busy()||catchingUp();
+      pauseButton.setAttribute("aria-pressed",String(paused()));
+    }
+    if(!pauseDialog)return;
+    if(paused()&&!ai.gameOver){
+      if(!pauseDialog.open)pauseDialog.showModal();
+      text(pauseDialog.querySelector("[data-paused-truce]"),soloProtectionActive(ai)?
+        "Beginner truce stays active while paused. It ends at Town Hall 5 or when you launch an attack.":"");
+    }else if(pauseDialog.open)pauseDialog.close();
+  }
+  if(fileMode){
+    pauseDialog?.addEventListener("cancel",event=>event.preventDefault());
+    root.ownerDocument.addEventListener("keydown",event=>{
+      if(pauseDialog?.open&&event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();}
+    },true);
+    pauseButton?.addEventListener("click",()=>{
+      if(busy()||ai.gameOver||switchingSoloTab)return;
+      const realAt=wallNow(), gameAt=soloGameTime(campaign.clock,realAt);
+      // Finish only events already due when the player clicks Pause.
+      for(let passes=0;passes<12&&ai.updatedAt<gameAt&&!ai.gameOver;passes++)runSolo(gameAt);
+      if(ai.gameOver||ai.updatedAt<gameAt){render(now());return;}
+      const before=campaign.clock;
+      campaign.clock=pauseSoloClock(before,realAt);
+      if(!retainCampaign(true)){campaign.clock=before;text(saveStatus,"Pause couldn't be saved in this browser.");}
+      render(now());
+    });
+    pauseDialog?.querySelector("[data-solo-resume]")?.addEventListener("click",()=>{
+      if(!paused()||switchingSoloTab)return;
+      const before=campaign.clock, realAt=wallNow();
+      campaign.clock=resumeSoloClock(before,realAt);
+      if(!retainCampaign(true)){
+        campaign.clock=before;
+        text(pauseDialog.querySelector("[data-paused-status]"),"Resume couldn't be saved. Your game is still paused.");
+      }else{
+        text(pauseDialog.querySelector("[data-paused-status]"),"");updatePauseUi();pauseButton?.focus();
+      }
+      render(now());
+    });
+    pauseDialog?.querySelector("[data-paused-save]")?.addEventListener("click",()=>void saveCampaign());
+    globalThis.addEventListener?.("storage",event=>{
+      if(event.key!==SOLO_CONTINUE||!event.newValue)return;
+      try{
+        const latest=JSON.parse(event.newValue);
+        if(latest.id===campaign.id&&!truceEndedInAnotherTab(latest)&&!hasNewShopReceipts(realm,latest.empire)&&JSON.stringify(latest.clock??null)===JSON.stringify(campaign.clock??null))return;
+        switchingSoloTab=true;globalThis.location.reload();
+      }catch{}
+    });
+    root.querySelector("[data-solo-abandon]")?.addEventListener("click",abandonPlace);
+    root.querySelector("[data-solo-save-final]")?.addEventListener("click",()=>void saveCampaign());
+    defeat?.addEventListener("cancel",event=>event.preventDefault());
+    allianceUi=mountSoloAlliance(root,{state:()=>ai,stats:aiStats,cities:aiCities,action:(kind,args)=>{
+      if(paused())return {ok:false,message:"Resume Solo before issuing orders."};
+      if(ai.gameOver)return {ok:false,message:"This campaign has ended."};
+      if(kind==="attack"&&!confirmProtectionAttack())return {ok:false,message:"Attack cancelled. Beginner truce is still active."};
+      advanceForOrder(now());
+      const result=soloAllianceAction(ai,kind,args,{now:now(),stats:aiStats(),cities:aiCities()});
+      if(result.ok){if(kind==="attack")advanceProtectionOnAttack();if(result.reward)addPrestige(state,result.reward);retainCampaign(true);render(now());}
+      return result;
+    }});
+    globalThis.addEventListener?.("pagehide",()=>retainCampaign(true));
+    text(root.querySelector("[data-solo-mode]"),modeText());
+  }
+  root.querySelector("[data-reset-solo]")?.addEventListener("click",()=>{
+    if(globalThis.confirm("Start a fresh Solo city on this device? Your old city is backed up. Your cloud city, RPG, and Star Coins will not change."))saves.startFreshSolo();
+  });
+  root.querySelector("[data-restore-solo]")?.addEventListener("click",()=>saves.restorePreviousSolo());
+  const cdn = "https://www.gstatic.com/firebasejs/13.2.0/";
+  const campaignShop=root.querySelector("[data-portable-shop-items]");
+  const portableButtons=[];
+  if(fileMode&&campaignShop){
+    const doc=root.ownerDocument, status=soloShop.querySelector("[data-portable-shop-status]"),
+      balance=soloShop.querySelector("[data-portable-balance]");
+    const showBalance=n=>text(balance,"Wallet: "+displayNum(n)+" Star Coins");
+    for(const id of PORTABLE_CAMPAIGN_ITEMS){
+      const item=ITEMS[id], card=doc.createElement("article"), name=doc.createElement("strong"), description=doc.createElement("p"), button=doc.createElement("button");
+      name.textContent=item.name;description.textContent=item.description;button.type="button";button.className="ptg-theme-exempt";
+      button.dataset.portableItem=id;
+      card.append(name,description,button);campaignShop.append(card);
+      let control;
+      control=mountPortableCampaignItem(button,{
+        item:id,campaignId:()=>campaign.id,
+        canBuy:()=>!paused()&&!ai.gameOver&&!switchingSoloTab&&!portableButtons.some(other=>other!==control&&other.busy()),
+        status,onBalance:showBalance,grant:receipt=>{
+          if(switchingSoloTab||receipt.campaignId!==campaign.id)return false;
+          const next=restoreEmpire(realm);
+          if(!applyPortableCampaignReceipt(campaign.id,next,receipt)||!retainCampaign(true,next))return false;
+          realm=next;render(now());return true;
+        },
+      });
+      portableButtons.push(control);
+    }
+    let account=null;
+    Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
+      .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
+        onIdTokenChanged(auth,user=>{
+          const verified=!usingLocalFirebaseEmulators&&user?.emailVerified&&!user?.isAnonymous?user:null;account=verified;
+          for(const control of portableButtons)control.connect(verified);
+          text(balance,verified?"Checking Star Coin balance…":"Sign in with a verified account to use Star Coins.");
+          if(verified)void firestoreWalletReader(sdk,db)(verified.uid)
+            .then(n=>{if(account===verified)showBalance(n);})
+            .catch(()=>{if(account===verified)text(balance,"Star Coin balance unavailable.");});
+        });
+      }).catch(()=>text(status,"Account connection unavailable."));
+  }
+  if(fileMode&&accountSave){
+    accountSave.addEventListener("click",()=>void saveSoloAccount(true));
+    Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
+      .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
+        if(usingLocalFirebaseEmulators)return;
+        onIdTokenChanged(auth,user=>{
+          const next=canUseSoloCloud(user)?user:null;
+          if(next?.uid===soloCloudOwner?.uid)return;
+          soloCloudOwner=next;soloCloudStore=next?firestoreSoloBackup(sdk,db):null;
+          accountSave.hidden=!next;accountSave.disabled=soloCloudBusy||!next;cloudBlocked=false;
+          cloudSavedAt=wallNow();
+          text(accountStatus,next&&soloCloudBinding(globalThis.sessionStorage,next.uid,campaign.id)?"Firebase autosave on for this game.":"");
+        });
+      }).catch(()=>{});
+    globalThis.setInterval(()=>void saveSoloAccount(),15_000);
+  }
+  // Preview tabs aren’t real players. The Worker still enforces verified identity and owner access.
+  if(fileMode&&["princesstg-creations.com","www.princesstg-creations.com"].includes(globalThis.location?.hostname)){
+    const presence=mountCivilisationPresence(root,{isPlaying:()=>!ai.gameOver&&!paused()&&!switchingSoloTab});
+    Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")])
+      .then(([{auth,usingLocalFirebaseEmulators},{onIdTokenChanged}])=>{
+        if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>presence.connect(user));
+      }).catch(()=>{});
+  }
+  if (!fileMode && (saveButton || root.querySelector?.("[data-shop-items]"))) {
+    Promise.all([import("./firebase.js"), import(cdn + "firebase-auth.js"), import(cdn + "firebase-firestore.js")])
+      .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
+        const store = firestoreVillageStore(sdk, db);
+        onAuthStateChanged(auth, user => {
+          prestige.connect(user&&!user.isAnonymous?firestorePrestigeBoard(sdk,db,user.uid):null);
+          shop.connect(user,auth,usingLocalFirebaseEmulators,firestoreWalletReader(sdk,db));
+          void saves.select(user && !user.isAnonymous ? {
+            uid:user.uid, scope:app.options.projectId + (usingLocalFirebaseEmulators ? "-preview" : ""), store,
+          } : {});
+        });
+      }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
+  }
+  function render(time) {
+    cityGrid.update(state,time);
+    cityQueues.render(state,time);
+    plotInspector.refresh();
+    renderMarket(time);
+    renderRelief(time);
+    if(wheelDialog?.open)renderWheel();
+    if(soloShop?.open)for(const control of portableButtons)control.refresh();
+    const restoreSolo=root.querySelector("[data-restore-solo]");
+    if(restoreSolo)restoreSolo.hidden=fileMode||!saves.isFreshSolo();
+    if(fileMode){
+      const truce=root.querySelector("[data-solo-truce]");
+      if(truce){
+        truce.hidden=!soloProtectionActive(ai);
+        if(!truce.hidden)text(truce,"Beginner truce: until Town Hall 5 or your first attack");
+      }
+      text(root.querySelector("[data-solo-objective]"),campaign.victory?"Solo campaign won":"Solo goal: conquer ("+ANCIENT_CAPITAL.x+", "+ANCIENT_CAPITAL.y+")");
+      if(campaign.victory&&!victoryShown&&!root.querySelector("dialog[open]")){victoryShown=true;victory?.showModal();}
+      const reset=root.querySelector("[data-legacy-solo-options]");if(reset)reset.hidden=true;
+      const abandon=root.querySelector("[data-solo-abandon]");
+      if(abandon){const level=plainAtCity(currentPlace());abandon.hidden=!level;abandon.disabled=!!ai.gameOver||catchingUp();text(abandon,"Abandon City (level "+level+" Plains)");}
+      const report=root.ownerDocument.querySelector("[data-civ-view=reports]");if(report)report.dataset.soloAlert=String(!!soloAlerts().length);
+      updatePauseUi();
+      redrawPrison(time);
+      attackAlert?.observe(ai.incoming);
+      allianceUi?.render();
+      if(ai.gameOver&&!defeat?.open)defeat?.showModal();
+    }
+    hall.render(state,time);
+    if(empireEnabled){
+      const expansion=fileMode?questExpansion():null;
+      if(expansion)recordAchievements(expansion);
+      empireUI.render({empire:realm,capital:cityState(),totals:totals(),busy:busy(),message:empireNotice,expansion});
+    }
+    prestige.render(state);
+    text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
+    tavern.render(state,saves.isLoading() || saves.isShopBusy());
+    text(root.querySelector("[data-house-effect]"),"+"+(5 + state.techLevels.homeExtensions + 2*state.techLevels.upperStories)+" max pop");
+    if(gatesToggle){gatesToggle.checked=state.gatesOpen!==false;gatesToggle.disabled=busy();}
+    if(fortForm) {
+      const quote=fortQuote(state,defenseType.value,Number(defenseQty.value));
+      const pending=state.expeditions.fortJob;
+      const level=wallLevel(state);
+      text(root.querySelector("[data-rally-status]"), "Level "+owned(state,"rallyStation")+"/10 · "+displayNum(marchCapacity(state))+" troops per march");
+      text(root.querySelector("[data-wall-status]"), "Wall level "+level+"/10 · "+displayNum(usedWallSpace(state))+" / "+displayNum(wallSpace(state))+" space · "+displayNum(wallDurability(state))+" durability");
+      text(root.querySelector("[data-fort-quote]"),quote.costs ? Object.entries(quote.costs).map(([id,amount])=>displayNum(amount)+" "+id).join(" · ")+" · "+displayNum(quote.space)+" wall space · "+durationLabel(quote.seconds) : "");
+      text(root.querySelector("[data-fort-note]"),pending ? "Building "+pending.count+" × "+FORTS[pending.id].label+" · "+durationLabel(Math.max(0,Math.ceil((pending.finishesAt-time)/1000)))+" left" : quote.error ?? "");
+      disable(defenseButton,!!quote.error || saves.isLoading() || saves.isShopBusy());
+      for(const label of defenseList.children){const id=label.dataset.fortId;text(label,FORTS[id].label+": "+displayNum(state.expeditions.forts[id])+" · "+FORTS[id].space+" space each");}
+    }
+    const perSecond = resourceRates(state);
+    if (storageSummary) {
+      const cap=resourceCap(state), next=capacityForStorehouses(owned(state,"storehouse")+1);
+      text(storageSummary,state.classicResources?"Each Warehouse level increases Food, Wood, Stone and Iron capacity by 10%. Gold has no production cap.":displayNum(cap)+" capacity per resource"+(next>cap?" · Next: "+displayNum(next):""));
+    }
+    for (const [id, output] of counters) {
+      const count = state.resources[id], rate = perSecond[id], cap=resourceCap(state,id);
+      text(output, displayNum(count)+(state.classicResources&&id==="gold"?"":" / "+displayNum(cap)));
+      disable(buttons.get(id), saves.isLoading() || count >= cap);
+      const rateField = rates.get(id);
+      if (rateField) {
+        const precise = rate !== 0 && Math.abs(rate) < .01 ? rate.toFixed(5) : displayNum(rate);
+        text(rateField, (rate > 0 ? "+" : "") + precise + "/s");
+        if (id === "food") rateField.title = "Net food rate, including "+displayNum(armyFoodPerSecond(state))+" food/s in army upkeep";
+        rateField.dataset.sign = rate > 0 ? "positive" : rate < 0 ? "negative" : "neutral";
+      }
+    }
+    const free = freePopulation(state);
+    const popCap=fields.get("population");
+    text(popCap,displayNum(state.population)+" / "+displayNum(populationLimit(state)));
+    if(popCap)popCap.title="Residents / housing capacity.";
+
+    const batch = nextPopulationBatch(state);
+    const trend = fields.get("growth");
+    text(trend, batch ? (batch.count > 0 ? "Arriving +" : "Leaving −") + Math.abs(batch.count) + " in " + durationLabel(batch.seconds) : "Stable");
+    if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
+    military.render(time);
+    fieldUI.render(state,time,saves.isLoading()||saves.isShopBusy());
+    refreshTeardown();
+    if(hallDowngrade)hallDowngrade.hidden=!fileMode||state.buildings.townHall<=1;
+    hospital.render(state,saves.isLoading()||saves.isShopBusy());
+    text(fields.get("free"), String(free));
+    text(fields.get("land"), state.land + " / " + landLimit(state));
+    text(fields.get("tech-points"), displayNum(state.techPoints / 100));
+    shop?.render();
+    if(empireEnabled){
+      const place=currentPlace(), cart=root.querySelector(".civ-cart-link");
+      if(cart)cart.hidden=!fileMode&&realm.active!==1;
+      const inventory=root.querySelector("[data-army-inventory-open]");
+      if(inventory)inventory.hidden=fileMode||realm.active!==1;
+      const position=worldCity(place);
+      text(root.querySelector("[data-city]"),"World tile "+position.x+", "+position.y+(place.region>1?" · Region "+place.region:""));
+    }
+    const tpRate = techPointRate(state) / 100;
+    text(fields.get("tech-rate"), (tpRate > 0 ? "+" : "") + displayNum(tpRate) + "/s");
+    const otherOrders=soloResearchSites(true);
+    for (const [id, button] of techButtons) {
+      const info = TECH[id];
+      const level = state.techLevels[id];
+      const quote = researchQuote(state, id);
+      text(techLabel.get(id), info.label + " " + level + "/" + techMaxLevel(id));
+      text(techRank.get(id), level + "/" + techMaxLevel(id));
+      const active = state.research?.id === id, elsewhere=researchElsewhere(id,otherOrders);
+      button.dataset.inProgress = String(active);
+      button.dataset.locked = String(Boolean(elsewhere)||!techUnlocked(state,id));
+      const effect = (info.maxLevel === 1 || info.tree || ["construction","stockpile"].includes(id)) ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
+      const status = active ? durationLabel(Math.ceil((state.research.finishesAt - time) / 1000)) + " left"
+        : elsewhere?"Researching Level "+(elsewhere.targetLevel??level+1)+" in "+elsewhere.cityName
+        : !techUnlocked(state,id) ? "Requires " + researchRequirementLabel(state,id)
+        : quote ? (quote.costs?Object.entries(quote.costs).map(([key,n])=>displayNum(n)+" "+key).join(", "):displayNum(quote.cost)) + " · " + (researchMillis(state,quote)===0?"Instant":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,researchMillis(state,quote))/1000))) : id === "house" ? "Researched" : "Max level";
+      text(techInfo.get(id), effect + " · " + status + (active?" · Select to use a speedup.":""));
+      button.setAttribute("aria-disabled", String(saves.isLoading() || (!active && (Boolean(elsewhere)||!canResearch(state,id)))));
+    }
+    for (const tree of trees) tree.update();
+    if (landButton) {
+      text(landButton, state.techLevels.landManagement ? "Acquire +" + landPurchaseGain(state) + " Land · " + LAND_PURCHASE_GOLD + " Gold" : "Acquire Land · Requires Land Management 1");
+      landButton.setAttribute("aria-disabled",String(saves.isLoading() || !canAcquireLand(state)));
+    }
+    const hallLevel=townHallLevel(state), required=hallRequirements(state,realm.builderScripts), used=fieldsUsed(state.buildings), capacity=fieldsAllowed(state);
+    text(townLevel,"Level "+hallLevel+" / "+TOWN_HALL_MAX);
+    if(townArt&&Number(townArt.dataset.tier)!==cityTier(hallLevel)){
+      townArt.dataset.tier=cityTier(hallLevel);
+      townArt.replaceChildren(createCitySprite(root.ownerDocument,hallLevel));
+    }
+    for (const field of fieldCounts) text(field,used+" fields built · "+capacity+" surveyed"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
+      (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall to survey more fields.":""));
+    text(root.querySelector("[data-builder-scripts]"),"Builder’s Scripts: "+displayNum(realm.builderScripts));
+    text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
+      "Next level: +3 surveyed fields.");
+    for(const [id,input] of productionSliders) {
+      const percent=productionPercent(state,id);
+      if(Number(input.value)!==percent)input.value=percent;
+      text(productionValues.get(id),percent+"%");
+      disable(input,saves.isLoading()||saves.isShopBusy());
+    }
+    const territorySummary=root.querySelector("[data-solo-territory-bonuses]");
+    if(territorySummary){
+      const gains=Object.entries(state.territoryRates??{}).filter(([,rate])=>rate>0).map(([material,rate])=>"+"+Math.round(rate*100)+"% "+material);
+      territorySummary.hidden=!gains.length;
+      text(territorySummary,gains.length?"Valley bonuses: "+gains.join(" · "):"");
+    }
+    text(fields.get("tax"), state.taxRate + "%");
+    if(state.loyalty){
+      const target=(fileMode?cityTargetLoyalty:targetLoyalty)(state.loyalty,state.taxRate);
+      text(fields.get("loyalty"), state.loyalty.value+"%");
+      text(fields.get("grievance"), String(state.loyalty.grievance));
+      text(fields.get("loyalty-target"),(fileMode?"Max "+cityMaximumLoyalty(state.loyalty)+"% · ":"")+"Tax target "+target+"%.");
+    }
+    if(fileMode&&levyButton&&comfortButton&&hallLoyalty.closest("dialog")?.open){
+      const levy=cityLoyaltyQuote(state,"levy",time,loyaltyOptions()), comfort=cityLoyaltyQuote(state,"comfort",time,loyaltyOptions());
+      levyButton.disabled=busy()||!levy.allowed;comfortButton.disabled=busy()||!comfort.allowed;
+      levyButton.title=levy.reason;comfortButton.title=comfort.reason;
+      text(levyButton,"Levy"+(levy.quantity?" "+displayNum(levy.quantity)+" "+levy.resource:"")+" (−15 Loyalty)");
+      text(comfortButton,"Comforting"+(comfort.costFood?" ("+displayNum(comfort.costFood)+" Food)":""));
+      const note=levy.waitSeconds||comfort.waitSeconds?"Next Town Hall action in "+Math.max(levy.waitSeconds,comfort.waitSeconds)+"s.":
+        [levy.reason,comfort.reason].filter(Boolean).join(" ");
+      text(loyaltyNote,note);
+    }
+    if (tax && Number(tax.value) !== state.taxRate) tax.value = state.taxRate;
+    disable(tax, saves.isLoading());
+    const pending = state.construction;
+    if (pending?.finishesAt !== buildDeadline) {
+      clearTimeout(buildWake);
+      buildDeadline = pending?.finishesAt;
+      if (pending) buildWake = setTimeout(tick, Math.max(1, buildDeadline - time));
+    }
+    const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
+    text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + countdown + "s left"
+      : !state.resources.food && armyFoodPerSecond(state)>0 ? "Out of food for troop upkeep." : "");
+    for (const [id, button] of builds) {
+      if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
+      const quote = buildingQuote(id, owned(state, id),state);
+      text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
+      text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
+      const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
+        id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") :
+        id==="hospital"&&state.buildings.hospital ? "Upgrade Hospital to "+displayNum(state.buildings.hospital+1) :
+        id==="tavern"&&innLevel(state) ? (innLevel(state)===10?"Inn · Max level":"Upgrade Inn to "+(innLevel(state)+1)) : BUILDINGS[id].label;
+      text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
+      if(id==="townHall") {
+        button.dataset.buildAction=String(pending?.id!==id);
+        text(buildInfo.get(id),hallLevel===TOWN_HALL_MAX?"Maximum level":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000))+" build time");
+        if(hallLevel===TOWN_HALL_MAX)text(quotes.get(id),"No further upgrades");
+      }
+      const disabled = String(saves.isLoading() || (pending?.id!==id && !(id==="townHall"?cityBuildQuote(state,0,id,permitLimits())?.allowed:canBuild(state, id, quote))));
+      if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
+    }
+    for (const [id, field] of workerFields) text(field, state.workers[id] + " / " + workerLimit(state, id));
+    for (const button of jobs) {
+      const id = button.dataset.workerJob;
+      disable(button, saves.isLoading() || (button.dataset.direction === "1"
+        ? !free || state.workers[id] >= workerLimit(state, id) : !state.workers[id]));
+    }
+  }
+  function tick() {
+    const time = now();
+    if (!switchingSoloTab&&!busy()&&!ai?.gameOver){const changed=fileMode?runSolo(time):advanceCity(time);if(changed||fileMode)cacheCity();}
+    render(time);
+  }
+  function action(fn) {
+    if (switchingSoloTab || busy() || ai?.gameOver || catchingUp()) return false;
+    const time = now();
+    const advanced = advanceForOrder(time);
+    if(ai&&(ai.gameOver||ai.updatedAt<time))return false;
+    const applied = fn(time);
+    if(applied)advanceForOrder(time);
+    if (advanced || applied) cacheCity(applied);
+    render(time);
+    return applied;
+  }
+  for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id, resourceCap(state,id))));
+  for (const [id, button] of techButtons) button.addEventListener("click", () => {
+    if(state.research?.id===id && state.research.finishesAt>now())shop.openSpeedups("research",state.research,TECH[id].label);
+    else action(time => !researchElsewhere(id)&&startResearch(state,id,time,shop?.meta(),{pinLevel:fileMode}));
+  });
+  landButton?.addEventListener("click", () => action(() => acquireLand(state)));
+  for (const [id, button] of builds) {
+    const slot = button.closest(".civ-build-slot");
+    button.addEventListener("pointerenter", () => slot.removeAttribute("data-tooltip-dismissed"));
+    button.addEventListener("pointerdown", () => slot.setAttribute("data-pointer-focus", ""));
+    button.addEventListener("focus", () => slot.removeAttribute("data-tooltip-dismissed"));
+    button.addEventListener("blur", () => slot.removeAttribute("data-pointer-focus"));
+    button.addEventListener("keydown", event => {
+      slot.removeAttribute("data-pointer-focus");
+      if (event.key === "Escape") slot.setAttribute("data-tooltip-dismissed", "");
+    });
+    button.addEventListener("click", () => {
+      if(state.construction?.id===id && state.construction.finishesAt>now()){
+        slot.setAttribute("data-tooltip-dismissed","");
+        shop.openSpeedups("construction",state.construction,BUILDINGS[id].label);
+      } else if(id==="townHall")action(time=>beginCityOrder(0,id,time));
+      else action(time => startBuilding(state,id,time,shop?.meta()));
+    });
+  }
+  for (const button of jobs) button.addEventListener("click", () => action(() => assignWorker(state, button.dataset.workerJob, Number(button.dataset.direction))));
+  for(const [id,input] of productionSliders)input.addEventListener("input",()=>action(()=>setFieldProduction(state,id,Number(input.value))));
+  tax?.addEventListener("input", () => action(() => setTaxRate(state, Number(tax.value))));
+  if(!paused())syncSieges(now());
+  tick();
+  return tick;
+}
+const root = globalThis.document?.getElementById("civilisation");
+if (root && new URLSearchParams(globalThis.location.search).get("server") !== "solo") {
+  globalThis.location.replace("axolotl-civilisation.html");
+} else if (root?.hasAttribute("data-solo-campaign")&&!currentCampaign(globalThis.localStorage)) {
+  globalThis.location.replace(SOLO_TITLE);
+} else if (root) {
+  const tick = mountCivilisation(root);
+  mountController(root);
+  if(root.querySelector("[data-civ-radio]"))void import("./axolotl-civilisation-radio.mjs?v=music-tabs-1").then(m=>m.mountCityRadio(root)).catch(console.error);
+  setInterval(tick, 200);
+  // Returning via browser Back must rehydrate the purchase or relocated city.
+  globalThis.addEventListener("pageshow", event => { if(event.persisted) globalThis.location.reload(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+}

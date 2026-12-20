@@ -1,0 +1,18 @@
+.civ-prize-wheel{display:grid;gap:.65rem;width:min(31rem,100%);margin:auto;color:inherit}
+.civ-prize-wheel-heading,.civ-prize-wheel-actions{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap}
+.civ-prize-wheel h2,.civ-prize-wheel h3,.civ-prize-wheel p{margin:0}
+.civ-prize-wheel-daily,.civ-prize-wheel-reason{font-size:.88rem}
+.civ-prize-wheel-grid{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:.8rem;align-items:center}
+.civ-prize-wheel-display{width:100%;max-width:11rem;aspect-ratio:1;position:relative;justify-self:center}
+.civ-prize-wheel-disc{width:100%;height:100%;border-radius:50%;border:3px solid #f0cf86;box-sizing:border-box;background:#353849;box-shadow:0 0 .85rem #0a0a1a99,inset 0 0 .65rem #16152566}
+.civ-prize-wheel-hub{position:absolute;top:50%;left:50%;translate:-50% -50%;display:grid;place-items:center;width:2.15rem;aspect-ratio:1;border:1px solid #ffdf94;border-radius:50%;background:#272035;color:#ffdf94}
+.civ-prize-wheel-pointer{position:absolute;top:-.2rem;left:50%;translate:-50% 0;filter:drop-shadow(0 2px 2px #130e18);width:0;height:0;border-inline:.56rem solid transparent;border-top:1.15rem solid #ffeaab}
+.civ-prize-wheel-odds{margin:.3rem 0 0;padding:0;list-style:none;display:grid;gap:.3rem}
+.civ-prize-wheel-odds li{display:grid;grid-template-columns:.65rem minmax(0,1fr) auto;align-items:baseline;gap:.36rem;font-size:.88rem}
+.civ-prize-wheel-swatch{width:.65rem;aspect-ratio:1;border-radius:.18rem;outline:1px solid #ffffff55}
+.civ-prize-wheel-prize{overflow-wrap:anywhere}
+.civ-prize-wheel-chance{font-variant-numeric:tabular-nums}
+.civ-prize-wheel-result{min-height:1.35em;color:#ffe6a1;font-weight:700}
+.civ-prize-wheel button:focus-visible{outline:2px solid #ffe6a1;outline-offset:2px}
+.civ-prize-wheel-reason:empty{display:none}
+@media(max-width:29rem){.civ-prize-wheel-grid{grid-template-columns:1fr}.civ-prize-wheel-display{width:min(100%,8.5rem)}}
