@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {advanceCivilisation,grossProductionRate,resourceCap,restoreCivilisation,serializeCivilisation,freePopulation,resourceRates,startFieldUpgrade} from "../script/axolotl-civilisation-core.mjs";
+import {advanceCivilisation,grossProductionRate,resourceCap,restoreCivilisation,serializeCivilisation,freePopulation,resourceRates,startFieldUpgrade,effectivePopulationLimit,goldTaxPerHour} from "../script/axolotl-civilisation-core.mjs";
 import {fieldStats,setFieldProduction} from "../script/axolotl-civilisation-fields.mjs";
 const at=1000,options={upgradeAcademy:true,soloLoyalty:true,classicHousing:true,classicResources:true};
 const seed={economyVersion:17,city:{base:{townHall:1},lots:{20:{id:"house",level:5}}},population:1000,
@@ -24,10 +24,30 @@ test("production stops at each independent capacity; looted stock and gold above
   const raw={...seed,loyalty:{value:90,grievance:0,seconds:0},taxRate:10,
     resources:{wood:12500.25,food:69999,stone:29999,iron:9999,gold:90000}};
   const s=restoreCivilisation(raw,at,options);
-  assert.equal(resourceRates(s).gold,100);
+  assert.equal(goldTaxPerHour(s),100);
+  assert.equal(resourceRates(s).gold,100/3600);
   advanceCivilisation(s,at+10000,{unlimitedOffline:true});
   const copy=restoreCivilisation(serializeCivilisation(s),at+10000,options);
-  assert.deepEqual(copy.resources,{food:70000,wood:12500.25,stone:30000,iron:10000,gold:91000});
+  assert.deepEqual(copy.resources,{food:70000,wood:12500.25,stone:30000,iron:10000,gold:90000.27});
+});
+test("hourly gold matches visible taxes and fractional income survives saving",()=>{
+  const raw={...seed,loyalty:{value:90,grievance:0,seconds:0},taxRate:10,lastTickAt:at,
+    resources:{...seed.resources,gold:90000}};
+  const initial=restoreCivilisation(raw,at,options);
+  raw.population=effectivePopulationLimit(initial);
+  const offline=restoreCivilisation(raw,at,options);
+  let online=restoreCivilisation(raw,at,options);
+  const expected=goldTaxPerHour(offline);
+  for(let i=1;i<=3600;i++){
+    advanceCivilisation(online,at+i*1000);
+    if(i===37)online=restoreCivilisation(serializeCivilisation(online),at+i*1000,options);
+  }
+  advanceCivilisation(offline,at+3_600_000,{unlimitedOffline:true});
+  assert.equal(offline.resources.gold,90000+expected);
+  assert.equal(online.resources.gold,offline.resources.gold);
+  assert.equal(online.goldCarry,offline.goldCarry);
+  assert.ok(online.resources.gold>resourceCap(online,"wood"));
+  assert.equal(goldTaxPerHour({...online,population:1000,taxRate:0}),0);
 });
 test("field upgrades add only their own capacity and the existing Warehouse bonus compounds",()=>{
   const s=restoreCivilisation({...seed,buildings:{...seed.buildings,storehouse:1},city:{...seed.city,lots:{...seed.city.lots,21:{id:"storehouse",level:2}}}},at,options);

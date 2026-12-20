@@ -323,6 +323,12 @@ try {
  await ready(mudgate+'.textContent==="Restocking 4:59"');
  await v("window.ts+=299_000");
  await ready(mudgate+'.textContent==="Ready"');
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(sessionStorage.goldFixture==='pending'){sessionStorage.goldFixture='done';const key="+JSON.stringify(key)+";const game=JSON.parse(localStorage.getItem(key));Object.assign(game.capital,{population:1000,taxRate:10,loyalty:{value:90,grievance:0,seconds:0},lastTickAt:game.savedAt});game.capital.resources.gold=90000;localStorage.setItem(key,JSON.stringify(game));}"});
+ await v('sessionStorage.goldFixture="pending"');
+ await c("Page.navigate",{url:city});
+ await ready('document.querySelector("[data-rate=gold]")?.textContent==="+100/h"');
+ assert.equal(await v('document.querySelector("[data-resource=gold]").textContent'),"90,000");
+ console.log("Gold counter reports 100 per hour for 1,000 residents at 10% tax and displays no warehouse limit.");
  console.log("Mudgate shows its own countdown and returns to Ready on restock.");
  console.log("The Dungeon tab counts down a real restock from City and clears at expiry.");
  console.log("Star Coin shop and daily wheel share the usable Solo inventory.");

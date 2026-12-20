@@ -208,8 +208,10 @@ export function grossProductionRate(state, resource) {
     techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(modern?1:productionPercent(state,resource)/100) : 0;
   return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100)*(1+(state.territoryRates?.[resource]??0)))/100;
 }
+// Classic tax is collected per hour, not per second, from actual residents.
+export const goldTaxPerHour = state => state.population * state.taxRate / 100;
 function resourceRateUnits(state) {
-  const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: Math.round(state.population * state.taxRate * (state.classicResources?1:1+cityLevel(state,"marketplace")*.05))};
+  const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: state.classicResources ? 0 : Math.round(state.population * state.taxRate * (1+cityLevel(state,"marketplace")*.05))};
   for (const id of PRODUCTION_IDS) {
     const resource = BUILDINGS[id].resource;
     rates[resource] += hundredths(grossProductionRate(state,resource));
@@ -219,6 +221,7 @@ function resourceRateUnits(state) {
 export const resourceRates = state => {
   const rates = Object.fromEntries(Object.entries(resourceRateUnits(state)).map(([id, rate]) => [id, rate / 100]));
   rates.food -= armyFoodPerSecond(state);
+  if(state.classicResources)rates.gold=goldTaxPerHour(state)/3600;
   return rates;
 };
 
@@ -291,7 +294,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const state = {
     ...(plotted?{city}:{}),
     ...(classicHousing?{classicHousing:true}:{}),
-    ...(classicResources?{classicResources:true,gatesOpen:saved?.gatesOpen!==false,foodCarry:clampInt(saved?.foodCarry,35)}:{}),
+    ...(classicResources?{classicResources:true,gatesOpen:saved?.gatesOpen!==false,foodCarry:clampInt(saved?.foodCarry,35),goldCarry:clampInt(saved?.goldCarry,3599)}:{}),
     ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
     economyVersion: academy ? ACADEMY_VERSION : plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
@@ -422,10 +425,32 @@ function applyClassicFood(state, producedCents, hourlyUpkeep, seconds) {
   return true;
 }
 
+// Preserve fractions of a cent (1/3600) across ticks and saved games.
+function applyClassicGold(state,seconds) {
+  if(!state.population||!state.taxRate)return false;
+  const current=hundredths(state.resources.gold), room=MAX_STORAGE*100-current;
+  if(room<=0)return false;
+  const carry=state.goldCarry??0, units=state.population*state.taxRate*seconds+carry;
+  let whole, remainder;
+  if(Number.isSafeInteger(units)){
+    whole=Math.min(room,Math.floor(units/3600));remainder=units%3600;
+  }else{
+    const exact=BigInt(state.population)*BigInt(state.taxRate)*BigInt(seconds)+BigInt(carry);
+    const cents=exact/3600n;
+    whole=cents>=BigInt(room)?room:Number(cents);remainder=Number(exact%3600n);
+  }
+  state.resources.gold=(current+whole)/100;
+  state.goldCarry=whole===room?0:remainder;
+  return whole>0||carry!==state.goldCarry;
+}
+
 function simulateSecond(state, upkeep) {
   let changed = (state.cityLoyaltyV2?advanceCityLoyalty:advanceLoyalty)(state.loyalty,state.taxRate);
   const rates = resourceRateUnits(state);
-  if(state.classicResources)changed=applyClassicFood(state,rates.food,upkeep,1)||changed;
+  if(state.classicResources){
+    changed=applyClassicFood(state,rates.food,upkeep,1)||changed;
+    changed=applyClassicGold(state,1)||changed;
+  }
   else rates.food -= upkeep * 100;
   for (const id of RESOURCE_IDS) {
     if ((id==="food"&&state.classicResources)||rates[id] === 0) continue;
@@ -484,7 +509,10 @@ function steadySeconds(state,count,upkeep) {
   if (seconds<2) return null;
   const rates=resourceRateUnits(state);
   let changed=accrueTechPoints(state,seconds);
-  if(state.classicResources)changed=applyClassicFood(state,rates.food,upkeep,seconds)||changed;
+  if(state.classicResources){
+    changed=applyClassicFood(state,rates.food,upkeep,seconds)||changed;
+    changed=applyClassicGold(state,seconds)||changed;
+  }
   else rates.food-=upkeep*100;
   for (const id of RESOURCE_IDS) {
     const current=hundredths(state.resources[id]), rate=rates[id], cap=resourceCap(state,id);
@@ -505,7 +533,7 @@ function simulateSeconds(state, count, batchModern = false) {
     const steady=batchModern?steadySeconds(state,count-i,upkeep):null;
     if(steady){changed=steady.changed||changed;i+=steady.seconds-1;continue;}
     if (seen && seen.size < 10000) {
-      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed, state.foodCarry,
+      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed, state.foodCarry, state.goldCarry,
         state.loyalty?.value,state.loyalty?.grievance,state.loyalty?.seconds,
         ...RESOURCE_IDS.map(id => state.resources[id]), ...JOB_IDS.map(id => state.workers[id])].join(",");
       const previous = seen.get(key);

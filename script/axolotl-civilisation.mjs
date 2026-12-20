@@ -75,8 +75,8 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=march-recall-1";
-export * from "./axolotl-civilisation-core.mjs?v=hourly-upkeep-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=hourly-gold-1";
+export * from "./axolotl-civilisation-core.mjs?v=hourly-gold-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
   let saved;
@@ -1926,7 +1926,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const perSecond = resourceRates(state);
     if (storageSummary) {
       const cap=resourceCap(state), next=capacityForStorehouses(owned(state,"storehouse")+1);
-      text(storageSummary,state.classicResources?"Each Warehouse level increases Food, Wood, Stone and Iron capacity by 10%. Gold has no production cap.":displayNum(cap)+" capacity per resource"+(next>cap?" · Next: "+displayNum(next):""));
+      text(storageSummary,state.classicResources?"Each Warehouse level increases Food, Wood, Stone and Iron capacity by 10%. Gold is not limited by Warehouse capacity.":displayNum(cap)+" capacity per resource"+(next>cap?" · Next: "+displayNum(next):""));
     }
     for (const [id, output] of counters) {
       const count = state.resources[id], rate = perSecond[id], cap=resourceCap(state,id);
@@ -1938,8 +1938,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const rateField = rates.get(id);
       if (rateField) {
         const precise = rate !== 0 && Math.abs(rate) < .01 ? rate.toFixed(5) : displayNum(rate);
-        text(rateField,cityResourceRate(rate));
-        const detail="Net rate: "+(rate>0?"+":"")+precise+"/s"+(id==="food"?" (includes "+displayNum(armyUpkeep(state))+" "+upkeepLabel(state)+" in army upkeep)":"");
+        const hourlyGold=state.classicResources&&id==="gold"?goldTaxPerHour(state):null;
+        text(rateField,hourlyGold===null?cityResourceRate(rate):(hourlyGold>0?"+":"")+displayNum(hourlyGold)+"/h");
+        const detail=hourlyGold!==null?"Hourly taxes: current population × tax rate":"Net rate: "+(rate>0?"+":"")+precise+"/s"+(id==="food"?" (includes "+displayNum(armyUpkeep(state))+" "+upkeepLabel(state)+" in army upkeep)":"");
         if(rateField.title!==detail)rateField.title=detail;
         rateField.dataset.sign = rate > 0 ? "positive" : rate < 0 ? "negative" : "neutral";
       }
