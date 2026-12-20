@@ -11,8 +11,8 @@ const count=roster=>Object.values(roster??{}).reduce((sum,qty)=>sum+qty,0);
 const remaining=(job,now)=>durationLabel(Math.max(0,Math.ceil((job-now)/1000)));
 const idle=(kind,detail)=>({kind,idle:true,label:"Idle",detail,time:""});
 
-export function cityQueueRows(state,now){
-  const job=state.construction, tech=state.research, march=state.expeditions?.march;
+export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
+  const job=state.construction, tech=state.research;
   let building=idle("building","No building order"), research=idle("research","No research order");
   if(job){
     const label=CITY_CATALOG[job.id]?.label??FIELD_INFO[job.id]?.label??job.id;
@@ -36,9 +36,9 @@ export function cityQueueRows(state,now){
   if(march){
     const route=march.route, target=route&&battleTile(route.toX,route.toY), returned=Boolean(march.returnsAt);
     const valley=route&&march.kind==="resource"?resourceTile(route.toX,route.toY,{worldX:route.fromX,worldY:route.fromY}):null;
-    const label=target?.kind==="barbarian"?BARBARIAN_CITIES[target.level-1]?.name:valley?valley.label+" gathering":DUNGEONS[march.level-1]?.name;
+    const label=march.name??(target?.kind==="barbarian"?BARBARIAN_CITIES[target.level-1]?.name:valley?valley.label+" gathering":DUNGEONS[march.level-1]?.name);
     const troops=count(march.troops), wounded=count(march.wounded);
-    marching={kind:"march",label:label??"Army march",detail:(returned?"Returning":"Outbound")+" · "+n.format(troops)+" troop"+(troops===1?"":"s")+(wounded?" · "+n.format(wounded)+" wounded":""),
+    marching={kind:"march",label:label??"Army march",heading:returned?"Returning":"Marching",detail:(returned?"Returning":"Outbound")+" · "+n.format(troops)+" troop"+(troops===1?"":"s")+(wounded?" · "+n.format(wounded)+" wounded":""),
       time:remaining(march.returnsAt??march.arrivesAt,now)};
   }
   marching.note=cap?"Rally Station Lv "+level+" · "+n.format(cap)+" per march"+(stationed>ready?" · "+n.format(stationed)+" at home":""):"Rally Station not built";
@@ -48,8 +48,8 @@ export function cityQueueRows(state,now){
 
 export const queueFillPercent=(started,finishes,now)=>Math.max(0,Math.min(100,Math.floor((now-started)/Math.max(1,finishes-started)*100)));
 
-export function queueTiming(state,kind){
-  const job=state.construction, tech=state.research, march=state.expeditions?.march;
+export function queueTiming(state,kind,{march=state.expeditions?.march}={}){
+  const job=state.construction, tech=state.research;
   if(kind==="building"&&job){
     if(job.downgrade)return {key:"down:"+job.id+":"+(job.plot??job.field),finish:job.finishesAt,duration:job.duration,exactStart:job.finishesAt-job.duration};
     const q=job.plot!==undefined?cityBuildQuote({...state,construction:null},job.plot,job.id):
@@ -63,10 +63,15 @@ export function queueTiming(state,kind){
   }
   if(kind==="march"&&march){
     const finish=march.returnsAt??march.arrivesAt;
-    const duration=march.route?.travelMs??(march.returnsAt?RETURN_MS:MARCH_MS);
+    const duration=march.route?.travelMs??march.travelMs??(march.returnsAt?RETURN_MS:MARCH_MS);
     return {key:String(march.arrivesAt)+(march.returnsAt?":return":":out"),finish,duration,exactStart:finish-duration};
   }
   return null;
+}
+
+export function incomingQueueRows(incoming,now){
+  return (incoming??[]).filter(order=>order.kind!=="scout"&&order.kind!=="spy"&&order.arrivesAt>now)
+    .map(order=>({id:String(order.id),from:order.attackerName||"Enemy army",to:order.cityName||"Your city",time:remaining(order.arrivesAt,now)}));
 }
 
 function setLayoutValue(node,name,value){
@@ -116,14 +121,34 @@ export function mountCityQueues(root){
     node.querySelector(".civ-queue-heading").after(summary);
     visibleDetails.set(kind,{summary,arrow,copy,target});
   }
-  let previousState;
-  return {render(state,time){
+  const threatRows=panel.querySelector("[data-incoming-marches]"), announcement=panel.querySelector("[data-incoming-announcement]");
+  let threatKey="", previousState;
+  function drawIncoming(rows){
+    if(!threatRows)return;
+    const key=JSON.stringify(rows.map(({id,from,to})=>[id,from,to]));
+    if(key!==threatKey){
+      threatKey=key;
+      threatRows.replaceChildren(...rows.map(({from,to})=>{
+        const row=doc.createElement("li"), header=doc.createElement("div"), label=doc.createElement("span"), timer=doc.createElement("span"), details=doc.createElement("div");
+        header.className="civ-queue-heading";label.textContent="Incoming";timer.dataset.incomingTime="";
+        details.className="civ-queue-incoming-detail";details.textContent=from+" → "+to;
+        header.append(label,timer);row.append(header,details);return row;
+      }));
+      threatRows.hidden=!rows.length;
+      if(announcement)announcement.textContent=rows.length===0?"":rows.length+" incoming enemy "+(rows.length===1?"march":"marches")+". "+rows.map(r=>r.from+" targeting "+r.to).join(". ");
+    }
+    rows.forEach(({time},i)=>{const timer=threatRows.children[i].querySelector("[data-incoming-time]");if(timer.textContent!==time)timer.textContent=time;});
+  }
+  return {render(state,time,movements={}){
     if(state!==previousState){trackers.clear();previousState=state;}
-    const rows=cityQueueRows(state,time);
+    const rows=cityQueueRows(state,time,movements);
+    drawIncoming(incomingQueueRows(movements.incoming,time));
     schedulePlacement();
     for(const row of rows){
       const node=panel.querySelector('[data-city-queue="'+row.kind+'"]');
-      const timing=queueTiming(state,row.kind), tracker=trackers.get(row.kind);
+      const heading=node.querySelector("[data-march-heading]");
+      if(heading&&heading.textContent!==(row.heading??"Marching"))heading.textContent=row.heading??"Marching";
+      const timing=queueTiming(state,row.kind,movements), tracker=trackers.get(row.kind);
       let percent=0;
       if(timing){
         const start=timing.exactStart??(tracker?.key===timing.key&&tracker.finish>time?tracker.start:

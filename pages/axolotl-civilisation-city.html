@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=city-viewport-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-panel-city-tabs-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=dungeon-reset-2"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=march-alerts-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -234,10 +234,12 @@
         <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-research-queue-details" data-queue-description></span>
       </li>
       <li data-city-queue="march" data-idle="true" aria-describedby="civ-march-queue-details">
-        <div class="civ-queue-heading"><span>Marching</span><span data-queue-time>Idle</span></div>
+        <div class="civ-queue-heading"><span data-march-heading>Marching</span><span data-queue-time>Idle</span></div>
         <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-march-queue-details" data-queue-description></span>
       </li>
     </ul>
+    <ul class="civ-queue-incoming" data-incoming-marches aria-label="Incoming enemy marches" hidden></ul>
+    <p class="civ-sr-only" data-incoming-announcement role="status"></p>
   </aside>
 
   <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">

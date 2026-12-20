@@ -16,6 +16,12 @@
 .civ-queue-track{position:absolute;inset:auto 0 0;height:3px;background:#303b50}
 .civ-queue-fill{display:block;height:100%;width:var(--queue-fill,0%);background:var(--queue-color)}
 .civ-city-queues li[data-idle=true] [data-queue-time]{color:var(--queue-color)}
+.civ-city-queues .civ-queue-incoming{grid-template-columns:minmax(0,1fr);margin-top:.24rem}
+.civ-city-queues .civ-queue-incoming li{background:#49242d;border-color:#ff8c94;color:#fff2f3;animation:civ-queue-incoming-pulse 1.6s ease-in-out infinite}
+.civ-queue-incoming-detail{margin-top:.14rem;overflow-wrap:anywhere;font-weight:550}
+.civ-queue-incoming [data-incoming-time]{font-variant-numeric:tabular-nums}
+@keyframes civ-queue-incoming-pulse{50%{background:#672d3a;border-color:#ffd1d4}}
+@media (prefers-reduced-motion:reduce){.civ-city-queues .civ-queue-incoming li{animation:none}}
 .civ-city-queues [hidden]{display:none!important}
 /* Reserve real side columns instead of depending on exterior gutters. */
 .civ-world-page #civilisation{width:100%;max-width:100%;min-width:0}

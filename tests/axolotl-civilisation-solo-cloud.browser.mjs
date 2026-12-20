@@ -159,6 +159,8 @@ try {
  await c("Page.reload");
  await ready(protectedUi);
  const dungeonReturn=await v('(()=>{const m=JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march;return m.arrivesAt+m.route.travelMs+2000;})()');
+ await v('window.ts='+(dungeonReturn-30000));
+ await ready('document.querySelector("[data-march-heading]").textContent==="Returning"');
  await v('window.ts='+dungeonReturn);
  await ready('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march===null');
  assert.ok(await v(protectedUi));
@@ -224,6 +226,25 @@ try {
  await v('document.querySelector("[data-prize-wheel]").close()');
  await click("[data-army-inventory-open]");
  await ready('document.querySelector("[data-army-inventory-items]").textContent.includes("Hero XP Bottle (1 owned)")');
+
+ const currentCityId=await v('(async()=>{const {cityWorldId}=await import("/script/axolotl-civilisation-world-navigation.mjs");return cityWorldId(JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).home);})()');
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:`if(sessionStorage.incomingFixture==="pending"){
+  sessionStorage.incomingFixture="done";
+  const game=JSON.parse(localStorage.getItem(${JSON.stringify(key)}));
+  const alertClock=Math.max(Date.now(),game.savedAt??0);
+  Object.assign(game.ai,{protectionActive:false,protectionEndedBy:"attack",protectionEndedAt:game.ai.startedAt,
+    incoming:[{id:"alert-test",kind:"raid",cityId:${currentCityId},attacker:"rival-1",attackerName:"Marshwatch",issuedAt:alertClock,arrivesAt:alertClock+60000,troops:{warrior:20},support:{}}]});
+  localStorage.setItem(${JSON.stringify(key)},JSON.stringify(game));
+ }`});
+ await v('sessionStorage.incomingFixture="pending"');
+ await c("Page.reload");
+ await ready('document.querySelector("[data-incoming-marches] li")?.textContent.includes("Marshwatch")');
+ assert.equal(await v('getComputedStyle(document.querySelector("[data-incoming-marches] li")).animationName'),"none");
+ await c("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+ assert.equal(await v('getComputedStyle(document.querySelector("[data-incoming-marches] li")).animationName'),"civ-queue-incoming-pulse");
+ assert.equal(await v('document.querySelector("[data-incoming-time]").textContent'),"1m");
+ await v('window.ts+=60_000');
+ await ready('document.querySelector("[data-incoming-marches]").hidden');
  await c("Page.navigate",{url:origin+"/pages/axolotl-civilisation-shop.html?server=solo"});
  await ready('location.pathname.endsWith("axolotl-civilisation-city.html")&&document.querySelector("[data-solo-shop]")?.open');
  console.log("Star Coin shop and daily wheel share the usable Solo inventory.");

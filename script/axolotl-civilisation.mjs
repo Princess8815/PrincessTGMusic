@@ -37,7 +37,7 @@ import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=hourly-field-output-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=whole-resources-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=march-alerts-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=hourly-field-output-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
@@ -1494,6 +1494,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     },
   });
   const cityQueues=mountCityQueues(root);
+  const marchOverview=()=>collectSoloMarches(roster().map(city=>({...city,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state})),{
+    rivalMarches:campaign.rivalMarches,settlement:campaign.settlement,incoming:ai.incoming,rivals:ai.rivals,at:Math.min(now(),ai.updatedAt)
+  });
   const sharedResearchNote=root.querySelector("[data-shared-research-note]");if(sharedResearchNote)sharedResearchNote.hidden=!fileMode;
   const cityGrid=mountTownPlanner(root.querySelector("[data-city-grid]"),{
     read:()=>state.city?.plan,
@@ -1527,9 +1530,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     ownedCities:mapCities,
     eventDate,
     reportsKey:()=>fileMode?campaign.id+":city:"+cityId(currentPlace()):saves.deviceKey()+":city:"+realm.active,
-    allMarches:ai?()=>collectSoloMarches(roster().map(city=>({...city,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state})),{
-      rivalMarches:campaign.rivalMarches,settlement:campaign.settlement,incoming:ai.incoming,rivals:ai.rivals,at:Math.min(now(),ai.updatedAt)
-    }):null,
+    allMarches:ai?marchOverview:null,
     soloReports:()=>ai?{incoming:ai.incoming,events:ai.events,cityId:cityId(currentPlace()),difficulty:ai.difficulty,rivalMarch:ownRivalMarch()??ownSettlement(),marketReports:campaign.marketReports[String(cityId(currentPlace()))]??[]}:null,
     fightRival:startRivalMarch,rivalQuote,quoteScout:fileMode?quoteScout:null,sendScout:fileMode?sendScout:null,
     rivalCities:rivalPlaces,
@@ -1829,7 +1830,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function render(time) {
     cityGrid.update(state,time);
-    cityQueues.render(state,time);
+    cityQueues.render(state,time,{march:state.expeditions?.march??ownRivalMarch()??ownSettlement(),
+      incoming:ai?.incoming.length?marchOverview().incoming:[]});
     plotInspector.refresh();
     renderMarket(time);
     renderRelief(time);

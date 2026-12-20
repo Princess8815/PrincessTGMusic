@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cityQueueRows,queueTiming,queueFillPercent,cityRailOffset} from "../script/axolotl-civilisation-queues.mjs";
+import {cityQueueRows,incomingQueueRows,queueTiming,queueFillPercent,cityRailOffset} from "../script/axolotl-civilisation-queues.mjs";
 
 test("city queue shows live work, target levels, and outbound versus return time",()=>{
  const state={construction:{id:"farm",field:0,finishesAt:3000},fieldLevels:{farm:{0:3}},buildings:{farm:1,rallyStation:2},
@@ -71,4 +71,24 @@ test("fixed Town Hall slot targets the next level in old and new city saves",()=
  state.city.base.townHall=1;
  state.buildings.townHall=5;
  assert.equal(cityQueueRows(state,0)[0].target,6);
+});
+
+test("external rival marches use the same return labels and timer",()=>{
+ const state={buildings:{rallyStation:1},troops:{}};
+ const march={name:"Marshwatch",troops:{warrior:9},arrivesAt:17000,travelMs:16000};
+ assert.equal(cityQueueRows(state,1000,{march})[2].heading,"Marching");
+ march.returnsAt=33000;
+ const row=cityQueueRows(state,23000,{march})[2];
+ assert.equal(row.heading,"Returning");
+ assert.equal(row.label,"Marshwatch");
+ assert.equal(row.time,"10s");
+ assert.equal(queueTiming(state,"march",{march}).exactStart,17000);
+});
+test("incoming queue shows only future visible attacks and no hidden troop details",()=>{
+ const rows=incomingQueueRows([
+  {id:"incoming",kind:"siege",arrivesAt:17000,attackerName:"Marshwatch",cityName:"City 2",troops:{warrior:100}},
+  {id:"old",kind:"raid",arrivesAt:999},
+  {id:"hidden",kind:"scout",arrivesAt:45000}
+ ],1000);
+ assert.deepEqual(rows,[{id:"incoming",from:"Marshwatch",to:"City 2",time:"16s"}]);
 });
