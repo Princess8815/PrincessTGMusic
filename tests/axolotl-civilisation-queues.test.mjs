@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cityQueueRows,incomingQueueRows,queueTiming,queueFillPercent,cityRailOffset} from "../script/axolotl-civilisation-queues.mjs";
+import {dungeonQueueMarch,cityQueueRows,incomingQueueRows,queueTiming,queueFillPercent,cityRailOffset} from "../script/axolotl-civilisation-queues.mjs";
 
 test("city queue shows live work, target levels, and outbound versus return time",()=>{
  const state={construction:{id:"farm",field:0,finishesAt:3000},fieldLevels:{farm:{0:3}},buildings:{farm:1,rallyStation:2},
@@ -91,4 +91,17 @@ test("incoming queue shows only future visible attacks and no hidden troop detai
   {id:"hidden",kind:"scout",arrivesAt:45000}
  ],1000);
  assert.deepEqual(rows,[{id:"incoming",from:"Marshwatch",to:"City 2",time:"16s"}]);
+});
+
+test("Dungeon uses the next active city's Infinity wave only when the normal queue is empty",()=>{
+  const early={id:1,cityId:7,level:2,arrivesAt:920,returnsAt:1000,troops:{warrior:3}};
+  const late={id:2,cityId:7,level:2,arrivesAt:1200,troops:{warrior:8}};
+  const elsewhere={id:3,cityId:8,level:1,arrivesAt:940};
+  const old={id:4,cityId:7,level:1,arrivesAt:800};
+  const ordinary={arrivesAt:1300};
+  const waves=[elsewhere,old,late,early];
+  assert.equal(dungeonQueueMarch(ordinary,waves,7,900),ordinary);
+  assert.equal(dungeonQueueMarch(undefined,waves,6,900),undefined);
+  assert.equal(dungeonQueueMarch(undefined,waves,7,1000).id,2);
+  assert.deepEqual(dungeonQueueMarch(undefined,waves,7,900),{...early,name:"Infinity Dungeon floor 2",queueId:"infinity:1"});
 });

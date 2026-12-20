@@ -14,13 +14,13 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=market-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=rally-marches-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=dungeon-queues-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=embassy-close-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=saved-city-migration-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=dungeon-queues-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -480,7 +480,9 @@
   </div>
   </div>
   <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>
-  <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden></div>
+  <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden>
+    <div class="civ-dungeon-workspace" data-dungeon-workspace></div>
+  </div>
   <div id="civ-reports-view" data-civ-view-panel="reports" role="tabpanel" aria-labelledby="civ-view-reports" hidden></div>
 
   <div id="civ-quests-view" data-civ-view-panel="quests" role="tabpanel" aria-labelledby="civ-view-quests" hidden>

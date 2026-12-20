@@ -41,7 +41,7 @@ import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=classic-parity-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=dungeon-queues-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
@@ -70,7 +70,7 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=rally-marches-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-queues-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
@@ -2003,8 +2003,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     cityGrid.update(state,time);
     const rallyMarch=recallableMarch();
-    cityQueues.render(state,time,{march:rallyMarch,
-      incoming:ai?.incoming.length?marchOverview().incoming:[]});
+    const threats=ai?.incoming.length?marchOverview().incoming:[];
+    const selectedCity=cityId(currentPlace());
+    cityQueues.render(state,time,{march:rallyMarch,incoming:threats,
+      dungeonIncoming:threats.filter(order=>order.cityId===selectedCity)});
     renderRally(time);
     plotInspector.refresh();
     renderMarket(time);
@@ -2323,7 +2325,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=saved-city-migration-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=dungeon-queues-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
