@@ -91,6 +91,19 @@ try {
   try{await ready('document.querySelector("#civilisation")?.textContent.includes("Prestige 746") && !document.querySelector("#civilisation").hidden');}catch(e){throw Error(e.message+" | "+await v('JSON.stringify({url:location.href,gate:document.querySelector("[data-firebase-solo-message]")?.textContent,save:document.querySelector("[data-solo-account-status]")?.textContent})'));}
   await ready('document.querySelector("#civilisation").textContent.includes("Prestige 746")');
   assert.ok(await v('document.querySelector("#civ-save").hidden'));
+  await c("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  await click("[data-solo-alliance]");
+  await ready('document.querySelector("[data-solo-alliance-dialog]").open');
+  const close=await v(`(()=>{const dlg=document.querySelector("[data-solo-alliance-dialog]"), b=dlg.querySelector("[data-solo-alliance-close]"), body=dlg.querySelector("[data-solo-alliance-body]"); body.style.minHeight="2200px";dlg.scrollTop=dlg.scrollHeight;const r=b.getBoundingClientRect(), x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,scroll:dlg.scrollTop,visible:document.elementFromPoint(x,y)===b};})()`);
+  assert.ok(close.scroll>100&&close.visible,"Embassy Close must be reachable when scrolled on a phone");
+  await c("Input.dispatchMouseEvent",{type:"mousePressed",x:close.x,y:close.y,button:"left",clickCount:1});
+  await c("Input.dispatchMouseEvent",{type:"mouseReleased",x:close.x,y:close.y,button:"left",clickCount:1});
+  await ready('!document.querySelector("[data-solo-alliance-dialog]").open');
+  await click("[data-solo-alliance]");
+  await c("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await c("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await ready('!document.querySelector("[data-solo-alliance-dialog]").open');
+  await c("Emulation.setDeviceMetricsOverride",{width:1920,height:1000,deviceScaleFactor:1,mobile:false});
   await v('document.querySelector("#military-panel").showModal()');
   await click('[aria-describedby="civ-troop-archer"]');
   assert.equal(await v('document.querySelector("[data-training-requirements]").textContent'),"Requires Barracks Lv 4 · Archery Lv 1");
