@@ -60,3 +60,25 @@
 .civ a.civ-back-server.ptg-theme-exempt{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:44px;padding:.38rem .78rem;border:1px solid #6c618c;border-radius:.55rem;background:#282440!important;color:#f4ebff!important;text-decoration:none!important;font:650 .83rem/1.2 system-ui,sans-serif;white-space:nowrap}
 .civ a.civ-back-server.ptg-theme-exempt:hover{border-color:#aa94d6;background:#393150!important}
 .civ .civ-back-server svg{display:block;flex:none;width:1rem;height:1rem;color:#d5bef9}
+
+/* Dungeon uses the same live queue cards without moving the City rail. */
+#civ-dungeon-view{container:dungeon-workspace / inline-size}
+.civ-dungeon-workspace{display:grid;align-items:start;grid-template-columns:minmax(0,1fr);gap:.35rem;
+  width:100%;max-width:70rem;margin-inline:auto}
+.civ-dungeon-workspace > .civ-exp-content{width:100%;min-width:0;margin:0;grid-row:2}
+.civ-dungeon-queues{grid-row:1;min-width:0;margin:0 0 .4rem}
+.civ-dungeon-queues ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:.24rem}
+@container dungeon-workspace (max-width:32rem){
+  .civ-dungeon-queues .civ-queue-heading{flex-wrap:wrap;white-space:normal}
+}
+@container dungeon-workspace (min-width:57rem){
+  .civ-dungeon-workspace{max-width:83rem;grid-template-columns:minmax(0,70rem) clamp(9rem,14cqi,11.75rem);gap:1rem}
+  .civ-dungeon-workspace > .civ-exp-content{grid-area:1 / 1}
+  .civ-dungeon-queues{grid-area:1 / 2;position:sticky;top:0;margin-top:.2rem}
+  .civ-dungeon-queues ul{grid-template-columns:minmax(0,1fr)}
+}
+@container dungeon-workspace (min-width:95.5rem){
+  .civ-dungeon-workspace{max-width:95.5rem;grid-template-columns:11.75rem minmax(0,70rem) 11.75rem}
+  .civ-dungeon-workspace > .civ-exp-content{grid-column:2}
+  .civ-dungeon-queues{grid-column:3}
+}

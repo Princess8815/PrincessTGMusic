@@ -108,7 +108,7 @@ try {
   await ready('document.querySelector("[data-infinity-dungeon]")?.hidden===false && document.querySelector("[data-infinity-floor]").textContent==="Floor 1"');
   assert.equal(database.get(header).fields.revision.integerValue,"2");
   console.log("Live entry fixture: earlier Firebase city migrated without reset, original untouched, Infinity available.");
- } else if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"||process.env.CIV_INFINITY_SMOKE==="1"){
+ } else if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"||process.env.CIV_INFINITY_SMOKE==="1"||process.env.CIV_DUNGEON_QUEUES_SMOKE==="1"){
   await c("Page.navigate",{url:title});
   await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
   await v('document.querySelector("[data-solo-difficulty]").value="easy"');
@@ -117,6 +117,12 @@ try {
   const saved=database.get("civilisationVerified/alice"), payload=JSON.parse(saved.fields.payload.stringValue);
   payload.city.city.base.rallyStation=1;payload.city.buildings.rallyStation=1;
   Object.assign(payload.city.troops,{warrior:30,worker:10});payload.city.resources.food=10000;
+  const dungeonQueues=process.env.CIV_DUNGEON_QUEUES_SMOKE==="1";
+  if(dungeonQueues){
+    payload.city.buildings.townHall=2;payload.city.city.base.school=1;payload.city.buildings.school=1;
+    payload.city.construction={id:"house",plot:20,finishesAt:serverClock+90_000};
+    payload.city.research={id:"agriculture",targetLevel:1,finishesAt:serverClock+80_000};
+  }
   saved.fields.payload.stringValue=JSON.stringify(payload);
   await c("Page.reload");
   await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-dungeon-last-army]")');
@@ -129,6 +135,8 @@ try {
     await ready('!document.querySelector("[data-infinity-send]").disabled');
     await click("[data-infinity-send]");
     await ready('document.querySelector("[data-infinity-waves] li")?.textContent.includes("20 troops")');
+    await ready('document.querySelector("[data-dungeon-queues] [data-city-queue=march] [data-queue-time]")?.textContent!=="Idle" && document.querySelector("[data-dungeon-queues] [data-city-queue=march]")?.title.includes("Infinity Dungeon floor 1")');
+    assert.equal(await v('document.querySelector("[data-city-queues] [data-city-queue=march] [data-queue-time]").textContent'),"Idle");
     serverClock+=60_000;
     await c("Page.reload");
     await ready('document.querySelector("[data-infinity-floor]")?.textContent==="Floor 2"');
@@ -168,6 +176,14 @@ try {
   assert.equal(marched.city.expeditions.march.troops.warrior,12);
   assert.equal(marched.city.expeditions.march.troops.worker,3);
   const lastRevision=marched.revision;
+  if(dungeonQueues){
+    await ready(`(()=>{const rail=document.querySelector("[data-dungeon-queues]"),content=document.querySelector("#civ-dungeon-view .civ-exp-content");return rail&&rail.getBoundingClientRect().left>content.getBoundingClientRect().right;})()`);
+    assert.ok(await v(`(()=>{const rail=document.querySelector("[data-dungeon-queues]"),city=document.querySelector("[data-city-queues]");return [...rail.querySelectorAll("[data-city-queue]")].every(row=>row.querySelector("[data-queue-time]").textContent!=="Idle"&&row.querySelector("[data-queue-time]").textContent===city.querySelector("[data-city-queue="+row.dataset.cityQueue+"] [data-queue-time]").textContent)&&[...rail.querySelectorAll("[aria-describedby]")].every(row=>document.querySelectorAll("#"+row.getAttribute("aria-describedby")).length===1);})()`));
+    await click("[data-civ-view=city]");
+    await ready(`document.querySelector("[data-city-queues]").getBoundingClientRect().width>0 && !document.querySelector("[data-dungeon-queues]").getBoundingClientRect().width`);
+    await click("[data-civ-view=dungeon]");
+    assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).revision,lastRevision);
+  }
   await click(last);
   assert.equal(await v(q(input("warrior"))+".value"),"12");
   assert.equal(await v(q(input("worker"))+".value"),"3");
@@ -178,6 +194,10 @@ try {
   await click("[data-civ-view=dungeon]");
   await click(last);
   await click("[data-dungeon-loadouts] summary");
+  if(dungeonQueues){
+    assert.ok(await v(`(()=>{const rail=document.querySelector("[data-dungeon-queues]").getBoundingClientRect(),content=document.querySelector("#civ-dungeon-view .civ-exp-content").getBoundingClientRect();return rail.height>0&&rail.bottom<=content.top&&rail.right<=390;})()`));
+    console.log("Normal Solo: active building, research and march timers match City on desktop, stack above Dungeon on mobile, and never write saves.");
+  }
   assert.equal(await v(q(input("warrior"))+".value"),"12");
   assert.ok(await v(q(chooser)+'.querySelector(\'option[value="Loot mix"]\')'));
   assert.ok(await v('(()=>{const a=document.querySelector("[data-dungeon-loadouts]").getBoundingClientRect();return a.width>0&&a.right<=390;})()'));

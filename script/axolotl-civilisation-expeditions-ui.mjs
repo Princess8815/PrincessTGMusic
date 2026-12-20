@@ -253,7 +253,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const restockRule="Sites reset "+DUNGEON_ATTACK_RESET_MS/3_600_000+" hour after the last attack, or "+DUNGEON_REGEN_MS/60_000+" minutes after being fully looted.";
   dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to bring home loot. You can attack again while loot remains. "+restockRule));
   dungeonContent.append(dungeonIntro,stageList,marchStatus,layout,results);
-  panels.dungeon.append(dungeonContent);
+  (panels.dungeon.querySelector("[data-dungeon-workspace]")??panels.dungeon).append(dungeonContent);
   const mapContent=el("div","civ-exp-content");
   const mapIntro=el("div","civ-exp-intro");
   mapIntro.append(el("span","civ-exp-eyebrow","Server 1 · Solo"),el("h1","","World map"),

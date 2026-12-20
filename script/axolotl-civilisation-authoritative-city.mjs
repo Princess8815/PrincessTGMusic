@@ -8,8 +8,8 @@ import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resourc
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=rally-marches-1";
+import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=dungeon-queues-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-queues-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -487,7 +487,9 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     const march=recallable();
     text(get("[data-rally-status]"),"Level "+cityLevel(state,"rallyStation")+"/10 · "+marchCapacity(state).toLocaleString("en-US")+" troops per march");
     if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation});
-    queues.render(state,t,{march,incoming:incoming()});
+    const threats=incoming();
+    queues.render(state,t,{march,incoming:threats,dungeonIncoming:threats.filter(order=>order.cityId===active?.uid),
+      dungeonMarch:dungeonQueueMarch(march,current.infinity?.waves,active?.uid,t)});
     sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();

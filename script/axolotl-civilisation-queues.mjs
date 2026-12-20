@@ -11,6 +11,17 @@ const count=roster=>Object.values(roster??{}).reduce((sum,qty)=>sum+qty,0);
 const remaining=(job,now)=>durationLabel(Math.max(0,Math.ceil((job-now)/1000)));
 const idle=(kind,detail)=>({kind,idle:true,label:"Idle",detail,time:""});
 
+export function dungeonQueueMarch(ordinary,waves,cityId,now){
+  if(ordinary||cityId==null)return ordinary;
+  let earliest;
+  for(const wave of waves??[]){
+    const due=wave.returnsAt??wave.arrivesAt;
+    if(wave.cityId!==cityId||!Number.isFinite(due)||due<=now)continue;
+    if(!earliest||due<(earliest.returnsAt??earliest.arrivesAt))earliest=wave;
+  }
+  return earliest?{...earliest,name:"Infinity Dungeon floor "+n.format(earliest.level),queueId:"infinity:"+earliest.id}:undefined;
+}
+
 export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
   const job=state.construction, tech=state.research;
   let building=idle("building","No building order"), research=idle("research","No research order");
@@ -64,7 +75,7 @@ export function queueTiming(state,kind,{march=state.expeditions?.march}={}){
   if(kind==="march"&&march){
     const finish=march.returnsAt??march.arrivesAt;
     const duration=march.recalledAt!==undefined?Math.max(1,finish-march.recalledAt):march.route?.travelMs??march.travelMs??(march.returnsAt?RETURN_MS:MARCH_MS);
-    return {key:String(march.arrivesAt)+(march.returnsAt?":return":":out"),finish,duration,exactStart:finish-duration};
+    return {key:String(march.queueId??march.arrivesAt)+(march.returnsAt?":return":":out"),finish,duration,exactStart:finish-duration};
   }
   return null;
 }
@@ -105,6 +116,29 @@ export function mountCityQueues(root){
   view?.addEventListener("resize",schedulePlacement,{passive:true});
   parent.addEventListener("click",schedulePlacement);
   drawPlacement();
+  const dungeon=root.querySelector("[data-dungeon-workspace]");
+  let dungeonQueues=null;
+  if(dungeon){
+    const rail=panel.cloneNode(true);
+    rail.removeAttribute("data-city-queues");
+    rail.dataset.dungeonQueues="";
+    rail.classList.add("civ-dungeon-queues");
+    rail.setAttribute("aria-label","Selected city queues");
+    for(const node of rail.querySelectorAll("[id]"))node.id+="--dungeon";
+    for(const node of rail.querySelectorAll("[aria-describedby]")){
+      node.setAttribute("aria-describedby",node.getAttribute("aria-describedby").split(/\s+/).map(id=>id+"--dungeon").join(" "));
+    }
+    dungeon.append(rail);
+    dungeonQueues=mountQueuePanel(rail,doc);
+  }
+  const cityQueues=mountQueuePanel(panel,doc,schedulePlacement);
+  return {render(state,time,movements={}){
+    cityQueues.render(state,time,movements);
+    dungeonQueues?.render(state,time,{...movements,march:movements.dungeonMarch??movements.march,
+      incoming:movements.dungeonIncoming??movements.incoming});
+  }};
+}
+function mountQueuePanel(panel,doc,schedulePlacement=()=>{}){
   const trackers=new Map(), visibleDetails=new Map();
   for(const kind of ["building","research"]){
     const node=panel.querySelector('[data-city-queue="'+kind+'"]');
