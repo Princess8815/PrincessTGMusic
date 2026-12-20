@@ -1,4 +1,4 @@
-import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs";
+import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
 import {LEGACY_HOUSING_RESEARCH} from "./axolotl-civilisation-city-plots.mjs";
 import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
 

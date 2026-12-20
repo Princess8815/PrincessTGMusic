@@ -1,5 +1,5 @@
 import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
-import {migrateSharedResearch,mergeSharedResearch,applySharedResearch,sharedResearchBlock} from "./axolotl-civilisation-shared-research.mjs?v=1";
+import {migrateSharedResearch,mergeSharedResearch,applySharedResearch,sharedResearchBlock} from "./axolotl-civilisation-shared-research.mjs?v=academy-timing-1";
 import {recallMarch,recallWindow} from "./axolotl-civilisation-march-recall.mjs";
 import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
@@ -63,7 +63,7 @@ import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteRelie
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=research-req-1";
-import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=founding-10k-1";
@@ -76,8 +76,8 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=build-time-label-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=classic-times-1";
-export * from "./axolotl-civilisation-core.mjs?v=classic-times-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=academy-timing-1";
+export * from "./axolotl-civilisation-core.mjs?v=academy-timing-1";
 import {NORMAL_SOLO_AUTHORITY,resolveNormalSolo} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=npc-pacing-truce-1";
 
@@ -2258,7 +2258,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=saved-standings-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=academy-timing-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

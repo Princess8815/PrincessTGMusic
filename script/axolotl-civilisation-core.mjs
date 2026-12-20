@@ -1,4 +1,4 @@
-import {classicConstructionEnabled,classicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs";
+import {classicConstructionEnabled,classicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs?v=academy-timing-1";
 import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=relief-riding-1";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
@@ -11,7 +11,7 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, armyUpkeep, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=hourly-upkeep-1';
-import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
+import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
 
 import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
@@ -254,11 +254,13 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const pinned=sharedResearch&&Number.isSafeInteger(saved?.research?.targetLevel)?saved.research.targetLevel:null;
   const paid=sharedResearch&&saved?.research?.paidCosts&&typeof saved.research.paidCosts==="object"?
     Object.fromEntries(Object.entries(saved.research.paidCosts).filter(([key,n])=>RESOURCE_IDS.includes(key)&&Number.isSafeInteger(n)&&n>=0&&n<=MAX_STORAGE)):null;
-  const researchState={techLevels,buildings,...(sharedResearch?{economyVersion:academy?ACADEMY_VERSION:0}:{}),...(plotted&&saved?.city?{city:saved.city}: {})};
+  const researchState={techLevels,buildings,classicHousing,classicResources,...(sharedResearch?{economyVersion:academy?ACADEMY_VERSION:0}:{}),...(plotted&&saved?.city?{city:saved.city}: {})};
   const quote=researchQuote(researchState,researchId);
+  // Both old and new jobs retain their original scheduled deadline.
+  const savedResearchCeiling=quote?Math.max(quote.seconds,researchQuote(researchState,researchId,{legacyTiming:true}).seconds):0;
   let research=techUnlocked(researchState,researchId)&&quote&&Number.isSafeInteger(researchTime)&&researchTime>0&&
     (pinned===null||pinned===techLevels[researchId]+1)
-    ? {id:researchId,finishesAt:Math.min(researchTime,now+quote.seconds*1000),...(pinned!==null?{targetLevel:pinned,...(paid?{paidCosts:paid}:{})}:{})}:null;
+    ? {id:researchId,finishesAt:Math.min(researchTime,now+savedResearchCeiling*1000),...(pinned!==null?{targetLevel:pinned,...(paid?{paidCosts:paid}:{})}:{})}:null;
   const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
     ? Math.min(saved.lastTickAt, now) : now;
   const finishesAt = saved?.construction?.finishesAt ?? saved?.pendingHut?.finishesAt;

@@ -1,3 +1,4 @@
+import {classicResearchSeconds} from "./axolotl-civilisation-classic-research.mjs?v=academy-timing-1";
 import {ACADEMY_VERSION,LEGACY_HOUSING_RESEARCH,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
 import {mayorTimeFactor,heroJobMillis} from "./axolotl-civilisation-heroes.mjs";
@@ -71,13 +72,14 @@ export const researchRequirementLabel = (state,id) => [
     .map(([parent,level]) => TECH[parent].label + " " + level),
 ].join(", ");
 
-export function researchQuote(state, id) {
+export function researchQuote(state, id, {legacyTiming=false}={}) {
   if (!TECH_IDS.includes(id)) return null;
   const level = state.techLevels[id] ?? 0;
   if (level >= techMaxLevel(id)) return null;
   const tech = TECH[id];
   const cost=tech.cost ?? costs[level] * tech.costScale;
-  const seconds=tech.seconds ?? durations[level];
+  const classic=state.economyVersion>=ACADEMY_VERSION&&state.classicHousing===true&&state.classicResources===true&&!legacyTiming;
+  const seconds=(classic?classicResearchSeconds(id,level+1):null)??tech.seconds??durations[level];
   if(state.economyVersion>=ACADEMY_VERSION){
     const secondary=tech.tree==="military"?"iron":tech.resource??"stone";
     return {costs:{gold:Math.max(5,Math.ceil(cost*.6)),wood:Math.max(5,Math.ceil(cost*.85))+(secondary==="wood"?Math.ceil(cost*.45):0),...(secondary!=="wood"?{[secondary]:Math.max(3,Math.ceil(cost*.45))}:{})},seconds};
