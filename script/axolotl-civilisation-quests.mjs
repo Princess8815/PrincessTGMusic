@@ -14,6 +14,18 @@ const home=s=>hasHouse(s)||s?.classicHousing!==true&&(
 export function starterQuestDescription(quest,state){
   return quest?.id==="first-home"?"Select an empty City plot and build a "+starterHomeName(state)+".":quest?.description;
 }
+const shortStarterInstructions=Object.freeze({
+  "first-farm":"Open Resource Fields and place a Farm.",
+  "first-resident":"Keep taxes low and wait for a resident to move in.",
+  "first-storage":"Build a Warehouse in the City.",
+  "first-rally":"Build a Rally Spot in the City.",
+  "first-barracks":"Build a Barracks in the City.",
+  "first-training":"Train one Warrior at the Barracks.",
+  "second-city":"Choose a vacant Plains tile to found a second city.",
+});
+export function starterQuestHint(quest,state){
+  return shortStarterInstructions[quest?.id]??starterQuestDescription(quest,state)??"";
+}
 const army=s=>sum(Object.values(s?.troops??{}))+sum(Object.values(s?.expeditions?.march?.troops??{}));
 
 const starter=(id,title,description,target,done,prestige=8,resources={},medals=0)=>({id,title,description,target,done,prestige,resources,medals,...(medals?{medalTier:"cross"}:{})});

@@ -1,4 +1,5 @@
-import {STARTER_QUESTS,dailyQuests,starterHomeName,starterQuestDescription} from "./axolotl-civilisation-quests.mjs?v=classic-housing-1";
+import {STARTER_QUESTS,dailyQuests,starterHomeName,starterQuestDescription,starterQuestHint} from "./axolotl-civilisation-quests.mjs?v=quest-hint-1";
+import {ageTwoQuestRows,ageTwoRewardLabel} from "./axolotl-civilisation-age-two-quests.mjs";
 import {citySlot} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";
 const format=new Intl.NumberFormat("en-US");
@@ -22,13 +23,14 @@ function mountStarterStrip(root,claim){
   const strip=doc.createElement("section");
   strip.className="civ-starter-strip";strip.dataset.starterQuest="";strip.hidden=true;
   strip.setAttribute("aria-label","Current starter quest");
-  const progress=doc.createElement("span"), title=doc.createElement("h2"), take=button(doc,"Claim");
+  const progress=doc.createElement("span"), title=doc.createElement("h2"), hint=doc.createElement("p"), take=button(doc,"Claim");
+  hint.className="civ-starter-quest-hint";
   progress.className="civ-starter-quest-progress";progress.setAttribute("role","status");
-  title.tabIndex=-1;take.disabled=true;strip.append(title,progress,take);
+  title.tabIndex=-1;take.disabled=true;strip.append(title,hint,progress,take);
   board.before(strip);
   let id="";
   take.addEventListener("click",()=>{if(id&&!take.disabled)claim?.(id,false);});
-  return (quest,ready,busy)=>{
+  return (quest,ready,busy,capital)=>{
     const focus=doc.activeElement===take;
     strip.hidden=!quest;
     id=quest?.id??"";
@@ -38,6 +40,7 @@ function mountStarterStrip(root,claim){
     }
     strip.dataset.questId=quest.id;strip.dataset.status=ready?"ready":"current";
     copy(title,quest.title);title.title=quest.title;
+    copy(hint,starterQuestHint(quest,capital));
     take.setAttribute("aria-label","Claim reward: "+quest.title);
     const number=STARTER_QUESTS.indexOf(quest)+1;
     const status="Starter quest "+number+" of "+STARTER_QUESTS.length+(ready?", ready to claim":", in progress");
@@ -47,7 +50,65 @@ function mountStarterStrip(root,claim){
     if(focus&&take.disabled)title.focus({preventScroll:true});
   };
 }
-export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
+function mountQuestExpansion(panel,claim){
+  const section=panel.querySelector("[data-quest-expansion]");
+  if(!section)return ()=>{};
+  const doc=section.ownerDocument;
+  const questLists=[...section.querySelectorAll("[data-age-two-quests]")];
+  const achievementLists=[...section.querySelectorAll("[data-achievement-list]")];
+  const seen=new Map();
+  const paint=(list,rows,makeRow)=>{
+    const key=JSON.stringify(rows);
+    if(seen.get(list)===key)return;
+    const id=doc.activeElement?.closest?.("[data-expansion-id]")?.dataset.expansionId;
+    const moveFocus=!!id&&list.contains(doc.activeElement);
+    list.replaceChildren(...rows.map(makeRow));
+    if(moveFocus){
+      const selected=[...list.children].find(n=>n.dataset.expansionId===id);
+      (selected?.querySelector("button:not(:disabled)")??selected)?.focus({preventScroll:true});
+    }
+    seen.set(list,key);
+  };
+  function entry(id,title,description,detail,state,cta){
+    const node=doc.createElement("li"), left=doc.createElement("div"), name=doc.createElement("strong"),
+      objective=doc.createElement("p"), reward=doc.createElement("small");
+    node.className="civ-quest-row";node.dataset.expansionId=id;node.dataset.status=state;node.tabIndex=-1;
+    name.textContent=title;objective.textContent=description;reward.textContent=detail;
+    left.append(name,objective,reward);
+    const side=doc.createElement("div");side.className="civ-quest-actions";side.append(cta);
+    node.append(left,side);
+    return node;
+  }
+  return (context,busy)=>{
+    section.hidden=!context;
+    if(!context)return;
+    const quests=ageTwoQuestRows(context), badges=context.badges??[];
+    for(const list of questLists){
+      const group=list.dataset.ageTwoQuests;
+      paint(list,quests.filter(q=>q.group===group).map(q=>({...q,busy})),q=>{
+        const donation=group==="donations";
+        const node=q.status==="ready"?button(doc,donation?"Donate":"Claim"):doc.createElement("span");
+        if(q.status==="ready"){
+          node.disabled=busy;
+          node.setAttribute("aria-label",(donation?"Donate: ":"Claim reward: ")+q.title);
+          node.addEventListener("click",()=>claim?.(q.id));
+        }else node.textContent=q.status==="claimed"?"Claimed":q.status==="locked"?"Later":donation?"Not enough in this city":"In progress";
+        return entry(q.id,q.title,q.description,ageTwoRewardLabel(q),q.status,node);
+      });
+    }
+    for(const list of achievementLists){
+      const group=list.dataset.achievementList;
+      const rows=badges.filter(a=>a.group===group).map(a=>({...a,earned:a.earned||context.empire.achievements?.includes(a.id)}));
+      copy(section.querySelector('[data-achievement-count="'+group+'"]'),rows.filter(a=>a.earned).length+" / "+rows.length);
+      paint(list,rows,a=>{
+        const flag=doc.createElement("span");flag.textContent=a.earned?"Earned":"In progress";
+        const value=a.earned?a.need:Math.min(a.need,a.count);
+        return entry(a.id,a.title,a.description,format.format(value)+" / "+format.format(a.need),a.earned?"ready":"in-progress",flag);
+      });
+    }
+  };
+}
+export function mountEmpireUi(root,{cycle,found,claim,claimAgeTwo,open,tutorial}={}){
   const doc=root.ownerDocument, header=doc?.querySelector("[data-civ-empire]"), panel=root.querySelector('[data-civ-view-panel="quests"]');
   if(!panel||!header)return {render(){}};
   const h=s=>header.querySelector('[data-empire-'+s+']');
@@ -65,7 +126,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   const art=group.querySelector("[data-guide-art]");art.innerHTML=guideArt;
   const guideTitle=group.querySelector("[data-guide-title]"), guideCopy=group.querySelector("[data-guide-copy]"), go=group.querySelector("[data-guide-go]");
   const advance=group.querySelector("[data-guide-next]"),dismiss=group.querySelector("[data-guide-dismiss]"), replay=panel.querySelector("[data-quest-replay]");
-  const drawStarterStrip=mountStarterStrip(root,claim);
+  const drawStarterStrip=mountStarterStrip(root,claim), drawExpansion=mountQuestExpansion(panel,claimAgeTwo);
   let step=0,replaying=false,current=null,questCity=null,renderKey="";
   function drawGuide(){
     if(!current)return;
@@ -96,7 +157,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     }else{const badge=doc.createElement("span");badge.textContent=state==="claimed"?"Claimed":state==="locked"?"Later":"In progress";actions.append(badge);}
     node.append(details,actions);return node;
   }
-  return {render({empire,capital,totals,busy=false,message=""}){
+  return {render({empire,capital,totals,busy=false,message="",expansion}){
     current=empire;questCity=capital;drawGuide();
     copy(panel.querySelector("[data-quest-scripts]"),"Builder’s Scripts: "+format.format(empire.builderScripts));
     const count=empire.cities.length+1, {goal,available}=citySlot(empire,totals);
@@ -113,7 +174,8 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     foundButton.title=foundButton.disabled?req.textContent:"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile to found City "+(count+1);
     const nextStarter=STARTER_QUESTS.find(q=>!empire.claims.includes(q.id));
     const starterReady=!!nextStarter?.done(capital,empire);
-    drawStarterStrip(nextStarter,starterReady,busy);
+    drawStarterStrip(nextStarter,starterReady,busy,capital);
+    drawExpansion(expansion,busy);
     const starterRows=STARTER_QUESTS.map(quest=>[quest,empire.claims.includes(quest.id)?"claimed":quest!==nextStarter?"locked":starterReady?"ready":"current"]);
     const dailyRows=dailyQuests(totals.townHall).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
       empire.daily.claims.includes(q.id)?"claimed":empire.daily.counts[q.id]>=q.need?"ready":"current"]);

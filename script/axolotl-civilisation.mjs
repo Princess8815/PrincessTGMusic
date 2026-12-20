@@ -19,9 +19,11 @@ import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=emb
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs";
-import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
+import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=age-two-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=classic-resources-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=age-two-1";
+import {applyAgeTwoQuest} from "./axolotl-civilisation-age-two-quests.mjs";
+import {achievementRows} from "./axolotl-civilisation-achievements.mjs";
 import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-resources-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
@@ -1038,6 +1040,33 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     empireNotice=scriptEarned?"Daily tasks complete. You earned a "+BUILDER_SCRIPT+".":"Quest reward claimed.";
     render(time);
   }
+  const questExpansion=(progress=realm,active=state,capital=cityState())=>({
+    empire:progress,active,capital,totals:totals(),roster:roster(),home:shopHome(),
+    attacksWon:campaign?.attacksWon,victory:campaign?.victory,allied:!!ai?.playerAlliance,
+  });
+  function recordAchievements(context){
+    const previous=context.empire.achievements??[];
+    context.badges=achievementRows(context);
+    const earned=context.badges.filter(row=>row.earned&&!previous.includes(row.id)).map(row=>row.id);
+    if(earned.length){
+      context.empire.achievements=[...previous,...earned];
+      retainCampaign(true);
+    }
+  }
+  function claimAgeTwo(id){
+    if(!fileMode||busy()||ai?.gameOver||catchingUp()||switchingSoloTab)return;
+    const time=now();advanceForOrder(time);
+    if(ai?.gameOver||catchingUp())return;
+    const progress=restoreEmpire(realm), draft=structuredClone(state);
+    const q=applyAgeTwoQuest(id,questExpansion(progress,draft,realm.active===1?draft:cityState()));
+    if(!q)return;
+    const before=state, pendingName=q.group==="donations"?"Donation sent: ":"Reward claimed: ";
+    state=draft;
+    if(!retainCampaign(true,progress)){state=before;render(time);return;}
+    realm=progress;
+    empireNotice=pendingName+q.title+".";
+    render(time);
+  }
   function openQuest(target){
     if(target==="found"){root.ownerDocument.querySelector("[data-empire-found]")?.focus();return;}
     if(realm.active!==1){if(advanceForOrder(now()))cacheCity();if(!showCity(1,restoreEmpire(realm)))return;}
@@ -1258,7 +1287,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   alignRealm(saved);
   if(realm.active!==1)state=restoreCivilisation(realm.cities[realm.active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
   updateValleyRates();
-  const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,claim:claimQuest,open:openQuest,tutorial:status=>{
+  const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,claim:claimQuest,claimAgeTwo,open:openQuest,tutorial:status=>{
     if(paused())return;
     const progress=restoreEmpire(realm);progress.tutorial=status;
     if(writeRealm(progress))realm=progress;
@@ -1421,7 +1450,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(ai.gameOver&&!defeat?.open)defeat?.showModal();
     }
     hall.render(state,time);
-    if(empireEnabled)empireUI.render({empire:realm,capital:cityState(),totals:totals(),busy:busy(),message:empireNotice});
+    if(empireEnabled){
+      const expansion=fileMode?questExpansion():null;
+      if(expansion)recordAchievements(expansion);
+      empireUI.render({empire:realm,capital:cityState(),totals:totals(),busy:busy(),message:empireNotice,expansion});
+    }
     prestige.render(state);
     text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
     tavern.render(state,saves.isLoading() || saves.isShopBusy());

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {STARTER_QUESTS,starterHomeName,starterQuestDescription} from "../script/axolotl-civilisation-quests.mjs";
+import {STARTER_QUESTS,starterHomeName,starterQuestDescription,starterQuestHint} from "../script/axolotl-civilisation-quests.mjs";
 
 const first=STARTER_QUESTS[0];
 
@@ -29,4 +29,11 @@ test("legacy first-home keeps Hut copy and eligibility for previously built home
  assert.match(starterQuestDescription(first,state),/a Hut/);
  assert.equal(first.done(state),true);
  assert.equal(first.done({city:{housing:{castle:1}}}),true);
+});
+test("the compact quest strip gives a short instruction for every starter quest",()=>{
+ for(const quest of STARTER_QUESTS)assert.match(starterQuestHint(quest,{classicHousing:true}),/^.{1,75}\.$/);
+ assert.equal(starterQuestHint(STARTER_QUESTS.find(q=>q.id==="first-wood"),{}),"Build a Sawmill in Resource Fields.");
+ assert.match(starterQuestHint(STARTER_QUESTS[0],{classicHousing:true}),/House/);
+ assert.match(starterQuestHint(STARTER_QUESTS[0],{}),/Hut/);
+ assert.equal(starterQuestHint(null,{}),"");
 });
