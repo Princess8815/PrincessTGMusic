@@ -1,3 +1,4 @@
+import {collectSoloMarches} from "../../script/axolotl-civilisation-march-overview.mjs";
 import {createAutoDungeon,autoDungeonDue} from "../../script/axolotl-civilisation-auto-dungeon.mjs";
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
 import {PLAN_CELLS,hallCells,normalizeTownPlan} from "../../script/axolotl-civilisation-planner.mjs";
@@ -91,7 +92,7 @@ const commandShapes={
   recruitMayor:{id:id=>typeof id==="string"&&id.length<=240&&/^[a-z0-9:_@-]+$/i.test(id)},
   abandonCity:{id:n=>Number.isSafeInteger(n)&&n>0},
   abandonedMarch:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
-  recall:{},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
+  recall:{},recallOrder:{cityId:n=>bounded(n,1,Number.MAX_SAFE_INTEGER),slot:n=>bounded(n,0,2),arrivesAt:n=>bounded(n,1,8.64e15)},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
   rivalLead:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),hero:heroId,troops},
   expedition:{id:id=>expeditionSites.has(id),hero:id=>id===""||heroId(id),troops},
@@ -149,11 +150,18 @@ function view(record,now,progress=null,uid){
   const quest=nextQuest(record), empire={cities:current.cities.slice(1)}, capital=current.cities[0].state;
   const questData=ageQuestContext(current);
   const claims=[...(record.claims??[]),...current.questBook.claims];
+  const {outgoing,returning}=collectSoloMarches(current.cities,{rivalMarches:current.rivalMarches,settlement:current.settlement,at:gameNow});
+  // Only the signed-in campaign owner's own armies are included. Incoming intel is separately filtered.
+  const marchSummary=({id,slot,cityId,cityName,region,kind,level,targetName,route,target,arrivesAt,returnsAt,travelMs,departedAt,troops,wounded,hero})=>({
+    id,slot,cityId,cityName,region,kind,level,targetName,route,
+    ...(slot===2&&target?{target:{x:target.worldX??target.x,y:target.worldY??target.y}}:{}),arrivesAt,returnsAt,travelMs,departedAt,troops,wounded,hero
+  });
   return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
     victory:current.victory,autoDungeon:current.autoDungeon,
+    marches:{outgoing:outgoing.map(marchSummary),returning:returning.map(marchSummary)},
     abandoned:Object.values(current.abandoned).filter(row=>!row.captured&&row.region===current.active.region).map(({id,x,y,name,label,level,relation,kind})=>({id,x,y,name,label,level,relation,kind})),
     abandonLevel:current.ai.gameOver?0:verifiedAbandonQuote(current,current.active,gameNow)?.level??0,
     territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
@@ -342,6 +350,13 @@ function command(record,progress,action,args,t,now,uid){
       progress.rivalMarches[active.uid]=march;return true;
     }
     case "releaseMayor":case "recruitMayor":return verifiedMayorCommand(progress,action,args.id,t);
+    case "recallOrder":{
+      const origin=progress.cities.find(city=>city.uid===args.cityId);
+      if(!origin)return false;
+      const march=args.slot===0?origin.state.expeditions.march:args.slot===1?progress.rivalMarches[origin.uid]:
+        progress.settlement?.origin===origin.uid?progress.settlement:null;
+      return march?.arrivesAt===args.arrivesAt&&recallMarch(march,t,args.slot===0?60_000:0);
+    }
     case "recall":{
       if(state.expeditions.march)return recallMarch(state.expeditions.march,t,60_000);
       if(progress.rivalMarches[active.uid])return recallMarch(progress.rivalMarches[active.uid],t);

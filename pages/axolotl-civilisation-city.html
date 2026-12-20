@@ -13,14 +13,14 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=market-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hero-rows-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=rally-marches-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=embassy-close-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=dungeon-presets-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=rally-marches-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -266,14 +266,17 @@
     <div class="civ-building-dialog-bar"><strong>Warehouse</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Warehouse">Close</button></form></div>
       <span class="civ-storage-summary" data-storage-summary>100 capacity per resource · Next: 110</span>
     </dialog>
-    <dialog id="defenses-panel" class="civ-subpanel civ-defenses civ-building-dialog" aria-label="Walls & Rally Spot">
-    <div class="civ-building-dialog-bar"><strong>Walls & Rally Spot</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Walls & Rally Spot">Close</button></form></div>
-      <span data-rally-status></span>
-      <div class="civ-rally-march-actions">
-        <p data-rally-march aria-live="off"></p>
-        <button type="button" class="ptg-theme-exempt" data-rally-recall disabled>Recall march</button>
+    <dialog id="rally-panel" class="civ-building-dialog civ-rally-dialog" aria-label="Rally Spot">
+      <div class="civ-building-dialog-bar"><strong>Rally Spot</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Rally Spot">Close</button></form></div>
+      <div class="civ-rally-toolbar">
+        <span data-rally-status></span>
         <button type="button" class="ptg-theme-exempt" data-rally-refresh>Refresh marches</button>
       </div>
+      <p data-rally-notice role="status"></p>
+      <div data-rally-groups></div>
+    </dialog>
+    <dialog id="defenses-panel" class="civ-building-dialog" aria-label="Walls">
+      <div class="civ-building-dialog-bar"><strong>Walls</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Walls">Close</button></form></div>
       <section class="civ-wall-yard" aria-labelledby="civ-wall-yard-title">
         <h3 id="civ-wall-yard-title">Wall fortifications</h3>
         <p data-wall-status></p>

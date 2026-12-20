@@ -55,6 +55,7 @@ export function incomingMarchIntel(order){
   if(level<5)return {strength:"Troop strength unknown (Observation Tower 5 needed)."};
   const size=count(order?.troops);
   if(level<10){
+    if(typeof order.strength==="string")return {strength:"Estimated hostile troops: "+order.strength+"."};
     const next=coarseCounts.findIndex(n=>size<n);
     const range=next===0?"fewer than 25":next<0?"100,000 or more":format(coarseCounts[next-1])+"–"+format(coarseCounts[next]-1);
     return {strength:"Estimated hostile troops: "+range+"."};

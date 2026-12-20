@@ -1,9 +1,10 @@
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=rally-marches-1";
 import {routeReportLocations} from "./axolotl-civilisation-reports.mjs?v=auto-dungeon-reports-1";
 import {createAutoDungeon,advanceAutoDungeon,autoDungeonDue} from "./axolotl-civilisation-auto-dungeon.mjs?v=auto-dungeon-reports-1";
 import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {migrateSharedResearch,mergeSharedResearch,applySharedResearch,sharedResearchBlock} from "./axolotl-civilisation-shared-research.mjs?v=classic-parity-1";
-import {recallMarch,recallWindow} from "./axolotl-civilisation-march-recall.mjs";
-import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs?v=classic-parity-1";
+import {recallMarch} from "./axolotl-civilisation-march-recall.mjs";
+import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs?v=rally-marches-1";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyBattle,recordHeroLoyaltyRecruit} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=classic-parity-1";
@@ -69,7 +70,7 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-presets-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=rally-marches-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
@@ -1382,7 +1383,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   const openCityBuilding=(id,plot)=>{
     const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",feastingHall:"tavern",
-      walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"tech",storehouse:"storage",marketplace:"marketplace",reliefStation:"relief"};
+      walls:"defenses",rallyStation:"rally",workshop:"defenses",school:"tech",storehouse:"storage",marketplace:"marketplace",reliefStation:"relief"};
     if(id==="marketplace"&&fileMode){marketUI.open();renderMarket(now());return true;}
     if(!fileMode&&(id==="reliefStation"||id==="marketplace"))return false;
     const name=names[id];
@@ -1391,6 +1392,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const dialog=root.querySelector("#"+name+"-panel");
     if(dialog&&!dialog.open)dialog.showModal?.();
     if(id==="reliefStation")renderRelief(now());
+    if(id==="rallyStation")renderRally(now());
     if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
     if(id==="hospital")root.querySelector("[data-hospital-summary]")?.scrollIntoView?.({block:"nearest"});
     return Boolean(dialog);
@@ -1593,18 +1595,26 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const starterCueKey=campaign?"ptg:civ:starter-tab:"+campaign.id:"";
   let visitedStarterTab=false;
   if(starterCueKey)try{visitedStarterTab=globalThis.sessionStorage?.getItem(starterCueKey)==="1";}catch{}
-  const rallyRecall=root.querySelector("[data-rally-recall]"),rallyRefresh=root.querySelector("[data-rally-refresh]"),rallyMarchText=root.querySelector("[data-rally-march]");
+  const rallyDialog=root.querySelector("#rally-panel");
   const recallableMarch=()=>state.expeditions?.march??ownRivalMarch()??ownSettlement();
-  rallyRecall?.addEventListener("click",()=>action(time=>{
-    const march=recallableMarch(), fallback=march===state.expeditions?.march?MARCH_MS:0;
-    if(!recallMarch(march,time,fallback))return false;
-    if(march===state.expeditions?.march)state.expeditions.march={...march};
-    empireNotice="March recalled. Your troops are turning back.";return true;
-  }));
-  rallyRefresh?.addEventListener("click",()=>tick());
-  const marchOverview=()=>collectSoloMarches(roster().map(city=>({...city,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state})),{
-    rivalMarches:campaign.rivalMarches,settlement:campaign.settlement,incoming:ai.incoming,rivals:ai.rivals,at:Math.min(now(),ai.updatedAt)
+  const armyCity=place=>place.id===realm.active?state:place.id===1?capitalRaw:place.state;
+  const marchOverview=()=>collectSoloMarches(roster().map(city=>({...city,state:armyCity(city)})),{
+    rivalMarches:campaign?.rivalMarches,settlement:campaign?.settlement,incoming:ai?.incoming,rivals:ai?.rivals,at:Math.min(now(),ai?.updatedAt??now())
   });
+  const rally=mountRallyMarches(rallyDialog,{refresh:()=>tick(),recall:row=>action(time=>{
+    const from=roster().find(place=>cityId(place)===row.cityId);
+    if(!from)return false;
+    const city=armyCity(from);
+    const march=row.slot===0?city?.expeditions?.march:row.slot===1?campaign?.rivalMarches?.[row.cityId]:
+      campaign?.settlement?.origin===row.cityId?campaign.settlement:null;
+    if(march?.arrivesAt!==row.arrivesAt||!recallMarch(march,time,row.slot===0?MARCH_MS:0))return false;
+    empireNotice="March recalled. Your troops are turning back.";return true;
+  })});
+  function renderRally(time){
+    if(!rallyDialog?.open)return;
+    text(root.querySelector("[data-rally-status]"),"Level "+owned(state,"rallyStation")+"/10 · "+displayNum(marchCapacity(state))+" troops per march");
+    rally.render({marches:marchOverview(),now:time,blocked:busy()||catchingUp()||ai?.gameOver});
+  }
   const sharedResearchNote=root.querySelector("[data-shared-research-note]");if(sharedResearchNote)sharedResearchNote.hidden=!fileMode;
   const cityGrid=mountTownPlanner(root.querySelector("[data-city-grid]"),{
     read:()=>state.city?.plan,
@@ -1995,11 +2005,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const rallyMarch=recallableMarch();
     cityQueues.render(state,time,{march:rallyMarch,
       incoming:ai?.incoming.length?marchOverview().incoming:[]});
-    if(rallyRecall){
-      const eta=rallyMarch&&(rallyMarch.returnsAt??rallyMarch.arrivesAt), answer=rallyMarch?.returnsAt!==undefined?"Returning":"Marching";
-      text(rallyMarchText,rallyMarch?answer+" · "+durationLabel(Math.max(0,Math.ceil((eta-time)/1000))):"No active march from this city.");
-      disable(rallyRecall,busy()||catchingUp()||!recallWindow(rallyMarch,time,rallyMarch===state.expeditions?.march?MARCH_MS:0));
-    }
+    renderRally(time);
     plotInspector.refresh();
     renderMarket(time);
     renderRelief(time);
@@ -2041,7 +2047,6 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const quote=fortQuote(state,defenseType.value,Number(defenseQty.value));
       const pending=state.expeditions.fortJob;
       const level=wallLevel(state);
-      text(root.querySelector("[data-rally-status]"), "Level "+owned(state,"rallyStation")+"/10 · "+displayNum(marchCapacity(state))+" troops per march");
       text(root.querySelector("[data-wall-status]"), "Wall level "+level+"/10 · "+displayNum(usedWallSpace(state))+" / "+displayNum(wallSpace(state))+" space · "+displayNum(wallDurability(state))+" durability");
       text(root.querySelector("[data-fort-quote]"),quote.costs ? Object.entries(quote.costs).map(([id,amount])=>displayNum(amount)+" "+id).join(" · ")+" · "+displayNum(quote.space)+" wall space · "+durationLabel(quote.seconds) : "");
       text(root.querySelector("[data-fort-note]"),pending ? "Building "+pending.count+" × "+FORTS[pending.id].label+" · "+durationLabel(Math.max(0,Math.ceil((pending.finishesAt-time)/1000)))+" left" : quote.error ?? "");
@@ -2312,13 +2317,13 @@ async function openFirebaseGame(root){
         const access=firebaseSoloAccess(sdk,db,auth);
         let authority=null;
         if(NORMAL_SOLO_AUTHORITY){
-          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=auto-dungeon-reports-1");
+          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=rally-marches-1");
           authority=verifiedSoloSession({currentUser:()=>auth.currentUser});
         }
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=dungeon-presets-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=rally-marches-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
