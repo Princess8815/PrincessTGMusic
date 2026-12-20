@@ -23,7 +23,7 @@ import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpac
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
 import {CITY_CATALOG,cityPlots,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {mountCityGrid} from "./axolotl-civilisation-city-grid-ui.mjs?v=courtyard-aligned";
+import {mountCityGrid} from "./axolotl-civilisation-city-grid-ui.mjs?v=town-streets-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=city-plan-1";
 export * from "./axolotl-civilisation-core.mjs?v=city-plan-1";

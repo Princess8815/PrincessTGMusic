@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {COURTYARD_LINES as line,TOWN_HALL_SITE as hall,TOWN_SITES as sites,HALL_PLAZA,directionalTownSite} from "../script/axolotl-civilisation-city-isometric.mjs";
+import {COURTYARD_LINES as line,TOWN_HALL_SITE as hall,TOWN_SITES as sites,HALL_PLAZA,LOT_WIDTH,directionalTownSite} from "../script/axolotl-civilisation-city-isometric.mjs";
 
 test("Town Hall and all 32 plots snap to the same courtyard lines without overlap",()=>{
   assert.equal(sites.length,32);
+  assert.deepEqual(HALL_PLAZA,{width:LOT_WIDTH,depth:LOT_WIDTH});
+  assert.ok(line[3]-line[2]>1.5);
   assert.equal(new Set(sites.map(s=>s.x+","+s.y)).size,32);
   assert.deepEqual([hall.x,hall.y],[line[3],line[1]]);
   for(const p of sites){

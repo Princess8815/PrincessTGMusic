@@ -1,4 +1,4 @@
-import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall} from "./axolotl-civilisation-city-isometric.mjs?v=courtyard-aligned";
+import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=town-streets-1";
 import {CITY_PAGE_SIZE} from "./axolotl-civilisation-city-plots.mjs";
 const SHAPES={
   mansion:"M2 21V11l5-4h10l5 4v10zM7 7l5-4 5 4M5 13h3m8 0h3m-9 8v-7h4v7M6 17h2m8 0h2",
@@ -88,6 +88,9 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   if(typeof onResources==="function")pagination.append(button("civ-city-plot-resources","Resource Fields",onResources));
   const board=el("div","civ-city-plot-layout");
   const scene=el("div","civ-city-plot-scene");
+  scene.style.setProperty("--building-width",BUILDING_ART_BOX.width/TOWN_WIDTH/.08*100+"%");
+  scene.style.setProperty("--building-height",BUILDING_ART_BOX.height/TOWN_HEIGHT/.08*100+"%");
+  scene.style.setProperty("--building-anchor",BUILDING_ART_BOX.base/BUILDING_ART_BOX.height*100+"%");
   const ramparts=el("div","civ-town-ramparts");
   ramparts.setAttribute("aria-hidden","true");
   for(const part of ["north","east","south","west","tower-nw","tower-ne","tower-sw","tower-se","gate"])ramparts.append(el("i","civ-town-"+part));

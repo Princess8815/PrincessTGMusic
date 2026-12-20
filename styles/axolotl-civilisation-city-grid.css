@@ -165,3 +165,6 @@
 .civ .civ-city-plot-board .civ-city-iso .civ-city-plot-tile:not(:disabled):hover{border:0!important;background:transparent!important}
 .civ-city-iso .civ-city-plot-tile:not(:focus-visible):not([aria-pressed="true"]):hover .civ-city-lot-illustration,
 .civ-city-iso .civ-city-plot-tile[data-building=""]:not(:focus-visible):not([aria-pressed="true"]):hover .civ-city-plot-icon{opacity:0}
+
+/* Sprite baselines are projected world coordinates, not eyeballed pixel offsets. */
+.civ-city-iso .civ-city-plot-tile:not([data-building=""]) .civ-town-building-model{inset:auto;left:50%;top:51%;width:var(--building-width);height:var(--building-height);transform:translate(-50%,calc(-1 * var(--building-anchor)));filter:none}

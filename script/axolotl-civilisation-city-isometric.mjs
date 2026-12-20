@@ -21,10 +21,11 @@ function solid(doc,g,u,v,w,d,h,colors,z=0){
   tile(doc,g,u,v,w,d,z+h,colors[0]);
 }
 const stone=["#c1b49a","#7f7b6b","#9a9582"], pillar=["#ccbf9f","#777262","#a39c83"];
-export const COURTYARD_LINES=Object.freeze([1.53,2.47,3.41,4.62,5.56,6.50]);
+export const COURTYARD_LINES=Object.freeze([1.42,2.31,3.20,4.72,5.61,6.50]);
+export const LOT_WIDTH=.74;
 const hallCol=3,hallRow=1;
 const hallU=COURTYARD_LINES[hallCol],hallV=COURTYARD_LINES[hallRow];
-export const HALL_PLAZA=Object.freeze({width:1.02,depth:1.02});
+export const HALL_PLAZA=Object.freeze({width:LOT_WIDTH,depth:LOT_WIDTH});
 const [hallX,hallY]=point(hallU,hallV);
 export const TOWN_HALL_SITE=Object.freeze({x:hallU,y:hallV,px:hallX,py:hallY});
 const spots=[];
@@ -97,11 +98,20 @@ export function makeTownScene(doc){
     const px=.24+x*.222,py=.24+y*.222;
     tile(doc,ground,px,py,.215,.215,0,pavements[(x*19+y*13+x*y)%5]);
   }
-  for(const s of TOWN_SITES){
-    tile(doc,ground,s.x-.37,s.y-.37,.74,.74,.2,"#8f9b6c","#9a926b");
-    tile(doc,ground,s.x-.28,s.y-.28,.56,.56,.4,"#afa887","#8a8864");
+  // A north-south avenue from the gate and a crossing distinguish four building blocks.
+  const avenue=3.60,avenueWidth=.72;
+  for(const [x,y,w,d] of [[avenue,.38,avenueWidth,7.29],[.38,avenue,7.29,avenueWidth]]){
+    tile(doc,ground,x,y,w,d,0,"#c9bb98");
+    for(let n=0;n<Math.floor(w/.18);n++)for(let j=0;j<Math.floor(d/.18);j++){
+      tile(doc,ground,x+n*.18,y+j*.18,.175,.175,.03,["#c5b694","#cfbf9b","#d0c2a0","#bdaf8c"][(n*5+j*3+n*j)%4]);
+    }
   }
-  tile(doc,ground,hallU-HALL_PLAZA.width/2,hallV-HALL_PLAZA.depth/2,HALL_PLAZA.width,HALL_PLAZA.depth,1,"#c9ba99","#a0977b");
+  for(const s of TOWN_SITES){
+    tile(doc,ground,s.x-LOT_WIDTH/2,s.y-LOT_WIDTH/2,LOT_WIDTH,LOT_WIDTH,.2,"#a9a781");
+    tile(doc,ground,s.x-.33,s.y-.33,.66,.66,.35,"#b3ac86");
+    for(const [dx,dy] of [[-.32,-.3],[.28,-.27],[-.29,.21],[.31,.25]])
+      tile(doc,ground,s.x+dx,s.y+dy,.035,.05,.45,"#8f946c");
+  }
   const back=layer();
   wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
   tower(doc,back,.04,.04);tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
@@ -119,22 +129,26 @@ const palettes={
   Government:["#e3d4a9","#a48f70","#c9b181","#696d88","#454a6b"],
   Economy:["#e0c598","#947357","#bf9b72","#687853","#434f37"]
 };
+export const BUILDING_ART_BOX=Object.freeze({width:104,height:88,base:62});
 export function makeTownBuilding(doc,id,group){
-  const svg=svgNode(doc,"svg",{viewBox:"-4 -4 106 77","aria-hidden":"true"});
+  const [x,y]=point(0,0), {width,height,base}=BUILDING_ART_BOX;
+  const svg=svgNode(doc,"svg",{viewBox:[x-width/2,y-base,width,height].join(" "),"aria-hidden":"true"});
   const c=palettes[group]??palettes.Economy;
   const wide=["barracks","bigHouse","marketplace","castle","walls","hospital"].includes(id);
   const tall=["mansion","castle","beaconTower","walls"].includes(id);
-  const poly=(points,fill,stroke="#42392e")=>svg.append(svgNode(doc,"polygon",{points,fill,stroke,"stroke-width":1,"stroke-linejoin":"round"}));
-  poly("9,47 57,66 95,48 48,30","#433d2f66","none");
-  const w=wide?74:66,h=tall?19:25, top=h-10;
-  poly("21,"+(h+8)+" 54,"+(h+19)+" 54,57 21,45",c[2]);
-  poly("54,"+(h+19)+" "+w+","+(h+7)+" "+w+",43 54,57",c[1]);
-  poly("16,"+(h+9)+" 36,"+top+" "+(w+5)+","+(h+7)+" 54,"+(h+23),c[3]);
-  poly("36,"+top+" "+(w-12)+","+(top-3)+" "+(w+5)+","+(h+7)+" 54,"+(h+23),c[4]);
-  poly("28,"+(h+14)+" 34,"+(h+16)+" 34,48 28,46","#403e36");
-  poly("43,43 49,45 49,55 43,53","#503e31");
-  poly("58,43 63,40 63,46 58,49","#615d4d");
-  if(tall){poly("29,"+(top+2)+" 37,"+(top+5)+" 37,"+(top-9)+" 29,"+(top-12),c[2]);poly("29,"+(top-12)+" 35,"+(top-17)+" 43,"+(top-12)+" 37,"+(top-9),c[3]);}
+  const w=wide?.66:.57,d=wide?.62:.52,h=tall?32:id==="hut"?14:21;
+  const a=-w/2,b=-d/2,eave=h+2,ridge=eave+(tall?15:11);
+  tile(doc,svg,a+.045,b+.10,w+.06,d+.06,.7,"#5c503b4d");
+  solid(doc,svg,a,b,w,d,h,c);
+  surface(doc,svg,[[a-.045,b+d+.05,eave],[a+w+.045,b+d+.05,eave],[a+w+.045,0,ridge],[a-.045,0,ridge]],c[3],"#4d4031",.65);
+  surface(doc,svg,[[a-.045,b-.05,eave],[a+w+.045,b-.05,eave],[a+w+.045,0,ridge],[a-.045,0,ridge]],c[4],"#4d4031",.65);
+  surface(doc,svg,[[a+w+.043,b-.05,eave],[a+w+.043,b+d+.05,eave],[a+w+.043,0,ridge]],c[1],"#52483a",.6);
+  const yFront=b+d+.004;
+  surface(doc,svg,[[-.08,yFront,.5],[.065,yFront,.5],[.065,yFront,Math.min(13,h-1)],[-.08,yFront,Math.min(13,h-1)]],"#554336");
+  for(const q of [a+.04,a+w-.13]){
+    surface(doc,svg,[[q,yFront,7],[q+.09,yFront,7],[q+.09,yFront,h-4],[q,yFront,h-4]],"#514d3e");
+  }
+  if(id!=="hut"&&(tall||wide))solid(doc,svg,a+w*.23,b+d*.24,.08,.10,8,["#b18f70","#785a45","#99765b"],ridge-4);
   return svg;
 }
 
@@ -143,27 +157,26 @@ export const HALL_ART_BOX=Object.freeze({left:hallX-79,top:hallY-94,width:158,he
 export function makeTownHall(doc,level){
   const {left,top,width,height}=HALL_ART_BOX;
   const g=svgNode(doc,"svg",{viewBox:[left,top,width,height].join(" "),class:"civ-town-hall-building","aria-hidden":"true"});
-  const u=hallU-.46,v=hallV-.42,w=.92,d=.84;
+  const w=.70,d=.68,u=hallU-w/2,v=hallV-d/2;
   const z=34+Math.min(8,Math.max(0,level-1))*1.05;
   const timber="#4c372c", plaster=["#e6d2a3","#b8a282","#dfc79c"];
-  tile(doc,g,u+.17,v+.22,1.10,.87,1,"#544b343b");
-  solid(doc,g,u-.045,v-.06,w+.09,d+.12,6,["#c8b799","#948569","#b3a180"]);
-  solid(doc,g,u,v,w,d,z,plaster,6);
+  tile(doc,g,u+.08,v+.08,w+.04,d+.04,.7,"#594b344e");
+  solid(doc,g,u,v,w,d,z+6,plaster);
   // Crossbeams and windows follow each visible wall rather than floating above it.
   surface(doc,g,[[u,v+d+.003,19],[u+w,v+d+.003,19],[u+w,v+d+.003,23],[u,v+d+.003,23]],timber);
   surface(doc,g,[[u+w+.003,v,19],[u+w+.003,v+d,19],[u+w+.003,v+d,23],[u+w+.003,v,23]],timber);
-  for(const x of [u+.03,u+.31,u+.62,u+.86]){
+  for(const x of [u+w*.04,u+w*.31,u+w*.62,u+w*.93]){
     surface(doc,g,[[x,v+d+.004,6],[x+.043,v+d+.004,6],[x+.043,v+d+.004,z+6],[x,v+d+.004,z+6]],timber);
   }
-  for(const x of [u+.13,u+.69]){
-    surface(doc,g,[[x,v+d+.006,26],[x+.15,v+d+.006,26],[x+.15,v+d+.006,z+1],[x,v+d+.006,z+1]],"#584f42");
+  for(const x of [u+w*.14,u+w*.73]){
+    surface(doc,g,[[x,v+d+.006,26],[x+.12,v+d+.006,26],[x+.15,v+d+.006,z+1],[x,v+d+.006,z+1]],"#584f42");
     surface(doc,g,[[x+.06,v+d+.008,27],[x+.10,v+d+.008,27],[x+.10,v+d+.008,z],[x+.06,v+d+.008,z]],"#c5a673");
   }
-  surface(doc,g,[[u+.40,v+d+.006,6],[u+.58,v+d+.006,6],[u+.58,v+d+.006,27],[u+.40,v+d+.006,27]],"#594237");
-  for(const y of [v+.08,v+.48,v+.74]){
+  surface(doc,g,[[u+w*.39,v+d+.006,6],[u+w*.62,v+d+.006,6],[u+.58,v+d+.006,27],[u+.40,v+d+.006,27]],"#594237");
+  for(const y of [v+d*.09,v+d*.46,v+d*.83]){
     surface(doc,g,[[u+w+.004,y,26],[u+w+.004,y+.055,26],[u+w+.004,y+.055,z+5],[u+w+.004,y,z+5]],timber);
   }
-  const eave=z+8,ridge=eave+29;
+  const eave=z+8,ridge=eave+36;
   surface(doc,g,[[u-.10,v+d+.08,eave],[u+w+.09,v+d+.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#464a40","#37382f",1.25);
   surface(doc,g,[[u-.10,v-.08,eave],[u+w+.09,v-.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#292f2b","#30352e",1.1);
   surface(doc,g,[[u+w+.084,v-.07,eave],[u+w+.084,v+d+.07,eave],[u+w+.084,v+d/2,ridge]],"#8d7961","#473d33",1.05);
@@ -173,6 +186,6 @@ export function makeTownHall(doc,level){
     g.append(svgNode(doc,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#c0ba93",opacity:.23,"stroke-width":1.2}));
   }
   solid(doc,g,u+.20,v+.29,.12,.17,15,["#ac7e63","#725649","#997259"],ridge-8);
-  if(level>=4)solid(doc,g,u+.74,v+.59,.19,.20,22,["#c8b799","#80745e","#ac9a7d"],eave-4);
+  if(level>=4)solid(doc,g,u+w*.68,v+d*.61,.17,.16,22,["#c8b799","#80745e","#ac9a7d"],eave-4);
   return g;
 }
