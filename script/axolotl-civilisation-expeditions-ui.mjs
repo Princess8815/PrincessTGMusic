@@ -23,9 +23,17 @@ const secondsLabel = ms => {
 const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
 const coord=tile=>tile.x+", "+tile.y;
+export function scoutableMapCity(site){
+  return !!site&&(isBarbarian(site)||["rival-city","ancient-city","abandoned-city"].includes(site.kind));
+}
+export function scoutReportEvent(event,cityId){
+  if((event?.type!=="scoutAttack"&&event?.type!=="scoutDefense")||event.cityId!==cityId)return null;
+  return {id:"solo:"+event.id,type:event.type==="scoutAttack"?"attack":"defense",at:event.at,title:event.message,
+    detail:event.detail??"",facts:Array.isArray(event.facts)?event.facts.map(fact=>({label:fact?.label,value:fact?.value==null?"":String(fact.value)})):[]};
+}
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,valleyFor,valleyStamp,marchBlocker,eventDate=at=>at}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,eventDate=at=>at}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -258,7 +266,48 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   settleButton.addEventListener("click",()=>{
     if(!settleButton.disabled&&selectedSite?.type==="plains"){sendSettlement?.(selectedSite);updateMap();}
   });
-  inspector.append(siteDetails,openLevel,captureStatus,gatherForm,settleBox);
+  const scoutingEnabled=typeof quoteScout==="function"&&typeof sendScout==="function";
+  const scoutForm=el("form","civ-exp-gather");scoutForm.hidden=true;scoutForm.dataset.civScoutForm="";
+  const scoutHeading=el("h2","","Scout city"),scoutHint=el("p","civ-exp-muted");
+  scoutHint.setAttribute("role","status");
+  const scoutCount=el("input"),scoutLabel=el("label","civ-exp-unit","Scouts to send"),scoutAvailable=el("small");
+  scoutCount.type="number";scoutCount.min="1";scoutCount.step="1";scoutCount.value="1";scoutCount.inputMode="numeric";scoutCount.required=true;
+  const scoutButton=button("Send Scouts","civ-exp-button civ-exp-primary");scoutButton.type="submit";
+  scoutLabel.append(scoutCount,scoutAvailable);
+  scoutForm.append(scoutHeading,el("p","civ-exp-muted","Send Scouts only. A successful mission files its findings under Reports."),scoutLabel,scoutHint,scoutButton);
+  let scoutKey="",scoutError="";
+  function drawScout(home){
+    const key=scoutingEnabled&&scoutableMapCity(selectedSite)&&coord(selectedSite)!==coord(home)
+      ?selectedSite.id+":"+coord(selectedSite):"";
+    if(scoutKey!==key){scoutKey=key;scoutCount.value="1";scoutError="";}
+    scoutForm.hidden=!key;
+    if(!key)return;
+    const qty=Number(scoutCount.value), valid=Number.isSafeInteger(qty)&&qty>0;
+    const q=quoteScout(selectedSite,valid?qty:1);
+    const available=Math.max(0,Math.floor(Number(state.troops?.scout)||0));
+    const quotedMax=q?.maxQty??q?.maxScouts??q?.max??q?.available;
+    const max=Math.min(available,Number.isSafeInteger(quotedMax)&&quotedMax>=0?quotedMax:available);
+    scoutCount.max=String(max);scoutCount.disabled=!max;
+    txt(scoutAvailable,format(available)+" available · "+format(max)+" max for this march");
+    const blocker=canSend?.()===false?(marchBlocker?.()||"Finish your active march or save first."):
+      !available?"Train Scouts before sending a scouting mission.":
+      !valid?"Choose a whole number of Scouts.":q?.allowed===false?(q.reason||q.requirements?.[0]||"This scouting mission is unavailable."):
+      !max||qty>max?"Choose a quantity within the scouting limit.":!q?"Scouts cannot march to this city.":"";
+    scoutButton.disabled=!!blocker;
+    const travel=Number.isFinite(q?.travelMs)?secondsLabel(q.travelMs)+" each way":"";
+    txt(scoutHint,scoutError||blocker||travel);
+  }
+  scoutCount.addEventListener("input",()=>{scoutError="";updateMap();});
+  scoutForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(scoutForm.hidden||scoutButton.disabled||!scoutableMapCity(selectedSite))return;
+    const quantity=Number(scoutCount.value);
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>Number(scoutCount.max)||canSend?.()===false)return;
+    if(sendScout(selectedSite,quantity)){scoutCount.value="1";scoutError="";}
+    else scoutError="Could not send Scouts. Check your available Scouts and active marches.";
+    updateMap();
+  });
+  inspector.append(siteDetails,openLevel,captureStatus,scoutForm,gatherForm,settleBox);
   directory.addEventListener("change",()=>{
     const rival=(rivalCities?.()??[]).find(r=>r.id===directory.value);
     selectedSite=rival?{...rival,label:rival.label??rival.name,level:rival.level??Math.min(10,rival.tier),historic:rival.kind==="ancient-city",abandoned:rival.kind==="abandoned-city",kind:"rival-city"}:
@@ -309,17 +358,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       txt(status,march?(mode==="return"?"Returning":"Outbound"):stateLabel);
       status.dataset.active=String(!!march);
       if(!march)return;
-      const gathering=march.kind==="resource", rival=march.kind==="rival"||march.kind==="ancient", settlement=march.kind==="settlement", valley=march.kind==="territory";
-      site=rival?(rivalCities?.()??[]).find(r=>r.id===march.target)??null:march.route?(gathering||valley?routeValley(march.route):battleTile(march.route.toX,march.route.toY)):null;
-      const name=settlement?"New city site":rival||valley?march.name:gathering?(site?.label??"Resource valley"):(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
-      txt(target,settlement?"Settling a Plains tile":(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(valley?" Valley":rival?" Rival City":gathering?" Gathering":isBarbarian(site)?" Barbarian City":" Dungeon"));
+      const scouting=march.kind==="scout", gathering=march.kind==="resource", rival=march.kind==="rival"||march.kind==="ancient", settlement=march.kind==="settlement", valley=march.kind==="territory";
+      site=rival||scouting?(rivalCities?.()??[]).find(r=>r.id===march.target)??(scouting&&march.route?battleTile(march.route.toX,march.route.toY):null):march.route?(gathering||valley?routeValley(march.route):battleTile(march.route.toX,march.route.toY)):null;
+      const name=scouting?(march.name??site?.label??site?.name??"city"):settlement?"New city site":rival||valley?march.name:gathering?(site?.label??"Resource valley"):(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
+      txt(target,scouting?(mode==="return"?"Scouts returning from ":"Scouting ")+name:settlement?"Settling a Plains tile":(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(valley?" Valley":rival?" Rival City":gathering?" Gathering":isBarbarian(site)?" Barbarian City":" Dungeon"));
       const home=worldCity(cityTile?.());
       const from=march.route?march.route.fromX+", "+march.route.fromY:coord(home);
       const to=march.route?march.route.toX+", "+march.route.toY:"Dungeon "+march.level;
       txt(route,(mode==="return"?to+" → "+from:from+" → "+to));
       const due=march.returnsAt??march.arrivesAt;
       txt(timer,(mode==="return"?"Home in ":"Arrives in ")+secondsLabel(due-currentTime));
-      txt(troops,format(count(march.troops))+" troops"+(count(march.troops)?": "+positive(march.troops,names):""));
+      txt(troops,scouting?format(count(march.troops))+" Scouts":format(count(march.troops))+" troops"+(count(march.troops)?": "+positive(march.troops,names):""));
       wounds.hidden=!count(march.wounded);
       if(!wounds.hidden)txt(wounds,"Wounded: "+positive(march.wounded,names));
       leader.hidden=!HEROES[march.hero];
@@ -634,6 +683,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     txt(mapPosition,"City "+coord(city)+" · View "+coord(center));
     inspector.hidden=!selectedSite;
+    drawScout(city);
     settleBox.hidden=selectedSite?.type!=="plains"||!quoteSettlement;
     if(!settleBox.hidden){
       const q=quoteSettlement(selectedSite);
@@ -677,7 +727,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       }
     }else if(selectedSite?.kind==="rival-city"){
       const historic=(selectedSite.historic&&scoutAncient?.(selectedSite.id))||(selectedSite.abandoned&&scoutAbandoned?.(selectedSite.id));
-      txt(siteDetails,historic?(selectedSite.abandoned?selectedSite.name:selectedSite.label)+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · Loyalty "+historic.loyalty+"% · "+(positive(historic.troops,names)||"Garrison cleared"):
+      txt(siteDetails,historic?(selectedSite.abandoned?selectedSite.name:selectedSite.label)+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · Loyalty "+historic.loyalty+"%"+(scoutingEnabled?"":" · "+(positive(historic.troops,names)||"Garrison cleared")):
         selectedSite.label+" · "+flagLabel[selectedSite.relation??"neutral"]+" · Town Hall "+selectedSite.level+" · "+coord(selectedSite));
       if(!gatherForm.hidden){
         const team=resourceTeam(), qty=count(team), cap=marchCapacity(state);
@@ -702,7 +752,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       const barb=isBarbarian(selectedSite), site=expeditionSiteStatus(state,selectedSite,currentTime), stock=lootTotal(site.stock);
       txt(openLevel,barb?"Plan city raid":"Open this dungeon level");
       txt(siteDetails,(barb?BARBARIAN_CITIES:DUNGEONS)[selectedSite.level-1].name+(barb?" · Barbarian City Level ":" · Dungeon Level ")+selectedSite.level+" · "+coord(selectedSite)+" · "+
-        (!site.unlocked?"Locked":site.ready?format(stock)+" resources remaining":"Restocking in "+secondsLabel(site.readyAt-currentTime))+
+        (!site.unlocked?"Locked":site.ready?(barb&&scoutingEnabled?"Raid available":format(stock)+" resources remaining"):"Restocking in "+secondsLabel(site.readyAt-currentTime))+
         (barb?" · Loyalty "+site.loyalty.value+"% · Public Grievance "+site.loyalty.grievance:""));
     }
   }
@@ -712,6 +762,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const exp=state.expeditions??{};
     observeBattle(exp.lastBattle);
     const solo=soloReports?.();
+    for(const event of solo?.events??[]){const report=scoutReportEvent(event,solo.cityId);if(report)reportLog.observe(report);}
     for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??""});
     for(const event of solo?.events??[])if(["raid","siege","lost"].includes(event.type)&&(event.cityId===solo.cityId||event.type==="lost")){
       const facts=[];
@@ -728,7 +779,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     const reportSnapshot=drawReportInbox();
     if(view==="reports"){
-      const march=exp.march??solo?.rivalMarch;
+      const march=exp.march??solo?.scoutMarch??solo?.rivalMarch;
       outbound(march&&!march.returnsAt?march:null);
       returning(march?.returnsAt?march:null);
       drawThreats(solo);noBattle.hidden=!!exp.lastBattle||!reportSnapshot.filters.attack;
@@ -774,14 +825,16 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
     txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":raidCity?(current.ready?"Raid target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Nearest available site: "+coord(target));
-    txt(guards,"Defenders: "+(positive(current.troops,names)||"None remaining"));
+    const hiddenGarrison=scoutingEnabled&&!!raidCity;
+    txt(guards,hiddenGarrison?"Scout this city on the map to learn about its defenders.":"Defenders: "+(positive(current.troops,names)||"None remaining"));
+    defenses.hidden=hiddenGarrison;research.hidden=hiddenGarrison;
     const fortLine=positive(current.forts,fortNames);
-    txt(defenses,current.wallHp||fortLine?"Wall: "+format(current.wallHp)+" HP"+(fortLine?" · "+fortLine:""):"No walls or fortifications");
+    txt(defenses,hiddenGarrison?"":current.wallHp||fortLine?"Wall: "+format(current.wallHp)+" HP"+(fortLine?" · "+fortLine:""):"No walls or fortifications");
     const tech=Object.entries(stage.tech ?? {}).filter(([,level])=>level>0)
       .map(([key,level])=>key.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+level).join(" · ");
-    txt(research,tech?"Defender tech: "+tech:"No defender technology");
+    txt(research,hiddenGarrison?"":tech?"Defender tech: "+tech:"No defender technology");
     const lootLine=positive(target?current.stock:stage.loot);
-    txt(loot,(raidCity||current.captured?"Remaining loot: ":"Victory loot: ")+(lootLine||"None"));
+    txt(loot,hiddenGarrison?"Scout to estimate available loot.":(raidCity||current.captured?"Remaining loot: ":"Victory loot: ")+(lootLine||"None"));
     txt(clearCount,raidCity?"Every 6 minutes: +10% garrison and defenses, +3 Loyalty. Stock fully refills in 8 hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
     marchStatus.hidden=!march;
     if(march) {
