@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mjs";
+import {npcCityAt} from "../../../script/axolotl-civilisation-npc-world.mjs";
+import {territoryTile} from "../../../script/axolotl-civilisation-territory.mjs";
 import {DUNGEON_TILES} from "../../../script/axolotl-civilisation-world-map.mjs";
 import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
 import {verifiedWithStorage,verifiedCampaignService,verifiedRankWithStorage} from "../civilisation-verified.mjs";
@@ -448,4 +450,26 @@ test("a verified campaign may reuse cosmetic road and hall positions only",async
  assert.equal(result.city.prestige,0);assert.equal(result.city.resources.gold,20);
  const changed=(await f.call({action:"verified-reset",revision:1,difficulty:"hard"})).campaign;
  assert.deepEqual(changed.city.city.plan,plan);assert.equal(changed.city.prestige,0);
+});
+
+test("valley ownership and gathering are decided by server combat and arrival",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ let point=null;
+ patchServer(f,row=>{
+  row.city.buildings.rallyStation=1;row.city.troops.warrior=9000;row.city.resources.food=1_000_000;
+  for(let y=77;y<88&&!point;y++)for(let x=77;x<88&&!point;x++){
+    const q=territoryTile(x,y,{region:1},{now:f.now()});
+    if(q?.resource&&!npcCityAt(row.ai,{region:1,x,y})&&(x!==82||y!==82))point={x,y};
+  }
+ });
+ assert.ok(point);
+ await assert.rejects(f.cmd(1,441,"valleyGather",{...point,troops:{warrior:30}}),{status:409});
+ const sent=(await f.cmd(1,442,"valleyAttack",{...point,hero:"",troops:{warrior:8000}})).campaign;
+ assert.equal(sent.world.protected,false);assert.equal(Object.keys(sent.territory.holdings).length,0);
+ const march=sent.world.rivalMarch;
+ f.move(march.arrivesAt-f.now()+march.travelMs);
+ const arrived=(await f.load()).campaign;
+ assert.equal(Object.values(arrived.territory.holdings)[0].owner,1);
+ const gather=(await f.cmd(sent.revision,443,"valleyGather",{...point,troops:{warrior:30}})).campaign;
+ assert.equal(gather.city.expeditions.march.kind,"resource");
 });

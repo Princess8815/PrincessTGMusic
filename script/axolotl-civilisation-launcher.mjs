@@ -154,8 +154,8 @@ async function openFirebaseMenu(){
   if(!firebaseAccess){message.textContent="Firebase is unavailable here. No game was started.";return;}
   message.textContent="Checking your Firebase save…";
   try{
-    if(rankedUid!==owner.uid||!owner.emailVerified){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
-    if(NORMAL_SOLO_AUTHORITY&&owner.emailVerified&&!rankedAuthority){
+    if(rankedUid!==owner.uid){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
+    if(NORMAL_SOLO_AUTHORITY&&!rankedAuthority){
       const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs");
       if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid)return;
       rankedAuthority=verifiedSoloSession({currentUser:()=>firebaseAuth.currentUser});rankedUid=owner.uid;

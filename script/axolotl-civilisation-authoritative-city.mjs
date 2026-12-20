@@ -8,7 +8,8 @@ import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs";
-import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
+import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs";
+import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
 import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs";
@@ -50,6 +51,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(!response.campaign)throw Error("No verified city was returned.");
     current=response.campaign;received=realNow();
     state=restoreCivilisation(current.city,current.gameNow,options);
+    state.territoryRates=territoryBonuses(current.territory?.holdings,current.expansion?.active);
     rank.setCampaign(current);
   }
   const blocked=()=>closed||busy||session.awaitingConfirmation||current.paused||current.catchingUp||current.world?.gameOver;
@@ -130,15 +132,22 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const recallable=()=>state?.expeditions?.march??ownRival()??ownSettlement();
   const canSend=()=>!blocked()&&!recallable();
   const rivals=()=>activePlace()?.region===1?(current?.world?.rivals??[]).map(row=>({...row,ownerId:row.id})):[];
+  const valleyFor=(x,y,place=activePlace(),t=current?.gameNow)=>{
+    if(!place||!current?.territory||rivals().some(r=>r.x===x&&r.y===y)||current.expansion.cities.some(city=>{const p=worldCity(city);return city.region===place.region&&p.x===x&&p.y===y;}))return null;
+    const {holdings,cycleStartedAt}=current.territory,key=territoryKey(place.region,x,y),holding=holdings[key];
+    const tile=territoryTile(x,y,place,{now:t,holding,cycleStartedAt,seed:"verified:"+cycleStartedAt});
+    return tile?{...tile,troops:undefined,holding,controlled:holding?.owner===place.uid}:null;
+  };
   const rallyQuote=(site,troops)=>{
     const marker=rivals().find(row=>row.id===site?.id&&row.x===site.x&&row.y===site.y);
-    if(!marker||marker.relation==="ally"||!state)return null;
+    const valley=site?.kind==="resource"&&!marker?valleyFor(site.x,site.y):null;
+    if((!marker&&!valley?.resource)||marker?.relation==="ally"||valley?.holding?.owner||!state)return null;
     const units=Object.entries(troops).filter(([,n])=>n>0);
     const quantity=units.reduce((sum,[,n])=>sum+n,0);
     if(!quantity||quantity>marchCapacity(state)||units.some(([id,n])=>!TROOP_BY_ID[id]||!Number.isSafeInteger(n)||n>state.troops[id]))return null;
     const from=worldCity(activePlace()),speed=Math.min(...units.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
-    const travelMs=Math.max(1000,Math.ceil(worldDistance(from,marker)*2400/speed)*1000);
-    return {kind:"rival",travelMs,...quoteMarchFood(state,troops,travelMs),quantity,from};
+    const travelMs=Math.max(1000,Math.ceil(worldDistance(from,marker??valley)*2400/speed)*1000);
+    return {kind:valley?"territory":"rival",travelMs,...quoteMarchFood(state,troops,travelMs),quantity,from};
   };
   const reports=memorySoloStorage();
   const incoming=()=>current.world.incoming.map(row=>({...row,attackerName:row.from,cityName:row.city,
@@ -151,9 +160,17 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const operations=mountExpeditions(root,{cityTile:activePlace,ownedCities:()=>current?.expansion?.cities??[],
     rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>ownedHero(id)?.away,
     send:(_level,troops,hero,site)=>canSend()&&!!site&&order("expedition",{id:site.id,hero:hero??"",troops}),
-    fightRival:(site,troops,hero)=>canSend()&&!!rallyQuote(site,troops)&&(hero?order("rivalLead",{id:site.id,hero,troops}):order("rival",{id:site.id,kind:"attack",troops})),
-    quoteScout:(site,n)=>{const q=rallyQuote(site,{scout:n});return q&&{...q,allowed:q.foodAllowed,maxQty:Math.min(marchCapacity(state),state.troops.scout)};},
-    sendScout:(site,n)=>canSend()&&!!rallyQuote(site,{scout:n})&&order("rival",{id:site.id,kind:"scout",troops:{scout:n}}),
+    valleyFor,valleyStamp:()=>JSON.stringify(current?.territory??null),
+    gatherResource:(site,troops)=>canSend()&&valleyFor(site.x,site.y)?.controlled&&order("valleyGather",{x:site.x,y:site.y,troops}),
+    quoteResource:(site,troops)=>valleyFor(site.x,site.y)?.controlled?resourceExpeditionQuote(state,troops,site,activePlace(),{chargeFood:true}):null,
+    fightRival:(site,troops,hero)=>{
+      if(!canSend())return false;
+      const quote=rallyQuote(site,troops);if(!quote)return false;
+      return quote.kind==="territory"?order("valleyAttack",{x:site.x,y:site.y,hero:hero??"",troops}):
+        hero?order("rivalLead",{id:site.id,hero,troops}):order("rival",{id:site.id,kind:"attack",troops});
+    },
+    quoteScout:(site,n)=>{const q=rallyQuote(site,{scout:n});return q?.kind==="rival"&&{...q,allowed:q.foodAllowed,maxQty:Math.min(marchCapacity(state),state.troops.scout)};},
+    sendScout:(site,n)=>canSend()&&rallyQuote(site,{scout:n})?.kind==="rival"&&order("rival",{id:site.id,kind:"scout",troops:{scout:n}}),
     quoteSettlement:settlementPreview,sendSettlement:tile=>canSend()&&settlementPreview(tile)?.allowed&&order("foundCity",{x:tile.x,y:tile.y}),
     reportsStorage:()=>reports,reportsKey:()=>String(activePlace()?.uid??1),
     soloReports:()=>({incoming:incoming(),events:current.world.reports,cityId:activePlace()?.uid,difficulty:current.difficulty,rivalMarch:ownRival()??ownSettlement()})});

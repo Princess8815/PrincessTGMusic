@@ -2238,7 +2238,7 @@ async function openFirebaseGame(root){
       try{
         const access=firebaseSoloAccess(sdk,db,auth);
         let authority=null;
-        if(NORMAL_SOLO_AUTHORITY&&owner.emailVerified){
+        if(NORMAL_SOLO_AUTHORITY){
           const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs");
           authority=verifiedSoloSession({currentUser:()=>auth.currentUser});
         }

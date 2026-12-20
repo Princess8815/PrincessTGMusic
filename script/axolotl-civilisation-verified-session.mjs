@@ -1,6 +1,6 @@
 // Standalone transport for a fully authoritative Solo interface. It never sends local game state.
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
-  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],expedition:["id","hero","troops"],
+  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
   selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
   tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
@@ -39,18 +39,18 @@ function encodeArguments(command,args){
 export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,randomId=()=>globalThis.crypto.randomUUID(),
   timeout=()=>AbortSignal.timeout(12_000)}={}){
   const first=currentUser?.();
-  if(!first?.uid||!first.emailVerified||first.isAnonymous)throw TypeError("A verified Firebase account is required.");
+  if(!first?.uid||first.isAnonymous)throw TypeError("A signed-in Firebase account is required.");
   const uid=first.uid;
   const connection=new AbortController();
   let busy=false,pending=null,campaign=null,serverNow=null;
   const account=()=>{
     const user=currentUser();
-    return !connection.signal.aborted&&user?.uid===uid&&user.emailVerified&&!user.isAnonymous?user:null;
+    return !connection.signal.aborted&&user?.uid===uid&&!user.isAnonymous?user:null;
   };
   const close=()=>{connection.abort();campaign=null;serverNow=null;pending=null;};
   function disconnected(){if(account())return false;close();return true;}
   async function exchange(data,{isCommand=false}={}){
-    if(disconnected())return failure("account-changed","Reopen Solo with your verified Firebase account.");
+    if(disconnected())return failure("account-changed","Reopen Solo with your Firebase account.");
     if(busy)return failure("busy","Waiting for Firebase.");
     busy=true;
     try{

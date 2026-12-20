@@ -14,10 +14,10 @@ import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from 
 import {achievementRows} from "../../script/axolotl-civilisation-achievements.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
 import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
-import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort} from "../../script/axolotl-civilisation-expeditions.mjs";
+import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceExpedition} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
-  verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
+  verifiedValley,issueVerifiedValleyMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
@@ -52,6 +52,8 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  valleyAttack:{x:worldCoordinate,y:worldCoordinate,hero:id=>id===""||heroId(id),troops},
+  valleyGather:{x:worldCoordinate,y:worldCoordinate,troops},
   relief:{targetId:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),resource:id=>RELIEF_RESOURCES.includes(id),amount:n=>bounded(n,1,RELIEF_MAX_AMOUNT)},
   heal:troopChange,dismiss:troopChange,
   levy:{resource:id=>resource(id)||id==="gold"},comfort:{},
@@ -123,6 +125,7 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
+    territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
       orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
       history:current.relief.history.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row))},
@@ -186,6 +189,17 @@ function command(record,progress,action,args,t,now,uid){
       if(!result.ok)fail(result.message,409);
       if(result.reward)addPrestige(state,result.reward);
       return true;
+    }
+    case "valleyAttack":case "valleyGather":{
+      if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
+      if(action==="valleyGather"){
+        const tile=verifiedValley(progress,active,args.x,args.y,t);
+        return tile?.holding?.owner===active.uid&&dispatchResourceExpedition(state,args.troops,t,tile,active,{chargeFood:true});
+      }
+      if(progress.rivalMarch||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      const order=issueVerifiedValleyMarch(progress,active,args,t);
+      if(!order)return false;
+      progress.rivalMarch=order;return true;
     }
     case "rival":case "rivalLead":{
       if(progress.rivalMarch||progress.settlement?.origin===active.uid)return false;
@@ -383,7 +397,7 @@ export async function verifiedCampaignService(env,input){
   if(!["yes","staging"].includes(env.CIVILISATION_VERIFIED)||env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)
     fail("Server-verified campaigns are not open yet.",503);
   request(input);
-  const uid=await verifyFirebaseIdentity(project,input.idToken,true);
+  const uid=await verifyFirebaseIdentity(project,input.idToken,rankActions.has(input.action),false,{requireAccount:true});
   if(env.CIVILISATION_VERIFIED==="staging"&&!(env.CIVILISATION_TEST_UIDS??"").split(",").includes(uid))fail("Verified beta is not open yet.",403);
   const token=await accessToken(env,project);
   const root="projects/"+project+"/databases/(default)/documents";

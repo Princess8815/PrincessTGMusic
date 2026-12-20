@@ -14,6 +14,8 @@ import {canOccupySoloSlot,soloExpansionQuote,unlockSoloCitySlot} from "../../scr
 import {settlementSite,settlementQuote,reserveSettlement,refundSettlement} from "../../script/axolotl-civilisation-settlement.mjs";
 import {ANCIENT_CITIES} from "../../script/axolotl-civilisation-ancient.mjs";
 import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mjs";
+import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
+import {territoryKey,territoryTile,restoreTerritoryHoldings,territoryBonuses} from "../../script/axolotl-civilisation-territory.mjs";
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
@@ -76,11 +78,47 @@ export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPI
   if(kind==="attack")endSoloProtection(ai,"attack",at);
   return {kind,target:rivalId,targetName:rival.name,origin:place.uid??1,arrivesAt:at+duration,travelMs:duration,troops:Object.fromEntries(selected),...(hero?{hero}:{})};
 }
-function resolveRivalMarch(city,ai,order,at){
+export function verifiedValley(progress,place,x,y,at){
+  if(npcCityAt(progress.ai,{x,y,region:place.region})||progress.cities.some(city=>{
+    const p=worldCity(city);return city.region===place.region&&p.x===x&&p.y===y;
+  }))return null;
+  const key=territoryKey(place.region,x,y),holding=progress.territory[key];
+  const tile=territoryTile(x,y,place,{now:at,cycleStartedAt:progress.ai.startedAt,holding,seed:"verified:"+progress.ai.startedAt});
+  return tile?.resource?{...tile,holding}:null;
+}
+export function issueVerifiedValleyMarch(progress,place,{x,y,hero,troops},at){
+  const tile=verifiedValley(progress,place,x,y,at),state=place.state;
+  if(!tile||tile.holding?.owner||state.expeditions.march)return null;
+  const selected=Object.entries(troops).filter(([,n])=>n>0);
+  if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(troops)>marchCapacity(state))return null;
+  const origin=worldCity(place),speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
+  const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000);
+  const {foodCost,foodAllowed}=quoteMarchFood(state,troops,travelMs);
+  if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
+  for(const [id,n] of selected)state.troops[id]-=n;
+  endSoloProtection(progress.ai,"attack",at);
+  return {kind:"territory",target:tile.key,targetName:tile.label,origin:place.uid,arrivesAt:at+travelMs,travelMs,
+    route:{fromX:origin.x,fromY:origin.y,toX:x,toY:y},troops:Object.fromEntries(selected),...(hero?{hero}:{})};
+}
+function resolveRivalMarch(city,ai,order,at,progress){
   const state=city.state;
   if(order.returnsAt){
     for(const [id,n] of Object.entries(order.troops))state.troops[id]=Math.min(TROOP_MAX,(state.troops[id]??0)+n);
     return null;
+  }
+  if(order.kind==="territory"){
+    const tile=verifiedValley(progress,city,order.route.toX,order.route.toY,at);
+    if(!tile||tile.holding?.owner)return {...order,returnsAt:at+order.travelMs};
+    const battle=resolveDungeonBattle({attackers:order.troops,defenders:tile.troops,heroAttack:heroStats(state,order.hero)?.attack??0,classic:true});
+    if(battle.won){
+      progress.territory[tile.key]={region:city.region,x:tile.x,y:tile.y,level:tile.level,terrain:tile.type,owner:city.uid,acquiredAt:at};
+      state.territoryRates=territoryBonuses(progress.territory,city.uid);
+    }
+    if(order.hero){const defeated=Object.keys(tile.troops).reduce((n,id)=>n+Math.max(0,tile.troops[id]-(battle.defenders[id]??0)),0);awardHeroBattleXp(state,order.hero,defeated,battle.won);}
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"territory",won:battle.won,
+      message:battle.won?city.label+" conquered "+tile.label+" level "+tile.level+".":tile.label+" repelled your army.",detail:"Valley at "+tile.x+", "+tile.y+"."});
+    if(ai.events.length>72)ai.events.shift();
+    return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
   }
   const defense=soloRivalDefense(ai,order.target,{at,reinforce:order.kind==="attack"});
   if(!defense)return {...order,returnsAt:at+order.travelMs};
@@ -172,7 +210,7 @@ export function serializeVerifiedWorld(progress){
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
-    ai:progress.ai,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
@@ -195,12 +233,14 @@ export function advanceVerifiedWorld(record,now){
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    territory:restoreTerritoryHoldings(record.territory),
     relief:normalizeRelief(record.relief),
     questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},
     heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
     markets:restoreVerifiedMarkets(record.markets,cities),
     settlement:record.settlement?structuredClone(record.settlement):null,
     rivalMarch:record.rivalMarch?structuredClone(record.rivalMarch):null};
+  for(const city of cities)city.state.territoryRates=territoryBonuses(progress.territory,city.uid);
   const target=Math.min(requested,ai.updatedAt+MAX_WINDOW);
   if(soloProtectionActive(ai)&&verifiedTotals(cities).townHall>=5)endSoloProtection(ai,"townHall",ai.updatedAt);
   const settle=when=>{
@@ -227,6 +267,7 @@ export function advanceVerifiedWorld(record,now){
         if(progress.settlement?.origin===id)progress.settlement=null;
         // Keep the last city's state for the defeat screen; the AI marks game over.
         if(cities.length>1)cities.splice(i,1);
+        for(const row of Object.values(progress.territory))if(row.owner===id){row.owner=null;row.vacatedAt=ai.updatedAt;}
         return true;
       }});
     if(!ai.gameOver)settle(ai.updatedAt);
@@ -248,7 +289,7 @@ export function advanceVerifiedWorld(record,now){
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
     if(progress.rivalMarch&&marchDue<=ai.updatedAt){
       const origin=cities.find(city=>city.uid===(march.origin??1));
-      progress.rivalMarch=origin?resolveRivalMarch(origin,ai,march,ai.updatedAt):null;changed=true;
+      progress.rivalMarch=origin?resolveRivalMarch(origin,ai,march,ai.updatedAt,progress):null;changed=true;
     }
     if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
     if(ai.updatedAt>=target||!changed)break;
