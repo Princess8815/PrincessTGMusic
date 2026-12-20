@@ -4,6 +4,7 @@ import {advanceCivilisation,restoreCivilisation,serializeCivilisation,setTownPla
 import {advanceSoloAi,createSoloAi,endSoloProtection,restoreSoloAi,soloProtectionActive,soloRivalDefense,soloRivalRelation,soloRivalAttack,loseRivalScouts,recordSoloScoutReport,soloJoinRequirement} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {attackReportHasIntel,resolveDungeonBattle} from "../../script/axolotl-civilisation-battle.mjs";
 import {resolveScouting} from "../../script/axolotl-civilisation-scouting.mjs";
+import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "../../script/axolotl-civilisation-abandoned.mjs";
 import {conquestCheck,inheritBarbarianCity} from "../../script/axolotl-civilisation-conquest.mjs";
 import {observeMedals} from "../../script/axolotl-civilisation-empire.mjs";
 import {wallLevel,wallDurability,restoreExpeditions,lootCapacity,splitLoot,marchCapacity} from "../../script/axolotl-civilisation-expeditions.mjs";
@@ -20,7 +21,7 @@ import {ANCIENT_CITIES,ancientDefense,ancientAssault,ancientTile} from "../../sc
 import {cityWorldId,parseMapCoordinates} from "../../script/axolotl-civilisation-world-navigation.mjs";
 import {npcCityAt,npcCities} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryKey,territoryTile,restoreTerritoryHoldings,territoryBonuses} from "../../script/axolotl-civilisation-territory.mjs";
-import {CITY_SECTOR_SIZE,WORLD_SIZE,worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
+import {CITY_SECTOR_SIZE,WORLD_SIZE,worldCity,worldDistance,terrainAt,legacyTerrainAt} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime,soloWallTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
 import {advanceReliefAid,normalizeRelief,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
@@ -156,6 +157,37 @@ function resolveRivalMarch(city,ai,order,at,progress){
     if(ai.events.length>72)ai.events.shift();
     return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
   }
+  if(order.kind==="abandoned"||order.kind==="scoutAbandoned"){
+    const row=progress.abandoned[order.target], defense=row&&!row.captured?abandonedDefense(row,at):null;
+    if(!defense||npcCityAt(ai,row))return {...order,returnsAt:at+order.travelMs};
+    if(order.kind==="scoutAbandoned"){
+      const facts=[{label:"Garrison",value:forces(defense.troops)},{label:"Walls",value:String(defense.wallHp)}];
+      recordSoloScoutReport(ai,"scoutAttack",{at,cityId:city.uid,won:true,message:"Scouts surveyed "+row.name+".",facts});
+      return {...order,returnsAt:at+order.travelMs};
+    }
+    const battle=resolveDungeonBattle({attackers:order.troops,defenders:defense.troops,attackerTech:state.techLevels,
+      heroAttack:heroStats(state,order.hero)?.attack??0,defenderTech:defense.tech,wallHp:defense.wallHp,forts:defense.forts,classic:true,defenseWallLevel:row.level});
+    const desired=abandonedAssault(row,{...battle,allowCapture:!progress.settlement&&canOccupySoloSlot(realmOf(progress))},at);
+    let next=null;
+    if(desired.captured){
+      const inherited=inheritBarbarianCity({allowed:true,tile:{...row,kind:"barbarian"},status:{stock:{}}},at);
+      if(inherited){
+        const captured=restoreCivilisation(serializeCivilisation(inherited.state),at,VERIFIED_CITY_OPTIONS);
+        captured.techLevels={...state.techLevels};
+        next=addEmpireCity(realmOf(progress),captured,verifiedTotals(progress.cities),progress.cities[0],
+          {x:row.sectorX,y:row.sectorY,worldX:row.x,worldY:row.y,region:row.region,plainLevel:row.level,settlement:true});
+        if(next)progress.cities.push({...next,uid:cityWorldId(next)});
+      }
+    }
+    const outcome=desired.captured&&!next?abandonedAssault(row,{...battle,allowCapture:false},at):desired;
+    progress.abandoned[row.id]=outcome;
+    const facts=applyVerifiedMayorBattle(progress,{at,kind:"attack",attacker:{kind:"player",id:city.uid,name:city.label},defender:{kind:"barbarian",id:row.id,name:row.name},battle});
+    if(order.hero)awardHeroBattleXp(state,order.hero,Object.keys(defense.troops).reduce((n,id)=>n+Math.max(0,defense.troops[id]-(battle.defenders[id]??0)),0),battle.won);
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"abandoned",won:battle.won,facts,
+      message:outcome.captured?"Conquered "+row.name+".":outcome.unclaimed?"Unlock a city slot to claim "+row.name+".":battle.won?row.name+" defeated. Loyalty: "+outcome.loyalty+"%.":row.name+" repelled the assault."});
+    if(ai.events.length>72)ai.events.shift();
+    return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
+  }
   if(order.kind==="territory"){
     const tile=verifiedValley(progress,city,order.route.toX,order.route.toY,at);
     if(!tile||tile.holding?.owner)return {...order,returnsAt:at+order.travelMs};
@@ -225,8 +257,8 @@ export function verifiedTotals(cities){
 function realmOf(progress){
   return {cityCapacity:progress.capacity,cities:progress.cities.slice(1),medals:progress.medals};
 }
-function places(progress){
-  return [...progress.cities,...progress.ai.rivals.map(r=>({...r,kind:"rival-city",region:1})),
+function places(progress,region=progress.active?.region??1){
+  return [...progress.cities,...npcCities(progress.ai,region),...Object.values(progress.abandoned).filter(s=>!s.captured).map(s=>({...s,kind:"rival-city"})),
     ...ANCIENT_CITIES.map(r=>({...r,kind:"rival-city",worldX:r.x,worldY:r.y}))];
 }
 export function expandVerified(progress,t){
@@ -237,6 +269,50 @@ export function expandVerified(progress,t){
   }
   return result;
 }
+function abandonedOn(progress,x,y,region){
+  const row=progress.abandoned["abandoned-"+region+"-"+x+"-"+y];
+  return row&&!row.captured?row:null;
+}
+export function verifiedAbandonQuote(progress,city,at){
+  if(city.ancient||city.npc)return null;
+  const p=worldCity(city);
+  return abandonedCity({region:city.region,worldX:p.x,worldY:p.y,plainLevel:territoryTile(p.x,p.y,{region:city.region,worldX:(p.x+1)%WORLD_SIZE,worldY:p.y},
+    {now:at,cycleStartedAt:progress.ai.startedAt,seed:"verified:"+progress.ai.startedAt})?.level},{now:at});
+}
+export function abandonVerifiedCity(progress,city,at){
+  const existing=verifiedAbandonQuote(progress,city,at);
+  if(!existing||progress.ai.gameOver||progress.settlement?.origin===city.uid||Object.keys(progress.abandoned).length>=800)return false;
+  const uid=city.uid;
+  progress.abandoned[existing.id]=existing;
+  progress.ai.incoming=progress.ai.incoming.filter(m=>m.cityId!==uid);
+  progress.ai.scouts=progress.ai.scouts.filter(m=>m.cityId!==uid);
+  progress.ai.pressure=progress.ai.pressure.filter(m=>m.cityId!==uid);
+  delete progress.rivalMarches[uid];
+  for(const row of Object.values(progress.territory))if(row.owner===uid){row.owner=null;row.vacatedAt=at;}
+  if(progress.cities.length===1){
+    progress.ai.gameOver=true;progress.ai.incoming=[];progress.ai.scouts=[];
+  }else{
+    progress.cities.splice(progress.cities.indexOf(city),1);
+    progress.cities.forEach((place,i)=>{place.label="City "+(i+1);});
+    selectVerifiedCity(progress,progress.cities[0].uid);
+  }
+  progress.ai.events.push({id:String(++progress.ai.serial),type:progress.ai.gameOver?"gameOver":"lost",at,cityId:uid,message:city.label+" was abandoned and became a Barbarian city."});
+  if(progress.ai.events.length>72)progress.ai.events.shift();
+  return true;
+}
+export function issueVerifiedAbandonedMarch(progress,place,{x,y,hero,troops,kind},at){
+  const site=abandonedOn(progress,x,y,place.region),state=place.state;
+  if(!site||state.expeditions.march)return null;
+  const selected=Object.entries(troops).filter(([,n])=>n>0);
+  if(!selected.length||selected.some(([id,n])=>n>state.troops[id]||kind==="scout"&&id!=="scout")||total(troops)>marchCapacity(state))return null;
+  const origin=worldCity(place),speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
+  const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,site)*2400/speed)*1000);
+  const {foodCost,foodAllowed}=quoteMarchFood(state,troops,travelMs);
+  if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
+  for(const [id,n] of selected)state.troops[id]-=n;
+  return {kind:kind==="scout"?"scoutAbandoned":"abandoned",target:site.id,targetName:site.name,origin:place.uid,arrivesAt:at+travelMs,travelMs,
+    route:{fromX:origin.x,fromY:origin.y,toX:x,toY:y},troops:Object.fromEntries(selected),...(hero?{hero}:{})};
+}
 export function moveVerifiedCity(progress,id,selection){
   const city=progress.active,uid=city.uid;
   if(!(progress.shopStock.soloItems[id]>0))return {error:"You don’t own that teleport."};
@@ -246,7 +322,7 @@ export function moveVerifiedCity(progress,id,selection){
     progress.mayorCaptives.some(row=>(row.defender.kind==="player"&&row.defender.id===String(uid))||(row.attacker.kind==="player"&&row.attacker.id===String(uid)))||
     progress.relief.orders.some(order=>reliefOriginMatches({...city,id:uid},order)))
     return {error:"Move an ordinary city without active marches, valleys, trades, or prisoner ties."};
-  const roster=[...progress.cities,...npcCities(progress.ai,city.region),...ANCIENT_CITIES.map(site=>({...site,kind:"rival-city"}))];
+  const roster=[...progress.cities,...npcCities(progress.ai,city.region),...Object.values(progress.abandoned).filter(s=>!s.captured).map(s=>({...s,kind:"rival-city"})),...ANCIENT_CITIES.map(site=>({...site,kind:"rival-city"}))];
   const quote=target=>settlementSite({roster,place:city,target});
   let destination;
   if(id==="advancedTp"){
@@ -278,7 +354,7 @@ function settleCity(progress,at){
   const origin=progress.cities.find(city=>city.uid===order.origin);
   if(!origin)return;
   if(order.recalledAt!==undefined){refundSettlement(origin.state,order.foodSpent,order.suppliesVersion);return;}
-  const site=settlementSite({roster:places(progress),place:origin,target:order.target});
+  const site=settlementSite({roster:places(progress,origin.region),place:origin,target:order.target});
   if(!site||!canOccupySoloSlot(realmOf(progress))){refundSettlement(origin.state,order.foodSpent,order.suppliesVersion);return;}
   const newState=restoreCivilisation(null,at,VERIFIED_CITY_OPTIONS);
   stockFoundedCity(newState,order.suppliesVersion);
@@ -300,7 +376,7 @@ export function serializeVerifiedWorld(progress){
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:null,rivalMarches:progress.rivalMarches,
-    ai:progress.ai,mayorCaptives:progress.mayorCaptives,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,abandoned:progress.abandoned,mayorCaptives:progress.mayorCaptives,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
@@ -325,6 +401,7 @@ export function advanceVerifiedWorld(record,now){
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
     medalSight:Object.assign(Object.create(null),record.medalSight??{}),
     sieges:restored.sieges??{},
+    abandoned:Object.fromEntries(Object.entries(record.abandoned??{}).slice(0,800).flatMap(([id,raw])=>{const row=restoreAbandonedRecord(raw,floor);return row?.id===id?[[id,row]]:[];})),
     ancients:Object.fromEntries(ANCIENT_CITIES.filter(site=>Object.hasOwn(record.ancients??{},site.id)).map(site=>[site.id,record.ancients[site.id]])),
     victory:record.victory??null,
     daily:restored.daily,timeZone:verifiedTimeZone(record.timeZone)??"UTC",
@@ -376,9 +453,35 @@ export function advanceVerifiedWorld(record,now){
   // A shipment previously held at the absolute resource ceiling can settle now
   // without forcing the clock to loop on a deadline already in the past.
   if(!ai.gameOver)for(const city of cities)deliverVerifiedMarket(progress,city,floor);
+  const worldPlainLevel=(site,at)=>territoryTile(site.x,site.y,{region:site.region,worldX:(site.x+1)%WORLD_SIZE,worldY:site.y},
+    {now:at,cycleStartedAt:ai.startedAt,seed:"verified:"+ai.startedAt})?.level??0;
+  const npcTerritory={
+    wallTime:at=>soloWallTime(record.clock,at),
+    playerSite(city,at){
+      const point=worldCity(city),site={...point,region:city.region},plain=!city.ancient&&!city.npc&&
+        (terrainAt(point.x,point.y)==="plains"||city.settlement&&legacyTerrainAt(point.x,point.y)==="plains");
+      return {...site,name:city.label,level:city.ancient?ANCIENT_CITIES.find(a=>a.id===city.ancient)?.level??10:townHallLevel(city.state),
+        plainLevel:plain?worldPlainLevel(site,at):0};
+    },
+    blocked(){
+      const destinations=cities.flatMap(city=>{const route=(progress.rivalMarches[city.uid]??city.state.expeditions.march)?.route;
+        return route?[{region:city.region,x:route.toX,y:route.toY}]:[];});
+      const settlement=progress.settlement?.target;
+      return [...cities.map(city=>({...worldCity(city),region:city.region})),...destinations,
+        ...Object.values(progress.territory).filter(row=>row.owner!=null),
+        ...(settlement?[{region:settlement.region,x:settlement.worldX,y:settlement.worldY}]:[])];
+    },
+    barbarians:()=>Object.values(progress.abandoned).filter(row=>!row.captured),
+    plainLevel:worldPlainLevel,
+    abandon(site,at){
+      const entry=abandonedCity({...site,worldX:site.x,worldY:site.y},{now:at});
+      if(!entry)return false;
+      progress.abandoned[entry.id]=entry;return true;
+    }
+  };
   function step(horizon){
     const totals=verifiedTotals(cities);
-    advanceSoloAi(ai,horizon,{cities:cities.map(c=>({...c,id:c.uid,name:c.label})),
+    advanceSoloAi(ai,horizon,{territory:npcTerritory,cities:cities.map(c=>({...c,id:c.uid,name:c.label})),
       stats:{...totals,embassyLevel:Math.max(...cities.map(c=>cityLevel(c.state,"embassy"))),troops:cities.reduce((n,c)=>n+total(c.state.troops),0)},
       resolveScout:(order,city)=>{settle(order.arrivesAt);return spy(ai,city.state,order);},
       resolveRaid:(order,city)=>{settle(order.arrivesAt);return raid(city,order,progress);},
@@ -461,7 +564,7 @@ export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[],place=CAP
     incoming:ai.incoming.map(order=>{
       const city=cities.find(c=>String(c.uid)===String(order.cityId));
       const observer=city?cityLevel(city.state,"beaconTower"):0;
-      return {id:order.id,from:order.attackerName,city:city?.label??"your city",cityId:city?.uid,arrivesAt:order.arrivesAt,observerLevel:observer,
+      return {id:order.id,issuedAt:order.issuedAt,attacker:order.attacker,kind:order.kind,from:order.attackerName,city:city?.label??"your city",cityId:city?.uid,arrivesAt:order.arrivesAt,observerLevel:observer,
         ...(observer>=5?{strength:observer>=10?String(total(order.troops)):size(total(order.troops))}:{}),
         ...(observer>=10?{troops:forces(order.troops),troopCounts:{...order.troops}}:{})};
     }),

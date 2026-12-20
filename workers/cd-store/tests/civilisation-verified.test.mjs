@@ -663,3 +663,33 @@ test("publishing counts a timed build finished by server time without a follow-u
  assert.equal(posted.difficulty,"easy");
  assert.equal((await f.load()).campaign.revision,order.revision);
 });
+
+test("abandoning a founded city frees the slot and restores a Barbarian marker without breaking truce",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,r=>{
+  r.empire.medals.cross=2;r.city.prestige=150;r.city.troops.worker=260;r.city.troops.scout=50;r.city.buildings.rallyStation=1;
+  Object.assign(r.city.resources,{wood:20000,stone:20000,food:20000,iron:20000,gold:20000});
+ });
+ const unlocked=(await f.cmd(1,650,"unlockCity")).campaign;
+ const sites=[];
+ for(let y=83;y<90;y++)for(let x=83;x<90;x++)if(settlementSite({roster:[CAPITAL],place:CAPITAL,target:{x,y}}))sites.push({x,y});
+ const site=sites[0];
+ const outbound=(await f.cmd(unlocked.revision,651,"foundCity",site)).campaign;
+ f.move(outbound.expansion.settlement.arrivesAt-f.now()+10);
+ const settled=(await f.load()).campaign, uid=settled.expansion.cities[1].uid;
+ const selected=(await f.cmd(settled.revision,652,"selectCity",{id:uid})).campaign;
+ assert.ok(selected.abandonLevel>0);
+ await assert.rejects(f.cmd(selected.revision,653,"abandonCity",{id:1}),{status:409});
+ const abandoned=(await f.cmd(selected.revision,654,"abandonCity",{id:uid})).campaign;
+ assert.equal(abandoned.expansion.cities.length,1);
+ assert.equal(abandoned.expansion.unlock.open,1);
+ const marker=abandoned.abandoned.find(row=>row.x===site.x&&row.y===site.y);
+ assert.equal(marker.relation,"barbarian");
+ const sent=(await f.cmd(abandoned.revision,655,"abandonedMarch",{...site,kind:"scout",hero:"",troops:{scout:20}})).campaign;
+ assert.equal(sent.world.protected,true);
+ assert.equal(sent.world.rivalMarch.kind,"scoutAbandoned");
+ f.move(sent.world.rivalMarch.arrivesAt-f.now()+1);
+ const returned=(await f.load()).campaign;
+ assert.ok(returned.world.reports.some(report=>report.type==="scoutAttack"));
+ assert.equal(returned.world.protected,true);
+});

@@ -24,7 +24,7 @@ import {MAX_STORAGE,creditQuestResources} from "../../script/axolotl-civilisatio
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceExpedition} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {BARBARIAN_TILES,DUNGEON_TILES,battleTile,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {verifiedMayorCommand} from "./civilisation-verified-mayors.mjs";
-import {moveVerifiedCity,advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
+import {moveVerifiedCity,abandonVerifiedCity,verifiedAbandonQuote,issueVerifiedAbandonedMarch,advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,issueVerifiedAncientMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {DAILY_IDS} from "../../script/axolotl-civilisation-empire.mjs";
 import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
@@ -86,6 +86,8 @@ const commandShapes={
   claim:{id:id=>typeof id==="string"&&quests.some(q=>q.id===id)},
   releaseMayor:{id:id=>typeof id==="string"&&id.length<=240&&/^[a-z0-9:_@-]+$/i.test(id)},
   recruitMayor:{id:id=>typeof id==="string"&&id.length<=240&&/^[a-z0-9:_@-]+$/i.test(id)},
+  abandonCity:{id:n=>Number.isSafeInteger(n)&&n>0},
+  abandonedMarch:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
   recall:{},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
   rivalLead:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),hero:heroId,troops},
@@ -149,12 +151,14 @@ function view(record,now,progress=null,uid){
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
     victory:current.victory,
+    abandoned:Object.values(current.abandoned).filter(row=>!row.captured&&row.region===current.active.region).map(({id,x,y,name,label,level,relation,kind})=>({id,x,y,name,label,level,relation,kind})),
+    abandonLevel:current.ai.gameOver?0:verifiedAbandonQuote(current,current.active,gameNow)?.level??0,
     territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
       orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
       history:current.relief.history.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row))},
     daily:current.daily,timeZone:current.timeZone,campaignId:verifiedCampaignKey(record),prizeWheel:current.prizeWheel,
-    shopStock:{soloItems:current.shopStock.soloItems,dynamite:current.shopStock.dynamite,tradeExpress:current.shopStock.tradeExpress},
+    shopStock:{soloItems:current.shopStock.soloItems,soloBoostUntil:current.shopStock.soloBoostUntil,dynamite:current.shopStock.dynamite,tradeExpress:current.shopStock.tradeExpress},
     builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),claims,medals:current.medals,
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
@@ -322,6 +326,12 @@ function command(record,progress,action,args,t,now,uid){
       addPrestige(capital,quest.prestige);
       for(const [id,n] of Object.entries(quest.resources))capital.resources[id]=Math.min(MAX_STORAGE,capital.resources[id]+n);
       return true;
+    }
+    case "abandonCity":return args.id===active.uid&&abandonVerifiedCity(progress,active,t);
+    case "abandonedMarch":{
+      if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      const march=issueVerifiedAbandonedMarch(progress,active,args,t);if(!march)return false;
+      progress.rivalMarches[active.uid]=march;return true;
     }
     case "releaseMayor":case "recruitMayor":return verifiedMayorCommand(progress,action,args.id,t);
     case "recall":{
