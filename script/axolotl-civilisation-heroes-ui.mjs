@@ -24,7 +24,7 @@ export function mountTavern(root,actions) {
       button.type="button";button.addEventListener("click",()=>actions.invest(id,attribute));attrs.append(button);
     }
     label.append(roles);card.append(name,stats,progress,hire,label,attrs);roster.append(card);
-    return {id,card,stats,progress,hire,label,roles,attrs,points};
+    return {id,card,name,stats,progress,hire,label,roles,attrs,points};
   });
   return {setMode(value){mode=value==="hall"?"hall":"inn";},render(state,busy){
     const modern=state.economyVersion>=ACADEMY_VERSION, capacity=heroCapacity(state), hiredCount=Object.keys(state.heroes??{}).length, inn=innLevel(state);
@@ -38,10 +38,14 @@ export function mountTavern(root,actions) {
       (inn?"Inn level "+inn+". "+(modern?"Higher-level recruits have more points already assigned. ":""):"Build an Inn to recruit heroes. ")+usage+overflow+
       (!capacity&&modern&&!overflow?" Build a Feasting Hall to recruit your first hero.":" Mayors earn XP from completed buildings and research."));
     if(roster.hidden)return;
-    for(const {id,card,stats,progress,hire,label,roles,attrs,points} of rows){
+    for(const {id,card,name,stats,progress,hire,label,roles,attrs,points} of rows){
       const hired=heroStats(state,id), h=hired??heroCandidate(state,id,actions.recruitScope?.()), marching=state.expeditions.march?.hero===id;
       card.hidden=hall&&!hired;
       if(card.hidden)continue;
+      const shown=hired?actions.displayHeroName?.(id)??HEROES[id].name:HEROES[id].name;
+      text(name,HEROES[id].icon+" "+shown);
+      const assignment=shown+" assignment";
+      if(roles.getAttribute("aria-label")!==assignment)roles.setAttribute("aria-label",assignment);
       stats.hidden=false;
       text(stats,"Politics "+h.politics+" · Attack "+h.attack+" · Intelligence "+h.intelligence);
       text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · "+hired.xp+" XP":modern&&h.level>1?" · "+(h.level-1)+" points already assigned":" · Recruit")+(marching?" · On expedition":""));
