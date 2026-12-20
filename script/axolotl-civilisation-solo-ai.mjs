@@ -1,6 +1,6 @@
-import {npcConstructionRate,starterNpcGrowth} from "./axolotl-civilisation-npc-pacing.mjs";
+import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs";
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
-import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=npc-pacing-truce-1";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=material-economy-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs";
 import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
@@ -227,7 +227,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{hasLaunchedAttack=f
     const prior=savedRivals.get(entry.id);
     const tier=int(prior?.tier,1,40,1), power=int(prior?.power,0,240_000,freshPacing?0:24+(i%names.length)*4);
     return {...entry,allianceId:null,tier,power,prestige:int(prior?.prestige,0,1_000_000_000,(tier-1)*40+Math.floor(power/10)),
-      honor:int(prior?.honor,0,1_000_000_000),
+      honor:int(prior?.honor,0,1_000_000_000),treasury:restoreNpcTreasury(prior?.treasury),
       readyAt:timestamp(prior?.readyAt,start),scoutDamage:int(prior?.scoutDamage,0,5_000),scoutRecoverAt:timestamp(prior?.scoutRecoverAt,0),region:0};
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
@@ -584,16 +584,17 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     ai.plans=ai.plans.filter(plan=>plan.arrivesAt>at);
     for(const plan of plans)if(allowNpcWars)finishWarPlan(ai,plan,at,territory);
     if(ai.nextTick<=at){
+      const production=npcCityProduction(ai);
       for(const r of ai.rivals){
-        if(!isActiveRival(ai,r))continue;
+        const capacity=production.get(r.id)??0;
         const minutes=Math.floor((at-ai.startedAt)/MINUTE);
-        const starterGrowth=starterNpcGrowth(ai.difficulty,r.id,minutes);
-        const growth=ai.pacingVersion===1?starterGrowth:Math.floor(cfg.growth*(1+(r.tier-1)*.08)*npcConstructionRate(r.id)/10000);
+        const legacyGrowth=ai.pacingVersion===1?null:Math.floor(cfg.growth*(1+(r.tier-1)*.08));
+        const growth=advanceNpcEconomy(r,{difficulty:ai.difficulty,minute:minutes,capacity,legacyGrowth});
         const previous=r.power;
         r.power=Math.min(240_000,r.power+growth);
         r.prestige=Math.min(1_000_000_000,(r.prestige??0)+r.power-previous);
         const threshold=ai.pacingVersion===1?175*r.tier*r.tier:r.tier*88;
-        if(r.tier<40&&r.power>=threshold){r.tier++;r.prestige=Math.min(1_000_000_000,r.prestige+r.tier*40);}
+        if(growth>0&&r.tier<40&&r.power>=threshold){r.tier++;r.prestige=Math.min(1_000_000_000,r.prestige+r.tier*40);}
       }
       ai.nextTick=at+MINUTE;
     }

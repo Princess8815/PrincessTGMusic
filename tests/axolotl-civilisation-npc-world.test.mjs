@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createSoloAi,restoreSoloAi,advanceSoloAi,endSoloProtection,recordSoloScoutReport,soloProtectionActive} from "../script/axolotl-civilisation-solo-ai.mjs";
-import {startNpcWorld,npcCities,npcCityAt,npcCityCount,npcSlotOpen,npcSiegeVictory,transferNpcCity,nextNpcWorldStep} from "../script/axolotl-civilisation-npc-world.mjs";
+import {startNpcWorld,npcCities,npcCityAt,npcCityCount,npcCityProduction,npcSlotOpen,npcSiegeVictory,transferNpcCity,nextNpcWorldStep} from "../script/axolotl-civilisation-npc-world.mjs";
+import {advanceNpcEconomy,NPC_FOUNDING_COST,npcOutpostUpgradeCost,restoreNpcTreasury} from "../script/axolotl-civilisation-npc-economy.mjs";
 import {npcConstructionRate} from "../script/axolotl-civilisation-npc-pacing.mjs";
 import {BARBARIAN_TILES,resourceTile} from "../script/axolotl-civilisation-world-map.mjs";
 import {abandonedCity} from "../script/axolotl-civilisation-abandoned.mjs";
@@ -49,6 +50,10 @@ test("Autonomous founding uses available Plains; a weakened settlement may becom
     abandon:(site,time)=>Boolean(abandoned.push(abandonedCity({...site,worldX:site.x,worldY:site.y},{now:time})))};
   const notices=[];
   nextNpcWorldStep(ai,at,context,message=>notices.push(message));
+  assert.ok(!npcCities(ai).some(c=>c.owner===a.id&&c.origin==="plains"),"no free founding with empty treasury");
+  a.treasury={food:10000,wood:10000,stone:10000,iron:10000};
+  nextNpcWorldStep(ai,at,context,message=>notices.push(message));
+  assert.deepEqual(Object.values(a.treasury),NPC_FOUNDING_COST.map(n=>10000-n));
   const founded=npcCities(ai).find(c=>c.owner===a.id&&c.origin==="plains");
   assert.ok(founded,notices.join(";"));
   assert.equal(resourceTile(founded.x,founded.y,{worldX:-1,worldY:-1}).type,"plains");
@@ -133,7 +138,7 @@ test("each NPC keeps a distinct pace and reload does not reroll growth",()=>{
   assert.ok(new Set(early.rivals.map(r=>r.power)).size>=15);
   const copy=restoreSoloAi(JSON.parse(JSON.stringify(early)),undefined,now);
   advanceSoloAi(early,now+90*minute);advanceSoloAi(copy,now+90*minute);
-  assert.deepEqual(copy.rivals.map(r=>[r.power,r.tier]),early.rivals.map(r=>[r.power,r.tier]));
+  assert.deepEqual(copy.rivals.map(r=>[r.power,r.tier,r.treasury]),early.rivals.map(r=>[r.power,r.tier,r.treasury]));
 });
 
 test("a civic NPC siege is blocked during shared truce, but qualifying attacks lift it and PvE remains open",()=>{
@@ -192,7 +197,49 @@ test("new NPC outposts use their owner's own build cadence and retain next upgra
   assert.equal(npcCityAt(copy,one).nextBuildAt,oneDue);
   assert.equal(npcCityAt(copy,two).nextBuildAt,twoDue);
   const earlier=oneDue<twoDue?one:two,later=oneDue<twoDue?two:one;
-  nextNpcWorldStep(copy,Math.min(oneDue,twoDue),empty,()=>{});
+  const due=Math.min(oneDue,twoDue), owner=copy.rivals.find(r=>r.id===npcCityAt(copy,earlier).owner);
+  const emptyMaterials={food:0,wood:0,stone:0,iron:0};
+  assert.deepEqual(owner.treasury,emptyMaterials,"claiming a city does not create materials");
+  nextNpcWorldStep(copy,due,{...empty,plainLevel:()=>0},()=>{});
+  assert.equal(npcCityAt(copy,earlier).level,earlier.level,"a due upgrade waits for materials");
+  owner.treasury={food:10000,wood:10000,stone:10000,iron:10000};
+  nextNpcWorldStep(copy,due,{...empty,plainLevel:()=>0},()=>{});
+  assert.deepEqual(Object.values(owner.treasury),npcOutpostUpgradeCost(earlier.level).map(n=>10000-n));
   assert.equal(npcCityAt(copy,earlier).level,earlier.level+1);
   assert.equal(npcCityAt(copy,later).level,later.level);
+});
+
+test("no usable production or missing iron cannot build, even from a large existing army",()=>{
+  const fresh=()=>({id:"rival-1",power:1000,treasury:restoreNpcTreasury({food:200,wood:200,stone:200})});
+  for(const args of [{capacity:0,legacyGrowth:null},{capacity:100,legacyGrowth:0}]){
+    const r=fresh(), snapshot=structuredClone(r);
+    assert.equal(advanceNpcEconomy(r,{difficulty:"easy",minute:2,...args}),0);
+    assert.deepEqual(r,snapshot);
+  }
+  const dry=fresh(), stocked=fresh();
+  stocked.treasury.iron=50;
+  const minute={difficulty:"easy",minute:2,capacity:100,legacyGrowth:null};
+  assert.equal(advanceNpcEconomy(dry,minute),0);
+  assert.equal(advanceNpcEconomy(stocked,minute),1);
+  assert.equal(dry.treasury.iron,stocked.treasury.iron);
+  assert.ok(dry.treasury.wood>stocked.treasury.wood);
+});
+
+test("an extra controlled city builds faster without cloning stock; eliminated factions no longer grow",()=>{
+  const ai=createSoloAi("hard",at),[founder,loser]=ai.rivals;
+  powerUp(founder);
+  loser.power=900;
+  const before=structuredClone(founder.treasury), victimStock=structuredClone(loser.treasury);
+  assert.ok(transferNpcCity(ai,founder.id,position(loser),at));
+  assert.deepEqual(founder.treasury,before);
+  assert.deepEqual(loser.treasury,victimStock);
+  assert.ok(npcCityProduction(ai).get(founder.id)>100);
+  assert.equal(npcCityProduction(ai).get(loser.id),undefined);
+  const control=createSoloAi("hard",at);
+  Object.assign(control.rivals[0],{tier:founder.tier,power:founder.power,prestige:founder.prestige});
+  advanceSoloAi(ai,at+30*minute);advanceSoloAi(control,at+30*minute);
+  assert.ok(founder.power>control.rivals[0].power);
+  assert.ok(founder.treasury.food>0);
+  assert.equal(loser.power,900);
+  assert.deepEqual(loser.treasury,victimStock);
 });

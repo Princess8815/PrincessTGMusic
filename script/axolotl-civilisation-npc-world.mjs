@@ -1,3 +1,4 @@
+import {NPC_FOUNDING_COST,npcOutpostUpgradeCost,npcCanPay,spendNpcMaterials} from "./axolotl-civilisation-npc-economy.mjs";
 import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs";
 import {BARBARIAN_TILES,battleTile,resourceTile,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
@@ -64,6 +65,16 @@ export function npcCityAt(ai,point){
   const r=point.region===1?ai.rivals.find(r=>r.x===point.x&&r.y===point.y):null;
   return r?asCity(ai,{...point,owner:r.id,level:rank(r),loyalty:100,loyaltyAt:0,name:r.name}):null;
 }
+export function npcCityProduction(ai){
+  const sites=ai.npcWorld?.sites??{}, output=new Map();
+  // An overridden spawn tile no longer produces for its original owner.
+  for(const rival of ai.rivals)if(!sites[key({x:rival.x,y:rival.y})])output.set(rival.id,100);
+  for(const site of Object.values(sites)){
+    if(!site.owner||site.level<1)continue;
+    output.set(site.owner,(output.get(site.owner)??0)+60+4*Math.min(10,site.level));
+  }
+  return output;
+}
 export function npcCityCount(ai,id){
   const r=byId(ai,id), sites=ai.npcWorld?.sites??{};
   if(!r)return 0;
@@ -110,6 +121,7 @@ export function nextNpcWorldStep(ai,at,context,notify){
   for(const site of Object.values(world.sites)){
     const owner=byId(ai,site.owner);
     if(!owner||!site.nextBuildAt||site.nextBuildAt>at||site.level>=rank(owner)||taken.has(key(site)))continue;
+    if(!spendNpcMaterials(owner,npcOutpostUpgradeCost(site.level)))continue;
     site.level++;world.revision++;site.nextBuildAt=at+buildInterval(owner.id);
   }
   const abandoned=context.barbarians(), abandonedKeys=new Set(abandoned.map(key));
@@ -135,7 +147,7 @@ export function nextNpcWorldStep(ai,at,context,notify){
       if(outcome.captured)notify(r.name+" conquered "+target.name+" at "+target.x+", "+target.y+".",target);
       return;
     }
-    if(r.power<600)continue;
+    if(r.power<600||!npcCanPay(r,NPC_FOUNDING_COST))continue;
     for(let n=0;n<96;n++){
       const offset=(n+world.cursor*13)%96, dx=offset%11-5,dy=Math.floor(offset/11)-4;
       const site={region:1,x:home.x+dx,y:home.y+dy};
@@ -144,6 +156,7 @@ export function nextNpcWorldStep(ai,at,context,notify){
       if(!plainLevel)continue;
       const name=r.name+" Settlement "+(owned.length+1);
       if(transferNpcCity(ai,r.id,{...site,level:1,plainLevel,name,origin:"plains"},at)){
+        spendNpcMaterials(r,NPC_FOUNDING_COST);
         r.power-=125;r.readyAt=at+15*MINUTE;
         notify(r.name+" founded "+name+" at "+site.x+", "+site.y+".",site);return;
       }
