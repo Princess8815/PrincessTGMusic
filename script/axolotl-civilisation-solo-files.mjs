@@ -1,3 +1,4 @@
+import {restoreHeroLoyalty} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {restoreMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=2";
 import {normalizeSoloClock} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {WORLD_SIZE,CITY_SECTORS,barbarianTile} from "./axolotl-civilisation-world-map.mjs";
@@ -56,8 +57,10 @@ function normalizedSnapshot(snapshot){
   if(reports!==undefined&&!record(reports))throw invalid();
   if(snapshot.mayorCaptives!==undefined&&!Array.isArray(snapshot.mayorCaptives))throw invalid();
   const mayorCaptives=restoreMayorCaptives(snapshot.mayorCaptives);
+  if(snapshot.heroLoyalty!==undefined&&!record(snapshot.heroLoyalty))throw invalid();
+  const heroLoyalty=Object.fromEntries(Object.entries(snapshot.heroLoyalty??{}).filter(([id,row])=>/^\d{1,16}$/.test(id)&&record(row)).map(([id,row])=>[id,restoreHeroLoyalty(row)]));
   const clock=normalizeSoloClock(snapshot.clock,savedAt);
-  return {savedAt,difficulty,capital,empire,ai,...(clock?{clock}:{}),...(mayorCaptives.length?{mayorCaptives}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
+  return {savedAt,difficulty,capital,empire,ai,...(clock?{clock}:{}),...(Object.keys(heroLoyalty).length?{heroLoyalty}:{}),...(mayorCaptives.length?{mayorCaptives}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
     ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{}),...(worldVersion===2?{worldVersion}:{})};
 }
 function checkSize(text){

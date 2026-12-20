@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-rail-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=presence-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=mayor-prison-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=loyalty-2"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -349,7 +349,20 @@
       <label for="civ-tax">Gold Tax</label><output for="civ-tax" data-village="tax">0%</output>
       <input type="range" id="civ-tax" min="0" max="100" step="1" value="0">
     </div>
-    <p class="civ-city-loyalty"><strong>Loyalty:</strong> <span data-village="loyalty">100%</span> · <strong>Public Grievance:</strong> <span data-village="grievance">0</span><br><small data-village="loyalty-target"></small><br><small>Taxes and grievance lower your loyalty target. Loyalty shifts by one point each minute.</small></p>
+    <p class="civ-city-loyalty"><strong>Loyalty:</strong> <span data-village="loyalty">100%</span> · <strong>Public Grievance:</strong> <span data-village="grievance">0</span><br><small data-village="loyalty-target"></small><br><small>Taxes set your loyalty target. Public Grievance lowers its maximum. Loyalty shifts by one point each minute.</small></p>
+    <fieldset data-hall-loyalty-actions hidden>
+      <legend>Levy &amp; Comforting</legend>
+      <label>Resource to levy <select data-levy-resource>
+        <option value="gold">Gold</option><option value="food">Food</option><option value="wood">Wood</option>
+        <option value="stone">Stone</option><option value="iron">Iron</option>
+      </select></label>
+      <div class="civ-town-actions">
+        <button type="button" class="ptg-theme-exempt" data-levy>Levy</button>
+        <button type="button" class="ptg-theme-exempt" data-comfort>Comforting</button>
+      </div>
+      <p>Levy costs 15 Loyalty. Comforting restores up to 15 Loyalty and removes up to 3 Public Grievance. Shared 15-minute cooldown.</p>
+      <p data-hall-loyalty-status role="status"></p>
+    </fieldset>
     <details class="civ-town-production">
       <summary>Field labor &amp; production limits</summary>
       <p>Fields automatically use free villagers. Lower a limit to release workers for training or other jobs.</p>

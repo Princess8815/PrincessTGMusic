@@ -1,7 +1,7 @@
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=civic-singletons-1";
-import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
+import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
@@ -209,7 +209,7 @@ export const resourceRates = state => {
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false}={}) {
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false}={}) {
   const academy=upgradeAcademy||saved?.economyVersion===ACADEMY_VERSION;
   const plotted=academy||upgradeCity||saved?.economyVersion===CITY_VERSION;
   const loyal=plotted||upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
@@ -286,7 +286,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     construction,
     workers: {},
     taxRate: clampInt(saved?.taxRate, 100),
-    ...(loyal?{loyalty:restoreLoyalty(saved?.loyalty,clampInt(saved?.taxRate,100))}:{}),
+    ...(loyal?{loyalty:soloLoyalty?restoreCityLoyalty(saved?.loyalty,clampInt(saved?.taxRate,100),now):restoreLoyalty(saved?.loyalty,clampInt(saved?.taxRate,100)),...(soloLoyalty?{cityLoyaltyV2:true}:{})}:{}),
     growthSeconds: clampInt(saved?.growthSeconds, GROWTH_INTERVAL - 1),
     starvationCarry: modern ? 0 : clampInt(saved?.starvationCarry, 99),
     lossSeed: clampInt(saved?.lossSeed, 0xffffffff, DEFAULT_LOSS_SEED),
@@ -387,7 +387,7 @@ export function serializeCivilisation(state) {
 }
 
 function simulateSecond(state, armyUpkeep) {
-  let changed = advanceLoyalty(state.loyalty,state.taxRate);
+  let changed = (state.cityLoyaltyV2?advanceCityLoyalty:advanceLoyalty)(state.loyalty,state.taxRate);
   const rates = resourceRateUnits(state), cap = resourceCap(state);
   rates.food -= armyUpkeep * 100;
   for (const id of RESOURCE_IDS) {
@@ -439,7 +439,8 @@ function accrueTechPoints(state, seconds) {
 function steadySeconds(state,count,armyUpkeep) {
   if (count<2 || state.economyVersion<FIELDS_VERSION) return null;
   const loyalty=state.loyalty;
-  if (loyalty&&(loyalty.seconds!==0||loyalty.grievance||loyalty.value!==targetLoyalty(loyalty,state.taxRate))) return null;
+  const target=state.cityLoyaltyV2?cityTargetLoyalty:targetLoyalty;
+  if (loyalty&&(loyalty.seconds!==0||(!state.cityLoyaltyV2&&loyalty.grievance)||loyalty.value!==target(loyalty,state.taxRate))) return null;
   const trend=populationDirection(state);
   if (trend!==state.populationTrend || (!trend&&state.growthSeconds)) return null;
   const seconds=trend?Math.min(count,GROWTH_INTERVAL-state.growthSeconds-1):count;

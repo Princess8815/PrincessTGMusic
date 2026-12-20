@@ -2,8 +2,8 @@
 import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
 
 import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=normal-protection-1";
-import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=mayor-prison-1";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=mayor-prison-1";
+import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=loyalty-1";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=loyalty-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 
 const root=document.querySelector("#civ-launcher");

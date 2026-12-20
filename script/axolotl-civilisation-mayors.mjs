@@ -92,7 +92,7 @@ export function captureCityMayor(campaign,options={}){
   const {attackingSurvivors,defendingSurvivors}=options;
   if(!battleEvidence(attackingSurvivors)||!battleEvidence(defendingSurvivors)||!surviving(attackingSurvivors,true)||surviving(defendingSurvivors)||options.wallRemaining>0)return null;
   const attacker=party(options.attacker),defender=party(options.defender);
-  if(!attacker||!defender||isPlayer(attacker)===isPlayer(defender)||mayorCaptureRoll(attacker,defender,options.at)>=MAYOR_CAPTURE_CHANCE)return null;
+  if(!attacker||!defender||isPlayer(attacker)===isPlayer(defender)||mayorCaptureRoll(attacker,defender,options.at)>=MAYOR_CAPTURE_CHANCE+(Number.isFinite(options.loyalty)?Math.max(0,50-options.loyalty)/200:0))return null;
   const captive=isPlayer(defender)?mayorId(options.defenderState):null;
   if(isPlayer(defender)&&!captive)return null;
   const mayor=captive?{id:captive,name:recruitedMayorName(campaign,defender.id,captive)??HEROES[captive].name,xp:options.defenderState.heroes[captive].xp}:rivalMayor(defender);

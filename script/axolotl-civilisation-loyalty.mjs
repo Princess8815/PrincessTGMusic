@@ -34,7 +34,7 @@ export function applyRaidGrievance(loyalty){
 
 // Player-city rules. The exports above remain unchanged for barbarian recovery
 // and for reading pre-Administration saves.
-export const CITY_LOYALTY_COOLDOWN_MS=LOYALTY_INTERVAL*1000;
+export const CITY_LOYALTY_COOLDOWN_MS=15*60_000;
 export const LEVY_LOYALTY_COST=15;
 export const COMFORT_LOYALTY_GAIN=15;
 export const COMFORT_GRIEVANCE_RELIEF=3;

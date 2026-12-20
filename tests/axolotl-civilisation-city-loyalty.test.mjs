@@ -18,7 +18,7 @@ test("tax drift is exactly one point per 60 seconds toward tax subject to the gr
   advanceCityLoyalty(loyalty,0,60);
   assert.equal(loyalty.value,71);
 });
-test("Levy grants the selected population-scaled resource and shares its one-minute lock with Comforting",()=>{
+test("Levy grants the selected population-scaled resource and shares its 15-minute lock with Comforting",()=>{
   const city=state(), options={resource:"stone",populationLimit:35,resourceCapacity:100};
   assert.equal(cityLoyaltyQuote(city,"levy",now,options).quantity,11.5);
   assert.equal(applyCityLoyaltyAction(city,"levy",now,options).loyaltyDelta,-15);
@@ -26,12 +26,12 @@ test("Levy grants the selected population-scaled resource and shares its one-min
   assert.equal(city.resources.stone,11.5);
   const copy=JSON.parse(JSON.stringify(city.loyalty));
   city.loyalty=restoreCityLoyalty(copy,20,now+45000);
-  assert.equal(cityLoyaltyQuote(city,"comfort",now+45000,options).waitSeconds,15);
-  assert.equal(applyCityLoyaltyAction(city,"comfort",now+59999,options),null);
-  assert.equal(applyCityLoyaltyAction(city,"comfort",now+60000,options).loyaltyDelta,15);
+  assert.equal(cityLoyaltyQuote(city,"comfort",now+45000,options).waitSeconds,855);
+  assert.equal(applyCityLoyaltyAction(city,"comfort",now+899999,options),null);
+  assert.equal(applyCityLoyaltyAction(city,"comfort",now+900000,options).loyaltyDelta,15);
   assert.equal(city.resources.food,25);
   assert.equal(city.loyalty.value,80);
-  assert.equal(applyCityLoyaltyAction(city,"levy",now+60000,options),null);
+  assert.equal(applyCityLoyaltyAction(city,"levy",now+900000,options),null);
 });
 test("Comforting removes three grievance first, raises the ceiling, and cannot exceed it",()=>{
   const city=state(50,45), options={populationLimit:30};
@@ -62,7 +62,7 @@ test("raids clamp player loyalty immediately; legacy barbarian recovery is unaff
   assert.deepEqual(city.loyalty,{value:90,grievance:10,seconds:0});
   const saved=restoreCityLoyalty({value:99,grievance:70,nextActionAt:now+999999},0,now);
   assert.equal(saved.value,30);
-  assert.equal(saved.nextActionAt,now+60000);
+  assert.equal(saved.nextActionAt,now+900000);
   const barbarian={value:95,grievance:10,seconds:0};
   advanceLoyalty(barbarian,0,60);
   assert.deepEqual(barbarian,{value:94,grievance:9,seconds:0});
