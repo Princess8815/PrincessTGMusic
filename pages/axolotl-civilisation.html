@@ -6,9 +6,10 @@
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-title-art-2">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=solo-campaign-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -20,10 +21,10 @@
   </header>
   <section class="civ-launch-panel" aria-labelledby="civ-server-title">
     <h2 id="civ-server-title">Select a server</h2>
-    <p>Your city and progress are saved separately on each server.</p>
+    <p>Solo saves to your computer. Multiplayer servers are still locked.</p>
     <ul class="civ-launch-options" data-server-options>
       <li><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-city.html?server=solo" data-server="solo">
-        <small>Server 1 · Open</small><strong>Solo</strong><span>Play or continue your existing city.</span>
+        <small>Server 1 · Open</small><strong>Solo</strong><span>Continue, load a game file, or start a new campaign.</span>
       </a></li>
       <li><button type="button" class="civ-launch-option" data-server="multiplayer" aria-disabled="true">
         <small>Server 2 · Locked</small><strong>Multiplayer</strong><span>Not open yet.</span>
@@ -34,6 +35,23 @@
     </ul>
     <p class="civ-launch-status" data-server-status role="status" hidden></p>
   </section>
+  <dialog class="civ-panel civ-solo-menu" data-solo-menu aria-labelledby="solo-title">
+    <h2 id="solo-title">Solo campaign</h2>
+    <p>Save Game creates an .axociv file on your computer. Keep that file if you change browsers or devices.</p>
+    <div class="civ-solo-actions">
+      <button type="button" data-solo-continue>Continue</button>
+      <button type="button" data-solo-load>Load Game</button>
+      <button type="button" data-solo-cloud hidden>Import old cloud city</button>
+      <input type="file" accept=".axociv,application/json" data-solo-file hidden>
+    </div>
+    <form data-solo-new>
+      <label>New game difficulty <select data-solo-difficulty aria-describedby="solo-mode-description"></select></label>
+      <p id="solo-mode-description"></p>
+      <button type="submit">New Game</button>
+    </form>
+    <p data-solo-title-status role="status"></p>
+    <form method="dialog"><button>Back to servers</button></form>
+  </dialog>
 </main>
 </body>
 </html>

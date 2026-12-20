@@ -14,7 +14,8 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civic-singletons-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=solo-campaign-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -23,6 +24,7 @@
     <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
       <button type="button" id="civ-view-reports" data-civ-view="reports" role="tab" aria-controls="civ-reports-view" aria-selected="false" tabindex="-1">Reports</button>
+    <button type="button" class="ptg-theme-exempt" data-solo-alliance>Alliance</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-quests" data-civ-view="quests" role="tab" aria-controls="civ-quests-view" aria-selected="false" tabindex="-1">Quests</button>
   </nav>
 
@@ -41,7 +43,7 @@
   <div id="auth-container"></div>
 </header>
 <div class="civ-world-spacer" aria-hidden="true"></div>
-<main class="civ" id="civilisation">
+<main class="civ" id="civilisation" data-solo-campaign>
   <header class="civ-heading civ-city-heading">
     <nav class="civ-city-shortcuts" aria-label="City shortcuts">
       <a class="civ-cart-link ptg-theme-exempt" href="axolotl-civilisation-shop.html?server=solo" aria-label="Item Shop" title="Item Shop" data-civ-nav><svg class="civ-cart-art" aria-hidden="true" viewBox="0 0 100 92" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -69,7 +71,7 @@
     <path d="M38.5 77.3q1-2.4 4.4-3m25.6 3q1-2.4 4.4-3" stroke="#f7f4ff" stroke-opacity=".65" stroke-width="1.1"/>
   </g>
 </svg></a>
-      <a class="civ-back-server" href="axolotl-civilisation.html">Change server</a>
+      <a class="civ-back-server" href="axolotl-civilisation.html?solo=1">Solo Menu</a>
       <button type="button" class="civ-radio-link ptg-theme-exempt" data-civ-radio aria-label="Radio" title="Radio" aria-expanded="false" aria-controls="civ-radio-panel">
         <svg viewBox="0 0 100 92" aria-hidden="true" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs><linearGradient id="radio-metal" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#aab8d5"/><stop offset=".35" stop-color="#546a91"/><stop offset="1" stop-color="#2d3f62"/></linearGradient><radialGradient id="radio-speaker"><stop stop-color="#425776"/><stop offset=".7" stop-color="#263650"/><stop offset="1" stop-color="#162235"/></radialGradient></defs>
@@ -90,7 +92,8 @@
     <div class="civ-save-row">
       <button type="button" id="civ-save">Save Game</button>
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
-      <span id="civ-save-status" role="status">Saves on this device until you sign in.</span>
+      <span id="civ-save-status" role="status">Continue is saved in this browser. Save Game writes a file.</span>
+      <span data-solo-mode></span>
       <button type="button" data-army-inventory-open>Army &amp; Hero Inventory</button>
       <output data-speedup-total class="civ-speedup-total"></output>
     </div>
@@ -102,6 +105,19 @@
       <audio data-radio-audio preload="none"></audio>
     </section>
   </header>
+  <dialog class="civ-panel civ-solo-menu" data-solo-alliance-dialog aria-labelledby="solo-alliance-heading">
+    <h2 id="solo-alliance-heading">Alliances</h2>
+    <p data-solo-alliance-status role="status"></p>
+    <div data-solo-alliance-body></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog class="civ-panel civ-solo-menu" data-solo-defeat aria-labelledby="solo-defeat-heading">
+    <h2 id="solo-defeat-heading">Game Over</h2>
+    <p>Your last city fell. Start again or load an earlier .axociv file from the Solo menu.</p>
+    <button data-solo-save-final type="button">Save final game file</button>
+    <p data-solo-defeat-status role="status"></p>
+    <a href="axolotl-civilisation.html?solo=1">Solo Menu</a>
+  </dialog>
   <dialog data-army-inventory class="civ-panel civ-speedup-dialog" aria-labelledby="civ-army-inventory-title">
     <h2 id="civ-army-inventory-title">Army &amp; Hero Inventory</h2>
     <p data-army-inventory-info></p>

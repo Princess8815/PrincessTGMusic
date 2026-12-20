@@ -55,7 +55,7 @@ export function empireTotals(empire,activeState,capitalRaw){
     townHall:Math.max(1,...states.map(city=>int(city?.buildings?.townHall)))};
 }
 export function cityRoster(empire,home=CAPITAL){
-  return [{...CAPITAL,x:home?.x??16,y:home?.y??16},...empire.cities];
+  return [{...CAPITAL,x:home?.x??16,y:home?.y??16,region:home?.region??1,...(home?.worldX!=null?{worldX:home.worldX,worldY:home.worldY,npc:home.npc}:{})},...empire.cities];
 }
 export function nextCitySite(empire,home=CAPITAL){
   const used=new Set(cityRoster(empire,home).map(city=>[city.region,city.x,city.y].join(",")));
