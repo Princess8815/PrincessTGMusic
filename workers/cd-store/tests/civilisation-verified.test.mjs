@@ -883,6 +883,12 @@ test("Infinity persists multiple outbound waves and partial damage, and never aw
  c=(await f.load()).campaign;
  assert.equal(c.infinity.floor,1);
  assert.ok(c.infinity.defenderWounds.warrior>0);
+ assert.equal(c.infinity.reports.length,1);
+ const firstReport=c.infinity.reports[0];
+ assert.equal(firstReport.type,"attack");
+ assert.equal(firstReport.at,f.now());
+ assert.ok(firstReport.facts.find(fact=>fact.label==="Damage carried over"));
+ assert.deepEqual((await f.load()).campaign.infinity.reports,[firstReport]);
  assert.ok(f.docs.has(infinityPath));
  c=(await f.cmd(c.revision,302,"infinitySend",{troops:{warrior:20}})).campaign;
  c=(await f.cmd(c.revision,303,"infinitySend",{troops:{warrior:20}})).campaign;
@@ -893,6 +899,8 @@ test("Infinity persists multiple outbound waves and partial damage, and never aw
  assert.equal(c.infinity.floor,2);
  assert.equal(c.infinity.lastResult.level,1);
  assert.equal(c.infinity.lastResult.cleared,true);
+ assert.deepEqual(c.infinity.reports.map(r=>r.id),["infinity-wave:1","infinity-wave:2"]);
+ assert.ok(c.infinity.reports[1].facts.some(fact=>fact.label==="Floor loot crate"));
  assert.equal(c.infinity.waves.filter(w=>w.returnsAt).length,2);
  assert.equal(c.infinity.crates.filter(row=>row.id==="loot").length,1);
  assert.equal(c.world.protected,true);
@@ -913,6 +921,8 @@ test("Infinity persists multiple outbound waves and partial damage, and never aw
  for(let i=0;i<20&&ended.catchingUp;i++)ended=(await f.load()).campaign;
  assert.equal(ended.infinity.floor,1);
  assert.deepEqual(ended.infinity.defenders,{warrior:2});
+ assert.equal(ended.infinity.reports.length,0,"the report inbox does not mix separate campaigns");
+ assert.equal(JSON.parse(f.docs.get(infinityPath).fields.payload.stringValue).reports.length,2,"weekly reset preserves combat reports from the earlier campaign");
 });
 test("a floor-15 Infinity coin reward credits the wallet once, atomically and survives campaign replacement",async()=>{
  const f=fixture();let c=(await f.start("alice","easy")).campaign;
@@ -923,6 +933,7 @@ test("a floor-15 Infinity coin reward credits the wallet once, atomically and su
  f.move(1000);c=(await f.load()).campaign;
  assert.equal(c.infinity.waves.length,0);
  assert.equal(c.infinity.lastResult,null);
+ assert.equal(c.infinity.reports.length,0);
  let doc=f.docs.get(infinityPath),raw=JSON.parse(doc.fields.payload.stringValue);
  raw.floor=15;raw.defenders={warrior:2};doc.fields.payload.stringValue=JSON.stringify(raw);
  c=(await f.cmd(c.revision,312,"infinitySend",{troops:{warrior:20}})).campaign;
