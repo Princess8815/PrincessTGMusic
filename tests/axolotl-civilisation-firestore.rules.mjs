@@ -221,3 +221,16 @@ test("modern city saves accept Feasting Hall slots and preserve old Inn-era rost
     city:{base:{townHall:1,tavern:1},levels:{}},heroes:model.heroes},1000));
   assert.equal(await assertSucceeds(store.save(user,legacy,1)),2);
 });
+
+test("modern city saves accept training above slot ten only if the Barracks exists",async()=>{
+ const user="expanded-barracks-owner", store=firestoreVillageStore(sdk,auth(user));
+ const raw={economyVersion:17,buildings:{rallyStation:1},city:{
+   base:{townHall:1,rallyStation:1,barracks:11},barracks:Array(11).fill(1),levels:{}
+ },training:{11:{id:"warrior",count:1,finishesAt:5000}}};
+ const city=serializeCivilisation(restoreCivilisation(raw,1000));
+ assert.equal(city.training[11].count,1);
+ assert.equal(await assertSucceeds(store.save(user,city,0)),1);
+ const invalid=structuredClone(city);
+ invalid.training[12]=invalid.training[11];
+ await assertFails(store.save(user,invalid,1));
+});

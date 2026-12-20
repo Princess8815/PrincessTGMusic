@@ -1,5 +1,5 @@
 import {resourceCap} from "./axolotl-civilisation-storage.mjs";
-import {awardHeroXp,HEROES,HERO_MAX_XP} from "./axolotl-civilisation-heroes.mjs";
+import {awardHeroXp,HEROES,HERO_MAX_XP,reclaimableHeroPoints,resetHeroPoints} from "./axolotl-civilisation-heroes.mjs";
 import {TROOP_BY_ID} from "./axolotl-civilisation-training.mjs";
 import {healingQuote,healTroopsWithMedkit} from "./axolotl-civilisation-hospital.mjs";
 
@@ -29,6 +29,7 @@ export const ITEMS = Object.freeze(Object.fromEntries(Object.entries({
   boost:{name:"Builder’s Momentum", price:750, kind:"boost", description:"For 1 hour, new construction and research jobs take half their normal time."},
   heroXp250:{name:"Hero XP Bottle", price:300, kind:"heroXp", xp:250, description:"Give one hired hero up to 250 XP. Open Army & Hero Inventory to choose who uses it."},
   heroXp1000:{name:"Greater Hero XP Bottle", price:1000, kind:"heroXp", xp:1000, description:"Give one hired hero up to 1,000 XP, capped at level 50."},
+  heroReset:{name:"Hero Reset", price:500, kind:"heroReset", description:"Return all assigned points on one hired hero, including points assigned before hiring. XP, level, and base stats stay the same."},
   armyTrain15:{name:"Barracks Orders", price:500, kind:"armyOrder", target:"training", ms:900000, description:"Take up to 15 minutes off one active barracks training order."},
   armyMedkit25:{name:"Field Medkit", price:400, kind:"medkit", troops:25, description:"Return up to 25 wounded troops of one type from the hospital to your army without spending gold."},
   armyFort15:{name:"Fortification Orders", price:500, kind:"armyOrder", target:"fort", ms:900000, description:"Take up to 15 minutes off the active wall-defense construction order."},
@@ -39,7 +40,7 @@ export const emptyShop = () => ({city:{x:16,y:16}, boostUntil:0, shieldUntil:0, 
 export const hasCityShield = (meta, now) => (meta?.shieldUntil ?? 0) > now;
 export const timedJobDuration = (meta, now, ms) => (meta?.boostUntil ?? 0) > now ? Math.ceil(ms/2) : ms;
 export const SPEEDUPS = Object.freeze(Object.keys(ITEMS).filter(id=>ITEMS[id].kind==="speed"));
-export const SUPPLIES = Object.freeze(Object.keys(ITEMS).filter(id=>["heroXp","armyOrder","medkit"].includes(ITEMS[id].kind)));
+export const SUPPLIES = Object.freeze(Object.keys(ITEMS).filter(id=>["heroXp","heroReset","armyOrder","medkit"].includes(ITEMS[id].kind)));
 export const jobKey = job => job ? String(job.jobId ?? (job.id + ":" + job.finishesAt)) : "";
 export const jobsFor = (state, type) => {
   if(type!=="construction" && type!=="research")return [];
@@ -58,6 +59,9 @@ export function supplyTargets(state,item,now){
   if(item.kind==="heroXp")return Object.entries(state.heroes??{})
     .filter(([id,hero])=>Object.hasOwn(HEROES,id)&&Number.isSafeInteger(hero.xp)&&hero.xp<HERO_MAX_XP)
     .map(([id,hero])=>({key:id,label:HEROES[id].name+" · "+hero.xp.toLocaleString()+" XP",hero}));
+  if(item.kind==="heroReset")return Object.keys(state.heroes??{})
+    .map(id=>({id,points:reclaimableHeroPoints(state,id)})).filter(({points})=>points>0)
+    .map(({id,points})=>({key:id,label:HEROES[id].name+" · "+points+" assigned",points}));
   if(item.kind==="medkit")return Object.keys(state.hospital?.wounded??{}).filter(id=>Object.hasOwn(TROOP_BY_ID,id))
     .map(id=>({key:id,label:TROOP_BY_ID[id].name+" · "+state.hospital.wounded[id]+" wounded",available:healingQuote(state,id,1).available})).filter(t=>t.available>0);
   if(item.target==="training")return Object.entries(state.training??{}).filter(([,job])=>job?.finishesAt>now)
@@ -72,7 +76,7 @@ export function validItemUse(item,request){
   const target=request.target,job=request.job;
   if(typeof job!=="string"||job.length<1||job.length>100)return false;
   if(item?.kind==="speed")return ["construction","research"].includes(target);
-  if(item?.kind==="heroXp")return target==="hero"&&Object.hasOwn(HEROES,job);
+  if(item?.kind==="heroXp"||item?.kind==="heroReset")return target==="hero"&&Object.hasOwn(HEROES,job);
   if(item?.kind==="medkit")return target==="wounded"&&Object.hasOwn(TROOP_BY_ID,job);
   if(item?.kind==="armyOrder")return target===item.target;
   return false;
@@ -90,8 +94,9 @@ export function itemOffer(state, meta, request, now, grossRate = () => 0) {
     if(request.action!=="use")return owned<999?{item}:{error:"Your supply stack is full."};
     if(!owned)return {error:"You don't own that supply."};
     const selected=supplyTargets(state,item,now).find(target=>target.key===request.job);
-    if(!selected)return {error:item.kind==="heroXp"?"Choose a hired hero below level 50. No bottle was used.":item.kind==="medkit"?"No wounded troops of that type can return to service. No medkit was used.":"That order has finished or changed. No supply was used."};
+    if(!selected)return {error:item.kind==="heroXp"?"Choose a hired hero below level 50. No bottle was used.":item.kind==="heroReset"?"Choose a hired hero at home with assigned points. No reset was used.":item.kind==="medkit"?"No wounded troops of that type can return to service. No medkit was used.":"That order has finished or changed. No supply was used."};
     if(item.kind==="heroXp")return {item,heroId:selected.key,xp:Math.min(item.xp,HERO_MAX_XP-selected.hero.xp)};
+    if(item.kind==="heroReset")return {item,heroId:selected.key,points:selected.points,heroName:HEROES[selected.key].name};
     if(item.kind==="medkit")return {item,troop:request.job,count:Math.min(item.troops,selected.available)};
     return {item,job:selected.job,actualMs:Math.min(item.ms,selected.job.finishesAt-now)};
   }
@@ -120,6 +125,7 @@ export function applyItem(state, meta, request, offer, now, randomTile) {
   const item = offer.item;
   switch (item.kind) {
     case "heroXp":
+    case "heroReset":
     case "medkit":
     case "armyOrder": {
       meta.supplies ??= {};
@@ -127,6 +133,12 @@ export function applyItem(state, meta, request, offer, now, randomTile) {
       if(request.action!=="use"){
         meta.supplies[request.item]=count+1;
         return item.name+" added to your Army & Hero Inventory.";
+      }
+      if(item.kind==="heroReset"){
+        const returned=resetHeroPoints(state,offer.heroId);
+        if(!returned)throw Error("Hero reset target changed.");
+        meta.supplies[request.item]=count-1;
+        return HEROES[offer.heroId].name+" has "+returned+" point"+(returned===1?"":"s")+" ready to reassign.";
       }
       meta.supplies[request.item]=count-1;
       if(item.kind==="heroXp"){

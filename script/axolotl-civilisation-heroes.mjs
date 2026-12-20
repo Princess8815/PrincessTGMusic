@@ -124,6 +124,16 @@ export function investHeroPoint(state,id,attribute) {
   state.heroes[id].points[attribute]++;
   return true;
 }
+export function reclaimableHeroPoints(state,id){
+  if(!HERO_IDS.includes(id)||state.expeditions?.march?.hero===id)return 0;
+  const row=state.heroes?.[id];
+  return row?.baseLevel?HERO_ATTRIBUTES.reduce((sum,key)=>sum+(row.points?.[key]??0),0):0;
+}
+export function resetHeroPoints(state,id){
+  const reclaimed=reclaimableHeroPoints(state,id);
+  if(reclaimed)state.heroes[id].points={politics:0,attack:0,intelligence:0};
+  return reclaimed;
+}
 export const mayorId = state=>HERO_IDS.find(id=>state.heroes?.[id]?.role==="mayor");
 export function mayorStat(state,stat) {
   const id = mayorId(state);

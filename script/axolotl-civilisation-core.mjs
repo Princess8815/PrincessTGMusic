@@ -1,6 +1,6 @@
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
-import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
+import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=civic-singletons-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
@@ -297,7 +297,11 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     const current=cityPlot(state,index);
     if(current&&(!current.id||current.id===building)&&Number.isSafeInteger(finishesAt)&&finishesAt>0){
       const quote=cityBuildQuote({...state,construction:null},index,building);
-      if(quote)state.construction={id:building,plot:index,finishesAt:Math.min(finishesAt,now+Math.ceil(quote.seconds)*1000)};
+      if(quote){
+        // Orders paid before the new placement cap still finish at their original pace.
+        const seconds=quote.reason===singletonMessage&&building==="school"?buildingQuote(building,owned(state,building),state).seconds:quote.seconds;
+        state.construction={id:building,plot:index,finishesAt:Math.min(finishesAt,now+Math.ceil(seconds)*1000)};
+      }
     }
   }
   for (let slot=1; slot<=barracksCount(state); slot++) {
@@ -539,9 +543,13 @@ const extraBase={
   mansion:[135,95,20,150],castle:[360,290,90,600],walls:[35,30,5,12],barracks:[25,15,5,8],forge:[45,30,15,20],stable:[50,25,10,20],marketplace:[45,25,0,18],
   feastingHall:[55,35,10,24],beaconTower:[45,45,10,25],embassy:[60,35,10,25],reliefStation:[55,40,10,24]
 };
+const modernRepeatBuildings=new Set(["hut","house","bigHouse","mansion","castle","barracks","storehouse"]);
+const isSingletonCityBuilding=(state,id)=>state.economyVersion>=ACADEMY_VERSION?
+  !modernRepeatBuildings.has(id):!STACKED_CITY.includes(id)&&id!=="barracks";
+const singletonMessage="One per city. Upgrade the existing building.";
 function defaultCityIndex(state,id){
   if(state.economyVersion>=ACADEMY_VERSION&&id==="walls")return CITY_WALL_INDEX;
-  return !STACKED_CITY.includes(id)&&id!=="barracks"?(firstCityPlot(state,id)??nextCityPlot(state)):nextCityPlot(state);
+  return isSingletonCityBuilding(state,id)?(firstCityPlot(state,id)??nextCityPlot(state)):nextCityPlot(state);
 }
 export function cityBuildQuote(state,index,id,{scripts=0}={}){
   if(!state.city||!isCityBuilding(id)||(state.economyVersion<ACADEMY_VERSION&&Object.hasOwn(HOUSING_GROWTH,id)))return null;
@@ -553,10 +561,15 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
   if(!plot.id && plan && (plan.roads.includes(index-1)||hallCells(plan.hall).includes(index-1)))
     return {costs:{},seconds:0,allowed:false,reason:"This tile is reserved in your city layout."};
   const level=plot.level??0, stacking=STACKED_CITY.includes(id), barrack=id==="barracks";
-  const singleton=!stacking&&!barrack;
+  const singleton=isSingletonCityBuilding(state,id);
   const cap=CITY_CATALOG[id].cap;
-  if(!level && singleton&&firstCityPlot(state,id)!==null)return {costs:{},seconds:0,allowed:false,reason:"One per city. Upgrade the existing building."};
-  if(level>=cap || (!level&&barrack&&barracksCount(state)>=BARRACKS_CAP))return {costs:{},seconds:0,allowed:false,reason:level>=cap?"Maximum level reached":"10 Barracks already built."};
+  if(!level && singleton&&firstCityPlot(state,id)!==null)return {costs:{},seconds:0,allowed:false,reason:singletonMessage};
+  if(level>=cap)return {costs:{},seconds:0,allowed:false,reason:"Maximum level reached"};
+  if(!level&&barrack){
+    const modern=state.economyVersion>=ACADEMY_VERSION;
+    if(modern?(index<1||index>PLAN_CELLS||barracksCount(state)>=PLAN_CELLS):barracksCount(state)>=BARRACKS_CAP)
+      return {costs:{},seconds:0,allowed:false,reason:modern?"Choose an open city plot.":"10 Barracks already built."};
+  }
   let quote;
   if(Object.hasOwn(extraBase,id)){
     const [wood,stone,iron,seconds]=extraBase[id], scale=1.65**level;

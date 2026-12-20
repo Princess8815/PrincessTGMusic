@@ -1,3 +1,4 @@
+import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerSecond, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=upkeep-per-second-1";
@@ -103,7 +104,7 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     }
     const troop = TROOP_BY_ID[chosen];
     if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerSecond(village))+" food/s");
-    text(barracks,village.city?count+"/10 Barracks · Highest level "+barracksLevel(village)+"/10":"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
+    text(barracks,village.city?count+(village.economyVersion>=ACADEMY_VERSION?"":"/10")+" Barracks · Highest level "+barracksLevel(village)+"/10":"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
     const quantity = Number(input.value);
     input.max = String(Math.max(1,Math.min(MAX_TRAIN_BATCH,Math.floor(free()/troop.population))));

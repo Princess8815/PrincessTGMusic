@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import {civilisationWithStorage} from "../civilisation.mjs";
 import {withCivilisationCoinOffers,digitalStart} from "../digital-packs.mjs";
 import {restoreCivilisation} from "../../../script/axolotl-civilisation.mjs";
+import {heroStats,investHeroPoint} from "../../../script/axolotl-civilisation-heroes.mjs";
 const at=1000000,uid="player",root="docs",u="users/"+uid, w=u+"/wallets/starCoins", v=u+"/civilisationSaves/village";
 const one="00000000-0000-4000-8000-000000000001",two="00000000-0000-4000-8000-000000000002";
-const encode=x=>x===null?{nullValue:null}:typeof x==="number"?Number.isInteger(x)?{integerValue:String(x)}:{doubleValue:x}:typeof x==="string"?{stringValue:x}:{mapValue:{fields:fields(x)}};
+const encode=x=>x===null?{nullValue:null}:typeof x==="number"?Number.isInteger(x)?{integerValue:String(x)}:{doubleValue:x}:typeof x==="string"?{stringValue:x}:typeof x==="boolean"?{booleanValue:x}:Array.isArray(x)?{arrayValue:{values:x.map(encode)}}:{mapValue:{fields:fields(x)}};
 const fields=o=>Object.fromEntries(Object.entries(o).map(([k,value])=>[k,encode(value)]));
 function fixture(balance=5000) {
  const saved=restoreCivilisation({wood:20,techLevels:{agriculture:3},research:{id:"agriculture",finishesAt:at+900000}},at);
@@ -125,4 +126,42 @@ test("one troop order is completed by a real authoritative inventory use",async(
  const result=await f.call(use);
  assert.equal(result.balance,4500);assert.equal(result.meta.supplies.armyTrain15,0);
  assert.equal(result.village.state.troops.warrior,3);assert.equal(result.village.state.training[1],undefined);
+});
+
+test("Hero Reset returns assigned points without rerolling or rebilling; only eligible heroes consume one item",async()=>{
+ const f=fixture();
+ const saved=restoreCivilisation({economyVersion:17,buildings:{tavern:2},
+   city:{base:{townHall:1,tavern:1},levels:{feastingHall:2},plan:{hall:15,roads:[7]}},heroes:{
+     reed:{xp:1600,role:"mayor",baseLevel:1,rollSeed:123456,points:{politics:3,attack:3,intelligence:1}},
+     ink:{xp:25,role:"idle",baseLevel:1,rollSeed:42,points:{politics:0,attack:0,intelligence:0}}
+   }},at);
+ const before=heroStats(saved,"reed");
+ f.docs.set(v,{updateTime:"1",fields:fields({state:saved,revision:1})});
+ const purchase={...speed,item:"heroReset"};
+ const bought=await f.call(purchase);
+ assert.equal(bought.balance,4500);
+ assert.equal(bought.meta.supplies.heroReset,1);
+ assert.deepEqual(heroStats(bought.village.state,"reed"),before);
+ const use={...purchase,action:"use",target:"hero",job:"reed",revision:2,requestId:two};
+ await assert.rejects(f.call({...use,job:"ink"}),/No reset was used/);
+ await assert.rejects(f.call({...use,job:"lotus"}),/No reset was used/);
+ assert.equal(f.count(),1);
+ const [used,replay]=await Promise.all([f.call(use),f.call(use)]);
+ assert.equal(f.count(),2);
+ for(const result of [used,replay]){
+   assert.equal(result.balance,4500);
+   assert.equal(result.meta.supplies.heroReset,0);
+   assert.deepEqual(result.village.state.city.plan,bought.village.state.city.plan);
+   const hero=heroStats(result.village.state,"reed");
+   assert.deepEqual(hero.points,{politics:0,attack:0,intelligence:0});
+   for(const key of ["xp","level","role","rollSeed","baseLevel"])assert.equal(hero[key],before[key]);
+   for(const key of ["politics","attack","intelligence"])assert.equal(hero[key],before[key]-before.points[key]);
+   assert.equal(hero.unspent,before.unspent+7);
+   assert.deepEqual(result.village.state.heroes.ink,bought.village.state.heroes.ink);
+ }
+ const restored=restoreCivilisation(used.village.state,at);
+ assert.equal(investHeroPoint(restored,"reed","attack"),true);
+ assert.equal(heroStats(restored,"reed").unspent,before.unspent+6);
+ await assert.rejects(f.call({...use,job:"ink"}),/reference already used/);
+ await assert.rejects(f.call({...use,revision:3,requestId:"00000000-0000-4000-8000-000000000003"}),/don't own/);
 });

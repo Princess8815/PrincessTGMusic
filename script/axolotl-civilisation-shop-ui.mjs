@@ -1,5 +1,5 @@
 
-import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount,SUPPLIES,supplyCount,supplyTargets} from "./axolotl-civilisation-shop-core.mjs?v=army-supplies-1";
+import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount,SUPPLIES,supplyCount,supplyTargets} from "./axolotl-civilisation-shop-core.mjs?v=hero-reset-1";
 import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
 
 import {readCivilisationWallet} from "./axolotl-civilisation-wallet.mjs";
@@ -30,7 +30,7 @@ export function mountShop(root,{now,state,saves,grossRate,canSpend=()=>true}) {
   const inventoryStatus=value=>text(q("[data-army-inventory-status]"),value);
   for(const id of inventory?SUPPLIES:[]){
     const item=ITEMS[id],card=el("article"),title=el("h3",item.name),description=el("p",item.description);
-    const label=el("label",item.kind==="heroXp"?"Hired hero":item.kind==="medkit"?"Wounded troop type":"Order");
+    const label=el("label",["heroXp","heroReset"].includes(item.kind)?"Hired hero":item.kind==="medkit"?"Wounded troop type":"Order");
     const count=el("p"),select=el("select"),button=el("button","Use "+item.name);
     button.type="button";button.dataset.useSupply=id;select.dataset.supplyTarget=id;
     select.addEventListener("change",renderInventory);
@@ -146,10 +146,11 @@ export function mountShop(root,{now,state,saves,grossRate,canSpend=()=>true}) {
   }
   async function useSupply(id,job){
     if(!canTransact()||!job)return;
-    const item=ITEMS[id],target=item.kind==="heroXp"?"hero":item.kind==="medkit"?"wounded":item.target;
+    const item=ITEMS[id],target=["heroXp","heroReset"].includes(item.kind)?"hero":item.kind==="medkit"?"wounded":item.target;
     const input={server,item:id,action:"use",target,job};
     const offer=itemOffer(state(),meta,input,now(),grossRate);
     if(offer.error)return inventoryStatus(offer.error);
+    if(item.kind==="heroReset"&&!globalThis.confirm("Use one Hero Reset on "+offer.heroName+"? "+offer.points+" assigned point"+(offer.points===1?"":"s")+" will be returned."))return;
     await transact("use",input,inventoryStatus);
   }
   function renderInventory(){

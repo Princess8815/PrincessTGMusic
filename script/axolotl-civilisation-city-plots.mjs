@@ -1,4 +1,4 @@
-import {normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
+import {normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 export const CITY_VERSION=16;
 export const ACADEMY_VERSION=17;
 export const HOUSING_GROWTH=Object.freeze({mansion:25,castle:60});
@@ -97,7 +97,7 @@ export function restoreCity(raw,{huts,buildings,techLevels,perimeterWalls=false}
   const legacy=!raw;
   const queues=legacy?Math.max(count(techLevels.garrisonNetwork,10),Number(!!techLevels.musterGrounds)):0;
   const barracks=legacy?Array(queues).fill(Math.max(1,count(techLevels.musterGrounds,10))):
-    Array.isArray(raw.barracks)?Array.from(raw.barracks.slice(0,10),n=>Math.max(1,count(n,10))):[];
+    Array.isArray(raw.barracks)?Array.from(raw.barracks.slice(0,perimeterWalls?PLAN_CELLS:BARRACKS_CAP),n=>Math.max(1,count(n,10))):[];
   const levels=Object.fromEntries(EXTRA_CITY.map(id=>[id,legacy?(id==="walls"?count(techLevels.fortifications,10):0):count(raw.levels?.[id],10)]));
   const housing=Object.fromEntries(Object.keys(HOUSING_GROWTH).map(id=>[id,count(raw?.housing?.[id],1_000_259)]));
   const total=id=>id==="hut"?huts:Object.hasOwn(housing,id)?housing[id]:id==="barracks"?barracks.length:EXTRA_CITY.includes(id)?Number(levels[id]>0):

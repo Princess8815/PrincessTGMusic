@@ -15,10 +15,12 @@ function encode(v) {
   if(typeof v==="number"&&Number.isFinite(v))return {doubleValue:v};
   if(typeof v==="string")return str(v);
   if(typeof v==="boolean")return {booleanValue:v};
-  if(v&&typeof v==="object"&&!Array.isArray(v))return {mapValue:{fields:fields(v)}};
+  if(Array.isArray(v))return {arrayValue:{values:v.map(encode)}};
+  if(v&&typeof v==="object")return {mapValue:{fields:fields(v)}};
   throw Error("Unsupported village value");
 }
 function decode(v) {
+  if(v?.arrayValue)return (v.arrayValue.values??[]).map(decode);
   if(v?.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,decode(x)]));
   if(v&&"integerValue"in v)return Number(v.integerValue);
   return v?.doubleValue??v?.stringValue??v?.booleanValue??null;

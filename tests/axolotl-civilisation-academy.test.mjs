@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {restoreCivilisation,serializeCivilisation,startCityBuilding,advanceCivilisation,cityBuildQuote,populationLimit,startBuilding,startFieldUpgrade,resourceRates} from "../script/axolotl-civilisation-core.mjs";
+import {restoreCivilisation,serializeCivilisation,startCityBuilding,advanceCivilisation,cityBuildQuote,populationLimit,startTraining,startBuilding,startFieldUpgrade,resourceRates} from "../script/axolotl-civilisation-core.mjs";
 import {firstCityPlot,nextCityPlot,cityPlot,CITY_WALL_INDEX} from "../script/axolotl-civilisation-city-plots.mjs";
 import {canResearch,researchQuote,startResearch,techPointRate} from "../script/axolotl-civilisation-tech.mjs";
 import {hallRequirements} from "../script/axolotl-civilisation-town-hall.mjs";
@@ -132,7 +132,7 @@ test("classic Walls and Town Hall gates are checked for the exact target level",
 });
 
 test("Barracks and Feasting Hall keep their classic prerequisites, even when affordable",()=>{
- const s=make();
+ const s=make({buildings:{storehouse:30}});
  assert.match(cityBuildQuote(s,nextCityPlot(s),"barracks").reason,/Rally Station level 1/);
  assert.match(cityBuildQuote(s,nextCityPlot(s),"feastingHall").reason,/Inn level 1/);
  build(s,"rallyStation");
@@ -158,4 +158,37 @@ test("level 10 Walls and fields require a script, while new housing keeps its ow
  advanceCivilisation(s,s.construction.finishesAt);
  assert.equal(fieldLevel(s,"farm",0),10);
  assert.match(cityBuildQuote(s,nextCityPlot(s),"mansion").reason,/Big House 2/);
+});
+
+test("civic buildings are unique but existing duplicates and upgrades are preserved",()=>{
+ const s=make({buildings:{school:2,storehouse:2,tavern:1}});
+ for(const [id,index] of [["school",firstCityPlot(s,"school")],["tavern",firstCityPlot(s,"tavern")]]){
+   const next=nextCityPlot(s);
+   assert.match(cityBuildQuote(s,next,id).reason,/One per city/);
+   const wood=s.resources.wood;
+   assert.equal(startCityBuilding(s,next,id,s.lastTickAt),false);
+   assert.equal(s.resources.wood,wood);
+   build(s,id,index);
+   assert.equal(cityPlot(s,index).level,2);
+ }
+ assert.equal(restoreCivilisation(save(s),s.lastTickAt).buildings.school,2);
+ assert.equal(cityBuildQuote(s,nextCityPlot(s),"storehouse").allowed,true);
+ assert.equal(cityBuildQuote(s,nextCityPlot(s),"hut").allowed,true);
+});
+
+test("available plots can hold more than ten Barracks, including active queues after reload",()=>{
+ const s=make({buildings:{storehouse:1,rallyStation:1},population:20,huts:20});
+ for(let slot=1;slot<=11;slot++){
+   Object.assign(s.resources,rich);
+   build(s,"barracks",nextCityPlot(s));
+ }
+ assert.equal(s.city.barracks.length,11);
+ Object.assign(s.resources,rich);
+ assert.equal(startTraining(s,"warrior",1,"11",s.lastTickAt),true);
+ const loaded=restoreCivilisation(save(s),s.lastTickAt);
+ assert.equal(loaded.city.barracks.length,11);
+ assert.equal(loaded.training[11].count,1);
+ advanceCivilisation(loaded,loaded.training[11].finishesAt);
+ assert.equal(loaded.troops.warrior,1);
+ assert.equal(cityBuildQuote(loaded,50,"barracks").allowed,false);
 });
