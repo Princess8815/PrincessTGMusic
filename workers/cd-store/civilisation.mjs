@@ -3,7 +3,7 @@ import {civilisationPresenceService} from "./civilisation-presence.mjs";
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
 import {advanceCivilisation,restoreCivilisation,grossProductionRate,serializeCivilisation} from "../../script/axolotl-civilisation-core.mjs";
-import {applyItem,emptyShop,itemOffer,serverFor,validItemUse,ITEMS,PORTABLE_CAMPAIGN_ITEMS,portableCampaignOffer} from "../../script/axolotl-civilisation-shop-core.mjs";
+import {applyItem,emptyShop,itemOffer,serverFor,validItemUse,ITEMS,PORTABLE_CAMPAIGN_ITEMS,SOLO_STORE_ITEMS,portableCampaignOffer} from "../../script/axolotl-civilisation-shop-core.mjs";
 
 const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,11 +33,11 @@ function verifyRequest(input) {
   if(!server||server.locked||!server.shop)fail("Server closed or shop unavailable.",403);
   if(input.action==="state")return;
   if(input.action==="buy-portable"){
-    if(input.server!=="solo"||!PORTABLE_CAMPAIGN_ITEMS.includes(input.item)||!campaignId(input.campaignId)||
+    if(input.server!=="solo"||!SOLO_STORE_ITEMS.includes(input.item)||!campaignId(input.campaignId)||
       !uuid.test(input.requestId||"")||typeof input.expectedOffer!=="string"||input.expectedOffer.length>180||(input.quantity!==undefined&&input.quantity!==1))fail("Invalid Solo purchase request.",400);
     return;
   }
-  if(PORTABLE_CAMPAIGN_ITEMS.includes(input.item))fail("Choose a Solo campaign before buying this item.",400);
+  if(PORTABLE_CAMPAIGN_ITEMS.includes(input.item)||ITEMS[input.item]?.kind==="soloConsumable")fail("Choose a Solo campaign before buying this item.",400);
   if(!["buy","use"].includes(input.action)||!uuid.test(input.requestId||"")||!Number.isSafeInteger(input.revision)||input.revision<1
     ||!Object.hasOwn(ITEMS,input.item))fail("Invalid item request.",400);
   if(input.action==="use"&&!validItemUse(ITEMS[input.item],input))fail("Invalid item target.",400);
@@ -132,7 +132,7 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
 export async function civilisationService(env,input){
   if(["verified-read","verified-start","verified-command","verified-rank-list","verified-rank-publish","verified-rank-remove"].includes(input?.action))return verifiedCampaignService(env,input);
   if(input?.action==="presence-heartbeat"||input?.action==="presence-counts")return civilisationPresenceService(env,input);
-  if(env.CIVILISATION_LEGACY_SHOP!=="yes")fail("Paid items are not available during this beta.",403);
+  if(input?.action==="buy-portable"?env.CIVILISATION_SOLO_STAR_SHOP!=="yes"&&env.CIVILISATION_LEGACY_SHOP!=="yes":env.CIVILISATION_LEGACY_SHOP!=="yes")fail("Paid items are not available during this beta.",403);
   if(env.STORE_MODE!=="live"||!env.FIREBASE_PROJECT||env.REWARD_FIREBASE_PROJECT!==env.FIREBASE_PROJECT)
     fail("Civilisation shop is not available in this environment.",503);
   verifyRequest(input);

@@ -1,7 +1,7 @@
 const PALETTE=["#b95f83","#3d8490","#916bb3","#ac7036","#537fae","#6f8650","#815c8d","#ad6358"];
 const format=new Intl.NumberFormat();
 const percent=new Intl.NumberFormat(undefined,{style:"percent",maximumFractionDigits:2});
-export function mountPrizeWheel(dialog,{spin,buy}){
+export function mountPrizeWheel(dialog,{spin,openShop}){
   const root=dialog.matches("[data-prize-wheel]")?dialog:dialog.querySelector("[data-prize-wheel]")??dialog;
   const doc=root.ownerDocument,view=doc.defaultView;
   const node=(tag,css,copy)=>{
@@ -36,7 +36,7 @@ export function mountPrizeWheel(dialog,{spin,buy}){
   };
   function render(next=snapshot){
     snapshot=next;
-    const {prizes=[],tickets=0,freeAvailable=false,gold=0,price=0,blocked=false,blockedReason}=next;
+    const {prizes=[],tickets=0,freeAvailable=false,price=0,blocked=false,blockedReason}=next;
     const key=JSON.stringify(prizes);
     if(key!==prizeKey){
       prizeKey=key;
@@ -57,12 +57,12 @@ export function mountPrizeWheel(dialog,{spin,buy}){
         return item;
       }));
     }
-    balance.textContent=format.format(tickets)+(tickets===1?" ticket":" tickets")+" · "+format.format(gold)+" Gold";
+    balance.textContent=format.format(tickets)+(tickets===1?" ticket":" tickets");
     daily.textContent=freeAvailable?"Daily free spin: 1 available":"Daily free spin: used";
     btnSpin.textContent=freeAvailable?"Spin (Free)":"Spin (1 Ticket)";
-    btnBuy.textContent="Buy Ticket ("+format.format(price)+" Gold)";
+    btnBuy.textContent="Get tickets in shop ("+format.format(price)+" Star Coins)";
     btnSpin.disabled=busy||Boolean(blocked)||!segments.length||(!freeAvailable&&tickets<1);
-    btnBuy.disabled=busy||Boolean(blocked)||gold<price||price<=0;
+    btnBuy.disabled=busy||Boolean(blocked)||typeof openShop!=="function";
     reason.textContent=blocked?blockedReason||"The prize wheel is unavailable right now.":"";
     const last=JSON.stringify(next.lastPrize??null);
     if(last!==recentKey){recentKey=last;feedback="";}
@@ -96,14 +96,7 @@ export function mountPrizeWheel(dialog,{spin,buy}){
     }catch(error){message=error?.message||"Could not spin the wheel.";}
     finally{busy=false;feedback=message;render();}
   });
-  btnBuy.addEventListener("click",async()=>{
-    if(busy||btnBuy.disabled)return;
-    busy=true;render();
-    let message;
-    try{const response=await buy();message=response===false?"Could not buy a ticket.":"Ticket added.";}
-    catch(error){message=error?.message||"Could not buy a ticket.";}
-    finally{busy=false;feedback=message;render();}
-  });
+  btnBuy.addEventListener("click",()=>{if(!btnBuy.disabled)openShop?.();});
   close.addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>animation?.cancel());
   render();

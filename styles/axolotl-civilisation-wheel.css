@@ -7,7 +7,7 @@
 .civ-prize-wheel-disc{width:100%;height:100%;border-radius:50%;border:3px solid #f0cf86;box-sizing:border-box;background:#353849;box-shadow:0 0 .85rem #0a0a1a99,inset 0 0 .65rem #16152566}
 .civ-prize-wheel-hub{position:absolute;top:50%;left:50%;translate:-50% -50%;display:grid;place-items:center;width:2.15rem;aspect-ratio:1;border:1px solid #ffdf94;border-radius:50%;background:#272035;color:#ffdf94}
 .civ-prize-wheel-pointer{position:absolute;top:-.2rem;left:50%;translate:-50% 0;filter:drop-shadow(0 2px 2px #130e18);width:0;height:0;border-inline:.56rem solid transparent;border-top:1.15rem solid #ffeaab}
-.civ-prize-wheel-odds{margin:.3rem 0 0;padding:0;list-style:none;display:grid;gap:.3rem}
+.civ-prize-wheel-odds{margin:.3rem 0 0;padding:0 .3rem 0 0;list-style:none;display:grid;gap:.3rem;max-block-size:13rem;overflow:auto;overscroll-behavior:contain}
 .civ-prize-wheel-odds li{display:grid;grid-template-columns:.65rem minmax(0,1fr) auto;align-items:baseline;gap:.36rem;font-size:.88rem}
 .civ-prize-wheel-swatch{width:.65rem;aspect-ratio:1;border-radius:.18rem;outline:1px solid #ffffff55}
 .civ-prize-wheel-prize{overflow-wrap:anywhere}

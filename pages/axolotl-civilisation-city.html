@@ -15,9 +15,9 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-panel-up-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-wheel-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=town-hall-tutorial-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=solo-star-catalog-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -133,10 +133,9 @@
   </dialog>
   <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-solo-shop aria-labelledby="solo-shop-title">
     <div class="civ-building-dialog-bar"><strong id="solo-shop-title">Solo Item Shop</strong><form method="dialog"><button class="ptg-theme-exempt">Close</button></form></div>
-    <p>Buy Dynamite with in-game Gold. Use one to instantly remove a building from its plot.</p>
+    <p>All purchases use Star Coins. You can win any item in this shop from the Prize Wheel.</p>
     <p data-dynamite-stock></p>
-    <button type="button" class="ptg-theme-exempt" data-buy-dynamite>Buy Dynamite &middot; 75 Gold</button>
-    <p data-dynamite-status role="status"></p>
+    <button type="button" class="ptg-theme-exempt" data-open-solo-items>Item Inventory</button>
     <button type="button" class="ptg-theme-exempt" data-open-prize-wheel>Daily Prize Wheel</button>
     <section class="civ-portable-shop"><h3>Star Coin shop</h3><p data-portable-balance>Sign in with a verified account to use Star Coins.</p><div data-portable-shop-items></div><p data-portable-shop-status role="status"></p><a href="star-coin-store.html" data-civ-nav>Get Star Coins</a></section>
   </dialog>
@@ -192,7 +191,7 @@
     <a class="civ-back-server ptg-theme-exempt" href="axolotl-civilisation.html">Server List</a>
   </dialog>
   <dialog data-army-inventory class="civ-panel civ-speedup-dialog" aria-labelledby="civ-army-inventory-title">
-    <h2 id="civ-army-inventory-title">Army &amp; Hero Inventory</h2>
+    <h2 id="civ-army-inventory-title">Item Inventory</h2>
     <p data-army-inventory-info></p>
     <div data-army-inventory-items class="civ-shop-grid"></div>
     <p data-army-inventory-status role="status"></p>

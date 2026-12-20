@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {PORTABLE_CAMPAIGN_ITEMS,applyPortableCampaignReceipt,mountPortableCampaignItem} from "../script/axolotl-civilisation-portable-shop.mjs";
+import {PORTABLE_CAMPAIGN_ITEMS,awardSoloStoreItem,applyPortableCampaignReceipt,mountPortableCampaignItem} from "../script/axolotl-civilisation-portable-shop.mjs";
 const uuid="a0000000-0000-4000-8000-000000000001",campaignId="file-1";
 const script={id:uuid,campaignId,item:"builderScript",quantity:1,contents:{builderScripts:1}};
 const box={id:"a0000000-0000-4000-8000-000000000002",campaignId,item:"starterMedalBox",quantity:1,
@@ -59,4 +59,22 @@ test("Trade Express grants one consumable and replay cannot refill it after use"
  const restored=JSON.parse(JSON.stringify(realm));
  assert.equal(applyPortableCampaignReceipt(campaignId,restored,receipt),true);
  assert.equal(restored.tradeExpress,0);
+});
+
+test("wheel and shop items use the same persisted inventory and are not paid for again when used",async()=>{
+ const {applySoloInventoryItem,soloInventoryOptions}=await import("../script/axolotl-civilisation-solo-inventory.mjs");
+ const {restoreCivilisation}=await import("../script/axolotl-civilisation-core.mjs");
+ const state=restoreCivilisation(null,1000,{upgradeAcademy:true,classicHousing:true,classicResources:true}),realm={};
+ const receipt={id:uuid,campaignId,item:"speed15",quantity:1,contents:{items:{speed15:1}}};
+ assert.equal(applyPortableCampaignReceipt(campaignId,realm,{...receipt,contents:{items:{speed15:2}}}),false);
+ assert.equal(applyPortableCampaignReceipt(campaignId,realm,receipt),true);
+ assert.ok(awardSoloStoreItem(realm,"boost"));
+ state.construction={id:"house",finishesAt:5000};
+ const [job]=soloInventoryOptions(state,"speed15",1000);
+ assert.ok(applySoloInventoryItem(state,realm,"speed15",job.key,1000,()=>0).message);
+ assert.equal(state.construction.finishesAt,1000);
+ assert.equal(applyPortableCampaignReceipt(campaignId,realm,receipt),true);
+ assert.ok(applySoloInventoryItem(state,realm,"speed15",job.key,1000,()=>0).error);
+ assert.ok(applySoloInventoryItem(state,realm,"boost","",1000,()=>0).message);
+ assert.equal(realm.soloBoostUntil,3601000);
 });

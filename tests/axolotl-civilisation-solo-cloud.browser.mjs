@@ -162,6 +162,22 @@ try {
  await ready('document.querySelector("[data-expansion-id=dungeon-clear-i]")?.dataset.status==="claimed"');
  assert.equal(await v('document.querySelector("[data-expansion-id=dungeon-clear-i] button")===null'),true);
  assert.equal(await v("JSON.parse(localStorage.getItem(\"ptg:axolotl-civilisation:resources:v1:campaign\")).empire.medals.cross"),1);
+ await click("[data-civ-view=city]");
+ await click(".civ-cart-link");
+ await ready("(()=>{const nodes=[...document.querySelectorAll(\"[data-portable-item]\")];return nodes.length>=20&&nodes.every(n=>n.textContent.includes(\"Star Coins\"))&&nodes.some(n=>n.dataset.portableItem===\"dynamite\")&&nodes.some(n=>n.dataset.portableItem===\"wheelTicket\")})()");
+ await click("[data-open-prize-wheel]");
+ await ready('document.querySelector("[data-prize-wheel]").open');
+ assert.ok(await v('document.querySelector(".civ-prize-wheel-odds").textContent.includes("Hero XP Bottle")'));
+ await c("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+ await v("(async()=>{const {WHEEL_PRIZES}=await import(\"/script/axolotl-civilisation-prize-wheel.mjs\");const pick=WHEEL_PRIZES.findIndex(p=>p.item===\"heroXp250\");const n=WHEEL_PRIZES.slice(0,pick).reduce((sum,p)=>sum+p.odds,0)+WHEEL_PRIZES[pick].odds/2;Math.random=()=>n;})()");
+ await click(".civ-prize-wheel-actions button");
+ await ready('document.querySelector(".civ-prize-wheel-result").textContent.includes("You won: Hero XP Bottle")');
+ await v('document.querySelector("[data-prize-wheel]").close()');
+ await click("[data-army-inventory-open]");
+ await ready('document.querySelector("[data-army-inventory-items]").textContent.includes("Hero XP Bottle (1 owned)")');
+ await c("Page.navigate",{url:origin+"/pages/axolotl-civilisation-shop.html?server=solo"});
+ await ready('location.pathname.endsWith("axolotl-civilisation-city.html")&&document.querySelector("[data-solo-shop]")?.open');
+ console.log("Star Coin shop and daily wheel share the usable Solo inventory.");
  console.log("Dungeon Quest: a saved real clear qualifies, claiming grants one Cross Medal, and reload cannot claim it again.");
  console.log("Original Solo: raw old save opens, account save uploads, and a browser with no local copy recovers the same roads, Town Hall location, House, and resources.");
 } finally {ws?.close();chrome.kill();server.close();}

@@ -20,7 +20,7 @@ import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=emb
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs";
-import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=dungeon-rewards-1";
+import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=solo-star-catalog-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=town-hall-tutorial-1";
@@ -30,7 +30,7 @@ import {achievementRows} from "./axolotl-civilisation-achievements.mjs?v=town-ha
 import {nextStarterQuest,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=town-hall-tutorial-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
-import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navigation.mjs";
+import {cityWorldId,worldPointForCityId,parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=saved-city-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
@@ -49,12 +49,13 @@ import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,pr
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-loyalty-1";
 import {hireHero,assignHero,heroCapacity,mayorId,mayorStat} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=portable-campaign-1";
-import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,PORTABLE_CAMPAIGN_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=trade-express-1";
-import {ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=trade-express-1";
+import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,awardSoloStoreItem,SOLO_STORE_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=solo-star-catalog-1";
+import {mountSoloInventory,soloInventoryOptions,applySoloInventoryItem} from "./axolotl-civilisation-solo-inventory.mjs?v=1";
+import {ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=solo-star-catalog-1";
 import {MARKET_ORDER_CAP,restoreMarketplace,marketplaceOffers,marketplaceLevel,quoteMarketplaceOrder,placeMarketplaceOrder,finishMarketplaceOrders,finishMarketplaceOrderNow} from "./axolotl-civilisation-marketplace.mjs";
 import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs";
-import {restorePrizeWheel,buyWheelTicket,spinPrizeWheel,WHEEL_PRIZES,WHEEL_TICKET_PRICE,WHEEL_PAID_CAP} from "./axolotl-civilisation-prize-wheel.mjs";
-import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
+import {restorePrizeWheel,spinPrizeWheel,WHEEL_PRIZES,WHEEL_PAID_CAP} from "./axolotl-civilisation-prize-wheel.mjs?v=solo-star-catalog-1";
+import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs?v=solo-star-catalog-1";
 import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteReliefAid,sendReliefAid,advanceReliefAid} from "./axolotl-civilisation-relief.mjs";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
@@ -349,7 +350,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const newDungeonClaim=Array.isArray(latest?.empire?.claims)&&
         latest.empire.claims.some(id=>isDungeonQuest(id)&&!realm.claims.includes(id));
       // Never autosave over a paid receipt, a truce ending, or a dungeon reward from another tab.
-      if(latest?.id===campaign.id&&(hasNewShopReceipts(view,latest.empire)||truceEndedInAnotherTab(latest)||newDungeonClaim)){
+      if(latest?.id===campaign.id&&(hasNewShopReceipts(view,latest.empire)||truceEndedInAnotherTab(latest)||newDungeonClaim||(latest.prizeWheel?.sequence??0)>(campaign.prizeWheel?.sequence??0))){
         switchingSoloTab=true;globalThis.location.reload();return false;
       }
       if(latest?.id&&latest.id!==campaign.id){switchingSoloTab=true;globalThis.location.reload();return false;}
@@ -1344,34 +1345,45 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }))renderRelief(now());
   });
   const soloShop=root.querySelector("[data-solo-shop]"), teardownDialog=root.querySelector("[data-building-teardown]");
-  const soloCart=root.querySelector(".civ-cart-link"), buyDynamite=soloShop?.querySelector("[data-buy-dynamite]");
+  const soloCart=root.querySelector(".civ-cart-link");
   const downgradeButton=teardownDialog?.querySelector("[data-start-downgrade]"), destroyButton=teardownDialog?.querySelector("[data-destroy-building]");
-  const DYNAMITE_PRICE=75, stock=()=>realm.dynamite??0;
+  const stock=()=>realm.dynamite??0;
   const wheelDialog=root.querySelector("[data-prize-wheel]");
-  function wheelTransaction(kind){
+  const openLocalShop=()=>{wheelDialog?.close();if(soloShop&&!soloShop.open)soloShop.showModal();refreshTeardown();};
+  function finishWheelSpin(){
     if(!fileMode||busy()||ai.gameOver||catchingUp()||switchingSoloTab)return false;
     const time=now();advanceForOrder(time);
     if(ai.gameOver||catchingUp())return false;
     const before=state, oldWheel=campaign.prizeWheel, draft=structuredClone(state), next=restoreEmpire(realm);
-    const day=localDay(wallNow());
-    const outcome=kind==="buy"?buyWheelTicket(oldWheel,draft.resources.gold,day):spinPrizeWheel(oldWheel,day);
+    const latest=currentCampaign(getStorage());
+    if(latest?.id===campaign.id&&(latest.prizeWheel?.sequence??0)>(oldWheel?.sequence??0)){
+      switchingSoloTab=true;globalThis.location.reload();return false;
+    }
+    const day=localDay(wallNow()), available=restorePrizeWheel(oldWheel,day);
+    const useInventory=!available.free&&!available.paid&&(next.soloItems?.wheelTicket??0)>0;
+    if(useInventory){available.paid=1;next.soloItems.wheelTicket--;}
+    const outcome=spinPrizeWheel(available,day);
     if(!outcome)return false;
     const reward=outcome.reward;
-    if(kind==="buy")draft.resources.gold=outcome.gold;
-    else if(reward.type==="resource")creditQuestResources(draft,{[reward.item]:reward.quantity});
-    else if(reward.type==="medal")grantMedal(next,reward.item,reward.quantity);
-    else if(reward.type==="builderScript")next.builderScripts=Math.min(Number.MAX_SAFE_INTEGER,next.builderScripts+reward.quantity);
+    if(reward.type==="resource")creditQuestResources(draft,{[reward.item]:reward.quantity});
+    else if(reward.type==="medal"&&!grantMedal(next,reward.item,reward.quantity))return false;
+    else if(reward.type==="builderScript"&&!awardSoloStoreItem(next,"builderScript"))return false;
+    else if(reward.type==="storeItem"&&!awardSoloStoreItem(next,reward.item))return false;
     state=draft;campaign.prizeWheel=outcome.wheel;
     if(!retainCampaign(true,next)){state=before;campaign.prizeWheel=oldWheel;return false;}
     realm=next;render(now());
-    return reward?{prizeId:reward.id,label:reward.label}:true;
+    return {prizeId:reward.id,label:reward.label};
   }
-  const prizeUI=wheelDialog?mountPrizeWheel(wheelDialog,{spin:()=>wheelTransaction("spin"),buy:()=>wheelTransaction("buy")}):{open(){},render(){}};
+  function spinLocalWheel(){
+    const locks=globalThis.navigator?.locks;
+    return locks?.request?locks.request("ptg:civ:prize-wheel:"+campaign.id,finishWheelSpin):finishWheelSpin();
+  }
+  const prizeUI=wheelDialog?mountPrizeWheel(wheelDialog,{spin:spinLocalWheel,openShop:openLocalShop}):{open(){},render(){}};
   function renderWheel(){
     if(!fileMode)return;
     const wheel=restorePrizeWheel(campaign.prizeWheel,localDay(wallNow()));
-    prizeUI.render({prizes:WHEEL_PRIZES,tickets:wheel.paid,freeAvailable:wheel.free,gold:state.resources.gold,
-      price:WHEEL_TICKET_PRICE,cap:WHEEL_PAID_CAP,lastPrize:WHEEL_PRIZES.find(p=>p.id===wheel.last?.prize)?.label,
+    prizeUI.render({prizes:WHEEL_PRIZES,tickets:wheel.paid+(realm.soloItems?.wheelTicket??0),freeAvailable:wheel.free,
+      price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(p=>p.id===wheel.last?.prize)?.label,
       blocked:busy()||catchingUp()||ai.gameOver});
   }
   root.querySelector("[data-open-prize-wheel]")?.addEventListener("click",()=>{
@@ -1381,8 +1393,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   let teardownSelection=null;
   function refreshTeardown(){
     if(soloShop?.open){
-      text(soloShop.querySelector("[data-dynamite-stock]"),"Gold: "+displayNum(state.resources.gold)+" · Dynamite: "+stock());
-      buyDynamite.disabled=busy()||state.resources.gold<DYNAMITE_PRICE||stock()>=999;
+      text(soloShop.querySelector("[data-dynamite-stock]"),"Dynamite: "+displayNum(stock()));
     }
     if(!teardownDialog?.open||!teardownSelection)return;
     const {id,index,field,level}=teardownSelection;
@@ -1429,20 +1440,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   if(fileMode&&soloShop&&soloCart){
     soloCart.setAttribute("aria-label","Solo Item Shop");soloCart.title="Solo Item Shop";
     soloCart.setAttribute("aria-haspopup","dialog");
-    soloCart.addEventListener("click",event=>{
-      event.preventDefault();
-      if(!soloShop.open)soloShop.showModal();
-      text(soloShop.querySelector("[data-dynamite-status]"),"");refreshTeardown();
-    });
-    buyDynamite.addEventListener("click",()=>{
-      const bought=action(()=>{
-        if(state.resources.gold<DYNAMITE_PRICE||stock()>=999)return false;
-        state.resources.gold=(Math.round(state.resources.gold*100)-DYNAMITE_PRICE*100)/100;
-        realm.dynamite=stock()+1;return true;
-      });
-      if(bought)text(soloShop.querySelector("[data-dynamite-status]"),"Dynamite added. Select a building to use it.");
-    });
+    soloCart.addEventListener("click",event=>{event.preventDefault();openLocalShop();});
+    for(const link of root.querySelectorAll('a[href^="axolotl-civilisation-shop.html"]'))if(link!==soloCart)
+      link.addEventListener("click",event=>{event.preventDefault();link.closest("dialog")?.close();openLocalShop();});
   }
+
   const plotInspector=mountPlotInspector(root,{
     catalog:fileMode?Object.fromEntries(Object.entries(CITY_CATALOG).filter(([id])=>!isRemovedSoloHousing(id))):CITY_CATALOG,
     getHousing:()=>({population:state.population,base:populationLimit(state),capacityForLevel:fileMode?soloHouseCapacity:null,
@@ -1576,7 +1578,42 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(realm.active!==1)throw Error("Star Coin purchases are available in City 1.");
     return saves.shopPurchase(run);
   }};
-  shop = mountShop(root,{now,state:()=>state,saves:cityShopSaves,canSpend:()=>realm.active===1,grossRate:grossProductionRate});
+  function useSoloItem(id,choice){
+    if(busy()||ai?.gameOver||catchingUp()||switchingSoloTab)return {error:"Finish loading or resume the game first."};
+    const time=now();advanceForOrder(time);
+    const before=state, previousHome=campaign.home, draft=structuredClone(state), next=restoreEmpire(realm);
+    let result;
+    if(id==="randomTp"||id==="advancedTp"){
+      if(!(next.soloItems?.[id]>0))return {error:"You don’t own that teleport."};
+      const place=currentPlace(), currentId=cityId(place);
+      if(place.ancient||place.npc||draft.expeditions?.march||campaign.settlement||Object.keys(campaign.rivalMarches??{}).length||
+        (ai.incoming??[]).some(order=>order.cityId===currentId)||Object.values(campaign.territory??{}).some(holding=>holding.owner===currentId)||
+        campaign.marketplaces?.[currentId]?.orders?.length||campaign.heroLoyalty?.[currentId]||campaign.mayorCaptives?.some(c=>c.attacker?.id===currentId||c.defender?.id===currentId))
+        return {error:"Move an ordinary city without active marches, valleys, trades, or prisoner ties."};
+      const occupied=[...roster(),...ai.rivals,...Object.values(campaign.abandoned??{}).filter(site=>!site.captured).map(site=>({...site,kind:"rival-city",worldX:site.x,worldY:site.y}))];
+      const quote=target=>settlementSite({roster:occupied,place,target});
+      let destination;
+      if(id==="advancedTp"){const point=parseMapCoordinates(choice);if(point)destination=quote(point);}
+      else{
+        const offset=Math.floor(Math.random()*WORLD_SIZE**2);
+        for(let i=0;i<WORLD_SIZE**2&&!destination;i++){const p=(i+offset)%(WORLD_SIZE**2);destination=quote({x:p%WORLD_SIZE,y:Math.floor(p/WORLD_SIZE)});}
+      }
+      if(!destination)return {error:"Choose an empty Plains tile that no city occupies."};
+      if(next.active===1)campaign.home=destination;else Object.assign(next.cities[next.active-2],destination);
+      next.soloItems[id]--;result={message:"City moved to "+destination.worldX+", "+destination.worldY+"."};
+    }else result=applySoloInventoryItem(draft,next,id,choice,time,grossProductionRate);
+    if(result.error)return result;
+    state=draft;
+    if(!retainCampaign(true,next)){state=before;campaign.home=previousHome;return {error:"Could not save the item use. The item was not used."};}
+    realm=next;updateValleyRates();advanceForOrder(time);cacheCity(true);render(time);return result;
+  }
+  if(fileMode){
+    const inventory=mountSoloInventory(root,{use:useSoloItem,options:id=>soloInventoryOptions(state,id,now())});
+    root.querySelector("[data-open-solo-items]")?.addEventListener("click",()=>{soloShop?.close();inventory.open();});
+    root.querySelector("[data-army-inventory-open]")?.addEventListener("click",()=>inventory.render(realm.soloItems,busy()));
+    shop={meta:()=>({boostUntil:realm.soloBoostUntil??0}),render:()=>inventory.render(realm.soloItems,busy()),busy:()=>false,
+      openSpeedups:()=>{inventory.open();inventory.render(realm.soloItems,busy());}};
+  }else shop = mountShop(root,{now,state:()=>state,saves:cityShopSaves,canSpend:()=>realm.active===1,grossRate:grossProductionRate});
   saveButton?.addEventListener("click", () => {
     if(fileMode){void saveCampaign();return;}
     if(realm.active===1){void saves.saveNow();return;}
@@ -1690,7 +1727,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const doc=root.ownerDocument, status=soloShop.querySelector("[data-portable-shop-status]"),
       balance=soloShop.querySelector("[data-portable-balance]");
     const showBalance=n=>text(balance,"Wallet: "+displayNum(n)+" Star Coins");
-    for(const id of PORTABLE_CAMPAIGN_ITEMS){
+    for(const id of SOLO_STORE_ITEMS){
       const item=ITEMS[id], card=doc.createElement("article"), name=doc.createElement("strong"), description=doc.createElement("p"), button=doc.createElement("button");
       name.textContent=item.name;description.textContent=item.description;button.type="button";button.className="ptg-theme-exempt";
       button.dataset.portableItem=id;
@@ -1698,7 +1735,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       let control;
       control=mountPortableCampaignItem(button,{
         item:id,campaignId:()=>campaign.id,
-        canBuy:()=>!paused()&&!ai.gameOver&&!switchingSoloTab&&!portableButtons.some(other=>other!==control&&other.busy()),
+        canBuy:()=>!paused()&&!ai.gameOver&&!switchingSoloTab&&!portableButtons.some(other=>other!==control&&other.busy())&&(id!=="wheelTicket"||(realm.soloItems?.wheelTicket??0)+(campaign.prizeWheel?.paid??0)<WHEEL_PAID_CAP),
         status,onBalance:showBalance,grant:receipt=>{
           if(switchingSoloTab||receipt.campaignId!==campaign.id)return false;
           const next=restoreEmpire(realm);
@@ -1859,7 +1896,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const place=currentPlace(), cart=root.querySelector(".civ-cart-link");
       if(cart)cart.hidden=!fileMode&&realm.active!==1;
       const inventory=root.querySelector("[data-army-inventory-open]");
-      if(inventory)inventory.hidden=fileMode||realm.active!==1;
+      if(inventory)inventory.hidden=!fileMode&&realm.active!==1;
       const position=worldCity(place);
       text(root.querySelector("[data-city]"),"World tile "+position.x+", "+position.y+(place.region>1?" · Region "+place.region:""));
     }
@@ -2019,6 +2056,11 @@ if (root && new URLSearchParams(globalThis.location.search).get("server") !== "s
 } else if (root) {
   const tick = mountCivilisation(root);
   mountController(root);
+  const route=new URL(globalThis.location.href);
+  if(route.searchParams.get("shop")==="1"){
+    route.searchParams.delete("shop");history.replaceState(history.state,"",route);
+    root.querySelector(".civ-cart-link")?.click();
+  }
   if(root.querySelector("[data-civ-radio]"))void import("./axolotl-civilisation-radio.mjs?v=music-tabs-1").then(m=>m.mountCityRadio(root)).catch(console.error);
   setInterval(tick, 200);
   // Returning via browser Back must rehydrate the purchase or relocated city.
