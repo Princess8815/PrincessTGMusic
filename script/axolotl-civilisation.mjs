@@ -17,7 +17,7 @@ import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault
 import {npcCities,npcCityAt,forgetNpcSite} from "./axolotl-civilisation-npc-world.mjs?v=1";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs?v=garrison-research-1";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs";
-import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=manual-expansion-1";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=founding-10k-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
@@ -25,7 +25,7 @@ import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl
 import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=solo-star-catalog-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=town-hall-tutorial-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=founding-10k-1";
 import {applyAgeTwoQuest,isDungeonQuest,recordDungeonClears} from "./axolotl-civilisation-age-two-quests.mjs?v=dungeon-rewards-1";
 import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=quest-overflow-1";
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs?v=town-hall-tutorial-1";
@@ -66,8 +66,8 @@ import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=hourly-upkeep-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=firebase-first-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=founding-10k-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=founding-10k-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
