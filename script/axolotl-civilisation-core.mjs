@@ -1,5 +1,5 @@
 import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
-import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=town-hall-tutorial-1";
+import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=relief-riding-1";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=classic-housing-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";

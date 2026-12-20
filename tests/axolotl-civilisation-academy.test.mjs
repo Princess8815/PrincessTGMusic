@@ -142,8 +142,22 @@ test("Barracks and Feasting Hall keep their classic prerequisites, even when aff
  const hall=build(s,"feastingHall");
  assert.equal(cityPlot(s,hall).level,1);
  assert.ok(cityBuildQuote(s,hall,"feastingHall").allowed);
- assert.match(cityBuildQuote(s,nextCityPlot(s),"reliefStation").reason,/Stable level 1/);
+});
+
+test("Relief Station requires a local Stable and completed Horseback Riding",()=>{
+ const s=make({buildings:{townHall:2,storehouse:30}});
+ const quote=()=>cityBuildQuote(s,nextCityPlot(s),"reliefStation");
+ assert.match(quote().reason,/Stable level 1 and Horseback Riding level 1/);
+ s.techLevels.horsebackRiding=1;
+ assert.match(quote().reason,/Stable level 1/);
+ s.techLevels.horsebackRiding=0;
  build(s,"forge");build(s,"stable");
+ assert.match(quote().reason,/Horseback Riding level 1/);
+ const resources={...s.resources};
+ assert.equal(startCityBuilding(s,nextCityPlot(s),"reliefStation",s.lastTickAt),false);
+ assert.deepEqual(s.resources,resources);
+ assert.equal(s.construction,null);
+ s.techLevels.horsebackRiding=1;
  const relief=build(s,"reliefStation");
  assert.ok(cityBuildQuote(s,relief,"reliefStation").allowed);
 });

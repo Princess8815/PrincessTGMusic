@@ -30,8 +30,10 @@ export function classicBuildGate(state,id,level,scripts=0){
   if((id==="school"||id==="embassy")&&level===1&&(state.buildings?.townHall??1)<2)missing.push("Town Hall level 2");
   if(id==="barracks"&&level===1&&!(state.buildings?.rallyStation>0))missing.push("Rally Station level 1");
   if(id==="feastingHall"&&!(state.buildings?.tavern>0))missing.push("Inn level 1");
-  // Period player notes require a Stable to build or upgrade a Relief Station; no higher matching Stable tier is verified.
-  if(id==="reliefStation"&&level>=1&&!cityLevel(state,"stable"))missing.push("Stable level 1");
+  if(id==="reliefStation"&&level>=1){
+    if(!cityLevel(state,"stable"))missing.push("Stable level 1");
+    if((state.techLevels?.horsebackRiding??0)<1)missing.push("Horseback Riding level 1");
+  }
   const solo=state.classicHousing===true;
   const eligible=CLASSIC_IDS.has(id)||(solo&&id==="hospital");
   const scriptCost=eligible&&Number.isSafeInteger(level)&&level>0&&level%10===0&&(solo||level===10)?level/10:0;
