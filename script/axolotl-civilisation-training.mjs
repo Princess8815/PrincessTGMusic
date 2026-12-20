@@ -1,6 +1,7 @@
 import {addPrestige,troopPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {mayorStat,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
-import {resourceCap} from "./axolotl-civilisation-storage.mjs";
+import {classicTroopData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
+import {resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 export const TROOP_MAX = 1_000_000;
 export const MAX_TRAIN_BATCH = 6000;
 const profiles = [["worker","⌁",1,{}],["warrior","⚔",1,{}],["scout","🔭",2,{"informatics":1}],["pikeman","🔱",2,{"militaryTradition":1}],["swordsman","🛡",3,{"ironWorking":1}],["archer","🏹",4,{"archery":1}],["cavalry","🐎",5,{"horsebackRiding":1}],["cataphract","♞",7,{"horsebackRiding":5,"ironWorking":5}],["transporter","📦",6,{"logistics":1,"metalCasting":3}],["ballista","🎯",9,{"archery":6,"metalCasting":5}],["batteringRam","🪵",9,{"metalCasting":7,"ironWorking":8}],["catapult","☄",10,{"metalCasting":10,"archery":10}]];
@@ -54,8 +55,9 @@ export const INSTANT_TRAIN_ATTACK=Object.freeze({
   warrior:432,worker:571,scout:709,pikeman:790,swordsman:871,archer:959,
   cavalry:1030,transporter:1168,cataphract:1249,ballista:1388,batteringRam:1468,catapult:1526,
 });
+const classicTrainingData=(state,id)=>state?.classicHousing&&state?.classicResources?classicTroopData(id):null;
 export const trainSeconds = (state,troop) => mayorStat(state,"attack")>=(INSTANT_TRAIN_ATTACK[troop.id]??Infinity)
-  ?0:Math.max(1,Math.ceil(troop.seconds * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0) + (troop.role==="Mounted"?((state.city?.levels?.stable??0)*.5):0) + (troop.role==="Siege"||troop.id==="transporter"?((state.city?.levels?.forge??0)*.5):0))));
+  ?0:Math.max(1,Math.ceil((classicTrainingData(state,troop.id)?.seconds??troop.seconds) * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0) + (troop.role==="Mounted"?((state.city?.levels?.stable??0)*.5):0) + (troop.role==="Siege"||troop.id==="transporter"?((state.city?.levels?.forge??0)*.5):0))));
 export const troopRequirement = (state,troop) => ({
   barracks: barracksLevel(state) < troop.barracks,
   tech: Object.entries(troop.requires).filter(([id,level]) => (state.techLevels[id] ?? 0) < level),
@@ -71,8 +73,10 @@ export const troopStats = (state,troop) => {
   };
 };
 
-export const troopCosts = (troop, quantity = 1) => Object.fromEntries(
-  materials.filter(key=>troop.cost[key]).map(key=>[key,troop.cost[key]*quantity]));
+export const troopCosts = (troop, quantity = 1, state = null) => {
+  const base=classicTrainingData(state,troop.id)?.costs??troop.cost;
+  return Object.fromEntries(materials.filter(key=>base[key]).map(key=>[key,base[key]*quantity]));
+};
 
 export function trainingQuote(state, id, quantity, destination, free) {
   if (!Object.hasOwn(TROOP_BY_ID,id)) return {error:"Choose a troop to train."};
@@ -89,7 +93,7 @@ export function trainingQuote(state, id, quantity, destination, free) {
   const available = availableTrainingSlots(state).filter(slot=>barracksLevel(state,slot)>=troop.barracks);
   const slots = destination === "split" ? available.slice(0,quantity) : available.filter(slot=> slot === Number(destination));
   if (!slots.length) return {error:state.city?"Choose a free Barracks at level "+troop.barracks+" or higher.":"Choose an available training queue."};
-  const costs = troopCosts(troop,quantity);
+  const costs = troopCosts(troop,quantity,state);
   if (!state.classicResources && Object.entries(costs).some(([id,amount])=>amount>resourceCap(state,id))) return {error:"Not enough storage for this order. Build Storehouses or train fewer troops."};
   const missing = Object.entries(costs).filter(([key,amount])=>state.resources[key]<amount);
   if (missing.length) return {error:"Need more "+missing.map(([key])=>key).join(", ")+"."};

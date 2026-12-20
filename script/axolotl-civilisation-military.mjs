@@ -1,7 +1,7 @@
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 
-import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyUpkeep, upkeepLabel, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
+import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyUpkeep, upkeepLabel, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 export {TROOPS};
 export function troopTrainingRequirementText(troop,city=true){
   const levels=Object.entries(troop.requires).map(([id,level])=>(TECH[id]?.label??id)+" Lv "+level);
@@ -19,7 +19,7 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
     return node;
   };
   const fmt = n => n.toLocaleString("en-US");
-  const costLabel = (troop,quantity) => Object.entries(troopCosts(troop,quantity))
+  const costLabel = (troop,quantity,village) => Object.entries(troopCosts(troop,quantity,village))
     .map(([id,amount])=>fmt(amount)+" "+id).join(" · ");
   const text = (node,value) => { if (node.textContent !== value) node.textContent = value; };
   const input = form.querySelector("[data-training-quantity]");
@@ -156,8 +156,8 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
       button.setAttribute("aria-label",troop.name + ": " + count.textContent + " trained" + (missing.length ? ", locked" : ""));
       text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
         "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
-        "Upkeep "+fmt(item.food)+" "+upkeepLabel(village),(trainSeconds(village,troop)?trainSeconds(village,troop)+"s per troop":"Instant training"),item.population+" free pop"].join(" · "));
-      text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
+        "Upkeep "+fmt(item.food)+" "+upkeepLabel(village),(trainSeconds(village,troop)?durationLabel(trainSeconds(village,troop))+" per troop":"Instant training"),item.population+" free pop"].join(" · "));
+      text(requirements,"Per troop: "+costLabel(troop,1,village)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
     dismissButton.disabled=busy()||!(village.troops?.[chosen]>0);
@@ -169,8 +169,8 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
     const quantity = Number(input.value);
     input.max = String(Math.max(1,Math.min(MAX_TRAIN_BATCH,Math.floor(free()/troop.population))));
     text(cost,Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= MAX_TRAIN_BATCH
-      ? "Order cost: "+costLabel(troop,quantity)
-      : "Per troop: "+costLabel(troop,1));
+      ? "Order cost: "+costLabel(troop,quantity,village)
+      : "Per troop: "+costLabel(troop,1,village));
     const quote = trainingQuote(village,chosen,quantity,destination.value,free());
     submit.disabled = busy() || !!quote.error;
     const gate=troopRequirement(village,troop);

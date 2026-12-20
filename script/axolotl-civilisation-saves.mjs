@@ -1,4 +1,4 @@
-import {serverFor} from "./axolotl-civilisation-shop-core.mjs";
+import {serverFor} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 export const SAVE_KEY = "ptg:axolotl-civilisation:resources:v1";
 export const cloudSavePath = (uid,server = "solo") => {
   const slot = serverFor(server);

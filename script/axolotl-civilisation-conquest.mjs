@@ -1,11 +1,11 @@
 import {CITY_CATALOG,STACKED_CITY,EXTRA_CITY,HOUSING_GROWTH} from "./axolotl-civilisation-city-plots.mjs";
 import {FIELD_BUILDINGS} from "./axolotl-civilisation-town-hall.mjs";
 import {DEFAULT_SOLO_PLAN as PLAN,hallCells,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs?v=saved-city-1";
-import {restoreCivilisation} from "./axolotl-civilisation-core.mjs";
-import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {barbarianCityStatus,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
-import {battleTile,worldCity,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
-import {citySlot} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
+import {restoreCivilisation} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
+import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
+import {barbarianCityStatus,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {battleTile,worldCity,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {citySlot} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
 
 export const BARBARIAN_CITY_PLOTS=32;
 const STRUCTURES=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility","walls"].includes(id));

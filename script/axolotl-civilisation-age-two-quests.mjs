@@ -1,10 +1,10 @@
 import {cityLevel,cityBarracks} from "./axolotl-civilisation-city-plots.mjs";
-import {barbarianTile} from "./axolotl-civilisation-world-map.mjs";
+import {barbarianTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {grantMedal,MEDAL_TIERS,medalName} from "./axolotl-civilisation-medals.mjs";
-import {DUNGEONS} from "./axolotl-civilisation-expeditions.mjs";
-import {creditQuestResources} from "./axolotl-civilisation-storage.mjs";
+import {DUNGEONS} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 
 const goal=(id,title,description,done,prestige,extra={})=>({id,title,description,done,prestige,...extra});
 const cities=c=>[c.capital,...c.empire.cities.map(row=>row.id===c.empire.active?c.active:row.state)].filter(Boolean);

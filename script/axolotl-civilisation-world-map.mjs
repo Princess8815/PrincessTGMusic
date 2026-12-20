@@ -1,4 +1,4 @@
-import {TROOPS,troopStats} from "./axolotl-civilisation-training.mjs";
+import {TROOPS,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {ANCIENT_CITIES} from "./axolotl-civilisation-ancient.mjs";
 export const WORLD_SIZE=320;
 export const LEGACY_WORLD_SIZE=160;

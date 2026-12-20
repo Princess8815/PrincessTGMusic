@@ -1,4 +1,4 @@
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 
 export const MARKET_DELIVERY_MS=30*60_000;
 export const MARKET_ROTATION_MS=60*60_000;

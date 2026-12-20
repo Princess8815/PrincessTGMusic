@@ -1,4 +1,4 @@
-import {TROOPS,TROOP_MAX,TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
+import {TROOPS,TROOP_MAX,TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 
 export const RECONNAISSANCE_THRESHOLD_PERCENT=10;
 export const MAX_INFORMATICS=10;

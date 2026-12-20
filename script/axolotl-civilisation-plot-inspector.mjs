@@ -1,4 +1,4 @@
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {CITY_WALL_INDEX,HOUSE_CAPACITY} from "./axolotl-civilisation-city-plots.mjs";
 const UNLISTED=new Set(["townHall","researchFacility","walls"]);

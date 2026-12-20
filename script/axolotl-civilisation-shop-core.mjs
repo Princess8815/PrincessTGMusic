@@ -1,7 +1,7 @@
-import {resourceCap} from "./axolotl-civilisation-storage.mjs";
+import {resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 import {awardHeroXp,HEROES,HERO_XP_INTEGER_LIMIT,reclaimableHeroPoints,resetHeroPoints} from "./axolotl-civilisation-heroes.mjs";
-import {TROOP_BY_ID} from "./axolotl-civilisation-training.mjs";
-import {healingQuote,healTroopsWithMedkit} from "./axolotl-civilisation-hospital.mjs";
+import {TROOP_BY_ID} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {healingQuote,healTroopsWithMedkit} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
 
 export const SERVERS = Object.freeze({
   solo: Object.freeze({number:1, name:"Solo", locked:false, shop:true, entryCents:0, saveId:"village"}),

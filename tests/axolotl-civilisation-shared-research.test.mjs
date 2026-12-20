@@ -71,3 +71,19 @@ test("legacy point-funded stale research refunds points instead of inventing mat
  assert.equal(capital.techPoints,200);
  assert.equal(capital.resources.gold,0);
 });
+
+test("Classic price transition refunds the right historic or original materials once",()=>{
+ const older=city({}, {id:"agriculture",finishesAt:5000,paidCosts:{gold:5,wood:5,food:3}});
+ const unmarked=city({}, {id:"agriculture",finishesAt:7000});
+ const original=city({}, {id:"agriculture",finishesAt:6000,
+   paidCosts:{gold:1000,food:500,iron:200},priceProfile:"classic-evony"});
+ for(const state of [older,unmarked,original])Object.assign(state,{classicHousing:true,classicResources:true});
+ const campaign=snapshot(city({agriculture:1}),older,original,unmarked);
+ migrateSharedResearch(campaign);
+ for(const state of [older,unmarked,original])assert.equal(state.research,null);
+ assert.deepEqual(older.resources,{food:3,wood:5,stone:0,iron:0,gold:5});
+ assert.deepEqual(unmarked.resources,older.resources);
+ assert.deepEqual(original.resources,{food:500,wood:0,stone:0,iron:0,gold:1000});
+ migrateSharedResearch(campaign);
+ assert.equal(original.resources.gold,1000);
+});

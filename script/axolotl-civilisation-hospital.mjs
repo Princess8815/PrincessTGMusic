@@ -1,5 +1,5 @@
-import {TROOPS,TROOP_BY_ID,TROOP_MAX} from "./axolotl-civilisation-training.mjs";
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {TROOPS,TROOP_BY_ID,TROOP_MAX} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 export const HOSPITAL_VERSION=13;
 export const BEDS_PER_LEVEL=100;
 export const MAX_HONOR=1_000_000_000;

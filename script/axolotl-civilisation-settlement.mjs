@@ -1,9 +1,9 @@
-import {marchFoodCost} from "./axolotl-civilisation-march-food.mjs";
-import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
-import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
-import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
-import {CITY_SECTOR_SIZE,battleTile,resourceTile,legacyResourceTile,worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {marchFoodCost} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
+import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
+import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
+import {CITY_SECTOR_SIZE,battleTile,resourceTile,legacyResourceTile,worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 
 export const SETTLEMENT_WORKERS=250;
 const oldCosts=Object.freeze({food:100,wood:100,stone:100,iron:100,gold:100});

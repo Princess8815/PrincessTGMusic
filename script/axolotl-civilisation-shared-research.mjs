@@ -1,6 +1,7 @@
-import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
+import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {CLASSIC_RESEARCH_PRICE_PROFILE} from "./axolotl-civilisation-classic-research.mjs?v=classic-parity-1";
 import {LEGACY_HOUSING_RESEARCH} from "./axolotl-civilisation-city-plots.mjs";
-import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
+import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 
 const unshared=new Set([...LEGACY_HOUSING_RESEARCH,"landManagement","musterGrounds","garrisonNetwork"]);
 export const SHARED_RESEARCH_IDS=Object.freeze(TECH_IDS.filter(id=>!unshared.has(id)));
@@ -37,8 +38,9 @@ export function applySharedResearch(city,levels){
 export const sharedResearchBlock=(id,otherOrders=[])=>tracked.has(id)&&Array.isArray(otherOrders)
   ?(otherOrders.find(row=>(row?.research??row?.order??row)?.id===id)??null):null;
 
-function researchRefund(city,id,targetLevel,paidCosts){
-  const quote=researchQuote({...city,techLevels:{...city.techLevels,[id]:targetLevel-1}},id);
+function researchRefund(city,id,targetLevel,paidCosts,priceProfile){
+  const originalPrices=priceProfile===CLASSIC_RESEARCH_PRICE_PROFILE&&object(paidCosts);
+  const quote=researchQuote({...city,techLevels:{...city.techLevels,[id]:targetLevel-1}},id,{legacyPricing:!originalPrices});
   if(!quote)return;
   if(!quote.costs){
     if(integer(quote.cost))city.techPoints=Math.min(TECH_POINT_LIMIT_UNITS,(integer(city.techPoints)?city.techPoints:0)+quote.cost*100);
@@ -83,7 +85,7 @@ export function migrateSharedResearch(campaign){
       reserved.add(order.id);
       city.research={...order,targetLevel};
     }else{
-      researchRefund(city,order.id,targetLevel,order.paidCosts);
+      researchRefund(city,order.id,targetLevel,order.paidCosts,order.priceProfile);
       city.research=null;
     }
   }

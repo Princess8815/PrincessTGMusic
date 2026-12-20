@@ -1,4 +1,4 @@
-import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,fieldSlotRequirement,isField} from "./axolotl-civilisation-fields.mjs?v=classic-times-1";
+import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,fieldSlotRequirement,isField} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs?v=level-zero-fence-1";

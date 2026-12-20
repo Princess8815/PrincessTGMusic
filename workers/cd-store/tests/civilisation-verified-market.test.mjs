@@ -82,7 +82,7 @@ test("buy orders use server game time; paused orders wait and expired offers can
  f.move(MARKET_ROTATION_MS);
  const delivered=await f.load();
  assert.equal(delivered.market.orders.length,0);
- assert.equal(delivered.city.resources.iron,resourceCap(delivered.city,"iron")+10);
+ assert.equal(delivered.city.resources.iron,Math.max(resourceCap(delivered.city,"iron"),before.city.resources.iron)+10);
  await assert.rejects(f.cmd(delivered.revision,4,"marketOrder",{offerId:offer.id,quantity:10}),{status:409,message:/expired/});
  await assert.rejects(f.cmd(delivered.revision,5,"marketExpress",{orderId:order.market.orders[0].id}),{status:400});
 });

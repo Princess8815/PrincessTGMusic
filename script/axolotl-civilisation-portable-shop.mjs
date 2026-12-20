@@ -1,5 +1,5 @@
 import {normalizeMedals} from "./axolotl-civilisation-medals.mjs";
-import {ITEMS,PORTABLE_CAMPAIGN_ITEMS,SOLO_STORE_ITEMS,portableCampaignOffer} from "./axolotl-civilisation-shop-core.mjs?v=solo-star-catalog-1";
+import {ITEMS,PORTABLE_CAMPAIGN_ITEMS,SOLO_STORE_ITEMS,portableCampaignOffer} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 
 const ENDPOINT="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const ITEM="builderScript",PENDING_PREFIX="ptg:civ:portable-shop:pending:";

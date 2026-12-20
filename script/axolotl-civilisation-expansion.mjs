@@ -1,4 +1,4 @@
-import {cityGoal} from "./axolotl-civilisation-empire.mjs";
+import {cityGoal} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
 import {medalName} from "./axolotl-civilisation-medals.mjs";
 
 export const SOLO_MAX_CITIES=12;

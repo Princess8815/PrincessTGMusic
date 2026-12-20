@@ -1,6 +1,6 @@
 import {NPC_FOUNDING_COST,npcOutpostUpgradeCost,npcCanPay,spendNpcMaterials} from "./axolotl-civilisation-npc-economy.mjs";
 import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs";
-import {BARBARIAN_TILES,battleTile,resourceTile,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_TILES,battleTile,resourceTile,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
 const MINUTE=60_000, CAP=12, LOYALTY_HIT=20, REGEN=6*MINUTE;

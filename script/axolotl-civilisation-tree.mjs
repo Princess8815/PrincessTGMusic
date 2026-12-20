@@ -1,15 +1,17 @@
-import {TECH,techRequirements} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
-export function researchPrerequisites(id){
+import {TECH,techRequirements,requiredAcademyLevel,researchFacilityRequirement} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+export function researchPrerequisites(id,state=null){
   if(!Object.hasOwn(TECH,id))return "";
-  return "Requires "+["Academy Lv "+Math.max(1,TECH[id].academy??0),
-    ...Object.entries(techRequirements(id)).map(([key,n])=>TECH[key].label+" Lv "+n)].join(" · ");
+  const facility=researchFacilityRequirement(state,id);
+  return "Requires "+["Academy Lv "+Math.max(1,requiredAcademyLevel(state,id)),
+    ...(facility?[facility.label+" Lv "+facility.level]:[]),
+    ...Object.entries(techRequirements(id,state)).map(([key,n])=>TECH[key].label+" Lv "+n)].join(" · ");
 }
-export function mountResearchPrerequisites(root){
+export function mountResearchPrerequisites(root,getState=()=>null){
   const note=root.querySelector("[data-research-prerequisites]");
   if(!note)return;
   function update(event){
     const id=event.target?.closest?.("[data-tech]")?.dataset.tech;
-    const requirements=researchPrerequisites(id);
+    const requirements=researchPrerequisites(id,getState());
     if(requirements)note.textContent=TECH[id].label+": "+requirements+".";
   }
   const panel=note.closest("dialog")??root;

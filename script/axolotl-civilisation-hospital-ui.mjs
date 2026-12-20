@@ -1,5 +1,5 @@
-import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {hospitalLevel,hospitalBeds,hospitalOccupied,healingQuote,NPC_RECOVERY_PERCENT} from "./axolotl-civilisation-hospital.mjs";
+import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {hospitalLevel,hospitalBeds,hospitalOccupied,healingQuote,NPC_RECOVERY_PERCENT} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
 const fmt=new Intl.NumberFormat();
 export function mountHospital(root,{heal}={}){
   const panel=root.querySelector("[data-civ-hospital]");

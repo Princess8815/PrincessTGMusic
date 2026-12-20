@@ -1,15 +1,15 @@
 
 import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
 
-import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=npc-resource-1";
-import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=npc-resource-1";
-import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
-import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
+import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=classic-parity-1";
+import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=classic-parity-1";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=classic-parity-1";
+import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
+import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=classic-parity-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 
 import {NORMAL_SOLO_AUTHORITY} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
-import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=npc-pacing-truce-1";
+import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=classic-parity-1";
 
 const root=document.querySelector("#civ-launcher");
 const accountSavesEnabled=soloCloudHost(location.hostname);

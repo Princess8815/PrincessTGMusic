@@ -1,17 +1,18 @@
+import {classicFortData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
 import {recalledReturn} from "./axolotl-civilisation-march-recall.mjs";
-import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
+import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
-import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
+import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian,fullNpcResearch} from "./axolotl-civilisation-barbarian-cities.mjs?v=garrison-research-1";
-import {DUNGEON_TILES,DUNGEON_TRAVEL_MS,RETIRED_DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,expeditionRouteTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
+import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian,fullNpcResearch} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
+import {DUNGEON_TILES,DUNGEON_TRAVEL_MS,RETIRED_DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,expeditionRouteTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "./axolotl-civilisation-heroes.mjs";
 
-import {FORTS,emptyForts,attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
-import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
-import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
-import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
+import {FORTS,emptyForts,attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
+import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
+import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
 
 export const MARCH_MS = DUNGEON_TRAVEL_MS;
 export const RETURN_MS = DUNGEON_TRAVEL_MS;
@@ -161,7 +162,7 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
   }
   const fortCount=count(f?.count,FORT_SPACE_LIMIT);
   const fortJob=f && Object.hasOwn(FORTS,f.id) && fortCount && stamp(f.finishesAt)
-    ? {id:f.id,count:fortCount,finishesAt:Math.min(f.finishesAt,now+FORTS[f.id].seconds*fortCount*1000)} : null;
+    ? {id:f.id,count:fortCount,finishesAt:Math.min(f.finishesAt,now+Math.max(FORTS[f.id].seconds,classicFortData(f.id)?.seconds??0)*fortCount*1000)} : null;
   const lastBattle=last && Number.isInteger(last.level) && DUNGEONS[last.level-1] && stamp(last.at) ? {
     level:last.level,won:last.won===true,at:Math.min(last.at,now),returned:roster(last.returned),
     losses:roster(last.losses),...(last.wounded?{wounded:roster(last.wounded),recoveryPercent:count(last.recoveryPercent,65)}:{}),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:count(last.rounds,100),...(last.enemyIntel===false?{enemyIntel:false}:{}),
@@ -363,9 +364,10 @@ export function fortQuote(state,id,quantity) {
   if (!Object.hasOwn(FORTS,id) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > FORT_SPACE_LIMIT)
     return {error:"Choose a fortification and whole quantity."};
   const fort=FORTS[id],space=quantity*fort.space;
-  const costs=Object.fromEntries(Object.entries(fort.costs).map(([key,v])=>[key,v*quantity]));
+  const classic=state.classicHousing&&state.classicResources?classicFortData(id):null;
+  const costs=Object.fromEntries(Object.entries(classic?.costs??fort.costs).filter(([,v])=>v>0).map(([key,v])=>[key,v*quantity]));
   const repairTech=(state.techLevels.machinery ?? 0) + (state.buildings?.workshop??0);
-  const seconds=Math.max(1,Math.ceil(fort.seconds*quantity * mayorTimeFactor(state,"politics") / (1 + repairTech*.10)));
+  const seconds=Math.max(1,Math.ceil((classic?.seconds??fort.seconds)*quantity * mayorTimeFactor(state,"politics") / (1 + repairTech*.10)));
   const quote={space,costs,seconds};
   if (wallLevel(state)<fort.wallLevel) return {...quote,error:"Requires "+(state.city?"Walls Level ":"Fortification ")+fort.wallLevel+"."};
   if (state.expeditions.fortJob) return {...quote,error:"A defense order is already under construction."};
