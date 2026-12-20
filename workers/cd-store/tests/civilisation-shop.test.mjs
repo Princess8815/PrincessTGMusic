@@ -199,3 +199,13 @@ test("portable Medal Boxes grant fixed contents, protect funds, and reuse the or
  assert.equal(f.count(),1);
  assert.equal(f.docs.get(v).fields.revision.integerValue,"1");
 });
+
+test("portable Trade Express charges 150 once and pins one consumable to its campaign",async()=>{
+ const f=fixture(250), req={action:"buy-portable",server:"solo",requestId:one,item:"tradeExpress",campaignId:"trade-campaign",expectedOffer:portableCampaignOffer("tradeExpress").reference};
+ await assert.rejects(f.call({...req,expectedOffer:"150:{\"tradeExpress\":2}"}),/price or contents changed/);
+ const [first,retry]=await Promise.all([f.call(req),f.call(req)]);
+ assert.equal(first.balance,100);
+ assert.deepEqual(first.receipt,{id:one,item:"tradeExpress",campaignId:"trade-campaign",quantity:1,contents:{tradeExpress:1}});
+ assert.deepEqual(first,retry);
+ assert.equal(f.count(),1);
+});

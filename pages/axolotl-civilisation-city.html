@@ -11,12 +11,13 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=march-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=world-frontier-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=portable-campaign-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=expansion-tooltip-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-level-2">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-wheel-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=presence-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=portable-campaign-2"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=market-wheel-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -133,7 +134,32 @@
     <p data-dynamite-stock></p>
     <button type="button" class="ptg-theme-exempt" data-buy-dynamite>Buy Dynamite &middot; 75 Gold</button>
     <p data-dynamite-status role="status"></p>
+    <button type="button" class="ptg-theme-exempt" data-open-prize-wheel>Daily Prize Wheel</button>
     <section class="civ-portable-shop"><h3>Star Coin shop</h3><p data-portable-balance>Sign in with a verified account to use Star Coins.</p><div data-portable-shop-items></div><p data-portable-shop-status role="status"></p><a href="star-coin-store.html" data-civ-nav>Get Star Coins</a></section>
+  </dialog>
+  <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-prize-wheel></dialog>
+  <dialog id="marketplace-panel" class="civ-panel civ-building-dialog civ-solo-menu civ-marketplace" aria-labelledby="civ-market-heading">
+    <div class="civ-building-dialog-bar"><strong id="civ-market-heading">Marketplace</strong><form method="dialog"><button type="submit" class="ptg-theme-exempt">Close</button></form></div>
+    <p>Trade with NPC merchants. Buys and sells both take 30 minutes. Each Marketplace level adds one shipment slot.</p>
+    <p data-market-summary></p>
+    <form data-market-order>
+      <label>NPC offer <select data-market-offer required></select></label>
+      <label>Quantity <input type="number" min="1" step="1" value="1" required data-market-amount></label>
+      <p data-market-preview></p>
+      <button type="submit" class="ptg-theme-exempt" data-market-place>Send trade</button>
+    </form>
+    <h3>Shipments</h3><p data-market-empty>No shipments in transit.</p><ul data-market-orders></ul>
+    <p data-market-status role="status"></p>
+  </dialog>
+  <dialog id="relief-panel" class="civ-panel civ-building-dialog civ-solo-menu civ-marketplace" aria-labelledby="civ-relief-heading">
+    <div class="civ-building-dialog-bar"><strong id="civ-relief-heading">Relief Station</strong><form method="dialog"><button type="submit" class="ptg-theme-exempt">Close</button></form></div>
+    <p data-relief-summary></p><form data-relief-aid>
+      <label>NPC alliance member <select data-relief-target required></select></label>
+      <label>Supplies <select data-relief-resource><option value="food">Food</option><option value="wood">Wood</option><option value="stone">Stone</option><option value="iron">Iron</option><option value="gold">Gold</option></select></label>
+      <label>Quantity <input type="number" min="1" step="1" value="100" data-relief-quantity required></label>
+      <p data-relief-preview></p><button type="submit" class="ptg-theme-exempt" data-relief-send>Send Aid</button>
+    </form>
+    <ul data-relief-orders></ul><p data-relief-status role="status"></p>
   </dialog>
   <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-building-teardown aria-labelledby="teardown-title">
     <div class="civ-building-dialog-bar"><strong id="teardown-title" data-teardown-title>Downgrade building</strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Cancel</button></form></div>

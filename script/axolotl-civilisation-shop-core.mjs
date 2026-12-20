@@ -33,6 +33,7 @@ export const ITEMS = Object.freeze(Object.fromEntries(Object.entries({
   builderScript:{name:"Builder’s Script",price:300,kind:"portableCampaign",description:"Unlocks one eligible late-level building or field upgrade in your Solo campaign."},
   starterMedalBox:{name:"Starter Medal Box",price:500,kind:"portableCampaign",medals:Object.freeze({cross:3,rose:2,lion:1}),description:"3 Cross Medals, 2 Rose Medals, and 1 Lion Medal. Fixed contents."},
   veteranMedalBox:{name:"Veteran Medal Box",price:950,kind:"portableCampaign",medals:Object.freeze({honor:2,courage:2,wisdom:1}),description:"2 Honor Medals, 2 Courage Medals, and 1 Wisdom Medal. Fixed contents."},
+  tradeExpress:{name:"Trade Express",price:150,kind:"portableCampaign",description:"Instantly finishes one eligible trade delivery you select in your Solo campaign."},
   royalMedalBox:{name:"Royal Medal Box",price:1600,kind:"portableCampaign",medals:Object.freeze({freedom:2,justice:1,nation:1}),description:"2 Freedom Medals, 1 Justice Medal, and 1 Nation Medal. Fixed contents."},
   armyTrain15:{name:"Barracks Orders", price:500, kind:"armyOrder", target:"training", ms:900000, description:"Take up to 15 minutes off one active barracks training order."},
   armyMedkit25:{name:"Field Medkit", price:400, kind:"medkit", troops:25, description:"Return up to 25 wounded troops of one type from the hospital to your army without spending gold."},
@@ -43,7 +44,7 @@ export const ITEMS = Object.freeze(Object.fromEntries(Object.entries({
 export const PORTABLE_CAMPAIGN_ITEMS = Object.freeze(Object.keys(ITEMS).filter(id=>ITEMS[id].kind==="portableCampaign"));
 export function portableCampaignOffer(id){
   if(!PORTABLE_CAMPAIGN_ITEMS.includes(id))return null;
-  const item=ITEMS[id],contents=item.medals?{medals:item.medals}:{builderScripts:1};
+  const item=ITEMS[id],contents=item.medals?{medals:item.medals}:id==="tradeExpress"?{tradeExpress:1}:{builderScripts:1};
   return {...item,contents,reference:item.price+":"+JSON.stringify(contents)};
 }
 export const emptyShop = () => ({city:{x:16,y:16}, boostUntil:0, shieldUntil:0, shieldReadyAt:0, speedups:{}});

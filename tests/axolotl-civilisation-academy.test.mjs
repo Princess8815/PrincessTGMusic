@@ -141,9 +141,9 @@ test("Barracks and Feasting Hall keep their classic prerequisites, even when aff
  const hall=build(s,"feastingHall");
  assert.equal(cityPlot(s,hall).level,1);
  assert.ok(cityBuildQuote(s,hall,"feastingHall").allowed);
- const relief=build(s,"reliefStation");
- assert.match(cityBuildQuote(s,relief,"reliefStation").reason,/Stable level 1/);
+ assert.match(cityBuildQuote(s,nextCityPlot(s),"reliefStation").reason,/Stable level 1/);
  build(s,"forge");build(s,"stable");
+ const relief=build(s,"reliefStation");
  assert.ok(cityBuildQuote(s,relief,"reliefStation").allowed);
 });
 

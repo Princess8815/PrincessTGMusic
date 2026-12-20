@@ -1,5 +1,5 @@
 import {canOccupySoloSlot,soloCityCapacity,soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs";
-import {normalizePortableCampaignReceipts} from "./axolotl-civilisation-portable-shop.mjs?v=portable-campaign-1";
+import {normalizePortableCampaignReceipts} from "./axolotl-civilisation-portable-shop.mjs?v=trade-express-1";
 import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,legacyTerrainAt,barbarianTile,CITY_SECTOR_SIZE,CITY_SECTORS} from "./axolotl-civilisation-world-map.mjs";
@@ -38,6 +38,7 @@ export function restoreEmpire(raw,{solo=false}={}){
   const d=raw?.daily,day=typeof d?.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)?d.day:"";
   return {cities,...(solo||Number.isSafeInteger(raw?.cityCapacity)?{cityCapacity:soloCityCapacity({...raw,cities})}:{}),active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),builderScripts:int(raw?.builderScripts),...(int(raw?.dynamite)?{dynamite:Math.min(999,int(raw.dynamite))}:{}),
     ...(raw?.portableShopReceipts||raw?.builderScriptReceipts?{portableShopReceipts:normalizePortableCampaignReceipts([...(Array.isArray(raw.portableShopReceipts)?raw.portableShopReceipts:[]),...(Array.isArray(raw.builderScriptReceipts)?raw.builderScriptReceipts:[])])}:{}),
+    ...(int(raw?.tradeExpress)?{tradeExpress:int(raw.tradeExpress)}:{}),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
     ...(Array.isArray(raw?.achievements)?{achievements:[...new Set(raw.achievements.filter(id=>typeof id==="string"&&/^[a-z][a-z-]{0,47}$/.test(id)))].slice(0,100)}:{}),
     tutorial:["new","dismissed","complete"].includes(raw?.tutorial)?raw.tutorial:"new",seen,

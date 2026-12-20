@@ -1,5 +1,5 @@
 import {MEDAL_TIERS,normalizeMedals} from "./axolotl-civilisation-medals.mjs";
-import {ITEMS,PORTABLE_CAMPAIGN_ITEMS,portableCampaignOffer} from "./axolotl-civilisation-shop-core.mjs?v=builder-script-1";
+import {ITEMS,PORTABLE_CAMPAIGN_ITEMS,portableCampaignOffer} from "./axolotl-civilisation-shop-core.mjs?v=trade-express-1";
 
 const ENDPOINT="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const ITEM="builderScript",PENDING_PREFIX="ptg:civ:portable-shop:pending:";
@@ -11,9 +11,11 @@ export function normalizePortableCampaignReceipts(raw){
   return Array.isArray(raw)?[...new Set(raw.filter(uuid).map(id=>id.toLowerCase()))]:[];
 }
 export const normalizeBuilderScriptReceipts=normalizePortableCampaignReceipts;
+const counterFor=item=>item===ITEM?"builderScripts":item==="tradeExpress"?"tradeExpress":null;
 function validContents(receipt){
   if(!receipt.contents||typeof receipt.contents!=="object")return false;
-  if(receipt.item===ITEM)return receipt.contents.builderScripts===1&&Object.keys(receipt.contents).length===1;
+  const counter=counterFor(receipt.item);
+  if(counter)return receipt.contents[counter]===1&&Object.keys(receipt.contents).length===1;
   const medals=receipt.contents.medals;
   return medals&&typeof medals==="object"&&Object.keys(receipt.contents).length===1&&Object.keys(medals).length>0&&
     Object.keys(medals).every(tier=>MEDAL_TIERS.includes(tier)&&Number.isSafeInteger(medals[tier])&&medals[tier]>=1&&medals[tier]<=20);
@@ -25,10 +27,11 @@ export function applyPortableCampaignReceipt(campaignId,realm,receipt){
     ...(Array.isArray(realm.builderScriptReceipts)?realm.builderScriptReceipts:[])]);
   const id=receipt.id.toLowerCase();
   if(seen.includes(id))return true;
-  if(receipt.item===ITEM){
-    const owned=realm.builderScripts??0;
+  const counter=counterFor(receipt.item);
+  if(counter){
+    const owned=realm[counter]??0;
     if(!Number.isSafeInteger(owned)||owned<0||owned===Number.MAX_SAFE_INTEGER)return false;
-    realm.builderScripts=owned+1;
+    realm[counter]=owned+1;
   }else{
     const medals=normalizeMedals(realm.medals);
     for(const [tier,amount] of Object.entries(receipt.contents.medals)){

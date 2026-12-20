@@ -8,7 +8,7 @@ const box={id:"a0000000-0000-4000-8000-000000000002",campaignId,item:"starterMed
 
 test("portable grants update only the matching campaign and dedupe both Script and Medal receipts after reload",()=>{
  const realm={builderScripts:2,medals:{cross:5}};
- assert.deepEqual(PORTABLE_CAMPAIGN_ITEMS,["builderScript","starterMedalBox","veteranMedalBox","royalMedalBox"]);
+ assert.deepEqual(PORTABLE_CAMPAIGN_ITEMS,["builderScript","starterMedalBox","veteranMedalBox","tradeExpress","royalMedalBox"]);
  assert.equal(applyPortableCampaignReceipt("other-file",realm,script),false);
  assert.equal(applyPortableCampaignReceipt(campaignId,realm,script),true);
  assert.equal(applyPortableCampaignReceipt(campaignId,realm,{...script,id:script.id.toUpperCase()}),true);
@@ -46,4 +46,17 @@ test("the Solo buy button requires verified sign-in and recovers a confirmed rec
  assert.equal(backing.size,0);
  assert.equal(realm.medals.lion,1);
  assert.match(status.textContent,/added to this campaign/);
+});
+
+test("Trade Express grants one consumable and replay cannot refill it after use",()=>{
+ const receipt={id:uuid,campaignId,item:"tradeExpress",quantity:1,contents:{tradeExpress:1}};
+ const realm={};
+ assert.equal(applyPortableCampaignReceipt(campaignId,realm,{...receipt,contents:{tradeExpress:2}}),false);
+ assert.equal(applyPortableCampaignReceipt(campaignId,realm,{...receipt,contents:{builderScripts:1}}),false);
+ assert.equal(applyPortableCampaignReceipt(campaignId,realm,receipt),true);
+ assert.equal(realm.tradeExpress,1);
+ realm.tradeExpress--;
+ const restored=JSON.parse(JSON.stringify(realm));
+ assert.equal(applyPortableCampaignReceipt(campaignId,restored,receipt),true);
+ assert.equal(restored.tradeExpress,0);
 });

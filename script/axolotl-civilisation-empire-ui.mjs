@@ -14,6 +14,48 @@ function button(doc,label){
   const b=doc.createElement("button");b.className="civ-exp-button ptg-theme-exempt";b.type="button";b.textContent=label;return b;
 }
 const copy=(n,value)=>{if(n&&n.textContent!==value)n.textContent=value;};
+export function mountExpansionTooltip(unlockButton,unlock){
+  if(!unlockButton)return ()=>{};
+  const doc=unlockButton.ownerDocument, wrapper=doc.createElement("div"), tip=doc.createElement("div");
+  const info=button(doc,"?");
+  wrapper.className="civ-expansion-unlock";
+  wrapper.hidden=true;
+  tip.id="civ-expansion-tooltip";tip.className="civ-expansion-tooltip";tip.setAttribute("role","tooltip");
+  info.classList.add("civ-expansion-info");
+  info.setAttribute("aria-label","City slot requirements");info.setAttribute("aria-controls",tip.id);
+  unlockButton.setAttribute("aria-describedby",tip.id);
+  unlockButton.before(wrapper);wrapper.append(unlockButton,info,tip);
+  let allowed=false,pinned=false,hover=false,focused=false,suppress=false;
+  const sync=()=>{
+    const visible=!suppress&&(pinned||hover||focused);
+    tip.hidden=!visible;info.setAttribute("aria-expanded",String(visible));
+  };
+  unlockButton.addEventListener("click",()=>{if(allowed)unlock?.();});
+  wrapper.addEventListener("pointerenter",event=>{if(event.pointerType!=="touch"){hover=true;suppress=false;sync();}});
+  wrapper.addEventListener("pointerleave",()=>{hover=false;sync();});
+  wrapper.addEventListener("focusin",event=>{if(event.target===unlockButton){focused=true;suppress=false;sync();}});
+  wrapper.addEventListener("focusout",event=>{
+    if(event.target===unlockButton)focused=false;
+    if(!wrapper.contains(event.relatedTarget)){pinned=false;sync();}else sync();
+  });
+  info.addEventListener("click",()=>{pinned=!pinned;suppress=false;sync();});
+  doc.addEventListener("pointerdown",event=>{
+    if(pinned&&!wrapper.contains(event.target)){pinned=false;sync();}
+  });
+  doc.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!wrapper.hidden&&!tip.hidden){event.stopPropagation();suppress=true;pinned=false;sync();}
+  },true);
+  sync();
+  return (quote,busy,requirements)=>{
+    wrapper.hidden=!quote;
+    allowed=Boolean(quote?.allowed&&!busy&&typeof unlock==="function");
+    unlockButton.setAttribute("aria-disabled",String(!allowed));
+    unlockButton.hidden=!quote||quote.maxed;
+    if(!quote){pinned=hover=focused=suppress=false;sync();return;}
+    copy(unlockButton,"Unlock Slot "+(quote.next??""));
+    copy(tip,requirements);
+  };
+}
 const rewardText=quest=>[format.format(quest.prestige)+" Prestige",
   ...(quest.medals?[format.format(quest.medals)+" "+medalName(quest.medalTier,quest.medals)]:[]),
   ...Object.entries(quest.resources??{}).map(([id,n])=>format.format(n)+" "+id)
@@ -115,7 +157,7 @@ export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tu
   const h=s=>header.querySelector('[data-empire-'+s+']');
   const group=panel.querySelector("[data-quest-guide]"), starter=panel.querySelector("[data-quest-starter]"), daily=panel.querySelector("[data-quest-daily]");
   const city=h("name"), prev=h("prev"),next=h("next"),foundButton=h("found"),unlockButton=h("unlock"),req=h("req"),status=h("status");
-  unlockButton?.addEventListener("click",()=>unlock?.());
+  const renderSlotTooltip=mountExpansionTooltip(unlockButton,unlock);
   prev.addEventListener("click",()=>cycle(-1));next.addEventListener("click",()=>cycle(1));foundButton.addEventListener("click",()=>found());
   const collection=panel.querySelector("[data-medal-collection]");
   const medalRows=new Map(MEDAL_TIERS.map(tier=>{
@@ -174,18 +216,15 @@ export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tu
     const summary=goal?format.format(totals.prestige)+" / "+format.format(goal.prestige)+" Prestige · "+
       format.format(empire.medals[goal.medalTier])+" / "+format.format(goal.medals)+" "+medalName(goal.medalTier,goal.medals)+
       (goal.townHall?" · Town Hall "+totals.townHall+" / "+goal.townHall:""):"";
+    if(req)req.hidden=solo;
     if(solo){
-      copy(req,expansionQuote.owned+" / "+expansionQuote.capacity+" unlocked ("+expansionQuote.max+" max)"+
-        (goal?" · Slot "+expansionQuote.next+": "+summary:""));
-      if(unlockButton){
-        unlockButton.hidden=expansionQuote.maxed;
-        unlockButton.disabled=busy||!expansionQuote.allowed;
-        unlockButton.title=expansionQuote.reason;
-        copy(unlockButton,"Unlock Slot "+(expansionQuote.next??""));
-      }
+      const requirements=expansionQuote.owned+" / "+expansionQuote.capacity+" unlocked ("+expansionQuote.max+" max)"+
+        (goal?" · Slot "+expansionQuote.next+": "+summary:"");
+      renderSlotTooltip(expansionQuote,busy,requirements+(expansionQuote.reason?" · "+expansionQuote.reason:""));
       foundButton.hidden=!available;
       foundButton.title=available?"Choose a vacant Plains tile for your already unlocked city slot.":"Unlock a city slot first.";
     }else{
+      renderSlotTooltip(null);
       copy(req,"Next city: "+summary);
       foundButton.hidden=false;
       foundButton.title=available?"Spend "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+" and choose a vacant Plains tile.":req.textContent;

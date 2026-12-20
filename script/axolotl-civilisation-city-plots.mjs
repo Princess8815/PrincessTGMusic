@@ -22,7 +22,7 @@ const catalog={
   school:["Academy","📚","Economy","Uses resources to research new technologies. Higher levels unlock more research.",10,true],
   researchFacility:["Research Facility","🔬","Economy","Legacy building. New research takes place in the Academy.",10,false],
   storehouse:["Warehouse / Storehouse","📦","Economy","Adds 10% storage per building or upgrade, compounding.",10,true],
-  marketplace:["Marketplace","⚖","Economy","Extra gold from tax collection. Player trading remains locked.",10],
+  marketplace:["Marketplace","⚖","Economy","Trade with NPC merchants. Shipments take 30 minutes, with one slot per Marketplace level.",10],
   rallyStation:["Rally Spot","🚩","Military","Adds 10,000 troops per march per level.",10,true],
   workshop:["Workshop","🔨","Military","Speeds up wall defense construction.",10,true],
   forge:["Forge","🔥","Military","Speeds up siege unit and Transporter training.",10],
@@ -30,7 +30,7 @@ const catalog={
   hospital:["Hospital","✚","Military","Adds 100 wounded troop beds per level.",Number.MAX_SAFE_INTEGER,true],
   beaconTower:["Observation Tower","🗼","Military","Level 5 reveals an incoming army estimate. Level 10 reveals the exact total and troop types.",10],
   embassy:["Embassy","🏰","Government","In Solo, level 1 lets you apply to alliances. Level 2 lets you found one. The leader’s Embassy level sets the size.",10],
-  reliefStation:["Relief Station","✦","Government","Reserved for allied transport in multiplayer.",10],
+  reliefStation:["Relief Station","✦","Government","Speeds up aid shipments sent from this city to NPC alliance members.",10],
 };
 export const CITY_CATALOG=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,[label,icon,group,description,cap,opens]])=>[id,{label,icon,group,description,cap,opens}])));
 export const STACKED_CITY=Object.freeze(["hut","house","bigHouse","school","researchFacility","storehouse","mansion","castle"]);

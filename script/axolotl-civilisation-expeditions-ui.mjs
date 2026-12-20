@@ -887,6 +887,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const exp=state.expeditions??{};
     observeBattle(exp.lastBattle);
     const solo=soloReports?.();
+    for(const event of solo?.marketReports??[])if(event?.type==="trade")reportLog.observe(event);
     for(const event of solo?.events??[]){const report=scoutReportEvent(event,solo.cityId);if(report)reportLog.observe({...report,facts:[{label:"Type",value:"Spy"},...report.facts.filter(row=>row.label!=="Type")]});}
     for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??"",facts:[{label:"Type",value:"Attack"},...(event.facts??[]).filter(row=>row.label!=="Type")]});
     for(const event of solo?.events??[])if(["raid","siege","lost"].includes(event.type)&&(event.cityId===solo.cityId||event.type==="lost")){
