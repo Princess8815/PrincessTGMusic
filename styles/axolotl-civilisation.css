@@ -278,3 +278,5 @@
 .civ-town-production-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.52rem;margin-top:.5rem}
 .civ-town-production-grid label{display:grid;grid-template-columns:1fr auto;gap:.2rem .4rem}
 .civ-town-production-grid input{grid-column:1/-1;width:100%;min-width:0}
+
+.civ-hero-points:not([hidden]){display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;margin-top:.5rem;font-size:.8rem}

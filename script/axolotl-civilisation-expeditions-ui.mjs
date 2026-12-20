@@ -1,6 +1,7 @@
-import {HEROES,HERO_IDS,heroStats} from "./axolotl-civilisation-heroes.mjs";
+import {DUNGEON_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,dungeonTile,terrainAt,marchQuote} from "./axolotl-civilisation-world-map.mjs";
+import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,dungeonStatus,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,dungeonStatus,dungeonSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
 
 const names = Object.fromEntries(TROOPS.map(t => [t.id,t.name]));
 const fortNames = {trap:"Traps",abatis:"Abatis",archerTower:"Archer towers",rollingLog:"Rolling logs",trebuchet:"Trebuchets"};
@@ -12,7 +13,8 @@ const secondsLabel = ms => {
   return mins ? mins+"m "+seconds%60+"s" : seconds+"s";
 };
 const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
-const boundedTile = n => Number.isFinite(Number(n)) ? Math.max(0,Math.min(31,Math.trunc(Number(n)))) : 16;
+const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
+const coord=tile=>tile.x+", "+tile.y;
 
 export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
@@ -74,7 +76,15 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const research=el("p");
   const loot=el("p");
   const clearCount=el("p","civ-exp-muted");
-  stageCard.append(heading,description,gate,guards,defenses,research,loot,clearCount);
+  const locate=button("Show nearest site on map");
+  locate.addEventListener("click",()=>{
+    const site=nearestDungeonSite(state,selected,currentTime,cityTile?.());
+    if(!site)return;
+    selectedSite=site;directory.value=site.id;
+    center={x:localBound(site.x),y:localBound(site.y)};
+    setView("map",true);
+  });
+  stageCard.append(heading,description,gate,guards,defenses,research,loot,clearCount,locate);
   const unitList=el("div","civ-exp-units");
   for (const row of fields.values()) unitList.append(row.label);
   const heroPicker=el("label","civ-exp-hero","Commander ");
@@ -82,8 +92,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   heroPicker.append(heroSelect);
   let eligibleKey="";
   const total=el("p","civ-exp-order-total");
+  const travel=el("p","civ-exp-muted");
   const projectedCargo=el("p","civ-exp-muted");
-  const tip=el("p","civ-exp-muted","60 seconds to the dungeon and 60 seconds home. Surviving troops carry the loot back.");
+  const tip=el("p","civ-exp-muted","The nearest stocked site is chosen automatically. Distance and the slowest troop determine travel time.");
   const formFooter=el("div","civ-exp-actions");
   const reset=button("Clear selection");
   reset.addEventListener("click",()=>{
@@ -95,13 +106,14 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   formFooter.append(reset,dispatch);
   const validation=el("p","civ-exp-muted");
   validation.setAttribute("aria-live","polite");
-  form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,projectedCargo,validation,formFooter);
+  form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,projectedCargo,travel,validation,formFooter);
   form.addEventListener("input",()=>{error="";update();});
   form.addEventListener("submit",event=>{
     event.preventDefault();
     if(dispatch.disabled) return;
     const troops=picked();
-    if(!send?.(selected,troops,heroSelect.value)) error="The army could not leave. Check your troops and try again.";
+    const tile=nearestDungeonSite(state,selected,currentTime,cityTile?.());
+    if(!tile || !send?.(selected,troops,heroSelect.value,tile)) error="The army could not leave. Check your troops and try again.";
     else {error="";for(const {input} of fields.values()) input.value="0";}
     update();
   });
@@ -128,22 +140,53 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   panels.dungeon.append(dungeonContent);
   const mapContent=el("div","civ-exp-content");
   const mapIntro=el("div","civ-exp-intro");
-  mapIntro.append(el("span","civ-exp-eyebrow","Server 1 · Solo"),el("h1","","World map"),el("p","","Your city and dungeon route. Other players are not shown on the Solo server."));
-  const mapBox=el("section","civ-exp-card civ-exp-mapcard");
-  const mapLegend=el("div","civ-exp-map-legend");
-  const mapPosition=el("p","");
-  const showDungeon=button("Open Dungeon","civ-exp-button civ-exp-primary");
-  showDungeon.addEventListener("click",()=>setView("dungeon",true));
-  mapLegend.append(mapPosition,showDungeon);
-  const mapGrid=el("div","civ-exp-map-grid");
-  mapGrid.setAttribute("role","img");
-  const playerMarker=el("span","civ-exp-marker civ-exp-marker-city","◆");
-  const dungeonMarker=el("span","civ-exp-marker civ-exp-marker-dungeon","▲");
-  const mapLabel=el("span","civ-exp-map-size","32 × 32 area");
-  mapGrid.append(playerMarker,dungeonMarker,mapLabel);
-  mapBox.append(mapGrid,mapLegend);
-  mapContent.append(mapIntro,mapBox);
-  panels.map.append(mapContent);
+  mapIntro.append(el("span","civ-exp-eyebrow","Server 1 · Solo"),el("h1","","World map"),
+    el("p","","Explore the 160 × 160 world in five-tile steps. Each dungeon level has two real sites."));
+  const mapBox=el("div","civ-exp-card civ-exp-mapcard"), mapLegend=el("div","civ-exp-map-legend");
+  const mapPosition=el("p"), mapGrid=el("div","civ-exp-world-grid");
+  mapGrid.setAttribute("role","group");mapGrid.setAttribute("aria-label","Visible world tiles");
+  const directory=el("select");directory.setAttribute("aria-label","Find a dungeon site");
+  const blank=el("option","","Find a dungeon site");blank.value="";directory.append(blank);
+  for(const tile of [...DUNGEON_TILES].sort((a,b)=>a.level-b.level)){
+    const option=el("option","","Level "+tile.level+" · "+DUNGEONS[tile.level-1].name+" ("+coord(tile)+")");
+    option.value=tile.id;directory.append(option);
+  }
+  let center=null,lastMap="",selectedSite=null,pointer=null;
+  const size=11;
+  const compass=el("div","civ-exp-compass");
+  for(const [label,dx,dy] of [["◀",-1,0],["▲",0,-1],["▼",0,1],["▶",1,0],["Home",0,0]]){
+    const pan=button(label);
+    pan.setAttribute("aria-label",dx<0?"Pan west":dx>0?"Pan east":dy<0?"Pan north":dy>0?"Pan south":"Center on city");
+    pan.addEventListener("click",()=>{
+      center=dx||dy?{x:localBound(center.x+dx*VECTOR_STEP),y:localBound(center.y+dy*VECTOR_STEP)}:worldCity(cityTile?.());
+      selectedSite=null;directory.value="";updateMap();
+    });compass.append(pan);
+  }
+  const inspector=el("div","civ-exp-site-info"),siteDetails=el("p");
+  const openLevel=button("Open this dungeon level");
+  openLevel.addEventListener("click",()=>{if(selectedSite){selected=selectedSite.level;setView("dungeon",true);}});
+  inspector.append(siteDetails,openLevel);
+  directory.addEventListener("change",()=>{
+    selectedSite=DUNGEON_TILES.find(site=>site.id===directory.value)??null;
+    if(selectedSite)center={x:localBound(selectedSite.x),y:localBound(selectedSite.y)};
+    updateMap();
+  });
+  mapGrid.addEventListener("pointerdown",event=>{
+    if(event.button!==0||event.target.closest("button"))return;
+    pointer={x:event.clientX,y:event.clientY,id:event.pointerId};
+    mapGrid.setPointerCapture(event.pointerId);
+  });
+  mapGrid.addEventListener("pointercancel",()=>{pointer=null;});
+  mapGrid.addEventListener("pointerup",event=>{
+    if(!pointer||pointer.id!==event.pointerId)return;
+    const tilePixels=mapGrid.clientWidth/size;
+    const dx=Math.round((pointer.x-event.clientX)/tilePixels),dy=Math.round((pointer.y-event.clientY)/tilePixels);
+    pointer=null;
+    if(dx||dy){center={x:localBound(center.x+dx),y:localBound(center.y+dy)};updateMap();}
+  });
+  mapLegend.append(compass,directory,mapPosition);
+  mapBox.append(mapLegend,mapGrid,inspector);
+  mapContent.append(mapIntro,mapBox);panels.map.append(mapContent);
 
   function setView(next,focus=false) {
     if(!Object.hasOwn(panels,next)) return false;
@@ -182,15 +225,40 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     }));
   }
   function updateMap(){
-    const tile=cityTile?.() ?? {};
-    const x=boundedTile(tile.x), z=boundedTile(tile.z ?? tile.y);
-    const dx=x<20?x+8:x-8,dz=z<24?z+6:z-6;
-    for(const [marker,px,pz] of [[playerMarker,x,z],[dungeonMarker,dx,dz]]){
-      marker.style.left=((px+.5)/32*100)+"%";
-      marker.style.top=((pz+.5)/32*100)+"%";
+    if(!state)return;
+    const city=worldCity(cityTile?.());
+    if(!center)center=city;
+    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"");
+    if(key!==lastMap){
+      const grid=[];
+      for(let row=0;row<size;row++)for(let col=0;col<size;col++){
+        const x=center.x+col-5,y=center.y+row-5,site=dungeonTile(x,y),home=x===city.x&&y===city.y;
+        const cell=site?button(String(site.level),"civ-exp-world-tile"):el("div","civ-exp-world-tile",home?"★":"");
+        cell.dataset.terrain=terrainAt(x,y);
+        const label=(site?DUNGEONS[site.level-1].name+", Dungeon Level "+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
+        cell.title=label;
+        if(site){
+          cell.dataset.dungeonSite=site.id;
+          cell.setAttribute("aria-label",label);
+          cell.setAttribute("aria-pressed",String(selectedSite?.id===site.id));
+          cell.addEventListener("click",()=>{
+            selectedSite=site;directory.value=site.id;
+            updateMap();mapGrid.querySelector('[data-dungeon-site="'+site.id+'"]')?.focus({preventScroll:true});
+          });
+        }
+        if(home)cell.dataset.city="";
+        grid.push(cell);
+      }
+      mapGrid.replaceChildren(...grid);
+      lastMap=key;
     }
-    txt(mapPosition,"◆ Your city: "+x+", "+z+"  ·  ▲ Dungeon: "+dx+", "+dz);
-    mapGrid.setAttribute("aria-label","Solo map, 32 by 32. Your city at "+x+", "+z+". Dungeon at "+dx+", "+dz+".");
+    txt(mapPosition,"City "+coord(city)+" · View "+coord(center));
+    inspector.hidden=!selectedSite;
+    if(selectedSite){
+      const site=dungeonSiteStatus(state,selectedSite,currentTime), stock=lootTotal(site.stock);
+      txt(siteDetails,DUNGEONS[selectedSite.level-1].name+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · "+
+        (!site.unlocked?"Locked":site.ready?format(stock)+" resources remaining":"Restocking in "+secondsLabel(site.readyAt-currentTime)));
+    }
   }
   function update(){
     if(view==="map"){updateMap();return;}
@@ -199,14 +267,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     const stage=DUNGEONS.find(d=>d.level===selected) ?? DUNGEONS[0];
     if(!stage) return;
     for(const [level,{control,status}] of stageButtons){
-      const preview=dungeonStatus(state,level,currentTime);
+      const tile=nearestDungeonSite(state,level,currentTime,cityTile?.());
+      const preview=tile ? dungeonSiteStatus(state,tile,currentTime) : dungeonStatus(state,level,currentTime);
       const selectedState=level===stage.level;
       control.setAttribute("aria-pressed",String(selectedState));
-      txt(status,!preview.unlocked?"Locked":!preview.ready?"Respawning":preview.clears?"Replay ready":"Ready");
+      txt(status,!preview.unlocked?"Locked":!tile?"Restocking":preview.captured?"Loot available":"Ready");
     }
-    const current=dungeonStatus(state,stage.level,currentTime);
+    const target=nearestDungeonSite(state,stage.level,currentTime,cityTile?.());
+    locate.hidden=!target;
+    const current=target ? dungeonSiteStatus(state,target,currentTime) : dungeonStatus(state,stage.level,currentTime);
     const march=exp.march;
-    const eligible=HERO_IDS.filter(id=>state.heroes?.[id]?.role==="military");
+    const eligible=HERO_IDS.filter(id=>canLeadArmy(state,id));
     const key=eligible.map(id=>id+":"+heroStats(state,id).level).join(",");
     if(heroSelect.options.length===0 || key!==eligibleKey){
       const prior=heroSelect.value;
@@ -222,16 +293,16 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     heroSelect.disabled=!!march;
     txt(heading,"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
-    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!current.ready?"Defenders return in "+secondsLabel(current.readyAt-currentTime)+".":"Ready to challenge");
+    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":"Nearest available site: "+coord(target));
     txt(guards,"Defenders: "+(positive(current.troops,names)||"None remaining"));
     const fortLine=positive(current.forts,fortNames);
     txt(defenses,current.wallHp||fortLine?"Wall: "+format(current.wallHp)+" HP"+(fortLine?" · "+fortLine:""):"No walls or fortifications");
     const tech=Object.entries(stage.tech ?? {}).filter(([,level])=>level>0)
       .map(([key,level])=>key.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+level).join(" · ");
     txt(research,tech?"Defender tech: "+tech:"No defender technology");
-    const lootLine=positive(stage.loot);
-    txt(loot,"Victory rewards: "+format(stage.land)+" land"+(lootLine?" · "+lootLine:""));
-    txt(clearCount,"Cleared "+format(current.clears)+" time"+(current.clears===1?"":"s")+". Respawns one hour after a win.");
+    const lootLine=positive(target?current.stock:stage.loot);
+    txt(loot,(current.captured?"Remaining loot: ":"Victory rewards: "+format(stage.land)+" land · ")+(lootLine||"None"));
+    txt(clearCount,"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
     marchStatus.hidden=!march;
     if(march) {
       const route=march.returnsAt?"Returning from Level ":"Marching to Level ", due=march.returnsAt ?? march.arrivesAt;
@@ -240,6 +311,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
         (march.hero?" · Commander: "+HEROES[march.hero].name:""));
     }
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
+    const eta=target&&marchQuote(state,troops,worldCity(cityTile?.()),target);
+    txt(travel,eta?eta.distance.toFixed(1)+" tiles · "+secondsLabel(eta.travelMs)+" each way · Pace: "+names[eta.slowest]:
+      target?"Choose troops to calculate travel to "+coord(target)+".":"");
     let bad=false;
     for(const [id,{input,available,label}] of fields){
       const owned=state.troops?.[id]??0;
@@ -249,7 +323,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       if((owned||input.value!=="0")&&!input.validity.valid) bad=true;
     }
     unitList.hidden=!home && [...fields.values()].every(({label})=>label.hidden);
-    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!current.ready?"This dungeon is respawning.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
+    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!target?"No stocked site of this level is available.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
     txt(projectedCargo,qty?"Carrying capacity before battle: "+format(lootCapacity(state,troops))+" resources. Casualties reduce it.":"");
     txt(total,format(qty)+" / "+format(cap)+" troops selected");
     txt(validation,error || blocker);
@@ -260,11 +334,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     if(battle){
       heroResult.hidden=!battle.hero;
       if(battle.hero)txt(heroResult,HEROES[battle.hero].name+": +"+format(battle.heroXp)+" XP");
-      txt(resultTitle,(battle.won?"Victory":"Defeat")+" · Level "+battle.level+" · "+format(battle.rounds)+" rounds");
+      txt(resultTitle,(battle.won?battle.rounds?"Victory":"Loot run":"Defeat")+" · Level "+battle.level+(battle.rounds?" · "+format(battle.rounds)+" rounds":""));
       const modern=Number.isFinite(battle.capacity);
       const pending=march?.returnsAt && march.returnsAt===battle.homeAt;
       const clock=ms=>new Date(ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"});
-      txt(resultTime,"Battle: "+clock(battle.at)+(pending?" · ETA "+clock(battle.homeAt)+" ("+secondsLabel(battle.homeAt-currentTime)+")":
+      txt(resultTime,(battle.route?"Site "+battle.route.toX+", "+battle.route.toY+" · ":"")+"Battle: "+clock(battle.at)+(pending?" · ETA "+clock(battle.homeAt)+" ("+secondsLabel(battle.homeAt-currentTime)+")":
         battle.homeAt?" · Returned at "+clock(battle.homeAt):modern?" · No troops returned":""));
       const sent={};
       for(const id of Object.keys(names)) sent[id]=(battle.returned[id]??0)+(battle.losses[id]??0);
@@ -282,7 +356,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       cargoSummary.hidden=!(modern&&battle.won);
       if(!cargoSummary.hidden){
         const stage=DUNGEONS[battle.level-1], carried=lootTotal(battle.loot);
-        txt(cargoSummary,"Cargo: "+format(carried)+" / "+format(battle.capacity)+" capacity · "+format(Math.max(0,lootTotal(stage.loot)-carried))+" resources left behind");
+        txt(cargoSummary,"Cargo: "+format(carried)+" / "+format(battle.capacity)+" capacity · "+format(battle.route?battle.stockLeft:Math.max(0,lootTotal(stage.loot)-carried))+" resources left behind");
       }
     }
   }

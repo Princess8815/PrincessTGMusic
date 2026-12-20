@@ -1,12 +1,32 @@
 // Fixed, original candidates; only player progress is stored.
 export const HEROES = Object.freeze({
-  reed: Object.freeze({name:"Reed Hartgill", icon:"🛡️", politics:14, attack:34, intelligence:18, gold:20}),
-  lotus: Object.freeze({name:"Lotus Amberfin", icon:"👑", politics:34, attack:12, intelligence:21, gold:25}),
-  ink: Object.freeze({name:"Ink Moonwhisker", icon:"📚", politics:21, attack:15, intelligence:34, gold:25}),
+  reed: Object.freeze({name:"Reed Hartgill", icon:"🛡️", politics:14, attack:34, intelligence:18, gold:20, recruitLevel:1}),
+  lotus: Object.freeze({name:"Lotus Amberfin", icon:"👑", politics:34, attack:12, intelligence:21, gold:25, recruitLevel:3}),
+  ink: Object.freeze({name:"Ink Moonwhisker", icon:"📚", politics:21, attack:15, intelligence:34, gold:25, recruitLevel:2}),
+  pearl: Object.freeze({name:"Pearl Marshlight",icon:"🌙",politics:26,attack:19,intelligence:32,gold:30,recruitLevel:4}),
+  fern: Object.freeze({name:"Fern Brookwatch",icon:"🌿",politics:32,attack:24,intelligence:17,gold:35,recruitLevel:5}),
+  dusk: Object.freeze({name:"Dusk Riftfin",icon:"🗡️",politics:18,attack:37,intelligence:18,gold:40,recruitLevel:6}),
+  moss: Object.freeze({name:"Moss Goldgill",icon:"🍃",politics:38,attack:19,intelligence:19,gold:45,recruitLevel:7}),
+  rain: Object.freeze({name:"Rain Silverpool",icon:"💧",politics:29,attack:25,intelligence:31,gold:50,recruitLevel:8}),
+  ember: Object.freeze({name:"Ember Flinttail",icon:"🔥",politics:18,attack:40,intelligence:22,gold:60,recruitLevel:9}),
+  star: Object.freeze({name:"Star Moonreed",icon:"⭐",politics:25,attack:19,intelligence:41,gold:70,recruitLevel:10}),
 });
 export const HERO_IDS = Object.freeze(Object.keys(HEROES));
 export const HERO_MAX_XP = 25 * 49 ** 2;
 export const heroLevel = xp => 1 + Math.floor(Math.sqrt(xp / 25));
+export const heroCapacity=state=>Math.min(10,state.buildings?.tavern??0);
+export const HERO_ATTRIBUTES=["politics","attack","intelligence"];
+const heroThreshold=level=>25*(level-1)**2;
+const startingLevel=(state,id)=>Math.min(HEROES[id].recruitLevel,heroCapacity(state)+2);
+export const canLeadArmy=(state,id)=>HERO_IDS.includes(id)&&!!state.heroes?.[id]&&state.heroes[id].role!=="mayor"&&state.expeditions?.march?.hero!==id;
+export function heroCandidate(state,id) {
+  const row=HEROES[id];
+  return row?{...row,level:startingLevel(state,id)}:null;
+}
+export function canHireHero(state,id){
+  return HERO_IDS.includes(id)&&Object.keys(state.heroes).length<heroCapacity(state)&&!state.heroes[id]&&
+    HEROES[id].recruitLevel<=heroCapacity(state)+2&&state.resources.gold>=HEROES[id].gold;
+}
 export function restoreHeroes(saved, tavern) {
   const heroes = {};
   if (!tavern) return heroes;
@@ -14,15 +34,29 @@ export function restoreHeroes(saved, tavern) {
   for (const id of HERO_IDS) {
     const item = saved?.[id];
     if (!item || !Number.isSafeInteger(item.xp) || !roles.includes(item.role)) continue;
-    heroes[id] = {xp: Math.max(0, Math.min(HERO_MAX_XP,item.xp)), role:
-      item.role === "mayor" && Object.values(heroes).some(h=>h.role==="mayor") ? "idle" : item.role};
+    const xp=Math.max(0,Math.min(HERO_MAX_XP,item.xp)), level=heroLevel(xp);
+    const role=item.role==="mayor"&&Object.values(heroes).some(h=>h.role==="mayor")?"idle":item.role;
+    // Old heroes retain all stats already earned. New heroes spend one point per earned level.
+    const row={xp,role};
+    if(Number.isInteger(item.baseLevel)&&item.baseLevel>=1&&item.baseLevel<=level){
+      row.baseLevel=item.baseLevel;
+      let remaining=level-row.baseLevel;
+      row.points={};
+      for(const key of HERO_ATTRIBUTES){
+        row.points[key]=Number.isInteger(item.points?.[key])?Math.max(0,Math.min(remaining,item.points[key])):0;
+        remaining-=row.points[key];
+      }
+    }
+    heroes[id]=row;
   }
   return heroes;
 }
 export function hireHero(state,id) {
-  if (!HERO_IDS.includes(id) || !state.buildings.tavern || state.heroes[id] || state.resources.gold < HEROES[id].gold) return false;
+  if (!canHireHero(state,id)) return false;
   state.resources.gold = (Math.round(state.resources.gold * 100) - HEROES[id].gold * 100) / 100;
-  state.heroes[id] = {xp:0,role:"idle"};
+  const level=startingLevel(state,id);
+  state.heroes[id] = {xp:heroThreshold(level),role:"idle",baseLevel:level,points:{politics:0,attack:0,intelligence:0}};
+  state.economyVersion=10;
   return true;
 }
 export function assignHero(state,id,role) {
@@ -35,18 +69,29 @@ export function assignHero(state,id,role) {
 export function heroStats(state,id) {
   const row = state.heroes?.[id];
   if (!HERO_IDS.includes(id) || !row) return null;
-  const {politics,attack,intelligence} = HEROES[id], level = heroLevel(row.xp);
-  return {level, politics:politics+level-1, attack:attack+level-1, intelligence:intelligence+level-1,
-    nextXp:level<50?25*level**2:null, ...row};
+  const level=heroLevel(row.xp);
+  const spent=HERO_ATTRIBUTES.reduce((sum,key)=>sum+(row.points?.[key]??0),0);
+  const attrs=Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,HEROES[id][key]+(row.baseLevel??level)-1+(row.points?.[key]??0)]));
+  return {...row,...attrs,level,unspent:row.baseLevel?level-row.baseLevel-spent:0,nextXp:level<50?heroThreshold(level+1):null};
 }
+export function investHeroPoint(state,id,attribute) {
+  const hero=heroStats(state,id);
+  if(!hero?.unspent||!HERO_ATTRIBUTES.includes(attribute)||state.expeditions?.march?.hero===id)return false;
+  state.heroes[id].points[attribute]++;
+  return true;
+}
+export const mayorId = state=>HERO_IDS.find(id=>state.heroes?.[id]?.role==="mayor");
 export function mayorStat(state,stat) {
-  const id = HERO_IDS.find(id=>state.heroes?.[id]?.role==="mayor");
+  const id = mayorId(state);
   return id ? heroStats(state,id)[stat] : 0;
 }
 export const mayorTimeFactor = (state,stat) => 0.995 ** mayorStat(state,stat);
 export function awardHeroBattleXp(state,id,defeated,won) {
-  if (!id || !state.heroes?.[id]) return 0;
-  const hero = state.heroes[id], before=hero.xp;
-  hero.xp = Math.min(HERO_MAX_XP,hero.xp+12*defeated+(won?25:0));
+  return awardHeroXp(state,id,12*defeated+(won?25:0));
+}
+export function awardHeroXp(state,id,xp) {
+  if (!id||!state.heroes?.[id]) return 0;
+  const hero=state.heroes[id], before=hero.xp;
+  hero.xp=Math.min(HERO_MAX_XP,hero.xp+xp);
   return hero.xp-before;
 }

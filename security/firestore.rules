@@ -791,7 +791,7 @@ service cloud.firestore {
         return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern','workshop','townHall']) : base)
           && (!v6 || (storehouses is int && storehouses >= 0 && storehouses <= 1000
             && rally is int && rally >= 0 && rally <= 10
-            && wholeIn(s.get('bigHouse', 0), 0, 1000) && wholeIn(s.get('tavern', 0), 0, 1)))
+            && wholeIn(s.get('bigHouse', 0), 0, 1000) && wholeIn(s.get('tavern', 0), 0, 10)))
           && (v5 ? (s.house is int && s.house >= 0 && s.house <= 1000) : !s.keys().hasAny(['house']))
           && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
           && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000)
@@ -992,10 +992,11 @@ service cloud.firestore {
         return '1' in s && s['1'].clears > 0;
       }
       function validMarch(m) {
-        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero','returnsAt']) && m.get('hero', '') in ['', 'reed','lotus','ink']
+        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero','returnsAt','route']) && (m.get('hero', '') == '' || m.hero in heroIds())
           && wholeIn(m.level, 1, 10) && expeditionTime(m.arrivesAt, 1)
-          && (!m.keys().hasAny(['returnsAt']) || (expeditionTime(m.returnsAt, 1) && m.returnsAt == m.arrivesAt + 60000))
-          && rosterShape(m.troops) && m.troops.size() > 0);
+          && (!m.keys().hasAny(['returnsAt']) || (expeditionTime(m.returnsAt, 1) && m.returnsAt == m.arrivesAt + m.get('route', {}).get('travelMs', 60000)))
+          && rosterShape(m.troops) && m.troops.size() > 0
+          && (!m.keys().hasAny(['route']) || validMapRoute(m.route, m.level, m.arrivesAt)));
       }
       function validBattleLoot(r) {
         return r is map && r.keys().hasOnly(['food','wood','stone','iron','gold'])
@@ -1004,62 +1005,119 @@ service cloud.firestore {
           && validStock(r.get('gold', 0), 1000000000000);
       }
       function validLastBattle(b) {
-        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp','capacity','homeAt','enemyBefore','enemyAfter','wallBefore','wallAfter'])
+        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp','capacity','homeAt','enemyBefore','enemyAfter','wallBefore','wallAfter','route','stockLeft'])
           && (b.keys().hasAny(['hero']) ? (b.hero in heroIds() && wholeIn(b.heroXp, 0, 60025)) : !b.keys().hasAny(['heroXp']))
           && wholeIn(b.level, 1, 10) && b.won is bool && expeditionTime(b.at, 1)
           && rosterShape(b.returned) && rosterShape(b.losses) && wholeIn(b.land, 0, 1000000)
-          && validBattleLoot(b.loot) && wholeIn(b.rounds, 1, 100)
+          && validBattleLoot(b.loot) && wholeIn(b.rounds, b.keys().hasAny(['route']) ? 0 : 1, 100)
           && (!b.keys().hasAny(['homeAt','capacity','enemyBefore','enemyAfter','wallBefore','wallAfter']) || validReturnReport(b)));
       }
       function validReturnReport(b) {
         let loot = b.loot;
         return wholeIn(b.capacity, 0, 1000000000) && expeditionTime(b.homeAt, 0)
-          && (b.returned.size() == 0 ? b.homeAt == 0 : b.homeAt == b.at + 60000)
+          && (b.returned.size() == 0 ? b.homeAt == 0 : b.homeAt == b.at + b.get('route', {}).get('travelMs', 60000))
           && rosterShape(b.enemyBefore) && rosterShape(b.enemyAfter)
           && wholeIn(b.wallBefore, 0, 1000000000) && wholeIn(b.wallAfter, 0, 1000000000)
           && b.wallAfter <= b.wallBefore
           && loot.get('food', 0) + loot.get('wood', 0) + loot.get('stone', 0) + loot.get('iron', 0) + loot.get('gold', 0) <= b.capacity
-          && (b.won || (loot.size() == 0 && b.land == 0));
+          && (b.won || (loot.size() == 0 && b.land == 0))
+          && (b.keys().hasAny(['route']) ? (wholeIn(b.stockLeft, 0, 1000000) && validMapRoute(b.route, b.level, b.at)) : !b.keys().hasAny(['stockLeft']));
       }
-      function validExpeditionReturn(e, v8) {
+      function validExpeditionReturn(e, version) {
         let m = e.get('march', null);
         let b = e.get('lastBattle', null);
-        return (!v8 ? ((m == null || !m.keys().hasAny(['returnsAt'])) && (b == null || !b.keys().hasAny(['capacity'])))
+        return (version < 8 ? ((m == null || !m.keys().hasAny(['returnsAt'])) && (b == null || !b.keys().hasAny(['capacity'])))
           : (m == null || !m.keys().hasAny(['returnsAt']) || (b != null && b.get('homeAt', 0) == m.returnsAt
-            && b.level == m.level && b.at == m.arrivesAt && b.returned == m.troops && b.get('hero', '') == m.get('hero', ''))));
+            && b.level == m.level && b.at == m.arrivesAt && b.returned == m.troops && b.get('hero', '') == m.get('hero', '') && b.get('route', null) == m.get('route', null))))
+          && (version >= 10 || (!e.keys().hasAny(['sites']) && (m == null || !m.keys().hasAny(['route'])) && (b == null || !b.keys().hasAny(['route']))));
+      }
+      function validMapRoute(r, level, at) {
+        let primary = [[86,85],[82,71],[70,82],[82,98],[101,63],[110,82],[82,115],[46,82],[82,35],[133,32]];
+        let distant = [[36,59],[122,94],[109,116],[57,116],[61,30],[135,105],[40,126],[117,129],[33,35],[24,18]];
+        return r is map && r.keys().hasOnly(['fromX','fromY','toX','toY','departedAt','travelMs'])
+          && wholeIn(r.fromX, 0, 159) && wholeIn(r.fromY, 0, 159)
+          && wholeIn(r.toX, 0, 159) && wholeIn(r.toY, 0, 159)
+          && [r.toX,r.toY] in [primary[level-1],distant[level-1]]
+          && expeditionTime(r.departedAt, 1) && wholeIn(r.travelMs, 1000, 86400000)
+          && r.departedAt + r.travelMs == at;
+      }
+      function validDungeonSite(s) {
+        return s == null || (s is map && s.keys().hasOnly(['troops','forts','wallHp','readyAt','captured','stock'])
+          && s.captured is bool && expeditionTime(s.readyAt, 0) && wholeIn(s.wallHp, 0, 1000000000)
+          && rosterShape(s.troops) && fortShape(s.forts)
+          && s.stock is map && s.stock.keys().hasOnly(['food','wood','stone','iron','gold'])
+          && wholeIn(s.stock.food, 0, 140000) && wholeIn(s.stock.wood, 0, 175000)
+          && wholeIn(s.stock.stone, 0, 130000) && wholeIn(s.stock.iron, 0, 90000) && wholeIn(s.stock.gold, 0, 9800));
+      }
+      function validDungeonSites(s) {
+        return s is map && s.keys().hasOnly(['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s12','s13','s14','s15','s16','s17','s18','s19','s20'])
+          && validDungeonSite(s.get('s1', null))
+          && validDungeonSite(s.get('s2', null))
+          && validDungeonSite(s.get('s3', null))
+          && validDungeonSite(s.get('s4', null))
+          && validDungeonSite(s.get('s5', null))
+          && validDungeonSite(s.get('s6', null))
+          && validDungeonSite(s.get('s7', null))
+          && validDungeonSite(s.get('s8', null))
+          && validDungeonSite(s.get('s9', null))
+          && validDungeonSite(s.get('s10', null))
+          && validDungeonSite(s.get('s11', null))
+          && validDungeonSite(s.get('s12', null))
+          && validDungeonSite(s.get('s13', null))
+          && validDungeonSite(s.get('s14', null))
+          && validDungeonSite(s.get('s15', null))
+          && validDungeonSite(s.get('s16', null))
+          && validDungeonSite(s.get('s17', null))
+          && validDungeonSite(s.get('s18', null))
+          && validDungeonSite(s.get('s19', null))
+          && validDungeonSite(s.get('s20', null));
       }
       function validFortJob(j) {
         return j == null || (j is map && j.keys().hasOnly(['id','count','finishesAt'])
           && j.id in fortIds() && wholeIn(j.count, 1, 55000) && expeditionTime(j.finishesAt, 1));
       }
       function validExpeditions(e) {
-        return e is map && e.keys().hasOnly(['stages','march','lastBattle','forts','fortJob','hasPlunder'])
+        return e is map && e.keys().hasOnly(['stages','sites','march','lastBattle','forts','fortJob','hasPlunder'])
           && e.hasPlunder is bool && validStages(e.stages) && (!e.hasPlunder || hasClearedStage(e.stages))
-          && validMarch(e.march) && validLastBattle(e.lastBattle) && validPlayerForts(e.forts) && validFortJob(e.fortJob);
+          && (!e.keys().hasAny(['sites']) || validDungeonSites(e.sites)) && validMarch(e.march) && validLastBattle(e.lastBattle) && validPlayerForts(e.forts) && validFortJob(e.fortJob);
       }
       function villageStockCapacity(s, storehouses, v6) {
         return !v6 ? 100 : (s.get('expeditions', {}).get('hasPlunder', false) ? 1000000000000 : storehouseCapacity(storehouses));
       }
       function heroIds() {
-        return ['reed','lotus','ink'];
+        return ['reed','lotus','ink','pearl','fern','dusk','moss','rain','ember','star'];
       }
       function validHero(h) {
-        return h == null || (h is map && h.keys().hasOnly(['role','xp'])
-          && h.role in ['idle','mayor','military'] && wholeIn(h.xp, 0, 60025));
+        return h == null || (h is map && h.keys().hasOnly(['role','xp','baseLevel','points'])
+          && h.role in ['idle','mayor','military'] && wholeIn(h.xp, 0, 60025)
+          && (!h.keys().hasAny(['baseLevel','points']) || (wholeIn(h.baseLevel, 1, 50) && validHeroPoints(h.points, h.baseLevel, h.xp)));
+      }
+      function validHeroPoints(p, level, xp) {
+        let earnedLevel = 1 + int(math.floor(math.sqrt(xp / 25.0)));
+        return p is map && p.keys().hasOnly(['politics','attack','intelligence'])
+          && wholeIn(p.politics, 0, 49) && wholeIn(p.attack, 0, 49) && wholeIn(p.intelligence, 0, 49)
+          && level + p.politics + p.attack + p.intelligence <= earnedLevel;
       }
       function isMayor(h) {
         return h != null && h.role == 'mayor' ? 1 : 0;
       }
-      function validVillageHeroes(h, tavern, expedition) {
+      function validVillageHeroes(h, tavern, expedition, version) {
         let march = expedition.get('march', null);
         let leader = march == null ? '' : march.get('hero', '');
         let reed = h.get('reed', null);
         let lotus = h.get('lotus', null);
         let ink = h.get('ink', null);
-        return h is map && h.keys().hasOnly(heroIds()) && (h.size() == 0 || tavern == 1)
+        return h is map && h.keys().hasOnly(heroIds()) && (version >= 10 ? h.size() <= tavern : (h.size() == 0 || (tavern == 1 && h.keys().hasOnly(['reed','lotus','ink']))))
           && validHero(reed) && validHero(lotus) && validHero(ink)
-          && isMayor(reed) + isMayor(lotus) + isMayor(ink) <= 1
-          && (leader == '' || (leader in h && h[leader].role == 'military'));
+          && validHero(h.get('pearl', null))
+          && validHero(h.get('fern', null))
+          && validHero(h.get('dusk', null))
+          && validHero(h.get('moss', null))
+          && validHero(h.get('rain', null))
+          && validHero(h.get('ember', null))
+          && validHero(h.get('star', null))
+          && isMayor(reed) + isMayor(lotus) + isMayor(ink) + isMayor(h.get('pearl', null)) + isMayor(h.get('fern', null)) + isMayor(h.get('dusk', null)) + isMayor(h.get('moss', null)) + isMayor(h.get('rain', null)) + isMayor(h.get('ember', null)) + isMayor(h.get('star', null)) <= 1
+          && (leader == '' || (leader in h && (version >= 10 ? h[leader].role != 'mayor' : h[leader].role == 'military')));
       }
       function housingPopulation(s, buildings, tech, houses) {
         return s.huts + houses * (5 + tech.get('homeExtensions', 0) + 2 * tech.get('upperStories', 0))
@@ -1089,7 +1147,7 @@ service cloud.firestore {
             && (id != 'workshop' || b.workshop == 0) && (id != 'townHall' || townConstructionReady(s, hall)));
       }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8,9];
+        let v6 = s.economyVersion in [6,7,8,9,10];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1107,8 +1165,8 @@ service cloud.firestore {
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, tech.garrisonNetwork)
-            && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion >= 8)))
-            && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}))))
+            && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion)))
+            && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}), s.economyVersion)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
           && validNewBuildings(buildings, v5, v6) && validNewWorkers(workers)
           && validResources(s.resources, villageStockCapacity(s, buildings.get('storehouse', 0), v6))
@@ -1125,14 +1183,15 @@ service cloud.firestore {
           && (!v6 || ((buildings.get('bigHouse', 0) == 0 && (s.construction == null || s.construction.id != 'bigHouse')) || tech.get('bigHouse', 0) == 1))
           && (s.economyVersion >= 7 || !v6 || (!s.keys().hasAny(['heroes']) && !buildings.keys().hasAny(['bigHouse','tavern'])
             && !tech.keys().hasAny(villageExpansionTech()) && (s.construction == null || !(s.construction.id in ['bigHouse','tavern']))))
-          && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) == 0)
+          && (!v6 || (s.economyVersion >= 10 || buildings.get('tavern', 0) <= 1))
+          && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) < (s.economyVersion >= 10 ? 10 : 1))
           && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)

@@ -51,3 +51,15 @@
 .civ-report-armies>div[hidden]{display:none}
 .civ-report-armies h3{font-size:1rem;margin:0 0 .35rem}
 .civ-report-armies p{overflow-wrap:anywhere}
+
+.civ-exp-world-grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));position:relative;width:100%;aspect-ratio:1;max-height:65vh;overflow:hidden;border:1px solid #6c6391;border-radius:.55rem;touch-action:none;user-select:none}
+.civ-exp-world-tile{display:grid;place-items:center;min-width:0;padding:0;border:1px solid #bac2d030;border-radius:0;background:#566744;color:#f4f1df;font:700 clamp(.62rem,2vw,.9rem)/1 system-ui}
+.civ-exp-world-tile[data-terrain=forest]{background:#344c43}.civ-exp-world-tile[data-terrain=mountain]{background:#5f555f}
+.civ-exp-world-tile[data-terrain=hills]{background:#726347}.civ-exp-world-tile[data-terrain=water]{background:#345b74}
+.civ-exp-world-tile[data-dungeon-site]{background:#574177;border:1px solid #ad92df;cursor:pointer}
+.civ-exp-world-tile[data-dungeon-site][aria-pressed=true]{background:#8666bd;border-color:#e8dcfa}
+.civ-exp-world-tile[data-city]{background:#326a63;color:#e2fff4}
+.civ-exp-compass{display:flex;flex-wrap:wrap;gap:.3rem}.civ-exp-compass button{padding:.28rem .6rem}
+.civ-exp-map-legend{margin:0 0 .6rem}.civ-exp-map-legend select{max-width:100%;min-width:0}
+.civ-exp-site-info{margin-top:.5rem}
+.civ-exp-site-info[hidden]{display:none!important}

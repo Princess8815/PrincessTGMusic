@@ -10,7 +10,7 @@ export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gol
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
 
-import {restoreHeroes,mayorStat,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
+import {restoreHeroes,mayorStat,mayorTimeFactor,awardHeroXp,mayorId,heroLevel} from "./axolotl-civilisation-heroes.mjs";
 const LEGACY_ECONOMY_VERSION = 5;
 const ECONOMY_VERSION = 6;
 const HERO_ECONOMY_VERSION = 7;
@@ -27,7 +27,7 @@ export const BUILDINGS = Object.freeze({
   bigHouse: Object.freeze({...common,label:"Big House",wood:55,resource:"stone",materials:25,seconds:30,population:10,requires:"bigHouse"}),
   townHall: Object.freeze({label:"Town Hall",max:TOWN_HALL_MAX}),
   workshop: Object.freeze({...common,label:"Workshop",wood:50,supplies:{stone:25,iron:15},seconds:20,max:1}),
-  tavern: Object.freeze({...common,label:"Tavern",wood:30,supplies:{stone:15},seconds:15,max:1}),
+  tavern: Object.freeze({...common,label:"Tavern",wood:30,supplies:{stone:15},seconds:15,multiplier:1.55,timeMultiplier:1.75,max:10,onePlot:true}),
   farm: Object.freeze({...common, label: "Farm", resource: "food", materials: 5}),
   woodcutter: Object.freeze({...common, label: "Woodcutter", resource: "wood", materials: 5}),
   quarry: Object.freeze({...common, label: "Quarry", resource: "stone", materials: 5}),
@@ -220,10 +220,16 @@ export function restoreCivilisation(saved, now) {
   const grandfathered=Math.max(0,fieldsUsed(buildings)+Number(FIELD_BUILDINGS.includes(construction?.id))-(10+3*buildings.townHall));
   const legacyFields = saved?.economyVersion===TOWN_VERSION ? clampInt(saved?.legacyFields,4000,grandfathered) : grandfathered;
   const heroes = restoreHeroes(saved?.heroes,buildings.tavern);
-  if (expeditions.march?.hero && heroes[expeditions.march.hero]?.role!=="military") delete expeditions.march.hero;
+  const hired=Object.keys(heroes).length;
+  if(hired>buildings.tavern)buildings.tavern=hired; // grandfather previously hired heroes
+  if (expeditions.march?.hero && (!heroes[expeditions.march.hero] || heroes[expeditions.march.hero].role==="mayor")) delete expeditions.march.hero;
+  if(hired && saved?.economyVersion!==10)for(const row of Object.values(heroes)){
+    row.baseLevel=heroLevel(row.xp);
+    row.points={politics:0,attack:0,intelligence:0};
+  }
   const state = {
     expeditions, heroes, legacyFields, production:restoreProduction(saved?.production),
-    economyVersion: [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    economyVersion: hired ? 10 : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
@@ -258,6 +264,7 @@ export function restoreCivilisation(saved, now) {
 }
 
 export function serializeCivilisation(state) {
+  if(state.economyVersion===10)return state;
   if (state.economyVersion === TOWN_VERSION || state.legacyFields || state.buildings.townHall>1 ||
       state.buildings.workshop || ["townHall","workshop"].includes(state.construction?.id) ||
       Object.values(state.production).some(n=>n!==100)) {
@@ -378,8 +385,13 @@ export function advanceCivilisation(state, now) {
   while (events.length) {
     const [type,entry]=events.shift();
     simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
-    if (type === "research") { finishResearch(state); syncPopulationTrend(state); }
+    if (type === "research") {
+      awardHeroXp(state,mayorId(state),Math.min(600,5+Math.ceil(researchQuote(state,entry.id).cost*1.5)));
+      finishResearch(state); syncPopulationTrend(state);
+    }
     else if (type === "construction") {
+      const quote=buildingQuote(entry.id,owned(state,entry.id));
+      awardHeroXp(state,mayorId(state),Math.min(600,4+Math.ceil(Object.values(quote.costs).reduce((a,b)=>a+b,0)/4)));
       if (entry.id === "hut") state.huts++;
       else state.buildings[entry.id]++;
       state.construction = null;
@@ -418,6 +430,7 @@ export function startBuilding(state, id, now, boost = null) {
     state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100,MAX_STORAGE);
   }
   state.land -= quote.land;
+  if(id==="tavern"&&owned(state,id)>0)state.economyVersion=10;
   state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};
   return true;
 }

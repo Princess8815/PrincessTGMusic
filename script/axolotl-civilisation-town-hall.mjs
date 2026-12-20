@@ -12,7 +12,7 @@ export function restoreProduction(raw){
 export function setProduction(state,id,amount) {
   if(!PRODUCTION_RESOURCES.includes(id)||!Number.isInteger(amount)||amount<0||amount>100||amount===productionPercent(state,id))return false;
   state.production[id]=amount;
-  state.economyVersion=TOWN_VERSION;
+  state.economyVersion=Math.max(state.economyVersion,TOWN_VERSION);
   return true;
 }
 // Classic 2× material/time curve, scaled to this game's stock and clock.
