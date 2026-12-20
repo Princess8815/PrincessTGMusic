@@ -35,3 +35,10 @@ CREATE INDEX IF NOT EXISTS verification_sends_created ON verification_sends(crea
 CREATE INDEX IF NOT EXISTS verification_sends_uid ON verification_sends(uid,created);
 CREATE INDEX IF NOT EXISTS verification_sends_email ON verification_sends(email_hash,created);
 CREATE INDEX IF NOT EXISTS verification_sends_ip ON verification_sends(ip_hash,created);
+
+-- One private presence row per verified Firebase account. No save or device identifiers.
+CREATE TABLE IF NOT EXISTS civilisation_players (
+  uid TEXT PRIMARY KEY NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS civilisation_players_last_seen_idx ON civilisation_players(last_seen_at);
