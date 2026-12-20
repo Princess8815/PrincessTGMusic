@@ -5,21 +5,22 @@ import {advanceCivilisation,restoreCivilisation,serializeCivilisation,resourceCa
 import {DUNGEONS,dispatchDungeon,dungeonStatus,marchCapacity,startFort,lootCapacity,lootTotal,splitLoot,fortQuote,wallSpace,usedWallSpace} from "../script/axolotl-civilisation-expeditions.mjs";
 import {armyFoodPerSecond} from "../script/axolotl-civilisation-training.mjs";
 import {techUnlocked,landLimit,startResearch,acquireLand} from "../script/axolotl-civilisation-tech.mjs";
-import {dungeonRestockCountdown} from "../script/axolotl-civilisation-expeditions-ui.mjs";
+import {trackedDungeonCountdown} from "../script/axolotl-civilisation-expeditions-ui.mjs";
 const at=1_000_000;
 
-test("Dungeon tab tracks the earliest unlocked restock and then clears",()=>{
+test("the optional Dungeon tab timer follows the chosen site only",()=>{
   const state={expeditions:{stages:{1:{clears:1}},sites:{
     s1:{resetAt:at+3_600_000,stock:{food:2}},
     s2:{readyAt:at+300_000,stock:{}},
     s3:{resetAt:at+1_000,stock:{}},
-    s11:{resetAt:at+1_000,stock:{}},
-  },barbarians:{b1:{reserveAt:at+1_000}}}};
-  assert.deepEqual(dungeonRestockCountdown(state,at),{level:2,label:"5:00"});
-  assert.deepEqual(dungeonRestockCountdown(state,at+299_999),{level:2,label:"0:01"});
-  assert.deepEqual(dungeonRestockCountdown(state,at+300_000),{level:1,label:"55:00"});
-  assert.equal(dungeonRestockCountdown(state,at+3_600_000),null);
-  assert.equal(dungeonRestockCountdown({},at),null);
+  }}};
+  assert.equal(trackedDungeonCountdown(state,at,null),null);
+  assert.equal(trackedDungeonCountdown(state,at,3),null);
+  assert.equal(trackedDungeonCountdown(state,at,1).label,"60:00");
+  assert.equal(trackedDungeonCountdown(state,at,2).label,"5:00");
+  assert.equal(trackedDungeonCountdown(state,at+299_999,2).label,"0:01");
+  assert.equal(trackedDungeonCountdown(state,at+300_000,2),null);
+  assert.equal(trackedDungeonCountdown(state,at+300_000,1).label,"55:00");
 });
 const seed = opts => restoreCivilisation({
   economyVersion:6,buildings:{rallyStation:1},troops:{warrior:12},
