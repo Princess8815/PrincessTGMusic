@@ -2,12 +2,13 @@ import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
 const MINUTE=60_000;
+export const SOLO_NORMAL_TRUCE_MS=72*60*MINUTE;
 export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
   peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
   easy:{name:"Easy",description:"Rivals grow slowly and may raid for supplies, but never conquer your cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
-  normal:{name:"Normal",description:"Rivals grow at a normal pace and can raid or lay siege to your cities.",growth:18,interval:26,grace:30,siege:.55,losses:3},
+  normal:{name:"Normal",description:"Rivals grow steadily. In a new Solo game, automatic attacks and NPC wars wait 72 real hours.",growth:18,interval:26,grace:30,siege:.55,losses:3},
   hard:{name:"Hard",description:"Rivals grow quickly and launch frequent raids and sieges.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
@@ -64,6 +65,7 @@ const amounts=o=>Object.fromEntries(troopKeys.flatMap(key=>{
 const total=bag=>Object.values(bag??{}).reduce((sum,n)=>sum+number(n),0);
 const difficultyId=id=>Object.hasOwn(SOLO_DIFFICULTIES,id)?id:"normal";
 const rules=ai=>SOLO_DIFFICULTIES[ai.difficulty];
+const underTruce=(ai,at)=>ai.difficulty==="normal"&&at<(ai.truceUntil??0);
 const eventKinds=new Set(["incoming","raid","siege","playerAttack","lost","war","plan","task","joined","gameOver","alliance"]);
 const taskKinds=new Set(["prestige","troops","attacksWon","townHall"]);
 const idOf=ai=>String(++ai.serial);
@@ -124,22 +126,31 @@ function restoreOrder(value,peaceful){
     troops:amounts(value.troops),support:amounts(value.support),...(value.reaction?{reaction:true}:{})};
 }
 
+export function createSoloAi(difficulty,now=Date.now()){
+  const id=difficultyId(difficulty);
+  return restoreSoloAi({startedAt:now,pacingVersion:1,
+    truceUntil:id==="normal"?now+SOLO_NORMAL_TRUCE_MS:0},id,now);
+}
+
 export function restoreSoloAi(raw,difficulty,now=Date.now()){
   const source=obj(raw),id=difficultyId(difficulty??source.difficulty),cfg=SOLO_DIFFICULTIES[id];
   const restored=Array.isArray(source.alliances)?source.alliances.map(restoreAlliance).filter(Boolean).slice(0,12):baseAlliances();
   const alliances=restored.length?[...new Map(restored.map(a=>[a.id,a])).values()]:baseAlliances();
   for(const a of alliances)a.wars=a.wars.filter(target=>target!==a.id&&alliances.some(other=>other.id===target));
   const start=timestamp(source.startedAt,now);
+  const freshPacing=source.pacingVersion===1, end=start+SOLO_NORMAL_TRUCE_MS;
+  const truceUntil=freshPacing&&id==="normal"&&Number.isSafeInteger(end)&&source.truceUntil===end?end:0;
   const savedRivals=new Map(list(source.rivals).filter(r=>rivalIds.has(r?.id)).map(r=>[r.id,r]));
   const rivals=roster.map((entry,i)=>{
     const prior=savedRivals.get(entry.id);
-    return {...entry,allianceId:null,tier:int(prior?.tier,1,40,1),power:int(prior?.power,0,240_000,24+(i%names.length)*4),
+    return {...entry,allianceId:null,tier:int(prior?.tier,1,40,1),power:int(prior?.power,0,240_000,freshPacing?0:24+(i%names.length)*4),
       readyAt:timestamp(prior?.readyAt,start),region:0};
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
   const ai={difficulty:id,startedAt:start,updatedAt:timestamp(source.updatedAt,start),
-    nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:timestamp(source.nextAttack,start+cfg.grace*MINUTE),
-    nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:timestamp(source.nextPlan,start+12*MINUTE),
+    ...(freshPacing?{pacingVersion:1,truceUntil}:{}),
+    nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:Math.max(truceUntil,timestamp(source.nextAttack,start+cfg.grace*MINUTE)),
+    nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:Math.max(truceUntil,timestamp(source.nextPlan,start+12*MINUTE)),
     serial:int(source.serial,0,Number.MAX_SAFE_INTEGER-1),seed:int(source.seed,0,0xffffffff,(start^0x6e2b9c31)>>>0),
     rivals,alliances,playerAlliance:ownAlliance,
     incoming:list(source.incoming).map(o=>restoreOrder(o,id==="peaceful")).filter(Boolean).map(o=>id==="easy"?{...o,kind:"raid"}:o).slice(0,12),
@@ -162,6 +173,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now()){
 
 function marchTroops(r,kind,difficulty){
   const power=Math.floor(r.power*(difficulty==="hard"?.65:kind==="siege"?.50:.33));
+  if(r.power===0)return {};
   const warriors=Math.max(2,Math.floor(power/14));
   return {warrior:warriors,...(r.tier>=3?{archer:Math.max(1,Math.floor(warriors*.45))}:{}),
     ...(r.tier>=6?{swordsman:Math.floor(warriors*.35)}:{}),...(r.tier>=10?{cavalry:Math.floor(warriors*.20)}:{}),
@@ -182,7 +194,7 @@ function reinforcement(ai,order,at){
 }
 function scheduleAttack(ai,cities,at){
   const cfg=rules(ai);
-  if(!cfg.interval||ai.gameOver||!cities.length)return;
+  if(!cfg.interval||ai.gameOver||!cities.length||underTruce(ai,at))return;
   const own=playersAlliance(ai);
   const candidates=ai.rivals.filter(r=>r.readyAt<=at&&r.allianceId!==own?.id);
   if(!candidates.length)return;
@@ -320,7 +332,7 @@ function tickAlliance(ai,stats,at){
   if(player?.owner==="npc")offerTask(ai,stats,at);
   // NPC diplomacy does not obey the player-vs-NPC attack difficulty.
   const actors=ai.alliances.filter(a=>a.owner==="npc");
-  if(actors.length>1&&random(ai)<.44){
+  if(!underTruce(ai,at)&&actors.length>1&&random(ai)<.44){
     const source=actors[Math.floor(random(ai)*actors.length)];
     const targets=actors.filter(a=>a!==source&&!source.wars.includes(a.id));
     if(targets.length)declareWar(ai,source,targets[Math.floor(random(ai)*targets.length)],at);
@@ -339,9 +351,9 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
   const floor=ai.updatedAt;
   let processed=floor, exhausted=true;
   ai.nextTick=Math.max(ai.nextTick,floor);
-  ai.nextAttack=Math.max(ai.nextAttack,floor);
+  ai.nextAttack=Math.max(ai.nextAttack,floor,ai.truceUntil??0);
   ai.nextAlliance=Math.max(ai.nextAlliance,floor);
-  ai.nextPlan=Math.max(ai.nextPlan,floor);
+  ai.nextPlan=Math.max(ai.nextPlan,floor,ai.truceUntil??0);
   for(let steps=0;steps<420&&!ai.gameOver;steps++){
     const nextIncoming=ai.incoming.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextOutgoing=ai.plans.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
@@ -378,8 +390,11 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     for(const plan of plans)finishWarPlan(ai,plan,at);
     if(ai.nextTick<=at){
       for(const r of ai.rivals){
-        r.power=Math.min(240_000,r.power+Math.floor(cfg.growth*(1+(r.tier-1)*.08)));
-        const threshold=r.tier*88;
+        const minutes=Math.floor((at-ai.startedAt)/MINUTE);
+        const starterGrowth=ai.difficulty==="hard"?2:ai.difficulty==="normal"?1:Number(minutes%(ai.difficulty==="easy"?2:3)===0);
+        const growth=ai.pacingVersion===1?starterGrowth:Math.floor(cfg.growth*(1+(r.tier-1)*.08));
+        r.power=Math.min(240_000,r.power+growth);
+        const threshold=ai.pacingVersion===1?175*r.tier*r.tier:r.tier*88;
         if(r.tier<40&&r.power>=threshold)r.tier++;
       }
       ai.nextTick=at+MINUTE;
@@ -390,7 +405,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     }
     if(ai.nextPlan<=at){
       const actors=ai.alliances.filter(a=>a.owner==="npc"&&a.wars.length);
-      if(actors.length){
+      if(!underTruce(ai,at)&&actors.length){
         const player=playersAlliance(ai);
         const source=player?.owner==="npc"&&player.wars.length?player:actors[Math.floor(random(ai)*actors.length)];
         const target=allianceFor(ai,source.wars[Math.floor(random(ai)*source.wars.length)]);

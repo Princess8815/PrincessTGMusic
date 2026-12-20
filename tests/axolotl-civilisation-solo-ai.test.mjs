@@ -2,7 +2,7 @@ import {battleTile,terrainAt} from "../script/axolotl-civilisation-world-map.mjs
 import {ancientTile} from "../script/axolotl-civilisation-ancient.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {createSoloAi,SOLO_NORMAL_TRUCE_MS,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
 const game=id=>restoreSoloAi(null,id,started);
@@ -245,4 +245,40 @@ test("legacy twenty-four-city campaign preserves live rival stats and alliances 
  const later=started+60*min;
  advanceSoloAi(a,later,{cities:[one],resolveRaid:()=>({won:false})});
  assert.ok(a.events.filter(e=>e.type==="incoming").length<=2,"global Normal cadence is unchanged by adding rivals");
+});
+
+test("fresh rivals start at Town Hall 1 with no standing army on every difficulty; old rivals keep levels",()=>{
+ for(const mode of Object.keys(SOLO_DIFFICULTIES)){
+   const ai=createSoloAi(mode,started);
+   assert.ok(ai.rivals.every(r=>r.tier===1&&r.power===0),mode);
+   assert.deepEqual(soloRivalDefense(ai,ai.rivals[0].id).troops,{});
+   assert.equal(ai.truceUntil,mode==="normal"?started+SOLO_NORMAL_TRUCE_MS:0);
+ }
+ const old=restoreSoloAi({startedAt:started,rivals:[{id:"rival-1",tier:6,power:3000}]},"normal",started);
+ assert.equal(old.rivals[0].tier,6);assert.equal(old.rivals[0].power,3000);
+ assert.equal(old.truceUntil,undefined);assert.equal(old.nextAttack,started+30*min);
+ advanceSoloAi(old,started+30*min,{cities:[one]});
+ assert.equal(old.incoming.length,1,"existing campaigns do not acquire the grace period");
+});
+
+test("fresh Normal preserves a real 72-hour truce through reload and full offline catch-up",()=>{
+ const deadline=started+72*60*min, ai=createSoloAi("normal",started);
+ function consume(state,until){
+   let guard=50;
+   while(state.updatedAt<until&&guard-->0)advanceSoloAi(state,until,{cities:[one],resolveRaid:()=>assert.fail("No offensive arrival during grace")});
+   assert.equal(state.updatedAt,until);
+ }
+ consume(ai,started+175*min);
+ const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",started+200*min);
+ assert.equal(copy.truceUntil,deadline);
+ consume(copy,deadline-1);
+ assert.ok(copy.rivals.every(r=>r.tier>=4&&r.tier<=6),"steady progress, not an instant max");
+ assert.ok(copy.alliances.length>3,"factions can form alliances while protected");
+ assert.ok(copy.alliances.every(a=>a.wars.length===0),"no NPC alliances start wars during grace");
+ assert.equal(copy.incoming.length,0);assert.equal(copy.plans.length,0);
+ assert.ok(copy.events.every(e=>!["incoming","raid","siege","war","plan"].includes(e.type)));
+ consume(copy,deadline);
+ assert.equal(copy.incoming.length,1);
+ assert.equal(copy.incoming[0].issuedAt,deadline);
+ assert.ok(copy.incoming[0].arrivesAt>deadline);
 });
