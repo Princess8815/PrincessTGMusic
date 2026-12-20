@@ -59,25 +59,33 @@ export function queueTiming(state,kind){
   return null;
 }
 
+function setLayoutValue(node,name,value){
+  if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);
+}
+export function placeRail(node,space,hasBoard){
+  const gutter=Math.floor(space);
+  const placement=hasBoard&&gutter>=172?"side":"strip";
+  if(placement==="side")setLayoutValue(node,"--city-rail-gutter",gutter+"px");
+  if(node.dataset.placement!==placement)node.dataset.placement=placement;
+}
+
 export function mountCityQueues(root){
   const panel=root.querySelector("[data-city-queues]");
   if(!panel||!root.ownerDocument)return {render(){}};
-  const parent=panel.parentElement;
+  const parent=panel.parentElement, resources=parent.querySelector("[data-city-resources]");
   const doc=root.ownerDocument, view=doc.defaultView;
   const drawPlacement=()=>{
     if(parent.hidden)return;
     const box=parent.getBoundingClientRect();
-    const openSpace=doc.documentElement.clientWidth-box.right;
-    // Keep the existing city width. When the side gutter is too narrow, use the compact strip above it.
-    const gutter=Math.floor(openSpace);
     const board=parent.querySelector("#city-grid-panel:not([hidden]) .civ-planner-board, #resources-panel:not([hidden]) .civ-field-grid");
-    const placement=gutter>=172&&board?"side":"strip";
-    if(placement==="side"){
-      const top=Math.max(0,board.getBoundingClientRect().top-box.top)+"px";
-      if(panel.style.getPropertyValue("--queue-top")!==top)panel.style.setProperty("--queue-top",top);
+    const boardBox=board?.getBoundingClientRect();
+    const hasBoard=Boolean(boardBox?.width);
+    if(hasBoard){
+      setLayoutValue(parent,"--city-rail-top",Math.max(0,boardBox.top-box.top)+"px");
     }
-    if(placement==="side"&&panel.style.getPropertyValue("--queue-gutter")!==gutter+"px")panel.style.setProperty("--queue-gutter",gutter+"px");
-    if(panel.dataset.placement!==placement)panel.dataset.placement=placement;
+    // Only occupy existing gutters; keep the board's dimensions and stack panels on small screens.
+    placeRail(panel,doc.documentElement.clientWidth-box.right,hasBoard);
+    if(resources)placeRail(resources,box.left,hasBoard);
   };
   if(view?.ResizeObserver){
     const observer=new view.ResizeObserver(drawPlacement);

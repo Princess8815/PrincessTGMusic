@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cityQueueRows,queueTiming,queueFillPercent} from "../script/axolotl-civilisation-queues.mjs";
+import {cityQueueRows,queueTiming,queueFillPercent,placeRail} from "../script/axolotl-civilisation-queues.mjs";
 
 test("city queue shows live work, target levels, and outbound versus return time",()=>{
  const state={construction:{id:"farm",field:0,finishesAt:3000},fieldLevels:{farm:{0:3}},buildings:{farm:1,rallyStation:2},
@@ -35,4 +35,16 @@ test("queue fill follows elapsed time and restarts at the beginning of the retur
  assert.equal(queueFillPercent(job.exactStart,job.finish,70000),0);
  assert.equal(queueFillPercent(job.exactStart,job.finish,100000),50);
  assert.equal(queueFillPercent(job.exactStart,job.finish,140000),100);
+});
+
+test("city rails use their existing gutter only when the board is visible and there is room",()=>{
+ const values=new Map();
+ const panel={dataset:{},style:{getPropertyValue:key=>values.get(key),setProperty:(key,value)=>values.set(key,value)}};
+ placeRail(panel,171.9,true);
+ assert.equal(panel.dataset.placement,"strip");
+ placeRail(panel,207.8,true);
+ assert.equal(panel.dataset.placement,"side");
+ assert.equal(values.get("--city-rail-gutter"),"207px");
+ placeRail(panel,208,false);
+ assert.equal(panel.dataset.placement,"strip");
 });

@@ -20,7 +20,7 @@ import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilis
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {plotQuote} from "./axolotl-civilisation-fields.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=align-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=resource-rail-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-gates-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";

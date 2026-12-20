@@ -14,9 +14,9 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-rail-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=save-recovery-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=resource-rail-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -145,7 +145,7 @@
   <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
 
 
-  <section class="civ-resources" aria-label="Resources">
+  <aside class="civ-resources civ-city-resources" aria-label="Resources" data-city-resources>
     <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
     <dl id="civ-resource-totals" class="civ-counts">
       <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
@@ -156,7 +156,7 @@
       <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
       <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
     </dl>
-  </section>
+  </aside>
   <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
     <ul>
       <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
