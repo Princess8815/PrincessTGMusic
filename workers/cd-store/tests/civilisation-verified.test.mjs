@@ -26,8 +26,7 @@ function fixture(){
  const load=(uid)=>call({action:"verified-read"},uid);
  const start=(uid,difficulty="normal")=>call({action:"verified-start",difficulty},uid);
  const cmd=(revision,n,command,args={},uid)=>call({action:"verified-command",revision,requestId:id(n),command,args},uid);
- const listRanked=async()=>[...docs].filter(([key])=>key.startsWith("civilisationVerifiedPrestige/")).map(([key,row])=>({...row,name:root+"/"+key})).sort((a,b)=>Number(b.fields.prestige.integerValue)-Number(a.fields.prestige.integerValue));
- const rank=(input,uid="alice")=>verifiedRankWithStorage({read,commit,listRanked,root,uid,input});
+ const rank=(input,uid="alice")=>verifiedRankWithStorage({read,commit,root,uid,input});
  return {docs,call,load,start,cmd,rank,move:ms=>now+=ms,setConflict:n=>conflicts=n,now:()=>now};
 }
 test("fresh identity starts its own city once and other accounts cannot retrieve it",async()=>{

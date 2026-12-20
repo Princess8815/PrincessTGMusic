@@ -201,38 +201,50 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
   }
   fail("The verified campaign changed. Refresh and try again.",409);
 }
-export async function verifiedRankWithStorage({read,commit,listRanked,root,uid,input}){
+function rankedRows(doc){
+  if(!doc)return [];
+  try{
+    const rows=JSON.parse(doc.fields.payload.stringValue);
+    if(!Array.isArray(rows)||rows.length>4000||rows.some(r=>typeof r.uid!=="string"||!validAlias(r.alias)||
+      !bounded(r.prestige,1,Number.MAX_SAFE_INTEGER)||!bounded(r.townHall,1,Number.MAX_SAFE_INTEGER)))throw Error();
+    return rows;
+  }catch{fail("Verified rankings are unavailable.",503);}
+}
+export async function verifiedRankWithStorage({read,commit,root,uid,input}){
   request(input);
   if(!rankActions.has(input?.action)||typeof uid!=="string"||!uid||uid.length>128||uid.includes("/"))fail("Invalid leaderboard request.",400);
-  const profile="users/"+uid, campaign="civilisationVerified/"+uid, entry=rankCollection+"/"+uid;
+  const profile="users/"+uid, campaign="civilisationVerified/"+uid, board=rankCollection+"/solo-board";
   if(input.action==="verified-rank-list"){
-    allowAccount(await read(profile));
+    const [account,doc]=await Promise.all([read(profile),read(board)]);
+    allowAccount(account);
     let rank=0,last;
-    return {entries:(await listRanked()).slice(0,25).map(doc=>{
-      const alias=doc.fields?.alias?.stringValue,prestige=Number(doc.fields?.prestige?.integerValue),townHall=Number(doc.fields?.townHall?.integerValue);
-      return {alias,prestige,townHall,mine:doc.name===root+"/"+entry};
-    }).filter(row=>validAlias(row.alias)&&bounded(row.prestige,1,Number.MAX_SAFE_INTEGER)&&bounded(row.townHall,1,Number.MAX_SAFE_INTEGER)).map((row,i)=>{
-      if(last!==row.prestige){rank=i+1;last=row.prestige;}return {...row,rank};
+    return {entries:rankedRows(doc).sort((a,b)=>b.prestige-a.prestige||a.alias.localeCompare(b.alias)).slice(0,25).map(({uid:owner,...row},i)=>{
+      if(last!==row.prestige){rank=i+1;last=row.prestige;}return {...row,mine:owner===uid,rank};
     })};
   }
   for(let attempt=0;attempt<4;attempt++){
-    const [account,previous,source]=await Promise.all([read(profile),read(entry),input.action==="verified-rank-publish"?read(campaign):null]);
+    const publish=input.action==="verified-rank-publish";
+    const [account,previous,source]=await Promise.all([read(profile),read(board),publish?read(campaign):null]);
     allowAccount(account);
+    const rows=rankedRows(previous), updates=rows.filter(row=>row.uid!==uid);
     const writes=[{verify:root+"/"+profile,currentDocument:{updateTime:account.updateTime}}];
-    if(input.action==="verified-rank-remove"){
-      if(!previous)return {removed:true};
-      if(await commit([...writes,{delete:root+"/"+entry,currentDocument:{updateTime:previous.updateTime}}]))return {removed:true};
-      continue;
-    }
-    const record=parse(source);
-    if(!record)fail("Only a server-verified campaign can publish Prestige.",409);
-    // Rank only committed gameplay. Never read an imported save or accept a score from a request.
-    const capital=record.cities?.[0]?.state??record.city, score=capital?.prestige, hall=capital?.buildings?.townHall;
-    if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
-    writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}},
-      {update:{name:root+"/"+entry,fields:{alias:{stringValue:input.alias},prestige:{integerValue:String(score)},townHall:{integerValue:String(hall)}}},
-       currentDocument:previous?{updateTime:previous.updateTime}:{exists:false}});
-    if(await commit(writes))return {published:true,prestige:score,townHall:hall};
+    let result={removed:true};
+    if(publish){
+      const record=parse(source);
+      if(!record)fail("Only a server-verified campaign can publish Prestige.",409);
+      // Never read an imported save or accept a score from a request.
+      const score=record.city?.prestige, hall=record.city?.buildings?.townHall;
+      if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
+      if(updates.length>=4000)fail("The beta ranking board is full.",409);
+      updates.push({uid,alias:input.alias,prestige:score,townHall:hall});
+      writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}});
+      result={published:true,prestige:score,townHall:hall};
+    }else if(updates.length===rows.length)return result;
+    const payload=JSON.stringify(updates);
+    if(new TextEncoder().encode(payload).length>750_000)fail("The beta ranking board is full.",409);
+    writes.push({update:{name:root+"/"+board,fields:{payload:{stringValue:payload}}},
+                 currentDocument:previous?{updateTime:previous.updateTime}:{exists:false}});
+    if(await commit(writes))return result;
   }
   fail("The score changed. Refresh and try again.",409);
 }
@@ -260,15 +272,6 @@ export async function verifiedCampaignService(env,input){
     if([409,412].includes(response.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(body.error?.status))return false;
     fail("Verified campaign storage is unavailable.",503);
   };
-  if(rankActions.has(input.action)){
-    const listRanked=async()=>{
-      const response=await fetch(url+":runQuery",{method:"POST",headers,body:JSON.stringify({structuredQuery:{
-        from:[{collectionId:rankCollection}],orderBy:[{field:{fieldPath:"prestige"},direction:"DESCENDING"}],limit:25
-      }})});
-      if(!response.ok)fail("Verified rankings are unavailable.",503);
-      return (await response.json()).flatMap(row=>row.document?[row.document]:[]);
-    };
-    return verifiedRankWithStorage({read,commit,listRanked,root,uid,input});
-  }
+  if(rankActions.has(input.action))return verifiedRankWithStorage({read,commit,root,uid,input});
   return verifiedWithStorage({read,commit,root,uid,input});
 }
