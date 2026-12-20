@@ -1,8 +1,10 @@
-import {HEROES,HERO_IDS,heroStats,heroCapacity,heroCandidate,canHireHero,HERO_ATTRIBUTES} from "./axolotl-civilisation-heroes.mjs";
+import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
+import {HEROES,HERO_IDS,heroStats,heroCapacity,heroCandidate,innLevel,heroHireRequirement,HERO_ATTRIBUTES} from "./axolotl-civilisation-heroes.mjs";
 export function mountTavern(root,actions) {
   const roster=root.querySelector("[data-civ-heroes]");
   if(!roster)return {render(){}};
-  const intro=root.querySelector("[data-tavern-intro]");
+  const intro=root.querySelector("[data-tavern-intro]"), title=root.querySelector("[data-hero-dialog-title]");
+  let mode="inn";
   const el=(tag,content)=>{const e=root.ownerDocument.createElement(tag);if(content)e.textContent=content;return e;};
   const text=(n,value)=>{if(n.textContent!==value)n.textContent=value;};
   const rows=HERO_IDS.map(id=>{
@@ -22,21 +24,30 @@ export function mountTavern(root,actions) {
       button.type="button";button.addEventListener("click",()=>actions.invest(id,attribute));attrs.append(button);
     }
     label.append(roles);card.append(name,stats,progress,hire,label,attrs);roster.append(card);
-    return {id,stats,progress,hire,label,roles,attrs,points};
+    return {id,card,stats,progress,hire,label,roles,attrs,points};
   });
-  return {render(state,busy){
-    roster.hidden=!state.buildings.tavern;
-    text(intro,roster.hidden?"Build a Tavern to recruit heroes.":
-      "Tavern level "+heroCapacity(state)+" · "+Object.keys(state.heroes).length+" / "+heroCapacity(state)+
-      " heroes hired. Mayors earn XP from completed buildings and research. All other heroes can command an army.");
+  return {setMode(value){mode=value==="hall"?"hall":"inn";},render(state,busy){
+    const modern=state.economyVersion>=ACADEMY_VERSION, capacity=heroCapacity(state), hiredCount=Object.keys(state.heroes??{}).length, inn=innLevel(state);
+    const hall=mode==="hall";
+    if(title)text(title,hall?"Feasting Hall":"Inn");
+    roster.hidden=hall?!hiredCount:!inn&&!hiredCount;
+    const usage=(modern?"Feasting Hall":"Tavern")+" hero slots: "+hiredCount+" / "+capacity+".";
+    const overflow=modern&&hiredCount>capacity?" Your existing heroes stay. Add more slots before recruiting.":"";
+    text(intro,hall?usage+" Each Feasting Hall level adds one slot, up to 10."+overflow+
+      (hiredCount?" Assign your heroes here.":" Recruit from the Inn."):
+      (inn?"Inn level "+inn+". "+(modern?"Higher-level recruits have more points already assigned. ":""):"Build an Inn to recruit heroes. ")+usage+overflow+
+      (!capacity&&modern&&!overflow?" Build a Feasting Hall to recruit your first hero.":" Mayors earn XP from completed buildings and research."));
     if(roster.hidden)return;
-    for(const {id,stats,progress,hire,label,roles,attrs,points} of rows){
+    for(const {id,card,stats,progress,hire,label,roles,attrs,points} of rows){
       const hired=heroStats(state,id), h=hired??heroCandidate(state,id), marching=state.expeditions.march?.hero===id;
-      const bonus=hired?0:h.level-1;
-      text(stats,"Politics "+(h.politics+bonus)+" · Attack "+(h.attack+bonus)+" · Intelligence "+(h.intelligence+bonus));
-      text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · Max level":" · Recruit")+(marching?" · On expedition":""));
-      hire.hidden=!!hired;hire.disabled=busy||!canHireHero(state,id);
-      hire.title=HEROES[id].recruitLevel>heroCapacity(state)+2?"Requires Tavern "+(HEROES[id].recruitLevel-2):"";
+      card.hidden=hall&&!hired;
+      if(card.hidden)continue;
+      stats.hidden=!hired;
+      text(stats,hired?"Politics "+hired.politics+" · Attack "+hired.attack+" · Intelligence "+hired.intelligence:"");
+      text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · Max level":modern&&h.level>1?" · "+(h.level-1)+" points already assigned":" · Recruit")+(marching?" · On expedition":""));
+      const requirement=heroHireRequirement(state,id);
+      hire.hidden=hall||!!hired;hire.disabled=busy||!!requirement;
+      hire.title=hired?"":requirement;
       label.hidden=!hired;roles.disabled=busy||marching;
       if(hired&&roles.value!==hired.role)roles.value=hired.role;
       attrs.hidden=!hired?.unspent;

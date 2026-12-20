@@ -12,9 +12,9 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=counts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=build-colors-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=classic-gates-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=hall-capacity-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -160,9 +160,9 @@
       <button type="button" id="city-grid-tab" role="tab" aria-selected="true" aria-controls="city-grid-panel">City</button>
       <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resource Fields</button>
     </div>
-    <dialog id="tavern-panel" class="civ-subpanel civ-building-dialog" aria-label="Inn / Tavern">
-    <div class="civ-building-dialog-bar"><strong>Inn / Tavern</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Inn / Tavern">Close</button></form></div>
-      <p data-tavern-intro>Build a Tavern to recruit heroes.</p>
+    <dialog id="tavern-panel" class="civ-subpanel civ-building-dialog" aria-labelledby="civ-hero-dialog-title">
+    <div class="civ-building-dialog-bar"><strong id="civ-hero-dialog-title" data-hero-dialog-title>Inn</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close hero menu">Close</button></form></div>
+      <p data-tavern-intro>Recruit heroes here; the Feasting Hall sets your capacity.</p>
       <div data-civ-heroes class="civ-hero-roster" hidden></div>
     </dialog>
     <div id="city-grid-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="city-grid-tab" data-city-grid></div>

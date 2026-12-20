@@ -31,3 +31,5 @@
 .civ-building-dialog button.ptg-theme-exempt[data-build-action=true]:not(:disabled):not([aria-disabled=true]){background:#206843;color:#fff;border:1px solid #69b989}
 .civ-building-dialog button.ptg-theme-exempt[data-build-action=true]:is(:disabled,[aria-disabled=true]){background:#393b43;color:#c5c8d2;border:1px solid #777984;cursor:not-allowed}
 .civ-building-dialog :is(.civ-building-choice button.ptg-theme-exempt,button.ptg-theme-exempt[data-build-action=true]):hover:not(:disabled):not([aria-disabled=true]){background:#287d52;border-color:#92d5aa}
+
+.civ-hero-roster [hidden]{display:none!important}

@@ -1139,13 +1139,13 @@ service cloud.firestore {
       function isMayor(h) {
         return h != null && h.role == 'mayor' ? 1 : 0;
       }
-      function validVillageHeroes(h, tavern, expedition, version) {
+      function validVillageHeroes(h, tavern, hall, expedition, version) {
         let march = expedition.get('march', null);
         let leader = march == null ? '' : march.get('hero', '');
         let reed = h.get('reed', null);
         let lotus = h.get('lotus', null);
         let ink = h.get('ink', null);
-        return h is map && h.keys().hasOnly(heroIds()) && (version >= 10 ? h.size() <= tavern : (h.size() == 0 || (tavern == 1 && h.keys().hasOnly(['reed','lotus','ink']))))
+        return h is map && h.keys().hasOnly(heroIds()) && (version >= 10 ? (h.size() <= tavern || (version >= 17 && wholeIn(hall, 0, 10) && h.size() <= hall)) : (h.size() == 0 || (tavern == 1 && h.keys().hasOnly(['reed','lotus','ink']))))
           && validHero(reed) && validHero(lotus) && validHero(ink)
           && validHero(h.get('pearl', null))
           && validHero(h.get('fern', null))
@@ -1287,7 +1287,7 @@ service cloud.firestore {
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, s.economyVersion >= 16 ? s.city.barracks.size() : tech.garrisonNetwork)
             && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion)))
-            && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}), s.economyVersion)))
+            && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('city', {}).get('levels', {}).get('feastingHall', 0), s.get('expeditions', {}), s.economyVersion)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
           && validNewBuildings(buildings, v5, v6, s.economyVersion) && validNewWorkers(workers)
           && validResources(s.resources, villageStockCapacity(s, buildings.get('storehouse', 0), v6))

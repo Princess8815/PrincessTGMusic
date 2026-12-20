@@ -1,7 +1,7 @@
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {CITY_WALL_INDEX} from "./axolotl-civilisation-city-plots.mjs";
 const UNLISTED=new Set(["townHall","researchFacility","walls"]);
-const UTILITIES=new Set(["townHall","barracks","hospital","tavern","walls","rallyStation","workshop","school","storehouse"]);
+const UTILITIES=new Set(["townHall","barracks","hospital","tavern","feastingHall","walls","rallyStation","workshop","school","storehouse"]);
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
 const describeCost=q=>q?[
   ...Object.entries(q.costs).filter(([,n])=>n>0).map(([id,n])=>fmt.format(n)+" "+id),

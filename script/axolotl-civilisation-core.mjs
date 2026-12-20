@@ -251,9 +251,10 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const expeditions = restoreExpeditions(saved?.expeditions,now,loyal);
   const grandfathered=Math.max(0,fieldsUsed(buildings)+Number(FIELD_BUILDINGS.includes(construction?.id)&&construction.field===undefined)-(10+3*buildings.townHall));
   const legacyFields = saved?.economyVersion>=TOWN_VERSION ? clampInt(saved?.legacyFields,4000,grandfathered) : grandfathered;
-  const heroes = restoreHeroes(saved?.heroes,buildings.tavern);
+  const savedHall=academy&&saved?.economyVersion>=CITY_VERSION?clampInt(saved?.city?.levels?.feastingHall,10):0;
+  const heroes = restoreHeroes(saved?.heroes,buildings.tavern||savedHall);
   const hired=Object.keys(heroes).length;
-  if(hired>buildings.tavern)buildings.tavern=hired; // grandfather previously hired heroes
+  if(!academy&&hired>buildings.tavern)buildings.tavern=hired; // grandfather pre-city saves
   if (expeditions.march?.hero && (!heroes[expeditions.march.hero] || heroes[expeditions.march.hero].role==="mayor")) delete expeditions.march.hero;
   if(hired && !(saved?.economyVersion>=10))for(const row of Object.values(heroes)){
     row.baseLevel=heroLevel(row.xp);
@@ -519,7 +520,7 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
     && (state.economyVersion>=FIELDS_VERSION || !FIELD_BUILDINGS.includes(id) || fieldsUsed(state.buildings)<fieldsAllowed(state))
     && (state.economyVersion>=ACADEMY_VERSION||state.land >= quote.land) && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
-export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + cityLevel(state,"feastingHall")*.03));
+export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + (state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0)));
 export function startBuilding(state, id, now, boost = null) {
   if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost);
   if (!isBuilding(id)) return false;

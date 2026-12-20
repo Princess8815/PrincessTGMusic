@@ -1,3 +1,4 @@
+import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 // Fixed, original candidates; only player progress is stored.
 export const HEROES = Object.freeze({
   reed: Object.freeze({name:"Reed Hartgill", icon:"🛡️", politics:14, attack:34, intelligence:18, gold:20, recruitLevel:1}),
@@ -14,19 +15,44 @@ export const HEROES = Object.freeze({
 export const HERO_IDS = Object.freeze(Object.keys(HEROES));
 export const HERO_MAX_XP = 25 * 49 ** 2;
 export const heroLevel = xp => 1 + Math.floor(Math.sqrt(xp / 25));
-export const heroCapacity=state=>Math.min(10,state.buildings?.tavern??0);
+export const innLevel=state=>Math.min(10,state.buildings?.tavern??0);
+export const heroCapacity=state=>state.economyVersion>=ACADEMY_VERSION?Math.min(10,cityLevel(state,"feastingHall")):innLevel(state);
 export const HERO_ATTRIBUTES=["politics","attack","intelligence"];
 const heroThreshold=level=>25*(level-1)**2;
-const startingLevel=(state,id)=>Math.min(HEROES[id].recruitLevel,heroCapacity(state)+2);
+const isModern=state=>state.economyVersion>=ACADEMY_VERSION;
+const startingLevel=(state,id)=>isModern(state)?
+  Math.min(50,1+Math.max(0,innLevel(state)-1)*3+(HEROES[id].recruitLevel-1)%4):
+  Math.min(HEROES[id].recruitLevel,innLevel(state)+2);
+
+// A veteran has spent their early levels already. Stats are stable for each
+// candidate, and a rookie can direct those levels into a single chosen stat.
+function recruitPoints(id,level){
+  const points={politics:0,attack:0,intelligence:0};
+  const offset=(HEROES[id].recruitLevel-1)%HERO_ATTRIBUTES.length;
+  for(let n=0;n<level-1;n++)points[HERO_ATTRIBUTES[(n+offset)%HERO_ATTRIBUTES.length]]++;
+  return points;
+}
 export const canLeadArmy=(state,id)=>HERO_IDS.includes(id)&&!!state.heroes?.[id]&&state.heroes[id].role!=="mayor"&&state.expeditions?.march?.hero!==id;
 export function heroCandidate(state,id) {
   const row=HEROES[id];
-  return row?{...row,level:startingLevel(state,id)}:null;
+  if(!row)return null;
+  const level=startingLevel(state,id);
+  if(!isModern(state))return {...row,level};
+  const assigned=recruitPoints(id,level);
+  return {...row,level,assigned,politics:row.politics+assigned.politics,attack:row.attack+assigned.attack,intelligence:row.intelligence+assigned.intelligence};
 }
-export function canHireHero(state,id){
-  return HERO_IDS.includes(id)&&Object.keys(state.heroes).length<heroCapacity(state)&&!state.heroes[id]&&
-    HEROES[id].recruitLevel<=heroCapacity(state)+2&&state.resources.gold>=HEROES[id].gold;
+export function heroHireRequirement(state,id){
+  if(!HERO_IDS.includes(id)||state.heroes?.[id])return "Hero unavailable.";
+  if(!innLevel(state))return "Build an Inn to recruit heroes.";
+  const capacity=heroCapacity(state);
+  if(!capacity&&state.economyVersion>=ACADEMY_VERSION)return "Build a Feasting Hall to add a hero slot.";
+  if(Object.keys(state.heroes??{}).length>=capacity)return state.economyVersion>=ACADEMY_VERSION?
+    "Feasting Hall full. "+(capacity<10?"Upgrade it for another slot.":"All 10 slots are occupied."):"Tavern full.";
+  if(HEROES[id].recruitLevel>innLevel(state)+2)return "Requires Inn level "+(HEROES[id].recruitLevel-2)+".";
+  if(state.resources.gold<HEROES[id].gold)return "Need "+HEROES[id].gold+" gold to hire.";
+  return "";
 }
+export const canHireHero=(state,id)=>!heroHireRequirement(state,id);
 export function restoreHeroes(saved, tavern) {
   const heroes = {};
   if (!tavern) return heroes;
@@ -55,7 +81,9 @@ export function hireHero(state,id) {
   if (!canHireHero(state,id)) return false;
   state.resources.gold = (Math.round(state.resources.gold * 100) - HEROES[id].gold * 100) / 100;
   const level=startingLevel(state,id);
-  state.heroes[id] = {xp:heroThreshold(level),role:"idle",baseLevel:level,points:{politics:0,attack:0,intelligence:0}};
+  const modern=isModern(state);
+  state.heroes[id] = {xp:heroThreshold(level),role:"idle",baseLevel:modern?1:level,
+    points:modern?recruitPoints(id,level):{politics:0,attack:0,intelligence:0}};
   state.economyVersion=Math.max(state.economyVersion,10);
   return true;
 }

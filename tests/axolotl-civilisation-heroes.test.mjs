@@ -4,7 +4,7 @@ import {advanceCivilisation,buildingQuote,grossProductionRate,populationLimit,re
 import {researchQuote,researchMillis,startResearch,techUnlocked} from "../script/axolotl-civilisation-tech.mjs";
 import {dispatchDungeon,MARCH_MS} from "../script/axolotl-civilisation-expeditions.mjs";
 import {TROOP_BY_ID,trainSeconds} from "../script/axolotl-civilisation-training.mjs";
-import {assignHero,heroStats,hireHero,investHeroPoint,heroCapacity} from "../script/axolotl-civilisation-heroes.mjs";
+import {assignHero,heroStats,hireHero,investHeroPoint,heroCapacity,heroCandidate,awardHeroXp} from "../script/axolotl-civilisation-heroes.mjs";
 
 const NOW=1000000;
 const make=(extra={})=>restoreCivilisation({economyVersion:6,landCostVersion:2,techLevels:{agriculture:3,forestry:3,stoneworking:3,metallurgy:3,house:1,...extra.techLevels},buildings:{house:2,farm:3,...extra.buildings},techPoints:20000,resources:{wood:100,stone:100,food:100,gold:100},population:3,workers:{farm:3},troops:{warrior:6}},NOW);
@@ -106,4 +106,55 @@ test("the serving mayor earns construction and research XP exactly once includin
   assert.equal(r.heroes.reed.xp,24);
   advanceCivilisation(r,end+10000);
   assert.equal(r.heroes.reed.xp,24);
+});
+
+test("modern Feasting Halls provide one slot per level without changing Inn recruitment tiers",()=>{
+ const v=restoreCivilisation({economyVersion:17,buildings:{tavern:1},city:{base:{townHall:1,tavern:1},levels:{}},resources:{gold:100}},NOW);
+ assert.equal(heroCapacity(v),0);
+ assert.equal(hireHero(v,"reed"),false);
+ v.city.levels.feastingHall=1;
+ assert.equal(heroCapacity(v),1);
+ assert.ok(hireHero(v,"reed"));
+ assert.equal(hireHero(v,"ink"),false);
+ v.city.levels.feastingHall=3;
+ assert.ok(hireHero(v,"ink"));
+ assert.equal(hireHero(v,"pearl"),false,"a bigger Hall doesn't unlock Inn candidates");
+ v.buildings.tavern=2;
+ assert.ok(hireHero(v,"pearl"));
+ const roundTrip=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(v))),NOW);
+ assert.equal(heroCapacity(roundTrip),3);
+ assert.deepEqual(roundTrip.heroes,v.heroes);
+});
+test("already-hired heroes keep their roles and experience when their Inn no longer supplies capacity",()=>{
+ const raw={economyVersion:17,resources:{gold:100},buildings:{tavern:2},
+   city:{base:{townHall:1,tavern:1},levels:{feastingHall:1}},
+   heroes:{reed:{xp:400,role:"mayor",baseLevel:1,points:{politics:1}},ink:{xp:225,role:"military"}}};
+ const s=restoreCivilisation(raw,NOW);
+ assert.equal(heroCapacity(s),1);
+ assert.equal(s.heroes.reed.role,"mayor");
+ assert.equal(s.heroes.reed.xp,400);
+ assert.equal(s.heroes.ink.role,"military");
+ assert.equal(s.buildings.tavern,2);
+ assert.equal(hireHero(s,"lotus"),false);
+ const before=constructionMillis(s,{seconds:20});
+ s.city.levels.feastingHall=3;
+ assert.equal(constructionMillis(s,{seconds:20}),before);
+ assert.ok(hireHero(s,"lotus"));
+});
+
+test("higher Inns offer higher starting levels, but rookies can specialize more freely",()=>{
+ const makeCity=tavern=>restoreCivilisation({economyVersion:17,buildings:{tavern},city:{base:{townHall:1,tavern:1},levels:{feastingHall:2}},resources:{gold:100}},NOW);
+ const low=makeCity(1),high=makeCity(4);
+ const rookie=heroCandidate(low,"reed"),veteran=heroCandidate(high,"reed");
+ assert.ok(veteran.level>rookie.level);
+ assert.ok(veteran.attack>rookie.attack);
+ assert.ok(hireHero(low,"reed")&&hireHero(high,"reed"));
+ assert.equal(heroStats(high,"reed").unspent,0);
+ assert.equal(heroStats(high,"reed").attack,veteran.attack);
+ awardHeroXp(low,"reed",heroStats(high,"reed").xp);
+ for(let points=heroStats(low,"reed").unspent;points;points--)assert.ok(investHeroPoint(low,"reed","attack"));
+ assert.equal(heroStats(low,"reed").level,heroStats(high,"reed").level);
+ assert.ok(heroStats(low,"reed").attack>heroStats(high,"reed").attack);
+ const loaded=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(high))),NOW);
+ assert.deepEqual(heroStats(loaded,"reed"),heroStats(high,"reed"));
 });

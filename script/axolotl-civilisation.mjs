@@ -16,9 +16,9 @@ import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountPrestige,firestorePrestigeBoard} from "./axolotl-civilisation-rankings.mjs";
 import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
-import {investHeroPoint,heroCapacity} from "./axolotl-civilisation-heroes.mjs";
+import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
-import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=terrain-heroes-1";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hall-capacity-1";
 import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=army-supplies-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
@@ -35,10 +35,10 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-
 
 import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-gates-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hall-capacity-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=classic-gates-1";
-export * from "./axolotl-civilisation-core.mjs?v=classic-gates-1";
+import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=hall-capacity-1";
+export * from "./axolotl-civilisation-core.mjs?v=hall-capacity-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -307,10 +307,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   const openCityBuilding=(id,plot)=>{
-    const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",
+    const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",feastingHall:"tavern",
       walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"tech",storehouse:"storage"};
     const name=names[id];
     if(!name)return false;
+    if(name==="tavern"){tavern.setMode(id==="feastingHall"?"hall":"inn");tavern.render(state,busy());}
     const dialog=root.querySelector("#"+name+"-panel");
     if(dialog&&!dialog.open)dialog.showModal?.();
     if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
@@ -586,7 +587,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
         id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") :
         id==="hospital"&&state.buildings.hospital ? "Upgrade Hospital to "+displayNum(state.buildings.hospital+1) :
-        id==="tavern"&&heroCapacity(state) ? (heroCapacity(state)===10?"Tavern · Max level":"Upgrade Tavern to "+(heroCapacity(state)+1)) : BUILDINGS[id].label;
+        id==="tavern"&&innLevel(state) ? (innLevel(state)===10?"Inn · Max level":"Upgrade Inn to "+(innLevel(state)+1)) : BUILDINGS[id].label;
       text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
       if(id==="townHall") {
         button.dataset.buildAction=String(pending?.id!==id);
