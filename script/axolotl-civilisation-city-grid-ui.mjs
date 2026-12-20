@@ -1,6 +1,5 @@
-import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,directionalTownSite,makeTownScene,makeTownBuilding} from "./axolotl-civilisation-city-isometric.mjs";
+import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall} from "./axolotl-civilisation-city-isometric.mjs";
 import {CITY_PAGE_SIZE} from "./axolotl-civilisation-city-plots.mjs";
-import {createCitySprite} from "./axolotl-civilisation-city-art.mjs";
 const SHAPES={
   mansion:"M2 21V11l5-4h10l5 4v10zM7 7l5-4 5 4M5 13h3m8 0h3m-9 8v-7h4v7M6 17h2m8 0h2",
   castle:"M2 21V8h3V5h2v3h3v3h4V8h3V5h2v3h3v13zM10 21v-6q2-3 4 0v6M6 12v3m12-3v3",
@@ -95,13 +94,18 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   const plaza=el("div","civ-city-plot-plaza");
   const diorama=makeTownScene(doc);
   plaza.append(el("span","civ-city-plaza-gardens"));
+  for(const [key,value] of Object.entries({left:HALL_ART_BOX.left/TOWN_WIDTH,top:HALL_ART_BOX.top/TOWN_HEIGHT,width:HALL_ART_BOX.width/TOWN_WIDTH,height:HALL_ART_BOX.height/TOWN_HEIGHT}))plaza.style.setProperty("--hall-"+key,value*100+"%");
   const hallButton=button("civ-city-plot-hall","",()=>{
     if(!hall)return;
     selection=hall.index;choice=null;render();
     if(onOpen)onOpen("townHall",hall.index);else detailTitle.focus();
   });
   hallButton.addEventListener("keydown",event=>{
-    if(event.key==="ArrowDown"&&district.length){event.preventDefault();tileNodes[0].b.focus();}
+    if(event.key==="ArrowDown"&&district.length){
+      event.preventDefault();
+      const near=TOWN_SITES.map((s,i)=>({i,d:s.py>=TOWN_HALL_SITE.py?Math.abs(s.px-TOWN_HALL_SITE.px)*1.35+s.py-TOWN_HALL_SITE.py:Infinity})).sort((a,b)=>a.d-b.d)[0];
+      tileNodes[near?.i??0]?.b.focus();
+    }
   });
   const hallPicture=el("span","civ-city-hall-art"),hallCaption=el("span","civ-city-hall-caption","Town Hall"),hallLevel=el("span","civ-city-hall-level");
   hallButton.append(hallPicture,hallCaption,hallLevel);plaza.append(hallButton);
@@ -197,7 +201,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     district=rows.filter(row=>row!==hall);
     plaza.hidden=!hall;
     if(hall){
-      if(lastHallLevel!==hall.level){hallPicture.replaceChildren(createCitySprite(doc,hall.level));lastHallLevel=hall.level;}
+      if(lastHallLevel!==hall.level){hallPicture.replaceChildren(makeTownHall(doc,hall.level));lastHallLevel=hall.level;}
       const level="Level "+hall.level;
       text(hallLevel,level+" · Manage city"+(hall.pending?" · Upgrading":""));
       hallButton.setAttribute("aria-label","Town Hall, "+level+", manage city");
@@ -227,7 +231,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
       node.b.dataset.pending=String(!!plot.pending);
       node.b.setAttribute("aria-pressed",String(selection===plot.index));
       node.b.setAttribute("aria-label",level?name+", "+level:"Empty building site");
-      node.b.title=level?name+" · "+level:"Build here";
+      node.b.removeAttribute("title");
       text(node.name,id?name:"");text(node.level,level);
     }
     const selected=rows.find(row=>row.index===selection);

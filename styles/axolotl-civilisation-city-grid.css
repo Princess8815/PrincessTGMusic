@@ -150,3 +150,18 @@
 .civ-city-plot-scene.civ-city-iso{width:100%;max-width:58rem;margin-inline:auto}
 .civ .civ-city-plot-board .civ-city-iso .civ-city-plot-hall{border-color:transparent!important;background:transparent!important;box-shadow:none!important}
 .civ-city-iso .civ-city-plot-hall:focus-visible{outline:2px solid #fff0bf;outline-offset:2px}
+
+/* Town Hall belongs to the built landscape; do not display a card or hover labels over the town. */
+.civ-city-iso .civ-city-plot-plaza{display:block;top:var(--hall-top);left:var(--hall-left);width:var(--hall-width);height:var(--hall-height);transform:none;z-index:310;pointer-events:none}
+.civ .civ-city-plot-board .civ-city-iso button.civ-city-plot-hall.ptg-theme-exempt,
+.civ .civ-city-plot-board .civ-city-iso button.civ-city-plot-hall.ptg-theme-exempt:not(:disabled):hover,
+.civ .civ-city-plot-board .civ-city-iso button.civ-city-plot-hall.ptg-theme-exempt[aria-pressed=true]{display:block;width:100%;height:100%;border:0!important;border-radius:0;padding:0!important;background:transparent!important;box-shadow:none!important;pointer-events:auto;cursor:pointer;clip-path:polygon(45% 3%,73% 4%,91% 45%,95% 75%,56% 100%,7% 75%,5% 42%)}
+.civ-city-iso .civ-city-plot-hall:focus-visible{outline:none;filter:drop-shadow(0 0 4px #fff1b5)}
+.civ-city-iso .civ-city-hall-art{width:100%;height:100%}
+.civ-city-iso .civ-city-hall-art svg{filter:none}
+.civ-city-iso .civ-city-hall-caption,.civ-city-iso .civ-city-hall-level,
+.civ-city-iso .civ-city-plot-hall:is(:focus-visible,:hover) .civ-city-hall-level,
+.civ-city-iso .civ-city-plot-tile:is(:hover,:focus-visible,[aria-pressed="true"]) .civ-city-plot-name:not(:empty){display:none}
+.civ .civ-city-plot-board .civ-city-iso .civ-city-plot-tile:not(:disabled):hover{border:0!important;background:transparent!important}
+.civ-city-iso .civ-city-plot-tile:not(:focus-visible):not([aria-pressed="true"]):hover .civ-city-lot-illustration,
+.civ-city-iso .civ-city-plot-tile[data-building=""]:not(:focus-visible):not([aria-pressed="true"]):hover .civ-city-plot-icon{opacity:0}
