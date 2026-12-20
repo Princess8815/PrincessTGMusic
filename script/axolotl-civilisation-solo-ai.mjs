@@ -8,9 +8,9 @@ export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
   peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
-  easy:{name:"Easy",description:"Rivals grow slowly and may raid for supplies, but never conquer your cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
+  easy:{name:"Easy",description:"Rivals grow slowly and may attack for supplies, but never conquer your cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
   normal:{name:"Normal",description:"Rivals grow steadily. New Solo games are protected until an owned Town Hall reaches level 5 or you launch an attack.",growth:18,interval:26,grace:30,siege:.55,losses:3},
-  hard:{name:"Hard",description:"Rivals grow quickly and launch frequent raids and sieges.",growth:34,interval:11,grace:16,siege:.85,losses:2},
+  hard:{name:"Hard",description:"Rivals grow quickly and launch frequent attacks that can conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
 const names=["Marshwatch","Moonfen","Riverwatch","Coppergill","Reedguard","Dawnpool","Stonefin","Brookward","Siltsong","Starford","Amberwake","Deepgate","Restingfen","Pondward","Springreach","Willowgate","Mistbrook","Goldfin","Silvermarsh","Lilycrest","Duskmere","Shoreward","Tidehollow","The Glasswater Court"];
@@ -228,7 +228,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
     tasks:list(source.tasks).filter(t=>taskKinds.has(t?.kind)&&t?.id).slice(-8)
       .map(t=>({id:text(t.id,24),name:text(t.name,85),kind:t.kind,target:int(t.target,1,100_000_000),reward:int(t.reward,0,10_000),claimed:t.claimed===true})),
     events:list(source.events).filter(e=>eventKinds.has(e?.type)).slice(-72).map(e=>({id:text(e.id,24),type:e.type,at:timestamp(e.at,start),
-      message:text(e.message,250),cityId:cityKey(e.cityId),attackerName:text(e.attackerName),kind:e.kind==="siege"?"siege":e.kind==="raid"?"raid":undefined,
+      message:text(e.message,250).replace(e.type==="incoming"?/(\b(?:marching to|will) )(?:raid|besiege)\b/g:/(?!)/g,"$1attack"),cityId:cityKey(e.cityId),attackerName:text(e.attackerName),kind:e.kind==="siege"?"siege":e.kind==="raid"?"raid":undefined,
       ...(e.orderId?{orderId:text(e.orderId,24)}:{}),...(e.arrivesAt?{arrivesAt:timestamp(e.arrivesAt,0)}:{}),
       ...(Array.isArray(e.facts)?{facts:reportFacts(e.facts)}:{}),
       ...(e.lost?{lost:reportLosses(e.lost)}:{}),...raidLootFields(e),
@@ -319,8 +319,8 @@ function queueIncoming(ai,rival,cityId,cityName,kind,at,reaction=false){
     issuedAt:at,arrivesAt:at+warning,troops:marchTroops(rival,kind,ai.difficulty),support:{},...(reaction?{reaction:true}:{})};
   rival.readyAt=order.arrivesAt+8*MINUTE;
   ai.incoming.push(order);
-  const prefix=reaction?" is retaliating for an attack on an ally and will ":" is marching to ";
-  emit(ai,"incoming",at,rival.name+prefix+(kind==="raid"?"raid ":"besiege ")+(cityName??"your city")+".",
+  const retaliation=reaction?" in retaliation for an attack on an ally":"";
+  emit(ai,"incoming",at,rival.name+" is marching to attack "+(cityName??"your city")+retaliation+".",
     {orderId:order.id,cityId,attackerName:rival.name,kind,arrivesAt:order.arrivesAt});
   const own=playersAlliance(ai);
   if(own&&(own.wars.includes(rival.allianceId)||random(ai)<(own.owner==="player"?.36:.42)))reinforcement(ai,order,at);
@@ -506,7 +506,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       loseRivalScouts(ai,order.attacker,outcome?.enemyWiped===true?order.troops.scout:losses,order.arrivesAt);
       if(outcome?.enemyWiped===true)recordSoloScoutReport(ai,"scoutDefense",{
         at:order.arrivesAt,cityId:city.id,attackerName:order.attackerName,won:true,
-        targetId:order.attacker,message:"Stopped a scouting mission from "+order.attackerName+".",facts:outcome.facts,
+        targetId:order.attacker,message:"Stopped a spy mission from "+order.attackerName+".",facts:outcome.facts,
       });
     }
     const plans=ai.plans.filter(plan=>plan.arrivesAt<=at);

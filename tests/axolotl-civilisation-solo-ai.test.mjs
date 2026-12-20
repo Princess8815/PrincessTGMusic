@@ -412,3 +412,18 @@ test("defensive plunder logs real resources and preserves hundredths without inv
  assert.equal(legacy.loot,3.29);
  assert.ok(!Object.hasOwn(legacy,"lootByResource"));
 });
+test("Easy replays old siege orders without allowing conquest or displaying siege terms",()=>{
+ const source=game("easy"),at=started+min;
+ source.pressure.push({cityId:one.id,count:3,at:started});
+ source.incoming.push(...[0,1,2].map(i=>({
+   id:"old-siege-"+i,cityId:one.id,attacker:"rival-1",kind:"siege",issuedAt:started,arrivesAt:at,troops:{warrior:9}
+ })));
+ source.events.push({id:"old-warning",type:"incoming",at:started,message:"Marshwatch is marching to besiege Pond City."});
+ const restored=restoreSoloAi(JSON.parse(JSON.stringify(source)),"easy",started);
+ assert.deepEqual(restored.incoming.map(o=>o.kind),["raid","raid","raid"]);
+ assert.match(restored.events[0].message,/is marching to attack/);
+ advanceSoloAi(restored,at,{cities:[one],resolveRaid:()=>({won:true}),loseCity:()=>assert.fail("Easy cannot lose a city")});
+ assert.equal(restored.gameOver,false);
+ assert.equal(restored.events.filter(e=>e.type==="raid").length,3);
+ assert.ok(restored.events.every(e=>e.type!=="lost"&&e.type!=="siege"));
+});
