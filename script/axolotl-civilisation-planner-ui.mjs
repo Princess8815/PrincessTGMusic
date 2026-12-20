@@ -1,6 +1,6 @@
 import {PLAN_SIZE,hallCells,normalizeTownPlan,editTownPlan} from "./axolotl-civilisation-planner.mjs";
 
-import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=plan-iso-1";
+import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=front-wall-1";
 
 import {CITY_CATALOG} from "./axolotl-civilisation-city-plots.mjs?v=plan-iso-1";
 

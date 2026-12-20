@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {editTownPlan,hallCells,PLAN_CELLS} from "../script/axolotl-civilisation-planner.mjs";
 import {restoreCivilisation,serializeCivilisation,setTownPlan,removePlacedHut,startCityBuilding,advanceCivilisation,populationLimit,townPlanOccupied} from "../script/axolotl-civilisation-core.mjs";
-import {PLANNER_SITES,makePlannerScene,makePlannerHall,TOWN_WIDTH,TOWN_HEIGHT} from "../script/axolotl-civilisation-city-isometric.mjs";
+import {PLANNER_SITES,PLANNER_FRONT_WALL,makePlannerScene,makePlannerHall,TOWN_WIDTH,TOWN_HEIGHT} from "../script/axolotl-civilisation-city-isometric.mjs";
 import {cityPlot} from "../script/axolotl-civilisation-city-plots.mjs";
 
 test("7×7 board, 3×2 Hall, and exact road editing without overlap or row wrapping",()=>{
@@ -45,6 +45,7 @@ test("plan persists and removal deletes only the explicitly selected Hut",()=>{
 
 test("the isometric street plan has forty-nine distinct in-frame sites and a separate Hall drawing",()=>{
  assert.equal(PLANNER_SITES.length,49);
+ assert.ok(PLANNER_FRONT_WALL-Math.max(...PLANNER_SITES.map(p=>p.y))>=1);
  assert.equal(new Set(PLANNER_SITES.map(p=>p.px+","+p.py)).size,49);
  for(const q of PLANNER_SITES)assert.ok(q.px>0&&q.px<TOWN_WIDTH&&q.py>0&&q.py<TOWN_HEIGHT);
  const fake={createElementNS(_ns,tag){return {tag,children:[],attrs:{},setAttribute(k,v){this.attrs[k]=v},append(node){this.children.push(node)}}}};

@@ -1,6 +1,7 @@
 import {PLAN_SIZE,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 // Original projection and artwork; game plot ids never change.
 export const TOWN_WIDTH=960, TOWN_HEIGHT=600;
+export const PLANNER_FRONT_WALL=8.01;
 const ns="http://www.w3.org/2000/svg";
 // Fixed projection traced from the empty town reference: back junction, highlighted
 // left-hand lot, and Town Hall footing. All drawing and buttons share these axes.
@@ -97,6 +98,8 @@ function tree(doc,g,u,v,seed){
 }
 export function makeTownScene(doc,rawPlan){
   const plan=rawPlan?normalizeTownPlan(rawPlan):null;
+  const edge=plan?PLANNER_FRONT_WALL:7.67;
+  const frontShift=edge-7.67;
   const svg=svgNode(doc,"svg",{viewBox:"0 0 "+TOWN_WIDTH+" "+TOWN_HEIGHT,class:"civ-town-diorama","aria-hidden":"true"});
   const layer=()=>{const g=svgNode(doc,"g");svg.append(g);return g;};
   const ground=layer();
@@ -105,10 +108,11 @@ export function makeTownScene(doc,rawPlan){
     const x=(i*79+14)%960,y=(i*113+11)%600;
     ground.append(svgNode(doc,"ellipse",{cx:x,cy:y,rx:19+i%6*5,ry:6+i%7,fill:i%2?"#708452":"#a3ab72",opacity:.27}));
   }
-  tile(doc,ground,-.45,-.45,8.9,8.9,-.5,"#657a49");
-  tile(doc,ground,.20,.20,7.6,7.6,0,"#b5a984","#837c5b");
+  tile(doc,ground,-.45,-.45,8.9+frontShift,8.9+frontShift,-.5,"#657a49");
+  tile(doc,ground,.20,.20,7.6+frontShift,7.6+frontShift,0,"#b5a984","#837c5b");
   const pavements=["#bcaf8d","#c4b795","#aa9d7b","#c9ba99","#b5a684"];
-  for(let y=0;y<34;y++)for(let x=0;x<34;x++){
+  const pavementCount=plan?35:34;
+  for(let y=0;y<pavementCount;y++)for(let x=0;x<pavementCount;x++){
     const px=.24+x*.222,py=.24+y*.222;
     tile(doc,ground,px,py,.215,.215,0,pavements[(x*19+y*13+x*y)%5]);
   }
@@ -141,13 +145,14 @@ export function makeTownScene(doc,rawPlan){
       tile(doc,ground,s.x+dx,s.y+dy,.035,.05,.45,"#8f946c");
   }
   const back=layer();
-  wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
-  tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
+  wall(doc,back,.14,.14,7.65+frontShift,.22);wall(doc,back,.14,.14,.22,7.65+frontShift);
+  tower(doc,back,7.48+frontShift,.05);tower(doc,back,.05,7.48+frontShift);
   for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.65,1.43],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
   const front=layer();
-  wall(doc,front,7.67,.37,.20,7.36);
-  wall(doc,front,.37,7.67,2.66,.20);wall(doc,front,4.85,7.67,2.86,.20);
-  tower(doc,front,7.44,7.44);tower(doc,front,2.79,7.48);tower(doc,front,4.71,7.48);
+  wall(doc,front,edge,.37,.20,7.36+frontShift);
+  wall(doc,front,.37,edge,2.66,.20);wall(doc,front,4.85,edge,2.86+frontShift,.20);
+  tower(doc,front,7.44+frontShift,7.44+frontShift);
+  tower(doc,front,2.79,7.48+frontShift);tower(doc,front,4.71,7.48+frontShift);
   for(const [i,[u,v]] of [[-.88,2.8],[-.68,4.4],[1.52,-.65],[3.7,-.86],[5.88,-.55],[8.52,6.24],[5.77,8.56],[-.45,6.7]].entries())tree(doc,front,u,v,i);
   return svg;
 }
