@@ -16,6 +16,13 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(200,{"Content-Type":"application/json"});
    return res.end(JSON.stringify(input.action==="presence-heartbeat"?{ok:true}:{playing:players.size,played24h:players.size,allTime:players.size}));
  }
+ if(route==="/__authority"){
+   const frames=[];for await(const chunk of req)frames.push(chunk);
+   const value=JSON.parse(Buffer.concat(frames));
+   if(value.action!=="verified-read"){res.writeHead(400);return res.end();}
+   res.writeHead(200,{"Content-Type":"application/json"});
+   return res.end(JSON.stringify({campaign:null,serverNow:Date.now()}));
+ }
  if(route==="/__mockdata"){
    const frames=[];for await(const chunk of req)frames.push(chunk);
    const {op,key,rows}=JSON.parse(Buffer.concat(frames));
@@ -38,6 +45,7 @@ const server=http.createServer(async(req,res)=>{
   let body=fs.readFileSync(filename);
   if(filename.endsWith('axolotl-civilisation.mjs')||filename.endsWith('axolotl-civilisation-launcher.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replaceAll('"princesstg-creations.com","www.princesstg-creations.com"','"127.0.0.1"');
   if(firebaseOnly&&filename.endsWith("axolotl-civilisation-firebase-session.mjs"))body=body.toString().replace("hostname=>[","hostname=>[\"127.0.0.1\",");
+  if(filename.endsWith("axolotl-civilisation-verified-session.mjs"))body=body.toString().replace("https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation","/__authority");
   if(filename.endsWith("axolotl-civilisation-presence.mjs"))body=body.toString().replace("https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation","/__presence");
   if(ext==='.html'&&filename.endsWith('city.html')){
    body=body.toString().replace('<div id="auth-container"></div>','<div id="auth-container"><div class="auth-bar"><span>Welcome, Preview!</span><div class="auth-bar-actions"><button>Log Out</button></div></div></div>').replace('<head>', '<head><script>window.ts=Math.max(Date.now(), JSON.parse(localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")||"null")?.savedAt||0);Date.now=()=>window.ts; if(!sessionStorage.seed){localStorage.setItem("ptg:axolotl-civilisation:resources:v1:fresh-solo",JSON.stringify({...'+JSON.stringify(seed)+',lastTickAt:ts}));sessionStorage.seed="1";}</script><link rel="stylesheet" href="../styles/site-theme.css">');
