@@ -120,13 +120,13 @@ export function scheduleMayorRecruitment(campaign,id,now){
   if(!stamp(now+MAYOR_RECRUIT_MS))return null;
   return modify(campaign,id,now,row=>row.status==="held"?{...row,status:"recruiting",recruitAt:now+MAYOR_RECRUIT_MS}:null);
 }
-export function recruitCapturedMayor(record,state,city){
+export function recruitCapturedMayor(record,state,city,{heroAllowed=()=>true}={}){
   const row=readRecord(record),slot=cityId(city);
   if(!row||row.status!=="recruiting"||!slot||!(state?.buildings?.tavern>0))return null;
   const roster=state.heroes??={};
   if(Object.keys(roster).length>=heroCapacity(state))return null;
   const keys=Object.keys(HEROES),seed=npcHash(row.mayor.id);
-  const heroId=keys.map((_,i)=>keys[(seed+i)%keys.length]).find(key=>!Object.hasOwn(roster,key));
+  const heroId=keys.map((_,i)=>keys[(seed+i)%keys.length]).find(key=>!Object.hasOwn(roster,key)&&heroAllowed(key));
   if(!heroId)return null;
   const baseLevel=2+seed%4,xp=25*(baseLevel-1)**2;
   roster[heroId]={xp,baseLevel,role:"idle",points:{politics:0,attack:0,intelligence:0}};

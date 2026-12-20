@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-rail-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=presence-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=truce-and-alert-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=mayor-prison-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -98,6 +98,7 @@
       <span id="civ-save-status" role="status">Continue is saved in this browser. Save Game writes a file.</span>
       <span data-solo-mode></span><span data-solo-objective></span><span data-solo-truce hidden></span>
       <output data-solo-territory-bonuses hidden></output>
+      <button type="button" data-open-mayor-prison hidden aria-haspopup="dialog" aria-controls="civ-mayor-prison">Prisoners</button>
       <button type="button" data-army-inventory-open>Army &amp; Hero Inventory</button>
       <output data-speedup-total class="civ-speedup-total"></output>
     </div>
@@ -109,6 +110,11 @@
       <audio data-radio-audio preload="none"></audio>
     </section>
   </header>
+  <dialog class="civ-panel civ-solo-menu" id="civ-mayor-prison" data-mayor-prison aria-labelledby="civ-mayor-prison-title">
+    <div class="civ-building-dialog-bar"><strong id="civ-mayor-prison-title">Captured Mayors</strong><form method="dialog"><button>Close</button></form></div>
+    <p>You can release captive mayors or recruit them after 24 game-hours if you have a hero slot. A successful attack can free a prisoner first.</p>
+    <div data-mayor-prison-body></div><p data-mayor-prison-status role="status"></p>
+  </dialog>
   <dialog class="civ-panel civ-solo-menu" data-solo-pause-dialog id="solo-pause-dialog" closedby="none" aria-labelledby="solo-pause-title">
     <h2 id="solo-pause-title">Solo paused</h2>
     <p>Resources, construction, marches, and NPC activity are frozen. Your game stays paused if you leave.</p>
