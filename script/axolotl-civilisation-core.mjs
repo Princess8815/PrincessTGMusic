@@ -1,4 +1,4 @@
-import {classicConstructionEnabled,classicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs?v=academy-timing-1";
+import {classicConstructionEnabled,classicConstructionSeconds,classicAcademyCosts,previousAcademySeconds} from "./axolotl-civilisation-classic-construction.mjs?v=academy-costs-1";
 import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=relief-riding-1";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
@@ -84,6 +84,8 @@ export function buildingQuote(id, owned, state = null) {
   // Persist the count, never the displayed rounded price.
   const level = clampInt(owned,buildingMax(id,state?.economyVersion>=FIELDS_VERSION));
   const factor = multiplier ** level;
+  const academyCosts=id==="school"&&classicConstructionEnabled(state)?classicAcademyCosts(level+1):null;
+  if(academyCosts)return {costs:academyCosts,land:onePlot&&level>0?0:land,seconds:classicConstructionSeconds(id,level+1)};
   const costs = {wood: Math.round(wood * factor)};
   if (resource) costs[resource] = (costs[resource] || 0) + Math.round(materials * factor);
   for (const [key,value] of Object.entries(supplies ?? {})) costs[key] = (costs[key] ?? 0) + Math.round(value*factor);
@@ -329,7 +331,8 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
       const quote=cityBuildQuote({...state,construction:null,classicHousing:state.classicHousing&&!isRemovedSoloHousing(building)},index,building);
       if(quote){
         // Orders paid before the new placement cap still finish at their original pace.
-        const seconds=quote.reason===singletonMessage&&building==="school"?buildingQuote(building,owned(state,building),state).seconds:quote.seconds;
+        let seconds=quote.reason===singletonMessage&&building==="school"?buildingQuote(building,owned(state,building),state).seconds:quote.seconds;
+        if(building==="school"&&classicConstructionEnabled(state))seconds=Math.max(seconds,previousAcademySeconds((current.level??0)+1));
         state.construction={id:building,plot:index,finishesAt:Math.min(finishesAt,now+Math.ceil(seconds)*1000)};
       }
     }
@@ -717,7 +720,7 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
     }
   }
   const baseSeconds=classicBuildSeconds(state,id,level+1);
-  if(baseSeconds!==null)quote={...quote,seconds:baseSeconds};
+  if(baseSeconds!==null)quote={...quote,seconds:baseSeconds,...(id==="school"?{costs:classicAcademyCosts(level+1)}:{})};
   const modernAcademy=state.economyVersion>=ACADEMY_VERSION;
   const requirement=modernAcademy?null:BUILDINGS[id]?.requires;
   const town=state.buildings.townHall;

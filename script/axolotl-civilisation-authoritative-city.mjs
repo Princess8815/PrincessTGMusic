@@ -1,4 +1,4 @@
-import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=academy-timing-1";
+import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=academy-costs-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=academy-timing-1";
 import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";

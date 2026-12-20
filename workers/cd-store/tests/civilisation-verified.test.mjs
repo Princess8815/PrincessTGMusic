@@ -315,7 +315,14 @@ test("verified commands enforce the Town Hall gate and the new tutorial reward o
  const reward=await f.cmd(2,212,"claim",{id:"first-hall-upgrade"});
  assert.equal(reward.campaign.city.buildings.townHall,2);
  assert.equal(reward.campaign.quest.id,"first-academy");
- assert.equal((await f.cmd(3,213,"build",{plot:20,id:"school"})).campaign.city.construction.id,"school");
+ // Town Hall 2 alone does not waive the original Classic Academy price.
+ await assert.rejects(f.cmd(3,213,"build",{plot:20,id:"school"}),{status:409});
+ const price={food:120,wood:2500,stone:1500,iron:200};
+ patchServer(f,record=>Object.assign(record.city.resources,price));
+ const academy=await f.cmd(3,214,"build",{plot:20,id:"school"});
+ assert.equal(academy.campaign.city.construction.id,"school");
+ assert.equal(academy.campaign.city.construction.finishesAt-f.now(),480000);
+ for(const id of Object.keys(price))assert.equal(academy.campaign.city.resources[id],0);
 });
 
 test("server recall returns a dungeon march in the elapsed outbound time without resolving a battle",async()=>{
