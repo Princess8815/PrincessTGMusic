@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hero-rows-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=embassy-close-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
@@ -189,10 +189,12 @@
     <p data-teardown-note role="status"></p>
   </dialog>
   <dialog class="civ-panel civ-solo-menu" id="solo-alliance-dialog" data-solo-alliance-dialog aria-labelledby="solo-alliance-heading">
-    <h2 id="solo-alliance-heading">Alliances</h2>
+    <div class="civ-building-dialog-bar civ-alliance-dialog-bar">
+      <h2 id="solo-alliance-heading">Alliances</h2>
+      <form method="dialog"><button type="submit" class="ptg-theme-exempt" data-solo-alliance-close autofocus>Close</button></form>
+    </div>
     <p data-solo-alliance-status role="status"></p>
     <div data-solo-alliance-body></div>
-    <form method="dialog"><button>Close</button></form>
   </dialog>
   <dialog class="civ-panel civ-solo-menu" data-solo-victory aria-labelledby="solo-victory-heading">
     <h2 id="solo-victory-heading">Solo Victory</h2>
