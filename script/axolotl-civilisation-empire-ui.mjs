@@ -22,14 +22,9 @@ function mountStarterStrip(root,claim){
   const strip=doc.createElement("section");
   strip.className="civ-starter-strip";strip.dataset.starterQuest="";strip.hidden=true;
   strip.setAttribute("aria-label","Current starter quest");
-  const detail=doc.createElement("div"), meta=doc.createElement("div"), label=doc.createElement("span");
-  const progress=doc.createElement("span"), title=doc.createElement("h2");
-  const requirements=doc.createElement("p"), reward=doc.createElement("p");
-  const take=button(doc,"Claim");
-  meta.className="civ-starter-quest-meta";requirements.className="civ-starter-quest-task";reward.className="civ-starter-quest-reward";
-  label.textContent="Starter quest";progress.setAttribute("role","status");
-  title.tabIndex=-1;take.disabled=true;take.setAttribute("aria-label","Claim starter quest reward");
-  meta.append(label,progress);detail.append(meta,title,requirements,reward);strip.append(detail,take);
+  const progress=doc.createElement("span"), title=doc.createElement("h2"), take=button(doc,"Claim");
+  progress.className="civ-starter-quest-progress";progress.setAttribute("role","status");
+  title.tabIndex=-1;take.disabled=true;strip.append(title,progress,take);
   board.before(strip);
   let id="";
   take.addEventListener("click",()=>{if(id&&!take.disabled)claim?.(id,false);});
@@ -42,9 +37,12 @@ function mountStarterStrip(root,claim){
       return;
     }
     strip.dataset.questId=quest.id;strip.dataset.status=ready?"ready":"current";
-    copy(title,quest.title);copy(requirements,quest.description);copy(reward,"Reward: "+rewardText(quest));
+    copy(title,quest.title);title.title=quest.title;
+    take.setAttribute("aria-label","Claim reward: "+quest.title);
     const number=STARTER_QUESTS.indexOf(quest)+1;
-    copy(progress,number+" / "+STARTER_QUESTS.length+" · "+(ready?"Ready to claim":"In progress"));
+    const status="Starter quest "+number+" of "+STARTER_QUESTS.length+(ready?", ready to claim":", in progress");
+    progress.setAttribute("aria-label",status);progress.title=status;
+    copy(progress,ready?"Ready":number+" / "+STARTER_QUESTS.length);
     take.disabled=!ready||busy||typeof claim!=="function";
     if(focus&&take.disabled)title.focus({preventScroll:true});
   };

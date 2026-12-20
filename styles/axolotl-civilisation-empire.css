@@ -40,17 +40,14 @@
 
 .civ-medal-case{margin-top:.7rem}.civ-medal-case summary{cursor:pointer;font-weight:700}.civ-medal-case ul{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.5rem}.civ-medal-case li{display:grid;grid-template-columns:1fr auto;gap:.18rem .4rem;padding:.5rem .6rem;border:1px solid #4c456b;border-radius:.35rem}.civ-medal-case li[data-required=true]{border-color:#d6a9f1;background:#392b52}.civ-medal-case small{grid-column:1;color:#cbc0e7}.civ-medal-case li span{grid-column:2;grid-row:1 / span 2;align-self:center;font-variant-numeric:tabular-nums}
 
-/* The current starter objective sits above either Village board. */
-.civ-starter-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem .75rem;margin:0 0 .5rem;padding:.46rem .6rem;background:#222b45;border:1px solid #566684;border-radius:.48rem;box-sizing:border-box;max-width:100%}
+/* One compact starter-quest row. Full quest details stay in Quests. */
+.civ-starter-strip{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:.38rem;margin:0 0 .4rem;padding:.2rem .42rem;background:#222b45;border:1px solid #566684;border-radius:.42rem;box-sizing:border-box;max-width:100%}
 .civ-starter-strip[hidden]{display:none!important}
 .civ-starter-strip[data-status=ready]{border-color:#79b497}
-.civ-starter-quest-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .52rem;color:#c6cbe9;font-size:.72rem;line-height:1.25}
-.civ-starter-quest-meta span:first-child{color:#d9d3f0;font-weight:720}
-.civ-starter-strip[data-status=ready] .civ-starter-quest-meta span:last-child{color:#a5e1bf}
-.civ-starter-strip h2{margin:.13rem 0 0;font-size:.96rem;line-height:1.23;overflow-wrap:anywhere}
-.civ-starter-strip p{margin:.14rem 0 0;font-size:.78rem;line-height:1.3;overflow-wrap:anywhere}
-.civ-starter-strip .civ-starter-quest-task{color:#d9e0f1}.civ-starter-strip .civ-starter-quest-reward{color:#fadba2}
-.civ .civ-starter-strip button.ptg-theme-exempt{font-size:.8rem;white-space:nowrap;min-height:36px;padding:.29rem .56rem}
+.civ-starter-strip h2{min-width:0;margin:0;font-size:.84rem;line-height:1.22;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.civ-starter-quest-progress{color:#c6cbe9;font-size:.74rem;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.civ-starter-strip[data-status=ready] .civ-starter-quest-progress{color:#a5e1bf}
+.civ .civ-starter-strip button.ptg-theme-exempt{font-size:.75rem;white-space:nowrap;min-height:28px;padding:.16rem .48rem}
 .civ .civ-starter-strip button.ptg-theme-exempt:not(:disabled){background:#255741;border-color:#72ba91;color:#f3fff8}
 .civ .civ-starter-strip button.ptg-theme-exempt:disabled{opacity:.52;cursor:default}
  @media(pointer:coarse){.civ .civ-starter-strip button.ptg-theme-exempt{min-height:44px}}
