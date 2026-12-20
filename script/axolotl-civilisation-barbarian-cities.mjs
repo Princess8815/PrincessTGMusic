@@ -20,6 +20,13 @@ const labels=["Bramble Outpost","Crow Fen","Thornwatch","Slate Cross","Ashbridge
 const keyed=(ids,values)=>Object.freeze(Object.fromEntries(ids.map((id,i)=>[id,values[i]])));
 export const BARBARIAN_RESERVE_MS=8*60*60*1000;
 export const BARBARIAN_DEFENSE_MS=60*60*1000;
+export const BARBARIAN_RECOVERY_TICK_MS=6*60*1000;
+export const NPC_LOYALTY_RECOVERY=3;
+export function applyBarbarianSiege(loyalty){
+ loyalty.value=Math.max(0,loyalty.value-(loyalty.value>50?3:2));
+ loyalty.grievance=Math.min(100,loyalty.grievance+10);
+ loyalty.seconds=0;
+}
 export const BARBARIAN_CITIES=Object.freeze(roster.map((row,i)=>{
  const level=i+1,[food,material,gold]=reserves[i];
  return Object.freeze({level,name:labels[i],description:"Barbarian City "+level+" · Classic Evony Age I garrison and stockpile.",

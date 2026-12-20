@@ -28,6 +28,7 @@ export function terrainAt(x,y){
 }
 export const worldCoordinate=n=>Number.isInteger(n)&&n>=0&&n<WORLD_SIZE;
 export function worldCity(tile=DEFAULT_CITY) {
+  if(worldCoordinate(tile?.worldX)&&worldCoordinate(tile?.worldY))return {x:tile.worldX,y:tile.worldY};
   const x=tile.x, y=tile.y;
   const valid=n=>Number.isInteger(n)&&n>=0&&n<32;
   return {x:(valid(x)?x:16)*CITY_SECTOR_SIZE+2,y:(valid(y)?y:16)*CITY_SECTOR_SIZE+2};

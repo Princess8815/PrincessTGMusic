@@ -12,17 +12,20 @@ export function restoreEmpire(raw){
     const id=cities.length+2;
     if(!item||item.id!==id||!item.state||typeof item.state!=="object"||Array.isArray(item.state)||
       !Number.isInteger(item.x)||item.x<0||item.x>=32||!Number.isInteger(item.y)||item.y<0||item.y>=32||!int(item.region))break;
-    cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state});
+    const npc=battleTile(item.worldX,item.worldY);
+    const conquered=npc?.kind==="barbarian"&&npc.id===item.npc;
+    cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state,...(conquered?{npc:item.npc,worldX:npc.x,worldY:npc.y}:{})});
   }
   const seen={};
   for(let id=1;id<=cities.length+1;id++){
     const entry=raw?.seen?.[id];if(entry)seen[id]={battle:int(entry.battle),resource:int(entry.resource)};
   }
+  const sieges=Object.fromEntries(Object.entries(raw?.sieges??{}).filter(([region,data])=>/^[1-9]\d*$/.test(region)&&data&&typeof data==="object").map(([region,data])=>[region,Object.fromEntries(Object.entries(data).filter(([id,row])=>/^b(?:[1-9]|10)$/.test(id)&&row&&typeof row==="object"))]));
   const d=raw?.daily,day=typeof d?.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)?d.day:"";
   return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
     tutorial:["new","dismissed","complete"].includes(raw?.tutorial)?raw.tutorial:"new",seen,
-    daily:{day,counts:positiveRecord(d?.counts,keys),claims:DAILY_IDS.filter(id=>d?.claims?.includes?.(id))}};
+    sieges,daily:{day,counts:positiveRecord(d?.counts,keys),claims:DAILY_IDS.filter(id=>d?.claims?.includes?.(id))}};
 }
 export const cityGoal=count=>{
   const n=Math.max(1,int(count,1));
@@ -69,10 +72,12 @@ export function nextCitySite(empire,home=CAPITAL){
     for(const site of possible)if(!used.has([region,site.x,site.y].join(",")))return {...site,region};
   }
 }
-export function addEmpireCity(empire,state,totals,home=CAPITAL){
+export function addEmpireCity(empire,state,totals,home=CAPITAL,conquered=null){
   const goal=cityGoal(empire.cities.length+1);
   if(!state||totals.prestige<goal.prestige||empire.medals[goal.medalTier]<goal.medals)return null;
-  const site=nextCitySite(empire,home);
+  const canonical=conquered&&battleTile(conquered.worldX,conquered.worldY);
+  if(conquered&&(canonical?.kind!=="barbarian"||canonical.id!==conquered.npc||cityRoster(empire,home).some(city=>city.region===conquered.region&&worldCity(city).x===canonical.x&&worldCity(city).y===canonical.y)))return null;
+  const site=conquered??nextCitySite(empire,home);
   if(!site)return null;
   const id=empire.cities.length+2, city={...site,id,label:"City "+id,state};
   empire.medals[goal.medalTier]-=goal.medals;empire.cities.push(city);empire.active=id;

@@ -22,7 +22,7 @@ const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
 const coord=tile=>tile.x+", "+tile.y;
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquer,conquestQuote}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -218,7 +218,15 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     updateMap();
   });
   gatherForm.append(el("h2","","Gather resources"),el("p","civ-exp-muted","Your troops gather what they can carry and bring it home. Higher-level sites hold more."),gatherUnits,gatherHint,gatherActions);
-  inspector.append(siteDetails,openLevel,gatherForm);
+  const captureButton=button("Conquer city","civ-exp-button civ-exp-primary"), captureStatus=el("p","civ-exp-muted");
+  captureButton.dataset.conquerCity="";
+  captureButton.hidden=true;captureStatus.hidden=true;
+  captureButton.addEventListener("click",()=>{
+    if(!captureButton.disabled&&isBarbarian(selectedSite)&&conquer?.(selectedSite)){
+      selectedSite=null;returnRaidLayout();update();
+    }
+  });
+  inspector.append(siteDetails,openLevel,captureButton,captureStatus,gatherForm);
   directory.addEventListener("change",()=>{
     selectedSite=[...DUNGEON_TILES,...BARBARIAN_TILES].find(site=>site.id===directory.value)??null;
     if(selectedSite)center={x:localBound(selectedSite.x),y:localBound(selectedSite.y)};
@@ -408,10 +416,14 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }));
     const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";");
     if(key!==lastMap){
+      for(const option of directory.options)if(option.value){
+        const npc=BARBARIAN_TILES.find(t=>t.id===option.value);
+        if(npc)option.disabled=homeMarkers.has(coord(npc));
+      }
       const grid=[];
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
-        const x=center.x+col-5,y=center.y+row-5,site=battleTile(x,y),home=x===city.x&&y===city.y;
-        const owned=homeMarkers.get(x+", "+y);
+        const x=center.x+col-5,y=center.y+row-5,home=x===city.x&&y===city.y;
+        const owned=homeMarkers.get(x+", "+y),site=owned||home?null:battleTile(x,y);
         const valley=!site&&!home&&!owned?resourceTile(x,y,cityTile?.()):null;
         const cell=site||valley||owned?button(site?String(site.level):"","civ-exp-world-tile"):el("div","civ-exp-world-tile");
         cell.dataset.terrain=terrainAt(x,y);
@@ -478,6 +490,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     txt(mapPosition,"City "+coord(city)+" · View "+coord(center));
     inspector.hidden=!selectedSite;
+    const capture=isBarbarian(selectedSite)?conquestQuote?.(selectedSite,currentTime):null;
+    captureButton.hidden=!capture;captureStatus.hidden=!capture;
+    if(capture){
+      captureButton.disabled=!capture.allowed||canSend?.()===false;
+      txt(captureStatus,capture.reason||"Ready to conquer. This uses the medals for your next city.");
+    }
     openLevel.hidden=selectedSite?.kind==="resource"||selectedSite?.kind==="owned-city";
     gatherForm.hidden=!selectedSite?.resource||typeof gatherResource!=="function"||typeof quoteResource!=="function";
     if(selectedSite?.kind==="resource"){
@@ -571,7 +589,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     txt(research,tech?"Defender tech: "+tech:"No defender technology");
     const lootLine=positive(target?current.stock:stage.loot);
     txt(loot,(raidCity||current.captured?"Remaining loot: ":"Victory loot: ")+(lootLine||"None"));
-    txt(clearCount,raidCity?"Garrison rebuilds in one hour; stockpile refills in eight hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
+    txt(clearCount,raidCity?"Every 6 minutes: +10% garrison and defenses, +3 Loyalty. Stock fully refills in 8 hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
     marchStatus.hidden=!march;
     if(march) {
       const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));

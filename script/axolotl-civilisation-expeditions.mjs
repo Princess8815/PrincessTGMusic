@@ -2,8 +2,8 @@ import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
+import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 
 import {FORTS,emptyForts,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
@@ -159,17 +159,24 @@ export function dungeonSiteStatus(state,tile,now){
   const current=refreshed?{...stage,stock:stage.loot,captured:false}:row;
   return {...current,unlocked,ready:unlocked&&(refreshed||readyAt===0)&&lootTotal(current.stock)>0,readyAt:refreshed?0:readyAt};
 }
+const refill=(current,max,steps,divisor)=>Math.min(max,(current??0)+Math.floor(max*steps/divisor));
+const recoverRoster=(old,full,steps,divisor)=>Object.fromEntries(Object.entries(full).map(([id,max])=>[id,refill(old?.[id],max,steps,divisor)]));
+const sinceTick=(now,deadline,cycle)=>{const origin=deadline?deadline-cycle:now;const ticks=Math.max(0,Math.floor((now-origin)/BARBARIAN_RECOVERY_TICK_MS));return {ticks,at:origin+ticks*BARBARIAN_RECOVERY_TICK_MS};};
 export function barbarianCityStatus(state,tile,now){
   const city=BARBARIAN_CITIES[tile.level-1], row=state.expeditions?.barbarians?.[tile.id];
+  const classic=state.economyVersion>=ACADEMY_VERSION;
+  const reserve=sinceTick(now,row?.reserveAt,BARBARIAN_RESERVE_MS), defense=sinceTick(now,row?.defenseAt,BARBARIAN_DEFENSE_MS);
   const restocking=row?.reserveAt>now, recovering=row?.defenseAt>now;
-  const stock=restocking?row.stock:city.loot;
-  const troops=recovering?row.troops:city.troops;
+  const stock=restocking?(classic?recoverRoster(row.stock,city.loot,reserve.ticks,80):row.stock):city.loot;
+  const troops=recovering?(classic?recoverRoster(row.troops,city.troops,defense.ticks,10):row.troops):city.troops;
+  const wallHp=recovering?(classic?refill(row.wallHp,city.wallHp,defense.ticks,10):row.wallHp):city.wallHp;
+  const forts=recovering?(classic?recoverRoster(row.forts,city.forts,defense.ticks,10):row.forts):city.forts;
   const loyalty=restoreLoyalty(row?.loyalty);
-  const elapsed=row?.loyaltyAt?Math.max(0,Math.floor((now-row.loyaltyAt)/1000)):0;
-  advanceLoyalty(loyalty,0,elapsed);
-  return {stock,troops,loyalty,wallHp:recovering?row.wallHp:city.wallHp,forts:recovering?row.forts:city.forts,
-    captured:recovering&&!row.wallHp&&!row.forts.archerTower&&!Object.values(troops).some(Boolean),unlocked:true,ready:lootTotal(stock)>0,
-    readyAt:restocking?row.reserveAt:0, defenseAt:recovering?row.defenseAt:0,clears:row?.clears??0};
+  if(classic&&row?.loyaltyAt){loyalty.value=Math.min(100,loyalty.value+defense.ticks*NPC_LOYALTY_RECOVERY);loyalty.grievance=Math.max(0,loyalty.grievance-defense.ticks);}
+  else advanceLoyalty(loyalty,0,row?.loyaltyAt?Math.max(0,Math.floor((now-row.loyaltyAt)/1000)):0);
+  const defeated=!wallHp&&!forts.archerTower&&!Object.values(troops).some(Boolean);
+  return {stock,troops,loyalty,wallHp,forts,captured:defeated,unlocked:true,ready:lootTotal(stock)>0||(classic&&loyalty.value<100),
+    readyAt:restocking?row.reserveAt:0, defenseAt:recovering?row.defenseAt:0, stockTickAt:reserve.at,defenseTickAt:defense.at,clears:row?.clears??0};
 }
 export const expeditionSiteStatus=(state,tile,now)=>isBarbarian(tile)?barbarianCityStatus(state,tile,now):dungeonSiteStatus(state,tile,now);
 export function nearestDungeonSite(state,level,now,city, availableOnly=true){
@@ -230,10 +237,15 @@ export function finishExpedition(state) {
     state.economyVersion=Math.max(state.economyVersion,11);
     state.expeditions.barbarians??={};
     const tracksLoyalty=state.economyVersion>=LOYALTY_VERSION;
-    if(tracksLoyalty&&battle.won&&(battle.rounds>0||lootTotal(loot)>0))applyRaidGrievance(defense.loyalty);
-    state.expeditions.barbarians[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
-      reserveAt:defense.readyAt||(lootTotal(loot)>0?arrivesAt+BARBARIAN_RESERVE_MS:0),
-      defenseAt:defense.defenseAt||(battle.rounds>0?arrivesAt+BARBARIAN_DEFENSE_MS:0),
+    const classic=state.economyVersion>=ACADEMY_VERSION;
+    if(tracksLoyalty&&battle.won&&(classic||battle.rounds>0||lootTotal(loot)>0)){
+      if(classic)applyBarbarianSiege(defense.loyalty);else applyRaidGrievance(defense.loyalty);
+    }
+    const forts=fortRoster(battle.forts);
+    if(classic)for(const [id,before] of Object.entries(defense.forts))forts[id]+=Math.floor(Math.max(0,before-forts[id])*.18);
+    state.expeditions.barbarians[tile.id]={troops:enemyAfter,wallHp,forts,stock:remaining,
+      reserveAt:classic?(lootTotal(remaining)<lootTotal(target.loot)?(defense.readyAt?defense.stockTickAt:arrivesAt)+BARBARIAN_RESERVE_MS:0):defense.readyAt||(lootTotal(loot)>0?arrivesAt+BARBARIAN_RESERVE_MS:0),
+      defenseAt:classic?(battle.rounds>0||battle.won||defense.defenseAt?(defense.defenseAt?defense.defenseTickAt:arrivesAt)+BARBARIAN_DEFENSE_MS:0):defense.defenseAt||(battle.rounds>0?arrivesAt+BARBARIAN_DEFENSE_MS:0),
       clears:Math.min(1_000_000,defense.clears+Number(battle.won&&!defense.captured)),
       ...(tracksLoyalty?{loyalty:defense.loyalty,loyaltyAt:arrivesAt}:{})};
   }else if(tile){
@@ -316,7 +328,7 @@ export function expeditionsUsed(state) {
 }
 
 const resourceReportId=r=>`resource:${r.departedAt}:${r.fromX},${r.fromY}:${r.toX},${r.toY}`;
-const routeResource=r=>resourceTile(r.toX,r.toY,{x:Math.floor(r.fromX/CITY_SECTOR_SIZE),y:Math.floor(r.fromY/CITY_SECTOR_SIZE)});
+const routeResource=r=>resourceTile(r.toX,r.toY,{worldX:r.fromX,worldY:r.fromY});
 const resourceStock=tile=>75*tile.level**2;
 
 export function resourceExpeditionQuote(state,raw,target,city=null){
