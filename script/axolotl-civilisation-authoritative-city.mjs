@@ -133,7 +133,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const ownSettlement=()=>current?.expansion?.settlement?.origin===activePlace()?.uid?current.expansion.settlement:null;
   const recallable=()=>state?.expeditions?.march??ownRival()??ownSettlement();
   const canSend=()=>!blocked()&&!recallable();
-  const rivals=()=>activePlace()?.region===1?(current?.world?.rivals??[]).map(row=>({...row,ownerId:row.id})):[];
+  const rivals=()=>current?.world?.npcSites??[];
   const valleyFor=(x,y,place=activePlace(),t=current?.gameNow)=>{
     if(!place||!current?.territory||rivals().some(r=>r.x===x&&r.y===y)||current.expansion.cities.some(city=>{const p=worldCity(city);return city.region===place.region&&p.x===x&&p.y===y;}))return null;
     const {holdings,cycleStartedAt}=current.territory,key=territoryKey(place.region,x,y),holding=holdings[key];
@@ -169,10 +169,10 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       if(!canSend())return false;
       const quote=rallyQuote(site,troops);if(!quote)return false;
       return quote.kind==="territory"?order("valleyAttack",{x:site.x,y:site.y,hero:hero??"",troops}):
-        hero?order("rivalLead",{id:site.id,hero,troops}):order("rival",{id:site.id,kind:"attack",troops});
+        order("rivalTile",{x:site.x,y:site.y,kind:"attack",hero:hero??"",troops});
     },
     quoteScout:(site,n)=>{const q=rallyQuote(site,{scout:n});return q?.kind==="rival"&&{...q,allowed:q.foodAllowed,maxQty:Math.min(marchCapacity(state),state.troops.scout)};},
-    sendScout:(site,n)=>canSend()&&rallyQuote(site,{scout:n})?.kind==="rival"&&order("rival",{id:site.id,kind:"scout",troops:{scout:n}}),
+    sendScout:(site,n)=>canSend()&&rallyQuote(site,{scout:n})?.kind==="rival"&&order("rivalTile",{x:site.x,y:site.y,kind:"scout",hero:"",troops:{scout:n}}),
     quoteSettlement:settlementPreview,sendSettlement:tile=>canSend()&&settlementPreview(tile)?.allowed&&order("foundCity",{x:tile.x,y:tile.y}),
     reportsStorage:()=>reports,reportsKey:()=>String(activePlace()?.uid??1),
     soloReports:()=>({incoming:incoming(),events:current.world.reports,cityId:activePlace()?.uid,difficulty:current.difficulty,rivalMarch:ownRival()??ownSettlement()})});

@@ -20,6 +20,7 @@ import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../scr
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
+import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
@@ -53,6 +54,7 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  rivalTile:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
   dailyClaim:{id:id=>DAILY_IDS.includes(id)},
   valleyAttack:{x:worldCoordinate,y:worldCoordinate,hero:id=>id===""||heroId(id),troops},
   valleyGather:{x:worldCoordinate,y:worldCoordinate,troops},
@@ -139,7 +141,7 @@ function view(record,now,progress=null,uid){
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
     ageQuests:ageTwoQuestRows(ageQuestContext(current)).map(q=>({id:q.id,title:q.title,description:q.description,group:q.group,status:q.status,reward:ageTwoRewardLabel(q)})),
-    gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities),city:serializeCivilisation(shown)},serverNow:now};
+    gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities,current.active),city:serializeCivilisation(shown)},serverNow:now};
 }
 function parse(doc){
   if(!doc)return null;
@@ -207,10 +209,12 @@ function command(record,progress,action,args,t,now,uid){
       if(!order)return false;
       progress.rivalMarch=order;return true;
     }
-    case "rival":case "rivalLead":{
+    case "rival":case "rivalLead":case "rivalTile":{
       if(progress.rivalMarch||progress.settlement?.origin===active.uid)return false;
-      if(args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
-      const order=issueVerifiedRivalMarch(state,record.ai,args.id,args.kind??"attack",args.troops,t,active,args.hero??"");
+      if(args.hero&&(args.kind==="scout"||!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      const site=action==="rivalTile"?npcCityAt(progress.ai,{x:args.x,y:args.y,region:active.region}):null;
+      if(action==="rivalTile"&&!site)return false;
+      const order=issueVerifiedRivalMarch(state,record.ai,site?.ownerId??args.id,args.kind??"attack",args.troops,t,active,args.hero??"",site);
       if(!order)return false;
       progress.rivalMarch=order;return true;
     }

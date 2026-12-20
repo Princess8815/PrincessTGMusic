@@ -14,7 +14,7 @@ import {canOccupySoloSlot,soloExpansionQuote,unlockSoloCitySlot} from "../../scr
 import {settlementSite,settlementQuote,reserveSettlement,refundSettlement} from "../../script/axolotl-civilisation-settlement.mjs";
 import {ANCIENT_CITIES} from "../../script/axolotl-civilisation-ancient.mjs";
 import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mjs";
-import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
+import {npcCityAt,npcCities} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryKey,territoryTile,restoreTerritoryHoldings,territoryBonuses} from "../../script/axolotl-civilisation-territory.mjs";
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
@@ -67,19 +67,20 @@ function raid(state,order){
     ...(attackReportHasIntel(order.troops,battle.attackers)?[{label:"Enemy army",value:forces(order.troops)},
       {label:"Enemy survivors",value:forces(battle.attackers)}]:[])]};
 }
-export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPITAL,hero=""){
+export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPITAL,hero="",site=null){
   const rival=ai.rivals.find(row=>row.id===rivalId), home=worldCity(place);
   if(!rival||soloRivalRelation(ai,rival)==="ally"||state.expeditions.march||kind==="scout"&&
     Object.keys(army).some(id=>id!=="scout"&&army[id]>0))return null;
   const selected=Object.entries(army).filter(([,n])=>n>0);
   if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(army)>marchCapacity(state))return null;
   const speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
-  const duration=Math.max(1000,Math.ceil(worldDistance(home,rival)*2400/speed)*1000);
+  const duration=Math.max(1000,Math.ceil(worldDistance(home,site??rival)*2400/speed)*1000);
   const {foodCost,foodAllowed}=quoteMarchFood(state,army,duration);
   if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
   for(const [id,n] of selected)state.troops[id]-=n;
   if(kind==="attack")endSoloProtection(ai,"attack",at);
-  return {kind,target:rivalId,targetName:rival.name,origin:place.uid??1,arrivesAt:at+duration,travelMs:duration,troops:Object.fromEntries(selected),...(hero?{hero}:{})};
+  return {kind,target:rivalId,targetName:site?.name??rival.name,origin:place.uid??1,arrivesAt:at+duration,travelMs:duration,
+    ...(site?{siteId:site.id,route:{fromX:home.x,fromY:home.y,toX:site.x,toY:site.y}}:{}),troops:Object.fromEntries(selected),...(hero?{hero}:{})};
 }
 export function verifiedValley(progress,place,x,y,at){
   if(npcCityAt(progress.ai,{x,y,region:place.region})||progress.cities.some(city=>{
@@ -122,6 +123,10 @@ function resolveRivalMarch(city,ai,order,at,progress){
       message:battle.won?city.label+" conquered "+tile.label+" level "+tile.level+".":tile.label+" repelled your army.",detail:"Valley at "+tile.x+", "+tile.y+"."});
     if(ai.events.length>72)ai.events.shift();
     return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
+  }
+  if(order.siteId){
+    const site=npcCityAt(ai,{x:order.route.toX,y:order.route.toY,region:city.region});
+    if(!site||site.id!==order.siteId||site.ownerId!==order.target)return {...order,returnsAt:at+order.travelMs};
   }
   const defense=soloRivalDefense(ai,order.target,{at,reinforce:order.kind==="attack"});
   if(!defense)return {...order,returnsAt:at+order.travelMs};
@@ -322,9 +327,14 @@ export function verifiedExpansionView(progress){
   return {cities:progress.cities.map(placeMeta),active:progress.active.uid,settlement:progress.settlement,
     unlock:soloExpansionQuote(realmOf(progress),verifiedTotals(progress.cities))};
 }
-export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[]){
+export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[],place=CAPITAL){
   const size=n=>n<25?"fewer than 25":n<100?"25–99":n<500?"100–499":n<2500?"500–2,499":"2,500 or more";
   return {protected:soloProtectionActive(ai),gameOver:ai.gameOver,rivalMarch,
+    npcSites:npcCities(ai,place.region).map(site=>{
+      const owner=ai.rivals.find(row=>row.id===site.ownerId);
+      return {id:site.id,ownerId:site.ownerId,name:site.name,label:site.label??site.name,x:site.x,y:site.y,tier:site.tier??owner?.tier??1,
+        prestige:owner?.prestige??0,honor:owner?.honor??0,relation:soloRivalRelation(ai,owner)};
+    }),
     playerAlliance:ai.playerAlliance,
     alliancePanel:{alliances:ai.alliances.map(({id,name,owner,members,wars,prestige,embassyLevel})=>({id,name,owner,members,wars,prestige,embassyLevel})),
       tasks:ai.playerAlliance?ai.tasks.map(({id,name,kind,target,reward,claimed})=>({id,name,kind,target,reward,claimed})):[],

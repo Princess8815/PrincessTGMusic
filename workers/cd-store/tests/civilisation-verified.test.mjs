@@ -491,3 +491,17 @@ test("daily Prestige only comes from completed server work, once per local calen
  assert.deepEqual(fresh.daily.claims,[]);assert.equal(fresh.daily.counts.build,0);
  await assert.rejects(f.cmd(fresh.revision,458,"dailyClaim",{id:"build"}),{status:409});
 });
+
+test("normal map scout orders are bound to the server’s selected NPC city",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,row=>{row.city.buildings.rallyStation=1;row.city.troops.scout=100;row.city.resources.food=90000;});
+ const before=(await f.load()).campaign, target=before.world.npcSites[0];
+ assert.ok(target&&Number.isFinite(target.prestige));assert.ok(!Object.hasOwn(target,"troops"));
+ const args={x:target.x,y:target.y,kind:"scout",hero:"",troops:{scout:20}};
+ await assert.rejects(f.cmd(1,471,"rivalTile",{...args,kind:"scout",hero:"reed"}),{status:409});
+ await assert.rejects(f.cmd(1,472,"rivalTile",{...args,x:82,y:82}),{status:409});
+ const march=(await f.cmd(1,473,"rivalTile",args)).campaign.world.rivalMarch;
+ assert.equal(march.siteId,target.id);assert.equal(march.route.toX,target.x);assert.equal(march.route.toY,target.y);
+ f.move(march.arrivesAt-f.now());
+ assert.equal((await f.load()).campaign.world.protected,true);
+});
