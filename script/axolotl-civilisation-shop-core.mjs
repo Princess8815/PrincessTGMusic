@@ -109,7 +109,7 @@ export function itemOffer(state, meta, request, now, grossRate = () => 0) {
     return {item,job:matches[0],actualMs:Math.min(item.ms,matches[0].finishesAt-now)};
   }
   if (item.kind === "crate") {
-    const amount = Math.round(Math.min(resourceCap(state)-state.resources[item.resource],grossRate(state,item.resource)*3600)*100)/100;
+    const amount = Math.round(Math.min(resourceCap(state,item.resource)-state.resources[item.resource],grossRate(state,item.resource)*3600)*100)/100;
     if (!(amount > 0)) return {error:"Assign producers and make room in storage first."};
     return {item,amount};
   }

@@ -3,7 +3,7 @@ import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=classic-housing-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
+import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
@@ -60,8 +60,8 @@ const stock = (units,cap) => Math.max(0, Math.min(cap * 100, units)) / 100;
 
 export function normaliseResources(saved, preserveFractions = false, cap = RESOURCE_CAP) {
   return Object.fromEntries(RESOURCE_IDS.map(id => {
-    const value = saved?.[id];
-    return [id, preserveFractions && Number.isFinite(value) ? stock(hundredths(value),cap) : clampInt(value, cap)];
+    const value = saved?.[id], limit=cap;
+    return [id, preserveFractions && Number.isFinite(value) ? stock(hundredths(value),limit) : clampInt(value, limit)];
   }));
 }
 
@@ -200,12 +200,12 @@ export function grossProductionRate(state, resource) {
   const modern=state.economyVersion>=FIELDS_VERSION;
   const workers=id&&modern?Math.min(state.workers[id],fieldTarget(state,id)):state.workers[id];
   const baseline=state.economyVersion>=ACADEMY_VERSION?({food:.15,wood:.15,stone:.08,iron:.08}[resource]??0):0;
-  const produced=id&&tech ? workers*(modern?FIELD_INFO[id].base*100:WORK_RATE) *
+  const produced=id&&tech ? workers*(modern?fieldOutputPerWorker(state,id)*100:WORK_RATE) *
     techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(modern?1:productionPercent(state,resource)/100) : 0;
   return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100)*(1+(state.territoryRates?.[resource]??0)))/100;
 }
 function resourceRateUnits(state) {
-  const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: Math.round(state.population * state.taxRate * (1+cityLevel(state,"marketplace")*.05))};
+  const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: Math.round(state.population * state.taxRate * (state.classicResources?1:1+cityLevel(state,"marketplace")*.05))};
   for (const id of PRODUCTION_IDS) {
     const resource = BUILDINGS[id].resource;
     rates[resource] += hundredths(grossProductionRate(state,resource));
@@ -218,7 +218,7 @@ export const resourceRates = state => {
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false,classicHousing=false}={}) {
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false,classicHousing=false,classicResources=false}={}) {
   const academy=upgradeAcademy||saved?.economyVersion===ACADEMY_VERSION;
   const plotted=academy||upgradeCity||saved?.economyVersion===CITY_VERSION;
   const loyal=plotted||upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
@@ -287,11 +287,12 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const state = {
     ...(plotted?{city}:{}),
     ...(classicHousing?{classicHousing:true}:{}),
+    ...(classicResources?{classicResources:true}:{}),
     ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
     economyVersion: academy ? ACADEMY_VERSION : plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
-    resources: normaliseResources(saved?.resources ?? saved ?? (academy?{food:30,wood:50,stone:20,iron:10,gold:20}:null), saved?.economyVersion >= 3,expeditions.hasPlunder || (academy&&saved?.keptStock===true) ? MAX_STORAGE : resourceCap({buildings,city})),
+    resources: normaliseResources(saved?.resources ?? saved ?? (academy?{food:30,wood:50,stone:20,iron:10,gold:20}:null), saved?.economyVersion >= 3,classicResources || expeditions.hasPlunder || (academy&&saved?.keptStock===true) ? MAX_STORAGE : resourceCap({buildings,city})),
     huts, buildings,
     // Solo residents over housing capacity leave on the timer, even after reload.
     population: clampInt(saved?.population, classicHousing?Number.MAX_SAFE_INTEGER:soloLoyalty?1_000_000_000:populationLimit({huts, buildings, techLevels,city})),
@@ -405,11 +406,11 @@ export function serializeCivilisation(state) {
 
 function simulateSecond(state, armyUpkeep) {
   let changed = (state.cityLoyaltyV2?advanceCityLoyalty:advanceLoyalty)(state.loyalty,state.taxRate);
-  const rates = resourceRateUnits(state), cap = resourceCap(state);
+  const rates = resourceRateUnits(state);
   rates.food -= armyUpkeep * 100;
   for (const id of RESOURCE_IDS) {
     if (rates[id] === 0) continue;
-    const current = hundredths(state.resources[id]);
+    const current = hundredths(state.resources[id]), cap=resourceCap(state,id);
     // Raid loot may sit above normal capacity. Production pauses there; costs and upkeep can still spend it.
     const next = rates[id] > 0 && current >= cap*100 ? state.resources[id]
       : stock(current+rates[id],rates[id] < 0 ? MAX_STORAGE : cap);
@@ -462,11 +463,11 @@ function steadySeconds(state,count,armyUpkeep) {
   if (trend!==state.populationTrend || (!trend&&state.growthSeconds)) return null;
   const seconds=trend?Math.min(count,GROWTH_INTERVAL-state.growthSeconds-1):count;
   if (seconds<2) return null;
-  const rates=resourceRateUnits(state), cap=resourceCap(state);
+  const rates=resourceRateUnits(state);
   rates.food-=armyUpkeep*100;
   let changed=accrueTechPoints(state,seconds);
   for (const id of RESOURCE_IDS) {
-    const current=hundredths(state.resources[id]), rate=rates[id];
+    const current=hundredths(state.resources[id]), rate=rates[id], cap=resourceCap(state,id);
     if (!rate || (rate>0 && current>=cap*100)) continue;
     const next=stock(current+rate*seconds,rate<0?MAX_STORAGE:cap);
     if (next!==state.resources[id]) {state.resources[id]=next;changed=true;}
@@ -830,7 +831,7 @@ function applyTeardown(state,target,next){
     }
     state.buildTimes=times;
   }
-  if(target.id==="storehouse"&&Object.values(state.resources).some(n=>n>resourceCap(state)))state.keptStock=true;
+  if(target.id==="storehouse"&&Object.entries(state.resources).some(([id,n])=>n>resourceCap(state,id)))state.keptStock=true;
   refitFieldWorkers(state);
   syncPopulationTrend(state);
 }

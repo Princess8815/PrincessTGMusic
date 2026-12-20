@@ -87,8 +87,7 @@ export function trainingQuote(state, id, quantity, destination, free) {
   const slots = destination === "split" ? available.slice(0,quantity) : available.filter(slot=> slot === Number(destination));
   if (!slots.length) return {error:state.city?"Choose a free Barracks at level "+troop.barracks+" or higher.":"Choose an available training queue."};
   const costs = troopCosts(troop,quantity);
-  const cap = resourceCap(state);
-  if (Object.values(costs).some(amount=>amount>cap)) return {error:"Not enough storage for this order. Build Storehouses or train fewer troops."};
+  if (!state.classicResources && Object.entries(costs).some(([id,amount])=>amount>resourceCap(state,id))) return {error:"Not enough storage for this order. Build Storehouses or train fewer troops."};
   const missing = Object.entries(costs).filter(([key,amount])=>state.resources[key]<amount);
   if (missing.length) return {error:"Need more "+missing.map(([key])=>key).join(", ")+"."};
   const seconds = trainSeconds(state,troop);

@@ -1,5 +1,16 @@
 import {cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
+import {CLASSIC_FIELD_FOR,CLASSIC_CAPACITY_PER_CREW,fieldCrewTotal} from "./axolotl-civilisation-classic-resources.mjs";
 export const RESOURCE_CAP = 100;
 export const MAX_STORAGE = 1_000_000_000_000; // Keep hundredths well within safe integer precision.
-export const capacityForStorehouses = count => Math.min(MAX_STORAGE,Math.floor(RESOURCE_CAP * 1.1 ** count));
-export const resourceCap = state => capacityForStorehouses((state.buildings?.storehouse ?? 0)+cityUpgradeBonus(state,"storehouse"));
+const warehouseLevels = state => (state.buildings?.storehouse ?? 0)+cityUpgradeBonus(state,"storehouse");
+const applyWarehouse = (base,levels) => Math.min(MAX_STORAGE,Math.floor(base * 1.1 ** levels));
+export const capacityForStorehouses = count => applyWarehouse(RESOURCE_CAP,count);
+export function resourceCap(state,material){
+  const levels=warehouseLevels(state);
+  if(!state.classicResources||material===undefined)return capacityForStorehouses(levels);
+  if(material==="gold")return MAX_STORAGE; // Numeric safety ceiling, not a production cap.
+  const id=CLASSIC_FIELD_FOR[material];
+  // Retain the starter reserve for cities with no field of this type.
+  const base=id?Math.max(RESOURCE_CAP,fieldCrewTotal(state,id)*CLASSIC_CAPACITY_PER_CREW):RESOURCE_CAP;
+  return applyWarehouse(base,levels);
+}

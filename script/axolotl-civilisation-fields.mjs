@@ -1,6 +1,7 @@
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {fieldCrew,fieldCrewTotal,CLASSIC_WORKERS_PER_CREW,CLASSIC_OUTPUT_PER_CREW,CLASSIC_CAPACITY_PER_CREW} from "./axolotl-civilisation-classic-resources.mjs";
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 export const FIELDS_VERSION=14;
 export {FIELD_BUILDINGS};
@@ -19,16 +20,15 @@ export function restoreFieldLevels(raw,buildings){
     return Number.isSafeInteger(i)&&String(i)===key&&i>=0&&i<buildings[id]&&Number.isSafeInteger(n)&&n>=2?[[key,n]]:[];
   }))]));
 }
-// Classic Age I fields grow 1, 3, 6, 10... in labor and hourly production.
-// Here one population unit represents a crew, and yields are budgeted per second.
-export const fieldCrew=level=>Math.min(Number.MAX_SAFE_INTEGER,level*(level+1)/2);
-const fieldExtras=new WeakMap();
-export function fieldCapacity(state,id){
-  const levels=state.fieldLevels?.[id];
-  if (!levels)return state.buildings[id]??0;
-  if(!fieldExtras.has(levels))fieldExtras.set(levels,Object.values(levels).reduce((sum,n)=>sum+fieldCrew(n)-1,0));
-  return Math.min(Number.MAX_SAFE_INTEGER,(state.buildings[id]??0)+fieldExtras.get(levels));
-}
+export {fieldCrew};
+export const fieldWorkersPerCrew=(state,id)=>state.classicResources?CLASSIC_WORKERS_PER_CREW[id]:1;
+export const fieldOutputPerWorker=(state,id)=>state.classicResources?CLASSIC_OUTPUT_PER_CREW/CLASSIC_WORKERS_PER_CREW[id]:FIELD_INFO[id].base;
+export const fieldCapacity=(state,id)=>Math.min(Number.MAX_SAFE_INTEGER,fieldCrewTotal(state,id)*fieldWorkersPerCrew(state,id));
+export const fieldStats=(state,id,level)=>({
+  workers:Math.min(Number.MAX_SAFE_INTEGER,fieldCrew(level)*fieldWorkersPerCrew(state,id)),
+  output:fieldCrew(level)*(state.classicResources?CLASSIC_OUTPUT_PER_CREW:FIELD_INFO[id].base),
+  capacity:state.classicResources?Math.min(MAX_STORAGE,fieldCrew(level)*CLASSIC_CAPACITY_PER_CREW):0,
+});
 export const fieldTarget=(state,id)=>fieldCapacity(state,id)*productionPercent(state,FIELD_INFO[id].resource)/100;
 export const surveyedField=state=>fieldsUsed(state.buildings)<fieldsAllowed(state);
 export function plotQuote(state,id,index=null,{scripts=0}={}){

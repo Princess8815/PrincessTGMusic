@@ -15,10 +15,8 @@ export function houseCapacityHelp(level,housing){
   if(housing?.capacityForLevel){
     const capacity=housing.capacityForLevel(level), next=housing.capacityForLevel(level+1);
     const increase=Math.max(0,next-capacity);
-    const effective=Math.floor(Math.min(Number.MAX_SAFE_INTEGER,housing.base+increase)*(housing.loyalty/100));
-    const residents=Math.max(0,effective-housing.effective);
     return (level?"This House provides "+fmt.format(capacity)+" base housing. The next level adds "+fmt.format(increase)+".":"A new House adds "+fmt.format(next)+" base housing.")+
-      " At "+housing.loyalty+"% loyalty, the effective city cap increases by "+fmt.format(residents)+". Residents arrive over time.";
+      " Residents arrive over time.";
   }
 
   const base=HOUSE_CAPACITY.base,upgrade=HOUSE_CAPACITY.perUpgrade;

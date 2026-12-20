@@ -53,7 +53,7 @@ function researchRefund(city,id,targetLevel,paidCosts){
     const amount=object(paidCosts)?(integer(paidCosts[name])?Math.min(paidCosts[name],quote.costs[name]):0):quote.costs[name];
     if(amount>0)resources[name]=Math.min(MAX_STORAGE,(Math.round(stock(resources[name])*100)+amount*100)/100);
   }
-  if(supplies.some(name=>(resources[name]??0)>resourceCap(city)))city.keptStock=true;
+  if(supplies.some(name=>(resources[name]??0)>resourceCap(city,name)))city.keptStock=true;
 }
 const citiesOf=campaign=>[
   campaign.capital,

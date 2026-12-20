@@ -386,7 +386,7 @@ function finishResourceReturn(state){
  const e=state.expeditions,m=e.march,r=e.lastResource;
  if(!r||r.completedAt||r.id!==resourceReportId(m.route)||r.homeAt!==m.returnsAt)return;
  for(const [id,n] of Object.entries(m.troops))state.troops[id]=Math.min(TROOP_MAX,(state.troops[id]??0)+n);
- const n=Math.min(r.loot[r.resource]??0,Math.max(0,Math.floor(resourceCap(state)-state.resources[r.resource])));
+ const n=Math.min(r.loot[r.resource]??0,Math.max(0,Math.floor(resourceCap(state,r.resource)-state.resources[r.resource])));
  if(n>0)state.resources[r.resource]=(Math.round(state.resources[r.resource]*100)+n*100)/100;
  r.loot=n>0?{[r.resource]:n}:{};
  r.completedAt=m.returnsAt;
