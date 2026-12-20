@@ -2,8 +2,8 @@
 import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
 
 import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs";
-import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=normal-truce-1";
+import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=solo-pause-1";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=solo-pause-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 
 const root=document.querySelector("#civ-launcher");
@@ -29,7 +29,7 @@ select.addEventListener("change",describe);describe();
 function openSolo(){
   const latest=currentCampaign(localStorage);
   resume.disabled=!latest;
-  resume.textContent=latest?"Continue · "+SOLO_DIFFICULTIES[latest.difficulty??"normal"].name:"Continue";
+  resume.textContent=latest?"Continue · "+SOLO_DIFFICULTIES[latest.difficulty??"normal"].name+(latest.clock?.pausedAt!=null?" (paused)":""):"Continue";
   const previous=readSoloContinue(localStorage,SOLO_PREVIOUS);
   restore.hidden=!previous;
   message.textContent=latest?"Continue: "+describeSolo(latest):"No local campaign yet. Find an older city, load a file, or start a new game.";

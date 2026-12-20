@@ -65,7 +65,17 @@ const amounts=o=>Object.fromEntries(troopKeys.flatMap(key=>{
 const total=bag=>Object.values(bag??{}).reduce((sum,n)=>sum+number(n),0);
 const difficultyId=id=>Object.hasOwn(SOLO_DIFFICULTIES,id)?id:"normal";
 const rules=ai=>SOLO_DIFFICULTIES[ai.difficulty];
-const underTruce=(ai,at)=>ai.difficulty==="normal"&&at<(ai.truceUntil??0);
+const truceDeadline=ai=>ai.truceGameUntil??ai.truceUntil??0;
+const underTruce=(ai,at)=>ai.difficulty==="normal"&&at<truceDeadline(ai);
+export function retimeSoloTruce(ai,deadline){
+  if(!ai?.truceUntil)return;
+  const prior=truceDeadline(ai);
+  ai.truceGameUntil=deadline;
+  // Only pull the original truce gate forward; do not reschedule a post-truce attack or plan.
+  for(const key of ["nextAttack","nextPlan"]){
+    if(ai[key]===prior&&ai.updatedAt<prior)ai[key]=Math.max(ai.updatedAt,deadline);
+  }
+}
 const eventKinds=new Set(["incoming","raid","siege","playerAttack","lost","war","plan","task","joined","gameOver","alliance"]);
 const taskKinds=new Set(["prestige","troops","attacksWon","townHall"]);
 const idOf=ai=>String(++ai.serial);
@@ -132,7 +142,7 @@ export function createSoloAi(difficulty,now=Date.now()){
     truceUntil:id==="normal"?now+SOLO_NORMAL_TRUCE_MS:0},id,now);
 }
 
-export function restoreSoloAi(raw,difficulty,now=Date.now()){
+export function restoreSoloAi(raw,difficulty,now=Date.now(),{truceOffset=0}={}){
   const source=obj(raw),id=difficultyId(difficulty??source.difficulty),cfg=SOLO_DIFFICULTIES[id];
   const restored=Array.isArray(source.alliances)?source.alliances.map(restoreAlliance).filter(Boolean).slice(0,12):baseAlliances();
   const alliances=restored.length?[...new Map(restored.map(a=>[a.id,a])).values()]:baseAlliances();
@@ -140,6 +150,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now()){
   const start=timestamp(source.startedAt,now);
   const freshPacing=source.pacingVersion===1, end=start+SOLO_NORMAL_TRUCE_MS;
   const truceUntil=freshPacing&&id==="normal"&&Number.isSafeInteger(end)&&source.truceUntil===end?end:0;
+  const truceGameUntil=Math.max(0,truceUntil-truceOffset);
   const savedRivals=new Map(list(source.rivals).filter(r=>rivalIds.has(r?.id)).map(r=>[r.id,r]));
   const rivals=roster.map((entry,i)=>{
     const prior=savedRivals.get(entry.id);
@@ -148,9 +159,9 @@ export function restoreSoloAi(raw,difficulty,now=Date.now()){
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
   const ai={difficulty:id,startedAt:start,updatedAt:timestamp(source.updatedAt,start),
-    ...(freshPacing?{pacingVersion:1,truceUntil}:{}),
-    nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:Math.max(truceUntil,timestamp(source.nextAttack,start+cfg.grace*MINUTE)),
-    nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:Math.max(truceUntil,timestamp(source.nextPlan,start+12*MINUTE)),
+    ...(freshPacing?{pacingVersion:1,truceUntil,...(truceOffset&&truceUntil?{truceGameUntil}:{})}:{}),
+    nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:Math.max(truceGameUntil,timestamp(source.nextAttack,start+cfg.grace*MINUTE)),
+    nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:Math.max(truceGameUntil,timestamp(source.nextPlan,start+12*MINUTE)),
     serial:int(source.serial,0,Number.MAX_SAFE_INTEGER-1),seed:int(source.seed,0,0xffffffff,(start^0x6e2b9c31)>>>0),
     rivals,alliances,playerAlliance:ownAlliance,
     incoming:list(source.incoming).map(o=>restoreOrder(o,id==="peaceful")).filter(Boolean).map(o=>id==="easy"?{...o,kind:"raid"}:o).slice(0,12),
@@ -351,9 +362,9 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
   const floor=ai.updatedAt;
   let processed=floor, exhausted=true;
   ai.nextTick=Math.max(ai.nextTick,floor);
-  ai.nextAttack=Math.max(ai.nextAttack,floor,ai.truceUntil??0);
+  ai.nextAttack=Math.max(ai.nextAttack,floor,truceDeadline(ai));
   ai.nextAlliance=Math.max(ai.nextAlliance,floor);
-  ai.nextPlan=Math.max(ai.nextPlan,floor,ai.truceUntil??0);
+  ai.nextPlan=Math.max(ai.nextPlan,floor,truceDeadline(ai));
   for(let steps=0;steps<420&&!ai.gameOver;steps++){
     const nextIncoming=ai.incoming.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextOutgoing=ai.plans.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);

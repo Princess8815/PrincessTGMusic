@@ -1,4 +1,4 @@
-
+import {normalizeSoloClock} from "./axolotl-civilisation-solo-clock.mjs";
 import {WORLD_SIZE,CITY_SECTORS,barbarianTile} from "./axolotl-civilisation-world-map.mjs";
 
 export const SOLO_FILE_EXTENSION=".axociv";
@@ -53,7 +53,8 @@ function normalizedSnapshot(snapshot){
   if(attacksWon!==undefined&&!int(attacksWon,0))throw invalid();
   if(id!==undefined&&(typeof id!=="string"||!/^[A-Za-z0-9-]{1,80}$/.test(id)))throw invalid();
   if(reports!==undefined&&!record(reports))throw invalid();
-  return {savedAt,difficulty,capital,empire,ai,...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
+  const clock=normalizeSoloClock(snapshot.clock,savedAt);
+  return {savedAt,difficulty,capital,empire,ai,...(clock?{clock}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
     ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{}),...(worldVersion===2?{worldVersion}:{})};
 }
 function checkSize(text){

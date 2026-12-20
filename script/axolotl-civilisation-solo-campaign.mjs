@@ -1,7 +1,7 @@
-import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=normal-truce-1";
+import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=solo-pause-1";
 import {hallCells} from "./axolotl-civilisation-planner.mjs";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs";
-import {readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs";
+import {readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=solo-pause-1";
 import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs";
 
 export const SOLO_CONTINUE=SAVE_KEY+":campaign";

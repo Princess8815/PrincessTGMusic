@@ -25,7 +25,7 @@ const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
 const coord=tile=>tile.x+", "+tile.y;
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,valleyFor,valleyStamp,marchBlocker}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,valleyFor,valleyStamp,marchBlocker,eventDate=at=>at}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -387,7 +387,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(!event)return;
     openReportId=id;
     txt(detailHeading,event.title);
-    const when=el("time","",new Date(event.at).toLocaleString());when.dateTime=new Date(event.at).toISOString();
+    const when=el("time","",new Date(eventDate(event.at)).toLocaleString());when.dateTime=new Date(eventDate(event.at)).toISOString();
     detailMeta.replaceChildren(el("span","civ-report-category",REPORT_TYPES[event.type].label),when);
     detailMeta.dataset.reportType=event.type;
     txt(detailSummary,event.detail);detailSummary.hidden=!event.detail;
@@ -432,7 +432,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         rowButtons.set(event.id,open);
         const header=el("span","civ-report-row-heading"),title=el("strong","",event.title),meta=el("span","civ-report-row-meta civ-exp-muted");
         const affordance=el("span","civ-report-view","View report");affordance.setAttribute("aria-hidden","true");header.append(title,affordance);
-        const when=el("time","",new Date(event.at).toLocaleString());when.dateTime=new Date(event.at).toISOString();
+        const when=el("time","",new Date(eventDate(event.at)).toLocaleString());when.dateTime=new Date(eventDate(event.at)).toISOString();
         meta.append(el("span","civ-report-category",REPORT_TYPES[event.type].label+(event.read?"":" · Unread")),when);
         open.append(header,meta);
         if(event.detail)open.append(el("span","civ-report-row-summary",event.detail));
@@ -457,7 +457,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(Object.hasOwn(battle,"enemyBefore"))field("Defenders at start",positive(battle.enemyBefore,names)||"None");
     if(Object.hasOwn(battle,"enemyAfter"))field("Defenders remaining",positive(battle.enemyAfter,names)||"None");
     if(Object.hasOwn(battle,"loot"))field("Loot",positive(battle.loot,valleyOutputs)||"None");
-    if(Number.isFinite(battle.homeAt)&&battle.homeAt>0)field("Return scheduled",new Date(battle.homeAt).toLocaleString());
+    if(Number.isFinite(battle.homeAt)&&battle.homeAt>0)field("Return scheduled",new Date(eventDate(battle.homeAt)).toLocaleString());
     reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail,facts));
   }
   document.defaultView?.addEventListener("storage",ev=>{if(reportLog.onStorage(ev))update();});
@@ -822,7 +822,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       txt(resultTitle,(battle.won?battle.rounds?"Victory":"Loot run":"Defeat")+(cityBattle?" · Barbarian City Level ":" · Level ")+battle.level+(battle.rounds?" · "+format(battle.rounds)+" rounds":""));
       const modern=Number.isFinite(battle.capacity);
       const pending=march?.returnsAt && march.returnsAt===battle.homeAt;
-      const clock=ms=>new Date(ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"});
+      const clock=ms=>new Date(eventDate(ms)).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"});
       txt(resultTime,(battle.route?"Site "+battle.route.toX+", "+battle.route.toY+" · ":"")+"Battle: "+clock(battle.at)+(pending?" · ETA "+clock(battle.homeAt)+" ("+secondsLabel(battle.homeAt-currentTime)+")":
         battle.homeAt?" · Returned at "+clock(battle.homeAt):modern?" · No troops returned":""));
       const sent={};
