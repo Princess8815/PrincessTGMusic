@@ -1,5 +1,5 @@
 
-import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount} from "./axolotl-civilisation-shop-core.mjs";
+import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=3";
 
 import {readCivilisationWallet} from "./axolotl-civilisation-wallet.mjs";

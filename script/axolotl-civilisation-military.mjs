@@ -1,6 +1,6 @@
 
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=military-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, troopRequirement, troopStats, trainingQuote, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=storage-1";
 export {TROOPS};
 
 export function mountMilitary(root,{state,free,train,busy} = {}) {
@@ -14,11 +14,14 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     return node;
   };
   const fmt = n => n.toLocaleString("en-US");
+  const costLabel = (troop,quantity) => Object.entries(troopCosts(troop,quantity))
+    .map(([id,amount])=>fmt(amount)+" "+id).join(" · ");
   const text = (node,value) => { if (node.textContent !== value) node.textContent = value; };
   const input = form.querySelector("[data-training-quantity]");
   const destination = form.querySelector("[data-training-destination]");
   const heading = form.querySelector("[data-training-heading]");
   const submit = form.querySelector("[data-train]");
+  const cost = form.querySelector("[data-training-cost]");
   const note = form.querySelector("[data-training-note]");
   const queues = form.querySelector("[data-training-queues]");
   const barracks = root.querySelector("[data-barracks-status]");
@@ -92,13 +95,16 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
       text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
         "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
         "Food upkeep "+fmt(item.food)+" (combat stat)",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
-      text(requirements,missing.length?"Requires "+missing.join(", "):"Unlocked");
+      text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
     text(barracks,"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
     const quantity = Number(input.value);
     input.max = String(Math.max(1,Math.min(MAX_TRAIN_BATCH,Math.floor(free()/troop.population))));
+    text(cost,Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= MAX_TRAIN_BATCH
+      ? "Order cost: "+costLabel(troop,quantity)
+      : "Per troop: "+costLabel(troop,1));
     const quote = trainingQuote(village,chosen,quantity,destination.value,free());
     submit.disabled = busy() || !!quote.error;
     text(note,quote.error ?? (quote.population+" free pop · finishes in "+

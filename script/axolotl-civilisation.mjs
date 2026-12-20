@@ -1,14 +1,14 @@
-import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=speedups-1";
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=storage-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
-import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=military-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=military-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=military-1";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=military-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=storage-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=military-1";
 
-import {RESOURCE_CAP, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=military-1";
-export * from "./axolotl-civilisation-core.mjs?v=military-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=storage-1";
+export * from "./axolotl-civilisation-core.mjs?v=storage-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -51,6 +51,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const techButtons = byData("[data-tech]", "tech");
   const techInfo = byData("[data-tech-info]", "techInfo");
   const techLabel = byData("[data-tech-label]", "techLabel");
+  const storageSummary = root.querySelector("#storage-panel [data-storage-summary]");
   const landButton = root.querySelector?.("#civ-acquire-land");
   const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const military = mountMilitary(root,{
@@ -124,11 +125,16 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
   }
   function render(time) {
-    const perSecond = resourceRates(state);
+    const perSecond = resourceRates(state), cap = resourceCap(state);
+    if (storageSummary) {
+      const next = capacityForStorehouses(owned(state,"storehouse") + 1);
+      text(storageSummary, displayNum(cap) + " capacity per resource" +
+        (next > cap ? " · Next: " + displayNum(next) : ""));
+    }
     for (const [id, output] of counters) {
       const count = state.resources[id], rate = perSecond[id];
-      text(output, displayNum(count) + " / " + RESOURCE_CAP);
-      disable(buttons.get(id), saves.isLoading() || count >= RESOURCE_CAP);
+      text(output, displayNum(count) + " / " + displayNum(cap));
+      disable(buttons.get(id), saves.isLoading() || count >= cap);
       const rateField = rates.get(id);
       if (rateField) {
         text(rateField, (rate > 0 ? "+" : "") + displayNum(rate) + "/s");
@@ -210,7 +216,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if (advanced || applied) saves.cache(state, applied);
     render(time);
   }
-  for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id)));
+  for (const [id, button] of buttons) button.addEventListener("click", () => action(() => gather(state.resources, id, resourceCap(state))));
   for (const [id, button] of techButtons) button.addEventListener("click", () => {
     if(state.research?.id===id && state.research.finishesAt>now())shop.openSpeedups("research",state.research,TECH[id].label);
     else action(time => startResearch(state,id,time,shop?.meta()));

@@ -122,3 +122,35 @@ test("v6 validates troop training and preserves owner-only save upgrades", async
   assert.equal(await assertSucceeds(store.save(user,next,2)),3);
   assert.deepEqual((await store.load(user)).state,next);
 });
+
+test("storehouses expand the capacity of all five v6 resource counters only", async()=>{
+  const user="storehouse-owner", store=firestoreVillageStore(sdk,auth(user));
+  const v5=savedVillage({},1000);
+  assert.equal(await assertSucceeds(store.save(user,v5,0)),1);
+  const legacyBuilding=structuredClone(v5);legacyBuilding.buildings.storehouse=0;
+  const legacyJob=structuredClone(v5);legacyJob.construction={id:"storehouse",finishesAt:3000};
+  await assertFails(store.save(user,legacyBuilding,1));
+  await assertFails(store.save(user,legacyJob,1));
+  const v6=restoreCivilisation({...v5,economyVersion:6},1000);
+  delete v6.buildings.storehouse;
+  v6.construction={id:"storehouse",finishesAt:3000};
+  assert.equal(await checkpoint("v6 with no completed storehouse",store.save(user,v6,1)),2);
+  const noStorehouse=structuredClone(v6);noStorehouse.resources.food=100.01;
+  await assertFails(store.save(user,noStorehouse,2));
+  v6.buildings.storehouse=2;
+  for(const id of Object.keys(v6.resources)) v6.resources[id]=121;
+  assert.equal(await checkpoint("v6 storehouse capacity",store.save(user,v6,2)),3);
+  assert.deepEqual((await store.load(user)).state,v6);
+  for(const id of Object.keys(v6.resources)){
+    const over=structuredClone(v6);over.resources[id]=121.01;
+    await assertFails(store.save(user,over,3));
+  }
+  for(const n of [-1,1.5,1001]){
+    const bad=structuredClone(v6);bad.buildings.storehouse=n;
+    await assertFails(store.save(user,bad,3));
+  }
+  v6.buildings.storehouse=1000;v6.resources.wood=1e12;
+  assert.equal(await checkpoint("v6 storehouse technical ceiling",store.save(user,v6,3)),4);
+  const overTechnical=structuredClone(v6);overTechnical.resources.wood=1e12+1;
+  await assertFails(store.save(user,overTechnical,4));
+});

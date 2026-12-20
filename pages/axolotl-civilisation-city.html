@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-military-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-military-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-storage-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-storage-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -113,6 +113,7 @@
       <button type="button" id="housing-tab" role="tab" aria-selected="true" aria-controls="housing-panel">Housing</button>
       <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resources</button>
       <button type="button" id="technology-tab" role="tab" aria-selected="false" aria-controls="technology-panel" tabindex="-1">Technology</button>
+      <button type="button" class="ptg-theme-exempt" id="storage-tab" role="tab" aria-selected="false" aria-controls="storage-panel" tabindex="-1">Storage</button>
     </div>
     <div id="housing-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="housing-tab">
     <span class="civ-build-slot">
@@ -151,6 +152,13 @@
         <button type="button" data-build="researchFacility" aria-disabled="true" aria-describedby="researchFacility-tooltip">Research Facility</button>
         <span class="civ-build-tooltip" id="researchFacility-tooltip" role="tooltip"><span data-quote="researchFacility">10 wood · 5 iron · 1 Land</span><span data-build-info="researchFacility">2.0s build · 0 owned</span><span>+1.1 Tech Points/s per researcher</span></span>
       </span>
+    </div>
+    <div id="storage-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="storage-tab" hidden>
+      <span class="civ-build-slot">
+        <button type="button" data-build="storehouse" aria-disabled="true" aria-describedby="storehouse-tooltip">Storehouse</button>
+        <span class="civ-build-tooltip" id="storehouse-tooltip" role="tooltip"><span data-quote="storehouse">10 wood · 5 stone · 1 Land</span><span data-build-info="storehouse">2.0s build · 0 owned</span><span>+10% storage for each resource (compounds)</span></span>
+      </span>
+      <span class="civ-storage-summary" data-storage-summary>100 capacity per resource · Next: 110</span>
     </div>
     <p class="civ-sr-only" data-village="building" role="status"></p>
   </section>
@@ -206,6 +214,7 @@
         <label>Training queue <select data-training-destination></select></label>
         <button type="submit" class="ptg-theme-exempt" data-train>Train</button>
       </div>
+      <p class="civ-training-cost" data-training-cost></p>
       <p data-training-note></p>
       <div class="civ-training-queues" data-training-queues aria-label="Active training orders"></div>
     </form>

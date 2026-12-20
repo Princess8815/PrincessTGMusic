@@ -238,3 +238,6 @@
 .civ-speedup-dialog h2{margin-top:0}
 .civ-speedup-dialog [data-speedup-choices]{display:flex;flex-wrap:wrap;gap:.4rem}
 .civ-speedup-dialog a{color:var(--civ-accent);margin-right:.6rem}
+
+.civ-storage-summary{align-self:center;color:#c4cfe3;font-size:.78rem;padding:.15rem .3rem}
+.civ-training .civ-training-cost{color:#f6d487;font-variant-numeric:tabular-nums}

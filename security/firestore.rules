@@ -746,22 +746,27 @@ service cloud.firestore {
         return isOwner(uid) && saveId == 'village'
           && request.auth.token.firebase.sign_in_provider != 'anonymous';
       }
-      function validStock(value) {
-        return value is number && value >= 0 && value <= 100;
+      function validStock(value, cap) {
+        return value is number && value >= 0 && value <= cap;
       }
-      function validResources(r) {
+      function validResources(r, cap) {
         return r is map && r.keys().hasOnly(['food','wood','stone','iron','gold'])
-          && validStock(r.food) && validStock(r.wood) && validStock(r.stone)
-          && validStock(r.iron) && validStock(r.gold);
+          && validStock(r.food, cap) && validStock(r.wood, cap) && validStock(r.stone, cap)
+          && validStock(r.iron, cap) && validStock(r.gold, cap);
+      }
+      function storehouseCapacity(storehouses) {
+        let scaled = 100 * math.pow(1.1, storehouses);
+        // Ceiling must be applied before flooring to avoid converting a huge Float to an Integer.
+        return scaled >= 1000000000000 ? 1000000000000 : math.floor(scaled);
       }
       function validCounts(s) {
         return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine'])
           && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
           && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000);
       }
-      function validBuild(b, tech, house) {
+      function validBuild(b, tech, house, v6) {
         return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
-          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house'))
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id == 'storehouse'))
           && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
       function validLegacyVillage(s) {
@@ -771,16 +776,19 @@ service cloud.firestore {
             'growthSeconds','starvationCarry','lossSeed','lastTickAt'
           ])
           && s.economyVersion == 3 && s.landCostVersion == 2
-          && validResources(s.resources) && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
+          && validResources(s.resources, 100) && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
           && validCounts(s.buildings) && validCounts(s.workers)
           && (s.population is int && s.population >= 0 && s.population <= s.huts) && (s.land is int && s.land >= 0 && s.land <= 100)
           && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine <= s.population
-          && validBuild(s.construction, false, false) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
+          && validBuild(s.construction, false, false, false) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
           && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
           && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991);
       }
-      function validNewBuildings(s, v5) {
-        return s is map && s.keys().hasOnly(['farm','woodcutter','quarry','ironMine','school','researchFacility','house'])
+      function validNewBuildings(s, v5, v6) {
+        let base = ['farm','woodcutter','quarry','ironMine','school','researchFacility','house'];
+        let storehouses = s.get('storehouse', 0);
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse']) : base)
+          && (!v6 || (storehouses is int && storehouses >= 0 && storehouses <= 1000))
           && (v5 ? (s.house is int && s.house >= 0 && s.house <= 1000) : !s.keys().hasAny(['house']))
           && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
           && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000)
@@ -919,13 +927,14 @@ service cloud.firestore {
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, tech.garrisonNetwork)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
-          && validResources(s.resources) && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
-          && validNewBuildings(buildings, v5) && validNewWorkers(workers)
+          && validNewBuildings(buildings, v5, v6) && validNewWorkers(workers)
+          && validResources(s.resources, v6 ? storehouseCapacity(buildings.get('storehouse', 0)) : 100)
+          && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
           && (s.population is int && s.population >= 0 && s.population <= s.huts + houses * 5) && (s.acquiredLand is int && s.acquiredLand >= 0 && s.acquiredLand <= 1000000)
           && (s.land is int && s.land >= 0 && s.land <= s.acquiredLand + 259)
           && workers.farm + workers.woodcutter + workers.quarry + workers.ironMine
             + workers.researchFacility <= s.population
-          && validBuild(s.construction, true, houseTech == 1) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
+          && validBuild(s.construction, true, houseTech == 1, v6) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
           && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
           && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991)
           && (s.techPoints is int && s.techPoints >= 0 && s.techPoints <= 1000000000) && validTechnology(tech, v5, v6)

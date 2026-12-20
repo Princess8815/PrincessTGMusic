@@ -1,12 +1,14 @@
 
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {restoreCivilisation,serializeCivilisation,nextPopulationBatch,advanceCivilisation,startTraining,setTaxRate,freePopulation,startBuilding} from "../script/axolotl-civilisation-core.mjs";
-import {TROOP_BY_ID,trainingQuote,trainSeconds} from "../script/axolotl-civilisation-training.mjs";
+import {restoreCivilisation,serializeCivilisation,nextPopulationBatch,advanceCivilisation,startTraining,setTaxRate,freePopulation,startBuilding,resourceCap,capacityForStorehouses,gather} from "../script/axolotl-civilisation-core.mjs";
+import {TROOP_BY_ID,trainingQuote,trainSeconds,troopCosts} from "../script/axolotl-civilisation-training.mjs";
 import {techUnlocked, startResearch, researchQuote} from "../script/axolotl-civilisation-tech.mjs";
 
+import {itemOffer,emptyShop} from "../script/axolotl-civilisation-shop-core.mjs";
+
 const fresh=(opts={})=>restoreCivilisation({
-  huts:20, population:12, resources:{food:100}, buildings:{school:10,farm:11},
+  huts:20, population:12, resources:{food:10000,wood:10000,stone:10000,iron:10000}, buildings:{school:10,farm:11,storehouse:50},
   workers:{farm:2}, techLevels:{musterGrounds:1,garrisonNetwork:3}, ...opts,
 },1000);
 
@@ -18,6 +20,9 @@ test("training spends only unassigned population and balances free queues withou
   assert.ok(startTraining(state,"worker",5,"split",1000));
   assert.equal(state.population,5);
   assert.equal(state.workers.farm,2);
+  assert.equal(state.resources.food,9590); // 2 Warriors then 5 Workers
+  assert.equal(state.resources.wood,9050);
+  assert.equal(state.resources.iron,9850);
   const before=JSON.stringify(state);
   assert.equal(startTraining(state,"worker",1,"split",1000),false);
   assert.equal(JSON.stringify(state),before);
@@ -101,4 +106,48 @@ test("construction research speeds new buildings without changing materials",()=
   assert.ok(startBuilding(state,"hut",1000));
   assert.equal(state.construction.finishesAt,1000+1333);
   assert.equal(state.resources.wood,90);
+});
+
+test("Storehouse construction compounds whole capacity 100 to 110 to 121 for all materials",()=>{
+  const at=1000;
+  const state=restoreCivilisation({huts:1,population:1,buildings:{woodcutter:1},workers:{woodcutter:1},
+    taxRate:100,resources:{food:100,wood:100,stone:100,iron:100,gold:100}},at);
+  assert.equal(resourceCap(state),100);
+  assert.ok(startBuilding(state,"storehouse",at));
+  assert.equal(resourceCap(state),100);
+  const pending=JSON.parse(JSON.stringify(serializeCivilisation(state)));
+  assert.equal(pending.economyVersion,6);
+  const restored=restoreCivilisation(pending,at);
+  assert.equal(restored.construction.id,"storehouse");
+  advanceCivilisation(state,3000);
+  assert.equal(resourceCap(state),110);
+  assert.ok(startBuilding(state,"storehouse",3000));
+  advanceCivilisation(state,5020);
+  assert.equal(resourceCap(state),121);
+  while(gather(state.resources,"stone",resourceCap(state))){}
+  assert.equal(state.resources.stone,121);
+  assert.equal(state.resources.gold,102); // Two seconds beyond base cap before the resident leaves.
+  const roundtrip=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(state))),5020);
+  assert.equal(roundtrip.resources.stone,121);
+  assert.equal(resourceCap(roundtrip),121);
+  assert.equal(capacityForStorehouses(1000),1e12);
+  const crate = itemOffer(roundtrip,emptyShop(),{item:"iron",server:"solo",action:"buy"},5020,()=>2);
+  assert.equal(crate.amount,21);
+});
+
+test("classic prices protect against unaffordable recruitment and charge exact materials only once",()=>{
+  const state=fresh({economyVersion:6,huts:10,population:8,buildings:{storehouse:5},workers:{},
+    resources:{food:120,wood:149.99,iron:100}});
+  assert.deepEqual(troopCosts(TROOP_BY_ID.worker),{food:50,wood:150,iron:10});
+  assert.deepEqual(troopCosts(TROOP_BY_ID.catapult,2),{food:10000,wood:10000,stone:16000,iron:2400});
+  const before=JSON.stringify(state);
+  assert.equal(startTraining(state,"worker",1,"1",1000),false);
+  assert.equal(JSON.stringify(state),before);
+  assert.match(trainingQuote(state,"worker",2,"split",freePopulation(state)).error,/storage/);
+  gather(state.resources,"wood",resourceCap(state));
+  assert.ok(startTraining(state,"worker",1,"1",1000));
+  assert.equal(state.resources.wood,.99);
+  assert.equal(state.resources.food,70);
+  assert.equal(state.resources.iron,90);
+  assert.equal(state.population,7);
 });

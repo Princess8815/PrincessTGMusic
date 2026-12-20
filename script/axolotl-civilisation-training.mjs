@@ -1,6 +1,15 @@
+import {resourceCap} from "./axolotl-civilisation-storage.mjs";
 export const TROOP_MAX = 1_000_000;
 export const MAX_TRAIN_BATCH = 6000;
 const profiles = [["worker","⌁",1,{}],["warrior","⚔",1,{}],["scout","🔭",2,{"informatics":1}],["pikeman","🔱",2,{"militaryTradition":1}],["swordsman","🛡",3,{"ironWorking":1}],["archer","🏹",4,{"archery":1}],["cavalry","🐎",5,{"horsebackRiding":1}],["cataphract","♞",7,{"horsebackRiding":5,"ironWorking":5}],["transporter","📦",6,{"logistics":1,"metalCasting":3}],["ballista","🎯",9,{"archery":6,"metalCasting":5}],["batteringRam","🪵",9,{"metalCasting":7,"ironWorking":8}],["catapult","☄",10,{"metalCasting":10,"archery":10}]];
+// Classic Evony Age I, in food / lumber / stone / iron order.
+// Contemporary price table: https://www.townshiprebellion.com/forum/general-discussion/1291-evony?start=6
+const unitPrices = [
+  [50,150,0,10], [80,100,0,50], [120,200,0,150], [150,500,0,100],
+  [200,150,0,400], [300,350,0,300], [1000,600,0,500], [2000,500,0,2500],
+  [600,1500,0,350], [2500,3000,0,2500], [4000,6000,0,1500], [5000,5000,8000,1200]
+];
+const materials = ["food","wood","stone","iron"];
 export const TROOPS = Object.freeze([
   ["Worker","Support",5,10,100,180,10,200,2,1,50],
   ["Warrior","Infantry",50,50,200,200,20,20,3,1,25],
@@ -15,7 +24,7 @@ export const TROOPS = Object.freeze([
   ["Battering Ram","Siege",250,160,5000,120,600,45,100,10,4500],
   ["Catapult","Siege",600,200,480,80,1500,75,250,8,6000]
 ].map(([name,role,attack,defense,hp,speed,range,load,food,population,seconds],index) =>
-  Object.freeze({id:profiles[index][0], icon:profiles[index][1], barracks:profiles[index][2], requires:Object.freeze(profiles[index][3]), name:"Axolotl " + name,role,attack,defense,hp,speed,range,load,food,population,seconds})));
+  Object.freeze({id:profiles[index][0], icon:profiles[index][1], cost:Object.freeze(Object.fromEntries(materials.map((key,i)=>[key,unitPrices[index][i]]))), barracks:profiles[index][2], requires:Object.freeze(profiles[index][3]), name:"Axolotl " + name,role,attack,defense,hp,speed,range,load,food,population,seconds})));
 
 
 export const TROOP_BY_ID = Object.freeze(Object.fromEntries(TROOPS.map(troop => [troop.id,troop])));
@@ -39,6 +48,9 @@ export const troopStats = (state,troop) => {
   };
 };
 
+export const troopCosts = (troop, quantity = 1) => Object.fromEntries(
+  materials.filter(key=>troop.cost[key]).map(key=>[key,troop.cost[key]*quantity]));
+
 export function trainingQuote(state, id, quantity, destination, free) {
   if (!Object.hasOwn(TROOP_BY_ID,id)) return {error:"Choose a troop to train."};
   const troop = TROOP_BY_ID[id];
@@ -53,10 +65,15 @@ export function trainingQuote(state, id, quantity, destination, free) {
   const available = availableTrainingSlots(state);
   const slots = destination === "split" ? available.slice(0,quantity) : available.filter(slot=> slot === Number(destination));
   if (!slots.length) return {error:"Choose an available training queue."};
+  const costs = troopCosts(troop,quantity);
+  const cap = resourceCap(state);
+  if (Object.values(costs).some(amount=>amount>cap)) return {error:"Not enough storage for this order. Build Storehouses or train fewer troops."};
+  const missing = Object.entries(costs).filter(([key,amount])=>state.resources[key]<amount);
+  if (missing.length) return {error:"Need more "+missing.map(([key])=>key).join(", ")+"."};
   const seconds = trainSeconds(state,troop);
   const chunk = Math.floor(quantity / slots.length);
   const extra = quantity % slots.length;
-  return {population, jobs:slots.map((slot,i) => {
+  return {population,costs, jobs:slots.map((slot,i) => {
     const count = chunk + Number(i < extra);
     return {slot,id,count,seconds:count*seconds};
   })};
@@ -65,6 +82,9 @@ export function trainingQuote(state, id, quantity, destination, free) {
 export function startTraining(state, id, quantity, destination, now, free) {
   const quote = trainingQuote(state,id,quantity,destination,free);
   if (quote.error) return false;
+  for (const [id,amount] of Object.entries(quote.costs)) {
+    state.resources[id] = (Math.round(state.resources[id]*100) - amount*100) / 100;
+  }
   state.population -= quote.population;
   for (const {slot,id,count,seconds} of quote.jobs) state.training[slot] = {id,count,finishesAt:now+seconds*1000};
   return true;
