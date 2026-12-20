@@ -10,9 +10,9 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=city-loyalty-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=iso-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=valley-board-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=front-wall-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=valley-board-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -123,9 +123,10 @@
     </dialog>
     <div id="city-grid-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="city-grid-tab" data-city-grid></div>
     <div id="resources-panel" class="civ-subpanel civ-field-panel" role="tabpanel" aria-labelledby="resources-tab" data-resource-fields hidden>
-      <div class="civ-field-pages"><button type="button" data-field-prev aria-label="Previous field page">‹</button><span data-field-page></span><button type="button" data-field-next aria-label="Next field page">›</button></div>
-      <div class="civ-field-grid" data-field-grid aria-label="Resource field plots"></div>
-      <div class="civ-field-inspector">
+      <header class="civ-field-header"><div><h2>Resource Fields</h2><p>Select a plot to build, or a field to upgrade.</p></div><span data-field-page></span></header>
+      <div class="civ-field-grid" data-field-grid role="group" aria-label="Resource field plots"></div>
+      <nav class="civ-field-pages" aria-label="Resource field districts" hidden><button type="button" data-field-prev aria-label="Previous field district">‹</button><span data-field-district></span><button type="button" data-field-next aria-label="Next field district">›</button></nav>
+      <div class="civ-field-inspector" hidden>
         <strong data-field-selected></strong><p data-field-details></p>
         <div data-field-place class="civ-field-place"><button type="button" class="ptg-theme-exempt" data-place-kind="farm"></button><button type="button" class="ptg-theme-exempt" data-place-kind="woodcutter"></button><button type="button" class="ptg-theme-exempt" data-place-kind="quarry"></button><button type="button" class="ptg-theme-exempt" data-place-kind="ironMine"></button></div>
         <button type="button" class="ptg-theme-exempt" data-field-upgrade hidden>Upgrade</button>

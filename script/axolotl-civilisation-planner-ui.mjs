@@ -1,20 +1,14 @@
-import {PLAN_SIZE,hallCells,normalizeTownPlan,editTownPlan} from "./axolotl-civilisation-planner.mjs";
+import {PLAN_SIZE,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 
 import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=front-wall-1";
 
 import {CITY_CATALOG} from "./axolotl-civilisation-city-plots.mjs?v=plan-iso-1";
 
-const MODES=[
-  ["play","Play","Select an open plot to build, or a building to use it."],
-  ["road","Road","Select a lot to lay a road."],
-  ["hall","Town Hall","Select the first lot in a 3-column by 2-row footprint."],
-  ["clear","Erase","Select a road or Town Hall square to clear it."],
-];
 const TOTAL=PLAN_SIZE*PLAN_SIZE;
 const titleFor=id=>String(id).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
 const setText=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 
-export function mountTownPlanner(host,{read,save,getPlot,onBuild,onOpen,onRemove,subscribe}={}){
+export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
   if(!host||typeof read!=="function"||typeof getPlot!=="function")return {update(){}};
   const doc=host.ownerDocument;
   const el=(tag,css,label)=>{
@@ -27,23 +21,14 @@ export function mountTownPlanner(host,{read,save,getPlot,onBuild,onOpen,onRemove
     const b=el("button","ptg-theme-exempt "+css,label);
     b.type="button";b.addEventListener("click",handler);return b;
   };
-  let state,selected=null,hovered=null,focusCell=0,mode="play",message="",sceneKey="",hallKey="";
+  let state,selected=null,focusCell=0,message="",sceneKey="",hallKey="";
   const title=el("h2","civ-planner-title","City layout");
   const panel=el("section","civ-planner");
   panel.append(title);
   const controls=el("div","civ-planner-tools");
-  controls.setAttribute("role","group");
-  controls.setAttribute("aria-label","City layout tools");
-  const modeNodes=new Map(MODES.map(([id,label])=>{
-    const b=makeButton("civ-planner-tool",label,()=>{
-      mode=id;message="";selected=null;hovered=null;render();
-    });
-    b.dataset.planTool=id;controls.append(b);return [id,b];
-  }));
-  if(typeof onOpen==="function"){
-    controls.append(makeButton("civ-planner-manage","Manage Town Hall",()=>onOpen("townHall",0)));
-  }
-  const help=el("p","civ-planner-help");
+  const manage=makeButton("civ-planner-manage","Manage Town Hall",()=>onOpen?.("townHall",0));
+  controls.append(manage);
+  const help=el("p","civ-planner-help","Select an open plot to build, or a building to use it.");
   const board=el("div","civ-planner-board");
   board.setAttribute("role","group");board.setAttribute("aria-label","7 by 7 city layout");
   const percent=(value,total)=>value/total*100+"%";
@@ -69,10 +54,7 @@ export function mountTownPlanner(host,{read,save,getPlot,onBuild,onOpen,onRemove
     b.style.setProperty("--lot-x",percent(site.px,TOWN_WIDTH));
     b.style.setProperty("--lot-y",percent(site.py,TOWN_HEIGHT));
     b.dataset.planCell=String(index);targets.append(b);
-    b.addEventListener("pointerenter",()=>{hovered=index;if(mode==="hall")render();});
-    b.addEventListener("pointerleave",()=>{hovered=null;if(mode==="hall")render();});
-    b.addEventListener("focus",()=>{focusCell=index;hovered=index;render();});
-    b.addEventListener("blur",()=>{hovered=null;if(mode==="hall")render();});
+    b.addEventListener("focus",()=>{focusCell=index;render();});
     b.addEventListener("keydown",event=>{
       const col=index%PLAN_SIZE,row=Math.floor(index/PLAN_SIZE);
       const next=event.key==="ArrowLeft"&&col>0?index-1:
@@ -87,49 +69,23 @@ export function mountTownPlanner(host,{read,save,getPlot,onBuild,onOpen,onRemove
   });
   const feedback=el("p","civ-planner-feedback");
   feedback.setAttribute("role","status");
-  const remove=makeButton("civ-planner-remove","Remove Hut",()=>{
-    const entry=selected===null?null:getPlot(state,selected+1);
-    if(mode!=="play"||entry?.id!=="hut"||!onRemove)return;
-    const index=selected;
-    if(onRemove(index+1)!==false){
-      selected=null;message="";render();
-      if(doc.activeElement===remove||doc.activeElement===doc.body)tiles[index].focus();
-    }
-  });
-  remove.hidden=true;
-  panel.append(controls,help,board,feedback,remove);
+  panel.append(controls,help,board,feedback);
   host.append(panel);
   function planNow(){return normalizeTownPlan(read());}
-  function occupied(){
-    const cells=[];
-    for(let i=0;i<TOTAL;i++){
-      const plot=getPlot(state,i+1);
-      if(plot?.id||plot?.pending)cells.push(i);
-    }
-    return cells;
-  }
   function choose(index){
     if(!state)return;
-    const before=planNow();
-    if(mode==="play"){
-      if(hallCells(before.hall).includes(index)){onOpen?.("townHall",0);return;}
-      if(before.roads.includes(index)){message="Road. Choose an open plot to build.";render();return;}
-      selected=index;message="";render();onBuild?.(index+1);return;
-    }
-    const edited=editTownPlan(before,mode,index,occupied());
-    if(edited.reason){message=edited.reason;render();return;}
-    if(JSON.stringify(before)===JSON.stringify(edited.plan)){message="";render();return;}
-    if(typeof save!=="function"||save(edited.plan)===false){message="Layout could not be saved.";render();return;}
-    message=mode==="hall"?"Town Hall placed.":mode==="road"?(edited.plan.roads.includes(index)?"Road placed.":"Road removed."):"Tile cleared.";
-    render();
+    const plan=planNow();
+    if(hallCells(plan.hall).includes(index)){onOpen?.("townHall",0);return;}
+    if(plan.roads.includes(index)){message="Road. Choose an open plot to build.";render();return;}
+    selected=index;message="";render();onBuild?.(index+1);
   }
   function render(){
-    for(const [id,b] of modeNodes)b.setAttribute("aria-pressed",String(mode===id));
-    setText(help,MODES.find(([id])=>id===mode)[2]);
     if(!state||host.hidden){return;}
     const plan=planNow();
     const hall=new Set(hallCells(plan.hall));
     const roads=new Set(plan.roads);
+    manage.hidden=hall.size>0||typeof onOpen!=="function";
+    controls.hidden=manage.hidden;
     const nextSceneKey=plan.hall+"|"+plan.roads.join(",");
     if(sceneKey!==nextSceneKey){scene.replaceChildren(makePlannerScene(doc,plan));sceneKey=nextSceneKey;}
     const building=getPlot(state,0), hallLevel=building?.level??state.buildings?.townHall??1;
@@ -144,23 +100,16 @@ export function mountTownPlanner(host,{read,save,getPlot,onBuild,onOpen,onRemove
       }else hallArt.replaceChildren();
       hallKey=nextHallKey;
     }
-    let highlight=new Set(),invalid=false;
-    if(mode==="hall"&&hovered!==null){
-      highlight=new Set(hallCells(hovered));
-      if(!highlight.size)highlight.add(hovered);
-      invalid=!!editTownPlan(plan,"hall",hovered,occupied()).reason;
-    }
     for(const [index,b] of tiles.entries()){
       const plot=getPlot(state,index+1);
       const id=plot?.id??plot?.pending?.id;
       const label=id?(plot?.label||CITY_CATALOG[id]?.label||titleFor(id)):"";
       const title=hall.has(index)?"Town Hall":roads.has(index)?"Road":label||"Empty plot";
       b.dataset.terrain=hall.has(index)?"hall":roads.has(index)?"road":id?"building":"empty";
-      b.dataset.preview=highlight.has(index)?invalid?"blocked":"valid":"";
       b.dataset.pending=String(!!plot?.pending);
       b.tabIndex=index===focusCell?0:-1;
       b.setAttribute("aria-label",title+", row "+(Math.floor(index/PLAN_SIZE)+1)+", column "+(index%PLAN_SIZE+1));
-      b.setAttribute("aria-pressed",String(mode==="play"&&selected===index));
+      b.setAttribute("aria-pressed",String(selected===index));
       b.title=title;
       const model=lotModels[index], shownId=b.dataset.terrain==="building"?id:null;
       if(model.id!==shownId){
@@ -172,8 +121,6 @@ export function mountTownPlanner(host,{read,save,getPlot,onBuild,onOpen,onRemove
     }
     setText(feedback,message);
     feedback.hidden=!message;
-    remove.hidden=mode!=="play"||selected===null||getPlot(state,selected+1)?.id!=="hut"||typeof onRemove!=="function";
   }
-  subscribe?.(()=>render());
   return {update(next){state=next;render();}};
 }

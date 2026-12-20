@@ -1,4 +1,4 @@
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=valley-board-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
@@ -23,10 +23,10 @@ import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpac
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=front-wall-1";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=valley-board-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=town-planner-1";
+import {removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=town-planner-1";
 export * from "./axolotl-civilisation-core.mjs?v=town-planner-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
@@ -156,16 +156,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   });
   const cityGrid=mountTownPlanner(root.querySelector("[data-city-grid]"),{
     read:()=>state.city?.plan,
-    save:plan=>action(()=>setTownPlan(state,plan)),
     getPlot:cityPlot,
     onBuild:plot=>plotInspector.open(plot),
     onOpen:openCityBuilding,
-    onRemove:removeHut,
   });
   const fieldUI=mountFields(root,{
     canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index),
     duration:(quote,time)=>durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000)),
-    place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else action(time=>startBuilding(state,id,time,shop?.meta()));},
+    place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta()));},
     upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>startFieldUpgrade(state,id,index,time,shop?.meta()));},
   });
   const prestige=mountPrestige(root,{save:()=>{
