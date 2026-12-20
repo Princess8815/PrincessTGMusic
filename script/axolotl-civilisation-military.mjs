@@ -3,6 +3,10 @@ import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyUpkeep, upkeepLabel, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 export {TROOPS};
+export function troopTrainingRequirementText(troop,city=true){
+  const levels=Object.entries(troop.requires).map(([id,level])=>(TECH[id]?.label??id)+" Lv "+level);
+  return "Requires "+[city?"Barracks Lv "+troop.barracks:"Muster Grounds "+troop.barracks,...levels].join(" · ");
+}
 
 export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
   const list = root.querySelector?.("[data-troop-list]");
@@ -24,6 +28,7 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
   const submit = form.querySelector("[data-train]");
   const cost = form.querySelector("[data-training-cost]");
   const note = form.querySelector("[data-training-note]");
+  const required=el("p");required.dataset.trainingRequirements="";note.before(required);
   const queues = form.querySelector("[data-training-queues]");
   const barracks = root.querySelector("[data-barracks-status]");
   const upkeep = root.querySelector("[data-army-upkeep]");
@@ -160,6 +165,7 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
     if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyUpkeep(village))+" "+upkeepLabel(village));
     text(barracks,village.city?count+(village.economyVersion>=ACADEMY_VERSION?"":"/10")+" Barracks · Highest level "+barracksLevel(village)+"/10":"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
+    text(required,troopTrainingRequirementText(troop,!!village.city));
     const quantity = Number(input.value);
     input.max = String(Math.max(1,Math.min(MAX_TRAIN_BATCH,Math.floor(free()/troop.population))));
     text(cost,Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= MAX_TRAIN_BATCH
@@ -167,7 +173,10 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
       : "Per troop: "+costLabel(troop,1));
     const quote = trainingQuote(village,chosen,quantity,destination.value,free());
     submit.disabled = busy() || !!quote.error;
-    text(note,quote.error ?? (quote.population+" free pop · finishes in "+
+    const gate=troopRequirement(village,troop);
+    const summary=(gate.barracks||gate.tech.length)&&count?"" : quote.error;
+    note.hidden=summary==="";
+    text(note,summary ?? (quote.population+" free pop · finishes in "+
       (quote.jobs.some(job=>job.seconds)?durationLabel(Math.max(...quote.jobs.map(job=>job.seconds))):"Instant")+
       (quote.jobs.length > 1 ? " · uses "+quote.jobs.length+" queues" : "")));
     const lines = slots.map(slot => {

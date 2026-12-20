@@ -11,7 +11,7 @@ import {townHallLevel} from "../../script/axolotl-civilisation-town-hall.mjs";
 import {cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
 import {CAPITAL,addEmpireCity,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {canOccupySoloSlot,soloExpansionQuote,unlockSoloCitySlot} from "../../script/axolotl-civilisation-expansion.mjs";
-import {settlementSite,settlementQuote,reserveSettlement,refundSettlement} from "../../script/axolotl-civilisation-settlement.mjs";
+import {settlementSite,settlementQuote,reserveSettlement,refundSettlement,stockFoundedCity} from "../../script/axolotl-civilisation-settlement.mjs";
 import {ANCIENT_CITIES} from "../../script/axolotl-civilisation-ancient.mjs";
 import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mjs";
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
@@ -140,7 +140,7 @@ export function beginVerifiedSettlement(progress,active,target,at){
   if(progress.settlement)return {allowed:false,reason:"A settling party is already traveling."};
   const draft=settlementQuote({state:active.state,empire:realmOf(progress),totals:verifiedTotals(progress.cities),roster:places(progress),
     place:active,target,chargeFood:true,busy:!!progress.rivalMarch&&progress.rivalMarch.origin===active.uid});
-  if(reserveSettlement(active.state,draft))progress.settlement={origin:active.uid,target:draft.settlement,arrivesAt:at+draft.travelMs,travelMs:draft.travelMs,foodSpent:draft.foodCost};
+  if(reserveSettlement(active.state,draft))progress.settlement={origin:active.uid,target:draft.settlement,arrivesAt:at+draft.travelMs,travelMs:draft.travelMs,foodSpent:draft.foodCost,suppliesVersion:draft.suppliesVersion};
   return draft;
 }
 function settleCity(progress,at){
@@ -148,14 +148,15 @@ function settleCity(progress,at){
   progress.settlement=null;
   const origin=progress.cities.find(city=>city.uid===order.origin);
   if(!origin)return;
-  if(order.recalledAt!==undefined){refundSettlement(origin.state,order.foodSpent);return;}
+  if(order.recalledAt!==undefined){refundSettlement(origin.state,order.foodSpent,order.suppliesVersion);return;}
   const site=settlementSite({roster:places(progress),place:origin,target:order.target});
-  if(!site||!canOccupySoloSlot(realmOf(progress))){refundSettlement(origin.state,order.foodSpent);return;}
+  if(!site||!canOccupySoloSlot(realmOf(progress))){refundSettlement(origin.state,order.foodSpent,order.suppliesVersion);return;}
   const newState=restoreCivilisation(null,at,VERIFIED_CITY_OPTIONS);
+  stockFoundedCity(newState,order.suppliesVersion);
   setTownPlan(newState,progress.cities[0].state.city?.plan);
   newState.techLevels={...progress.cities[0].state.techLevels};
   const added=addEmpireCity(realmOf(progress),newState,verifiedTotals(progress.cities),progress.cities[0],site);
-  if(!added){refundSettlement(origin.state,order.foodSpent);return;}
+  if(!added){refundSettlement(origin.state,order.foodSpent,order.suppliesVersion);return;}
   progress.cities.push({...added,uid:cityWorldId(added)});
 }
 export function serializeVerifiedWorld(progress){

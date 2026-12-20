@@ -101,7 +101,7 @@ function updateWorld(disabled){
     get("[data-expansion-status]").textContent=expansion.unlock.reason;
     get("[data-unlock-city]").disabled=disabled||!expansion.unlock.allowed;
     formBy.foundCity.querySelector("button").disabled=disabled||!expansion.unlock.open||!!expansion.settlement;
-    get("[data-settlement-status]").textContent=expansion.settlement?"Settlers en route to "+expansion.settlement.target.worldX+", "+expansion.settlement.target.worldY+".":"Needs 250 Workers, 100 of each resource and an open city slot.";
+    get("[data-settlement-status]").textContent=expansion.settlement?"Settlers en route to "+expansion.settlement.target.worldX+", "+expansion.settlement.target.worldY+".":"Needs 250 Workers, 10,000 of each resource and an open city slot. The new city keeps 5,000 of each.";
   }
   const message=get("[data-world-status]");
   message.textContent=world.gameOver?"Campaign ended: City 1 fell.":campaign.catchingUp?"Catching up on offline activity.":world.protected?

@@ -198,7 +198,7 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  await assert.rejects(f.cmd(1,1,"unlockCity"),{status:409});
  patchServer(f,r=>{
   r.empire.medals.cross=2;r.city.prestige=120;r.city.troops.worker=260;r.city.buildings.rallyStation=1;
-  Object.assign(r.city.resources,{wood:8000,stone:8000,food:8000,iron:8000,gold:8000});
+  Object.assign(r.city.resources,{wood:12000,stone:12000,food:12000,iron:12000,gold:12000});
   r.city.techLevels.agriculture=2;
  });
  const unlock=await f.cmd(1,2,"unlockCity");
@@ -219,7 +219,8 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  const child=await f.cmd(3,5,"selectCity",{id:uid});
  assert.equal(child.campaign.expansion.active,uid);
  assert.equal(child.campaign.city.techLevels.agriculture,2);
- assert.equal(child.campaign.city.troops.worker,0);
+ assert.equal(child.campaign.city.troops.worker,250);
+ assert.equal(child.campaign.city.resources.gold,5000);
  await f.cmd(4,6,"tax",{rate:20});
  const parent=await f.cmd(5,7,"selectCity",{id:1});
  assert.equal(parent.campaign.city.taxRate,0);

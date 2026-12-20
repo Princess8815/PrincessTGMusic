@@ -91,6 +91,12 @@ try {
   try{await ready('document.querySelector("#civilisation")?.textContent.includes("Prestige 746") && !document.querySelector("#civilisation").hidden');}catch(e){throw Error(e.message+" | "+await v('JSON.stringify({url:location.href,gate:document.querySelector("[data-firebase-solo-message]")?.textContent,save:document.querySelector("[data-solo-account-status]")?.textContent})'));}
   await ready('document.querySelector("#civilisation").textContent.includes("Prestige 746")');
   assert.ok(await v('document.querySelector("#civ-save").hidden'));
+  await v('document.querySelector("#military-panel").showModal()');
+  await click('[aria-describedby="civ-troop-archer"]');
+  assert.equal(await v('document.querySelector("[data-training-requirements]").textContent'),"Requires Barracks Lv 4 · Archery Lv 1");
+  await click('[aria-describedby="civ-troop-ballista"]');
+  assert.equal(await v('document.querySelector("[data-training-requirements]").textContent'),"Requires Barracks Lv 9 · Archery Lv 6 · Metal Casting Lv 5");
+  await v('document.querySelector("#military-panel").close()');
   await click("#resources-tab");
   await ready('document.querySelector("[data-field-page]").textContent.includes("13 / 13")');
   await click("[data-field-key=empty]");
