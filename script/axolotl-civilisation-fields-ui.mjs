@@ -1,4 +1,5 @@
 import {FIELD_BUILDINGS,FIELD_INFO,fieldCrew,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs";
+import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs";
 import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs";
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
@@ -42,14 +43,14 @@ export function mountFields(root,actions){
     }
     return result;
   }
-  const price=q=>[...Object.entries(q.costs).map(([id,n])=>fmt.format(n)+" "+id),...(q.land?[q.land+" land"]:[]),actions.duration(q,time)].join(" · ");
+  const price=q=>[...(q.scriptCost?[q.scriptCost+" "+BUILDER_SCRIPT]:[]),...Object.entries(q.costs).map(([id,n])=>fmt.format(n)+" "+id),...(q.land?[q.land+" land"]:[]),actions.duration(q,time)].join(" · ");
   function requirements(q){
     const lacking=Object.entries(q?.costs??{}).flatMap(([id,amount])=>{
       const missing=Math.round((amount-state.resources[id])*100)/100;
       return missing>0?[fmt.format(missing)+" more "+id]:[];
     });
     if(q?.land>state.land)lacking.push(fmt.format(q.land-state.land)+" more land");
-    return [busy?"Wait for the current save or shop action.":"",state.construction?"Finish the current construction first.":"",
+    return [busy?"Wait for the current save or shop action.":"",...(q?.requirements??[]).map(r=>"Requires "+r+"."),state.construction?"Finish the current construction first.":"",
       lacking.length?"Need "+lacking.join(", ")+".":""].filter(Boolean).join(" ")||"This order is unavailable.";
   }
   function draw(){
@@ -120,13 +121,14 @@ export function mountFields(root,actions){
     if(row){
       const {id,index,level}=row, pending=(newJob?.id===id&&row.pending)||(job?.id===id&&job.field===index);
       text(title,row.pending?label(id)+" under construction":label(id)+" · Level "+fmt.format(level));
+      const q=row.pending?null:plotQuote(state,id,index,{scripts:actions.scripts?.()??0});
       const details=row.pending?"":"Full crew: "+fmt.format(fieldCrew(level))+" · Full output: "+fmt.format(fieldCrew(level)*FIELD_INFO[id].base)+"/s before bonuses. ";
-      text(info,details+(pending?(row.pending?"Construction":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(plotQuote(state,id,index))));
+      text(info,details+(pending?(row.pending?"Construction":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(q)));
       upgrade.dataset.buildAction=String(!pending);
       text(upgrade,pending?"Use a speedup":"Upgrade to level "+fmt.format(level+1));
       upgrade.disabled=busy||(!pending&&!actions.canUpgrade(id,index));
       if(upgrade.disabled){
-        text(upgradeLock,requirements(pending?null:plotQuote(state,id,index)));
+        text(upgradeLock,requirements(pending?null:q));
         upgradeLock.hidden=false;
       }
     }else{

@@ -1,3 +1,4 @@
+import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
@@ -541,7 +542,7 @@ function defaultCityIndex(state,id){
   if(state.economyVersion>=ACADEMY_VERSION&&id==="walls")return CITY_WALL_INDEX;
   return !STACKED_CITY.includes(id)&&id!=="barracks"?(firstCityPlot(state,id)??nextCityPlot(state)):nextCityPlot(state);
 }
-export function cityBuildQuote(state,index,id){
+export function cityBuildQuote(state,index,id,{scripts=0}={}){
   if(!state.city||!isCityBuilding(id)||(state.economyVersion<ACADEMY_VERSION&&Object.hasOwn(HOUSING_GROWTH,id)))return null;
   if(state.economyVersion>=ACADEMY_VERSION&&id==="researchFacility")return {costs:{},seconds:0,allowed:false,reason:"Research now takes place at the Academy."};
   if(state.economyVersion>=ACADEMY_VERSION&&(index===CITY_WALL_INDEX)!==(id==="walls"))return null;
@@ -578,8 +579,9 @@ export function cityBuildQuote(state,index,id){
   const requirement=modernAcademy?null:BUILDINGS[id]?.requires;
   const town=state.buildings.townHall;
   const housingGate=!modernAcademy||level?"":id==="house"&&highestCityPlot(state,"hut")<1?"Build a Hut first.":id==="bigHouse"&&(town<2||highestCityPlot(state,"house")<2)?"Requires Town Hall 2 and House 2.":id==="mansion"&&(town<3||highestCityPlot(state,"bigHouse")<2)?"Requires Town Hall 3 and Big House 2.":id==="castle"&&(town<5||highestCityPlot(state,"mansion")<3||cityLevel(state,"walls")<3)?"Requires Town Hall 5, Mansion 3 and Walls 3.":"";
-  const missing=id==="townHall"?hallRequirements(state).join(", "):id==="stable"&&!cityLevel(state,"forge")?"Build a Forge first.":
-    id==="reliefStation"&&!cityLevel(state,"embassy")?"Build an Embassy first.":
+  const classic=classicBuildGate(state,id,level+1,scripts);
+  const missing=id==="townHall"&&!modernAcademy?hallRequirements(state).join(", "):id==="stable"&&!cityLevel(state,"forge")?"Build a Forge first.":
+    !modernAcademy&&id==="reliefStation"&&!cityLevel(state,"embassy")?"Build an Embassy first.":
     requirement&&!(state.techLevels[requirement]>0)?"Research "+TECH[requirement].label+" first.":"";
   if(modernAcademy)quote={...quote,land:0};
   const shortages=Object.entries(quote.costs).flatMap(([key,n])=>{
@@ -589,16 +591,17 @@ export function cityBuildQuote(state,index,id){
   const requirements=[
     housingGate,
     missing?/[.!?]$/.test(missing)?missing:missing+".":"",
+    classic.missing.length?"Requires "+classic.missing.join(" and ")+".":"",
     state.land<quote.land?"Need "+(quote.land-state.land)+" more land.":"",
     shortages.length?"Need "+shortages.join(", ")+".":"",
     state.construction?"Finish the current construction first.":"",
   ].filter(Boolean);
-  const reason=state.construction?"Finish the current construction first.":housingGate||missing|| (state.land<quote.land?"Not enough land.":
+  const reason=state.construction?"Finish the current construction first.":housingGate||missing||(classic.missing.length?"Requires "+classic.missing.join(" and ")+".":"")|| (state.land<quote.land?"Not enough land.":
     shortages.length?"Not enough resources.":"");
-  return {...quote,allowed:!reason,reason,requirements};
+  return {...quote,allowed:!reason,reason,requirements,scriptCost:classic.scriptCost};
 }
-export function startCityBuilding(state,index,id,now,boost=null){
-  const quote=cityBuildQuote(state,index,id);
+export function startCityBuilding(state,index,id,now,boost=null,limits={}){
+  const quote=cityBuildQuote(state,index,id,limits);
   if(!quote?.allowed)return false;
   for(const [key,n] of Object.entries(quote.costs))state.resources[key]=(hundredths(state.resources[key])-n*100)/100;
   state.land-=quote.land;
@@ -639,10 +642,10 @@ export const startHut = (state, now) => startBuilding(state, "hut", now);
 
 export function canUpgradeField(state,id,index,quote=plotQuote(state,id,index)){
   return state.economyVersion>=FIELDS_VERSION&&!!quote&&!state.construction&&fieldLevel(state,id,index)>0&&fieldLevel(state,id,index)<Number.MAX_SAFE_INTEGER&&
-    Object.entries(quote.costs).every(([key,n])=>state.resources[key]>=n);
+    !quote.requirements?.length&&Object.entries(quote.costs).every(([key,n])=>state.resources[key]>=n);
 }
-export function startFieldUpgrade(state,id,index,now,boost=null){
-  const quote=plotQuote(state,id,index);
+export function startFieldUpgrade(state,id,index,now,boost=null,limits={}){
+  const quote=plotQuote(state,id,index,limits);
   if(!canUpgradeField(state,id,index,quote))return false;
   for(const [key,n] of Object.entries(quote.costs))state.resources[key]=(hundredths(state.resources[key])-n*100)/100;
   state.construction={id,field:index,finishesAt:now+timedJobDuration(boost,now,constructionMillis(state,quote))};

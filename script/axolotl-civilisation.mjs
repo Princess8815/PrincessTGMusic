@@ -1,13 +1,15 @@
 import {restoreEmpire,cityRoster,cityGoal,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=conquest-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=medal-tiers-1";
-import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=medal-tiers-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=classic-gates-1";
+import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-gates-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=auto-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
+import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
+import {plotQuote} from "./axolotl-civilisation-fields.mjs";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=align-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=build-colors-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-gates-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
@@ -33,10 +35,10 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-
 
 import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=click-walls-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-gates-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=click-walls-1";
-export * from "./axolotl-civilisation-core.mjs?v=click-walls-1";
+import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=classic-gates-1";
+export * from "./axolotl-civilisation-core.mjs?v=classic-gates-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -244,6 +246,27 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     realm=proposed;
     empireNotice="Barbarian City level "+outcome.tile.level+" conquered automatically. It is now City "+city.id+".";
   }
+  const permitLimits=()=>({scripts:realm.builderScripts});
+  function useBuilderScript(cost,run){
+    if(!cost)return run();
+    if(realm.builderScripts<cost)return false;
+    const before=realm, next={...realm,builderScripts:realm.builderScripts-cost};
+    if(!writeRealm(next))return false;
+    realm=next;
+    const ok=run();
+    if(!ok){realm=before;writeRealm(before);}
+    return ok;
+  }
+  function beginCityOrder(plot,id,time){
+    const limits=permitLimits(), q=cityBuildQuote(state,plot,id,limits);
+    if(!q?.allowed)return false;
+    return useBuilderScript(q.scriptCost,()=>startCityBuilding(state,plot,id,time,shop?.meta(),limits));
+  }
+  function beginFieldUpgrade(id,index,time){
+    const limits=permitLimits(), q=plotQuote(state,id,index,limits);
+    if(!canUpgradeField(state,id,index,q))return false;
+    return useBuilderScript(q.scriptCost,()=>startFieldUpgrade(state,id,index,time,shop?.meta(),limits));
+  }
   function claimQuest(id,daily){
     if(busy())return;
     const time=now();
@@ -253,6 +276,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(!quest||quest.id!==id||
       (daily?(progress.daily.claims.includes(id)||progress.daily.counts[id]<quest.need):!quest.done(capital,progress)))return;
     if(daily)progress.daily.claims.push(id);else progress.claims.push(id);
+    const hall=totals().townHall;
+    const scriptEarned=daily&&hall>=9&&!progress.daily.scriptAwarded&&dailyQuests(hall).every(q=>progress.daily.claims.includes(q.id));
+    if(scriptEarned){progress.daily.scriptAwarded=true;progress.builderScripts++;}
+
     if(quest.medals)grantMedal(progress,quest.medalTier,quest.medals);
     if(!writeRealm(progress)){render(time);return;}
     realm=progress;
@@ -264,7 +291,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     if(rewarded!==state){capitalRaw=pack(rewarded);saves.cache(capitalRaw,true);}
     else cacheCity(true);
-    empireNotice="Quest reward claimed.";
+    empireNotice=scriptEarned?"Daily tasks complete. You earned a "+BUILDER_SCRIPT+".":"Quest reward claimed.";
     render(time);
   }
   function openQuest(target){
@@ -302,13 +329,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     catalog:CITY_CATALOG,
     getPlot:plot=>cityPlot(state,plot),
     quote:(plot,id)=>{
-      const q=cityBuildQuote(state,plot,id);
+      const q=cityBuildQuote(state,plot,id,permitLimits());
       if(!q)return q;
       const unavailable=saves.isLoading()?"Wait for your city to finish loading.":saves.isShopBusy()?"Wait for the current shop action to finish.":"";
       return {...q,seconds:Math.ceil(timedJobDuration(shop?.meta(),now(),constructionMillis(state,q))/1000),
         allowed:q.allowed&&!unavailable,requirements:[unavailable,...(q.requirements??[q.reason])].filter(Boolean)};
     },
-    build:(plot,id)=>action(time=>startCityBuilding(state,plot,id,time,shop?.meta())),
+    build:(plot,id)=>action(time=>beginCityOrder(plot,id,time)),
     open:openCityBuilding,
     remove:removeHut,
     speedup:plot=>{
@@ -324,10 +351,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     onOpen:openCityBuilding,
   });
   const fieldUI=mountFields(root,{
-    canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index),
+    scripts:()=>realm.builderScripts,
+    canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index,plotQuote(state,id,index,permitLimits())),
     duration:(quote,time)=>durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000)),
     place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta()));},
-    upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>startFieldUpgrade(state,id,index,time,shop?.meta()));},
+    upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>beginFieldUpgrade(id,index,time));},
   });
   const prestige=mountPrestige(root,{save:()=>{
     if(saves.isLoading()||saves.isShopBusy())return null;
@@ -515,7 +543,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       text(landButton, state.techLevels.landManagement ? "Acquire +" + landPurchaseGain(state) + " Land · " + LAND_PURCHASE_GOLD + " Gold" : "Acquire Land · Requires Land Management 1");
       landButton.setAttribute("aria-disabled",String(saves.isLoading() || !canAcquireLand(state)));
     }
-    const hallLevel=townHallLevel(state), required=hallRequirements(state), used=fieldsUsed(state.buildings), capacity=fieldsAllowed(state);
+    const hallLevel=townHallLevel(state), required=hallRequirements(state,realm.builderScripts), used=fieldsUsed(state.buildings), capacity=fieldsAllowed(state);
     text(townLevel,"Level "+hallLevel+" / "+TOWN_HALL_MAX);
     if(townArt&&Number(townArt.dataset.tier)!==cityTier(hallLevel)){
       townArt.dataset.tier=cityTier(hallLevel);
@@ -523,6 +551,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     for (const field of fieldCounts) text(field,used+" fields built · "+capacity+" surveyed"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
       (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall to survey more fields.":""));
+    text(root.querySelector("[data-builder-scripts]"),"Builder’s Scripts: "+displayNum(realm.builderScripts));
     text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
       "Next level: +3 surveyed fields.");
     for(const [id,input] of productionSliders) {
@@ -564,7 +593,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         text(buildInfo.get(id),hallLevel===TOWN_HALL_MAX?"Maximum level":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000))+" build time");
         if(hallLevel===TOWN_HALL_MAX)text(quotes.get(id),"No further upgrades");
       }
-      const disabled = String(saves.isLoading() || (pending?.id!==id && !canBuild(state, id, quote)));
+      const disabled = String(saves.isLoading() || (pending?.id!==id && !(id==="townHall"?cityBuildQuote(state,0,id,permitLimits())?.allowed:canBuild(state, id, quote))));
       if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
     }
     for (const [id, field] of workerFields) text(field, state.workers[id] + " / " + workerLimit(state, id));
@@ -608,7 +637,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(state.construction?.id===id && state.construction.finishesAt>now()){
         slot.setAttribute("data-tooltip-dismissed","");
         shop.openSpeedups("construction",state.construction,BUILDINGS[id].label);
-      } else action(time => startBuilding(state,id,time,shop?.meta()));
+      } else if(id==="townHall")action(time=>beginCityOrder(0,id,time));
+      else action(time => startBuilding(state,id,time,shop?.meta()));
     });
   }
   for (const button of jobs) button.addEventListener("click", () => action(() => assignWorker(state, button.dataset.workerJob, Number(button.dataset.direction))));

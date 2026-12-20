@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {restoreCivilisation,serializeCivilisation,startCityBuilding,advanceCivilisation,cityBuildQuote,populationLimit,startBuilding,resourceRates} from "../script/axolotl-civilisation-core.mjs";
+import {restoreCivilisation,serializeCivilisation,startCityBuilding,advanceCivilisation,cityBuildQuote,populationLimit,startBuilding,startFieldUpgrade,resourceRates} from "../script/axolotl-civilisation-core.mjs";
 import {firstCityPlot,nextCityPlot,cityPlot,CITY_WALL_INDEX} from "../script/axolotl-civilisation-city-plots.mjs";
 import {canResearch,researchQuote,startResearch,techPointRate} from "../script/axolotl-civilisation-tech.mjs";
+import {hallRequirements} from "../script/axolotl-civilisation-town-hall.mjs";
+import {fieldLevel} from "../script/axolotl-civilisation-fields.mjs";
 import {dispatchDungeon} from "../script/axolotl-civilisation-expeditions.mjs";
 const at=1000000;
 const rich={food:20000,wood:20000,stone:20000,iron:20000,gold:20000};
@@ -41,7 +43,7 @@ test("Academy requires a building, spends resources, replaces Tech Points, and s
   assert.equal(t.techLevels.agriculture,1);
 });
 test("housing tiers require real building levels and build progressively slower",()=>{
-  const s=make({buildings:{townHall:5,storehouse:60}});
+  const s=make({buildings:{townHall:5,storehouse:60,quarry:1,workshop:1},fieldLevels:{quarry:{0:2}}});
   assert.match(cityBuildQuote(s,nextCityPlot(s),"house").reason,/Hut/);
   build(s,"hut");
   const house=build(s,"house");
@@ -90,7 +92,7 @@ test("city quotes expose each build blocker even while the queue is busy",()=>{
 });
 
 test("perimeter walls do not consume a plot and existing wall orders migrate without moving a Hut",()=>{
- const s=make();
+ const s=make({buildings:{storehouse:60,quarry:1,workshop:1},fieldLevels:{quarry:{0:2}}});
  assert.equal(cityBuildQuote(s,nextCityPlot(s),"walls"),null);
  assert.equal(cityBuildQuote(s,CITY_WALL_INDEX,"hut"),null);
  build(s,"walls",CITY_WALL_INDEX);
@@ -109,4 +111,51 @@ test("perimeter walls do not consume a plot and existing wall orders migrate wit
  assert.equal(cityPlot(reloaded,1).id,"hut");
  assert.equal(cityPlot(reloaded,2).id,"hut");
  assert.equal(cityPlot(reloaded,CITY_WALL_INDEX).level,3);
+});
+
+test("classic Walls and Town Hall gates are checked for the exact target level",()=>{
+ const fresh=make({buildings:{townHall:2,storehouse:60,quarry:2}});
+ assert.deepEqual(hallRequirements(fresh),["Walls level 1"]);
+ assert.match(cityBuildQuote(fresh,CITY_WALL_INDEX,"walls").reason,/Quarry level 2 and Workshop level 1/);
+ fresh.fieldLevels.quarry={0:2};
+ assert.deepEqual(cityBuildQuote(fresh,CITY_WALL_INDEX,"walls").requirements,["Requires Workshop level 1."]);
+ fresh.buildings.workshop=1;
+ build(fresh,"walls",CITY_WALL_INDEX);
+ assert.deepEqual(hallRequirements(fresh),[]);
+ fresh.buildings.townHall=3;
+ assert.deepEqual(hallRequirements(fresh),["Walls level 2"]);
+ fresh.buildings.townHall=4;
+ assert.deepEqual(hallRequirements(fresh),[]);
+ fresh.buildings.townHall=9;
+ assert.match(hallRequirements(fresh)[0],/Builder’s Script/);
+ assert.deepEqual(hallRequirements(fresh,1),[]);
+});
+
+test("Barracks and Feasting Hall keep their classic prerequisites, even when affordable",()=>{
+ const s=make();
+ assert.match(cityBuildQuote(s,nextCityPlot(s),"barracks").reason,/Rally Station level 1/);
+ assert.match(cityBuildQuote(s,nextCityPlot(s),"feastingHall").reason,/Inn level 1/);
+ build(s,"rallyStation");
+ assert.ok(cityBuildQuote(s,nextCityPlot(s),"barracks").allowed);
+ build(s,"tavern");
+ const hall=build(s,"feastingHall");
+ assert.equal(cityPlot(s,hall).level,1);
+ assert.ok(cityBuildQuote(s,hall,"feastingHall").allowed);
+ const relief=build(s,"reliefStation");
+ assert.match(cityBuildQuote(s,relief,"reliefStation").reason,/Stable level 1/);
+ build(s,"forge");build(s,"stable");
+ assert.ok(cityBuildQuote(s,relief,"reliefStation").allowed);
+});
+
+test("level 10 Walls and fields require a script, while new housing keeps its own rules",()=>{
+ const s=make({buildings:{townHall:9,storehouse:60,quarry:1,workshop:1,farm:1},fieldLevels:{quarry:{0:2},farm:{0:9}},
+   city:{base:{townHall:1},levels:{walls:9}}});
+ assert.equal(cityBuildQuote(s,CITY_WALL_INDEX,"walls").scriptCost,1);
+ assert.match(cityBuildQuote(s,CITY_WALL_INDEX,"walls").reason,/Builder’s Script/);
+ assert.equal(cityBuildQuote(s,CITY_WALL_INDEX,"walls",{scripts:1}).requirements.some(x=>x.includes("Builder’s Script")),false);
+ assert.equal(startFieldUpgrade(s,"farm",0,s.lastTickAt),false);
+ assert.ok(startFieldUpgrade(s,"farm",0,s.lastTickAt,null,{scripts:1}));
+ advanceCivilisation(s,s.construction.finishesAt);
+ assert.equal(fieldLevel(s,"farm",0),10);
+ assert.match(cityBuildQuote(s,nextCityPlot(s),"mansion").reason,/Big House 2/);
 });

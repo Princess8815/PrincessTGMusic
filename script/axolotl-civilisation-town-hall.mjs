@@ -1,3 +1,5 @@
+import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
+import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 export const TOWN_VERSION=9;
 export const TOWN_HALL_MAX=10;
 export const FIELD_BUILDINGS=Object.freeze(["farm","woodcutter","quarry","ironMine"]);
@@ -20,9 +22,10 @@ export function hallQuote(level) {
   const factor=2**Math.min(TOWN_HALL_MAX-2,Math.max(0,level-1));
   return {costs:{wood:600*factor,stone:500*factor,food:40*factor,iron:20*factor},land:0,seconds:180*factor};
 }
-export function hallRequirements(state) {
+export function hallRequirements(state,scripts=0) {
   const next=townHallLevel(state)+1;
   if(next>TOWN_HALL_MAX)return ["Maximum level reached"];
+  if(state.economyVersion>=ACADEMY_VERSION)return classicBuildGate(state,"townHall",next,scripts).missing;
   if(next===2)return [];
   if(next<5){
     const need=next-2;

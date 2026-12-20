@@ -1,3 +1,4 @@
+import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
@@ -30,7 +31,7 @@ export function fieldCapacity(state,id){
 }
 export const fieldTarget=(state,id)=>fieldCapacity(state,id)*productionPercent(state,FIELD_INFO[id].resource)/100;
 export const surveyedField=state=>fieldsUsed(state.buildings)<fieldsAllowed(state);
-export function plotQuote(state,id,index=null){
+export function plotQuote(state,id,index=null,{scripts=0}={}){
   if(!isField(id))return null;
   const level=index===null?0:fieldLevel(state,id,index);
   if(index!==null&&!level)return null;
@@ -40,7 +41,8 @@ export function plotQuote(state,id,index=null){
   if(material!=="wood")costs[material]=scaled(5);
   const survey=!level&&!surveyedField(state);
   if(survey)costs.wood+=5;
-  return {costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0)};
+  const gate=classicBuildGate(state,id,level+1,scripts);
+  return {costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0),scriptCost:gate.scriptCost,requirements:gate.missing};
 }
 export function refitFieldWorkers(state){
   const research=Math.min(state.population,state.workers.researchFacility??0);

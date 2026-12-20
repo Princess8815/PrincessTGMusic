@@ -22,10 +22,10 @@ export function restoreEmpire(raw){
   }
   const sieges=Object.fromEntries(Object.entries(raw?.sieges??{}).filter(([region,data])=>/^[1-9]\d*$/.test(region)&&data&&typeof data==="object").map(([region,data])=>[region,Object.fromEntries(Object.entries(data).filter(([id,row])=>/^b(?:[1-9]|10)$/.test(id)&&row&&typeof row==="object"))]));
   const d=raw?.daily,day=typeof d?.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)?d.day:"";
-  return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),
+  return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),builderScripts:int(raw?.builderScripts),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
     tutorial:["new","dismissed","complete"].includes(raw?.tutorial)?raw.tutorial:"new",seen,
-    sieges,daily:{day,counts:positiveRecord(d?.counts,keys),claims:DAILY_IDS.filter(id=>d?.claims?.includes?.(id))}};
+    sieges,daily:{day,counts:positiveRecord(d?.counts,keys),scriptAwarded:d?.scriptAwarded===true,claims:DAILY_IDS.filter(id=>d?.claims?.includes?.(id))}};
 }
 export const cityGoal=count=>{
   const n=Math.max(1,int(count,1));
@@ -39,7 +39,7 @@ export function localDay(time){
 export function startDay(empire,time){
   const day=localDay(time);
   if(empire.daily.day===day)return false;
-  empire.daily={day,counts:positiveRecord(null,keys),claims:[]};return true;
+  empire.daily={day,counts:positiveRecord(null,keys),scriptAwarded:false,claims:[]};return true;
 }
 export function recordDaily(empire,events,time){
   let changed=startDay(empire,time);

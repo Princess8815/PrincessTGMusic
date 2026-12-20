@@ -78,7 +78,7 @@ test("a brand-new city can finish the founder chain with ordinary builds, resear
   ()=>build("hut",1),()=>build("farm"),()=>{now+=61_000;advanceCivilisation(s,now);},()=>build("woodcutter"),
   ()=>build("quarry"),()=>build("ironMine"),()=>build("storehouse",2),()=>build("school",3),
   ()=>{assert.ok(startResearch(s,"agriculture",now));now=s.research.finishesAt+1000;advanceCivilisation(s,now);},
-  ()=>build("barracks",4),
+  ()=>build("rallyStation",4),()=>build("barracks",5),
   ()=>{for(const id of ["food","wood","stone","iron"])setFieldProduction(s,id,0);assert.ok(startTraining(s,"warrior",1,"1",now));now=s.training[1].finishesAt+1000;advanceCivilisation(s,now);},
   ()=>{assert.ok(startFieldUpgrade(s,"farm",0,now));now=s.construction.finishesAt+1000;advanceCivilisation(s,now);},
  ];

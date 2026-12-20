@@ -1,4 +1,4 @@
-import {STARTER_QUESTS,dailyQuests} from "./axolotl-civilisation-quests.mjs?v=medal-tiers-1";
+import {STARTER_QUESTS,dailyQuests} from "./axolotl-civilisation-quests.mjs?v=classic-gates-1";
 import {cityGoal} from "./axolotl-civilisation-empire.mjs?v=medal-tiers-1";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";
 const format=new Intl.NumberFormat("en-US");
@@ -63,6 +63,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   }
   return {render({empire,capital,totals,busy=false,message=""}){
     current=empire;drawGuide();
+    copy(panel.querySelector("[data-quest-scripts]"),"Builder’s Scripts: "+format.format(empire.builderScripts));
     const count=empire.cities.length+1, goal=cityGoal(count);
     copy(city,"City "+empire.active+" / "+count);
     prev.disabled=next.disabled=count<2||busy;

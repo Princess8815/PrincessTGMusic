@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=build-colors-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=click-walls-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=classic-gates-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -278,6 +278,7 @@
       <p data-field-count></p>
       <div class="civ-town-actions">
         <span class="civ-build-slot">
+  <p data-builder-scripts></p>
   <button type="button" class="ptg-theme-exempt" data-build-action="true" data-build="townHall" aria-disabled="true" aria-describedby="townHall-tooltip">Upgrade Town Hall</button>
   <span class="civ-build-tooltip" role="tooltip" id="townHall-tooltip"><span data-quote="townHall"></span><span data-build-info="townHall"></span><span>Each upgrade surveys 3 more resource fields</span></span>
 </span>
@@ -349,7 +350,7 @@
       <details class="civ-exp-card civ-medal-case"><summary>Medal collection</summary><p>Explore the listed site levels. Medals are rare drops from victorious barbarian expeditions or resource deliveries.</p><ul data-medal-collection aria-label="Medal tiers and balances"></ul></details>
       <div class="civ-quest-layout">
         <section class="civ-exp-card"><h2>Starter quests</h2><p>Complete these in City 1. Claim each reward to unlock the next quest.</p><ol data-quest-starter></ol></section>
-        <section class="civ-exp-card"><h2>Daily tasks</h2><p>Resets at local midnight. Your highest Town Hall determines how many tasks you get.</p><ul data-quest-daily></ul></section>
+        <section class="civ-exp-card"><h2>Daily tasks</h2><p>Resets at local midnight. Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script for a level 10 upgrade.</p><p data-quest-scripts></p><ul data-quest-daily></ul></section>
       </div>
     </div>
   </div>
