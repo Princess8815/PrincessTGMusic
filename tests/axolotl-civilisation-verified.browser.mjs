@@ -82,7 +82,7 @@ try {
 
 
 
- if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"){
+ if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"){
   await c("Page.navigate",{url:title});
   await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
   await v('document.querySelector("[data-solo-difficulty]").value="easy"');
@@ -136,6 +136,29 @@ try {
   await v(q(chooser)+'.value="Loot mix";'+q(chooser)+'.dispatchEvent(new Event("change"))');
   await click("[data-dungeon-preset-remove]");
   await ready('!'+q(chooser)+'.querySelector(\'option[value="Loot mix"]\')');
+  const armyTest=process.env.CIV_RALLY_SMOKE==="1";
+  if(armyTest){
+    assert.equal(await v(q("#rally-panel")+'.querySelector("[data-fort-form]")'),null);
+    assert.equal(await v(q("#defenses-panel")+'.querySelector("[data-rally-groups]")'),null);
+    await click("[data-civ-view=city]");
+    await v(q("#defenses-panel")+".showModal()");
+    await ready(q("[data-wall-status]")+'.textContent.includes("Wall level")');
+    assert.equal(await v(q("[data-fort-roster]")+".children.length"),5);
+    await v(q("#defenses-panel")+".close()");
+    const departure=marched.city.expeditions.march.route.departedAt;
+    serverClock=departure+15_000;
+    await click("[data-solo-account-save]");
+    await ready(q("[data-solo-account-save]")+".disabled===false");
+    await v(q("#rally-panel")+".showModal()");
+    await ready(q('[data-rally-group="outgoing"] [data-rally-recall]')+"?.disabled===false");
+    assert.match(await v(q('[data-rally-group="outgoing"] li')+'.textContent'),/Dungeon.*The Mudgate.*15 troops/);
+    assert.ok(await v(q("#rally-panel")+".getBoundingClientRect().right<=390"));
+    await click('[data-rally-group="outgoing"] [data-rally-recall]');
+    await ready(q('[data-rally-group="returning"] li')+'?.textContent.includes("Home in")');
+    assert.equal(await v(q('[data-rally-group="returning"] [data-rally-recall]')),null);
+    assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).city.expeditions.march.returnsAt,departure+30_000);
+    console.log("Walls separate; Rally lists and recalls the correct march on mobile.");
+  }
   console.log("Normal Solo: exact refill from a successful authenticated order, presets survive reload, no campaign writes from presets, controls fit phone width.");
  } else
  {

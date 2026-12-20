@@ -1,3 +1,4 @@
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=rally-marches-1";
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
@@ -7,7 +8,7 @@ import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-presets-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=rally-marches-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -20,7 +21,7 @@ import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs?v
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {cityLoyaltyQuote} from "./axolotl-civilisation-loyalty.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
-import {fortQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {fortQuote,wallLevel,wallSpace,usedWallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
 import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs?v=classic-parity-1";
 import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs?v=classic-parity-1";
@@ -124,7 +125,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const researchButtons=[...root.querySelectorAll("[data-tech]")];
   for(const button of researchButtons)button.addEventListener("click",()=>{if(button.getAttribute("aria-disabled")!=="true")order("research",{id:button.dataset.tech});});
   function open(id){
-    const key={townHall:"management",school:"tech",walls:"defenses",workshop:"defenses",rallyStation:"defenses",barracks:"military",
+    const key={townHall:"management",school:"tech",walls:"defenses",workshop:"defenses",rallyStation:"rally",barracks:"military",
       hospital:"military",reliefStation:"relief",storehouse:"storage",tavern:"tavern",feastingHall:"tavern",marketplace:"marketplace"}[id];
     const dialog=key&&get("#"+key+"-panel");
     if(!dialog?.showModal)return false;
@@ -200,6 +201,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const reports=memorySoloStorage();
   const incoming=()=>current.world.incoming.map(row=>({...row,attackerName:row.from,cityName:row.city,
     troops:row.troopCounts??{},support:{},region:activePlace()?.region??1}));
+  const marchOverview=()=>({...current?.marches,incoming:incoming()});
   const settlementPreview=tile=>{
     if(!state||!activePlace()||!current.expansion.unlock)return null;
     return settlementQuote({state,empire:{cityCapacity:current.expansion.unlock.capacity,cities:current.expansion.cities.slice(1),medals:current.medals},
@@ -229,6 +231,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     quoteScout:(site,n)=>{const q=rallyQuote(site,{scout:n});return ["rival","abandoned"].includes(q?.kind)&&{...q,allowed:q.foodAllowed,maxQty:Math.min(marchCapacity(state),state.troops.scout)};},
     sendScout:(site,n)=>{const kind=rallyQuote(site,{scout:n})?.kind;return canSend()&&["rival","abandoned"].includes(kind)&&order(kind==="abandoned"?"abandonedMarch":"rivalTile",{x:site.x,y:site.y,kind:"scout",hero:"",troops:{scout:n}});},
     quoteSettlement:settlementPreview,sendSettlement:tile=>canSend()&&settlementPreview(tile)?.allowed&&order("foundCity",{x:tile.x,y:tile.y}),
+    allMarches:marchOverview,
     reportsStorage:()=>reports,reportsKey:()=>String(activePlace()?.uid??1),
     soloReports:()=>({incoming:incoming(),events:current.world.reports,cityId:activePlace()?.uid,difficulty:current.difficulty,rivalMarch:ownRival()??ownSettlement()})});
   let tutorialState="new";
@@ -279,9 +282,10 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     const ok=await exchange(()=>session.command("relief",{targetId:reliefChoice.value,resource:reliefResource.value,amount:Number(reliefAmount.value)}));
     text(get("[data-relief-status]"),ok?"Aid convoy confirmed.":status?.textContent??"Aid was not sent.");
   });
-  const recall=get("[data-rally-recall]");
-  recall?.addEventListener("click",()=>order("recall",{}));
-  get("[data-rally-refresh]")?.addEventListener("click",()=>void exchange(()=>session.read()));
+  const rally=mountRallyMarches(get("#rally-panel"),{
+    recall:({cityId,slot,arrivesAt})=>!blocked()&&exchange(()=>session.command("recallOrder",{cityId,slot,arrivesAt})),
+    refresh:()=>exchange(()=>session.awaitingConfirmation?session.retry():session.read()),
+  });
 
   for(const group of root.querySelectorAll("[data-civ-tabs]")){
     const tabs=[...group.querySelectorAll('[role="tab"]')];
@@ -306,7 +310,11 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   if(get("[data-city-gates]"))get("[data-city-gates]").hidden=false;
   gates?.addEventListener("change",()=>order("gates",{open:gates.checked}));
   const fort=get("[data-fort-form]"),fortType=fort?.querySelector("[data-fort-type]"),fortQty=fort?.querySelector("[data-fort-quantity]");
-  if(fortType)for(const [id,info] of Object.entries(FORTS))fortType.add(new Option(info.label,id));
+  const fortRoster=get("[data-fort-roster]"), fortRows=new Map();
+  if(fortType)for(const [id,info] of Object.entries(FORTS)){
+    fortType.add(new Option(info.label,id));
+    const item=root.ownerDocument.createElement("li");fortRoster?.append(item);fortRows.set(id,item);
+  }
   fort?.addEventListener("input",()=>render());
   fortType?.addEventListener("change",render);
   fortQty?.addEventListener("input",render);
@@ -425,7 +433,11 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       button.title=quote.error??"";
       const summary=quote.costs?[...Object.entries(quote.costs).map(([id,value])=>value.toLocaleString("en-US")+" "+id),quote.space.toLocaleString("en-US")+" wall space",durationLabel(quote.seconds)].join(" · "):"";
       text(get("[data-fort-quote]"),summary);
-      text(get("[data-fort-note]"),quote.error??"");
+      const job=state.expeditions.fortJob;
+      const numeral=n=>n.toLocaleString("en-US");
+      text(get("[data-wall-status]"),"Wall level "+wallLevel(state)+"/10 · "+numeral(usedWallSpace(state))+" / "+numeral(wallSpace(state))+" space · "+numeral(wallDurability(state))+" durability");
+      text(get("[data-fort-note]"),job?"Building "+job.count+" × "+FORTS[job.id].label+" · "+durationLabel(Math.max(0,Math.ceil((job.finishesAt-t)/1000)))+" left":quote.error??"");
+      for(const [id,row] of fortRows)text(row,FORTS[id].label+": "+numeral(state.expeditions.forts[id]??0)+" · "+FORTS[id].space+" space each");
     }
     for(const [button,kind] of [[levy,"levy"],[comfort,"comfort"]])if(button){
       const q=cityLoyaltyQuote(state,kind,t,loyaltyOptions());button.disabled=blocked()||!q.allowed;button.title=q.reason;
@@ -456,8 +468,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);
     grid.update(state,t);plot.refresh();fields.render(state,t,blocked());refreshTeardown();
     const march=recallable();
-    if(recall)recall.disabled=blocked()||!march||!!march.returnsAt||march.arrivesAt<=t;
-    text(get("[data-rally-march]"),march?(march.returnsAt?"Returning":"Marching")+" · "+durationLabel(Math.max(0,Math.ceil(((march.returnsAt??march.arrivesAt)-t)/1000))):"No active march from this city.");
+    text(get("[data-rally-status]"),"Level "+cityLevel(state,"rallyStation")+"/10 · "+marchCapacity(state).toLocaleString("en-US")+" troops per march");
+    if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation});
     queues.render(state,t,{march,incoming:incoming()});
     sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}

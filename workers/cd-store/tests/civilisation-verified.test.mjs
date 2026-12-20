@@ -248,11 +248,21 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  const sentCapital=(await f.cmd(selected.revision,11,"rivalTile",args)).campaign;
  assert.equal(sentCapital.world.rivalMarch.origin,1);
  f.move(1000);
- const recalled=(await f.cmd(sentCapital.revision,12,"recall",{})).campaign;
- assert.ok(recalled.world.rivalMarch.returnsAt);
+ const visible=(await f.load()).campaign;
+ assert.deepEqual(visible.marches.outgoing.map(o=>o.cityId).sort((a,b)=>a-b),[1,uid]);
+ const childRow=visible.marches.outgoing.find(o=>o.cityId===uid);
+ const argsFor={cityId:uid,slot:childRow.slot,arrivesAt:childRow.arrivesAt};
+ await assert.rejects(f.cmd(visible.revision,112,"recallOrder",{...argsFor,cityId:999}),{status:409});
+ await assert.rejects(f.cmd(visible.revision,113,"recallOrder",{...argsFor,arrivesAt:childRow.arrivesAt+1}),{status:409});
+ const recalled=(await f.cmd(visible.revision,12,"recallOrder",argsFor)).campaign;
+ assert.equal(recalled.expansion.active,1);
+ assert.equal(recalled.world.rivalMarch.returnsAt,undefined);
+ assert.equal(recalled.marches.outgoing[0].cityId,1);
+ assert.equal(recalled.marches.returning[0].cityId,uid);
+ await assert.rejects(f.cmd(recalled.revision,114,"recallOrder",argsFor),{status:409});
  const backToChild=(await f.cmd(recalled.revision,13,"selectCity",{id:uid})).campaign;
  assert.equal(backToChild.world.rivalMarch.origin,uid);
- assert.ok(!backToChild.world.rivalMarch.returnsAt);
+ assert.ok(backToChild.world.rivalMarch.returnsAt);
 });
 
 test("public scores ignore all client saves and are projected from committed verified progress",async()=>{

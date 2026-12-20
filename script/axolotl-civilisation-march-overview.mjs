@@ -5,7 +5,7 @@ import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 export function collectSoloMarches(cities,{rivalMarches={},settlement,incoming=[],rivals=[],at=0}={}){
   const outgoing=[],returning=[],arriving=[],byId=new Map();
   for(const city of cities??[]){
-    const id=cityWorldId(city);
+    const id=city.uid??cityWorldId(city);
     byId.set(String(id),city);
     const position=worldCity(city);
     const {state}=city, name=city.label??"Your city";
@@ -16,7 +16,7 @@ export function collectSoloMarches(cities,{rivalMarches={},settlement,incoming=[
       const deadline=order.returnsAt??order.arrivesAt;
       if(!Number.isSafeInteger(deadline)||deadline<=at)continue;
       const route=order.route?{...order.route,fromX:order.route.fromX??position.x,fromY:order.route.fromY??position.y}:null;
-      (order.returnsAt?returning:outgoing).push({...order,route,cityName:name,region:city.region,cityId:id,
+      (order.returnsAt?returning:outgoing).push({...order,route,cityName:name,region:city.region,cityId:id,slot,
         id:"city-"+id+"-"+slot+"-"+order.arrivesAt});
     }
   }
