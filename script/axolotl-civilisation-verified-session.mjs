@@ -1,8 +1,8 @@
 // Standalone transport for a fully authoritative Solo interface. It never sends local game state.
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
-  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],dailyClaim:["id"],wheelSpin:[],grantReceipt:["id"],inventoryUse:["id","selection"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],rivalTile:["x","y","kind","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
+  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],dailyClaim:["id"],wheelSpin:[],grantReceipt:["id"],inventoryUse:["id","selection"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],teardown:["id","index","field","destroy","level"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],rivalTile:["x","y","kind","hero","troops"],ancientAttack:["x","y","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
   selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
-  tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
+  tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],tradeExpress:["id"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const difficulties=new Set(["peaceful","easy","normal","hard"]);
 const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
@@ -24,7 +24,7 @@ function encodeArguments(command,args){
     }else if(["plot","index","qty","quantity","amount","slot","level","x","y","rate"].includes(key)||key==="id"&&command==="selectCity"){
       if(!(Number.isSafeInteger(value)||(key==="index"&&value===null)||(key==="slot"&&command==="train"&&value==="split")))return null;
       output[key]=value;
-    }else if(key==="open"){
+    }else if(["open","field","destroy"].includes(key)){
       if(typeof value!=="boolean")return null;
       output[key]=value;
     }else{

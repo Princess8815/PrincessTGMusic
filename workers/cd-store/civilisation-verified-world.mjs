@@ -2,7 +2,9 @@ import {advanceCivilisation,restoreCivilisation,serializeCivilisation,setTownPla
 import {advanceSoloAi,createSoloAi,endSoloProtection,restoreSoloAi,soloProtectionActive,soloRivalDefense,soloRivalRelation,soloRivalAttack,loseRivalScouts,recordSoloScoutReport,soloJoinRequirement} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {attackReportHasIntel,resolveDungeonBattle} from "../../script/axolotl-civilisation-battle.mjs";
 import {resolveScouting} from "../../script/axolotl-civilisation-scouting.mjs";
-import {wallLevel,wallDurability,lootCapacity,splitLoot,marchCapacity} from "../../script/axolotl-civilisation-expeditions.mjs";
+import {conquestCheck,inheritBarbarianCity} from "../../script/axolotl-civilisation-conquest.mjs";
+import {observeMedals} from "../../script/axolotl-civilisation-empire.mjs";
+import {wallLevel,wallDurability,restoreExpeditions,lootCapacity,splitLoot,marchCapacity} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {admitWounded,splitCasualties,recoveryPercent} from "../../script/axolotl-civilisation-hospital.mjs";
 import {applyCityRaidGrievance} from "../../script/axolotl-civilisation-loyalty.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "../../script/axolotl-civilisation-training.mjs";
@@ -12,11 +14,11 @@ import {cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
 import {CAPITAL,addEmpireCity,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {canOccupySoloSlot,soloExpansionQuote,unlockSoloCitySlot} from "../../script/axolotl-civilisation-expansion.mjs";
 import {settlementSite,settlementQuote,reserveSettlement,refundSettlement,stockFoundedCity} from "../../script/axolotl-civilisation-settlement.mjs";
-import {ANCIENT_CITIES} from "../../script/axolotl-civilisation-ancient.mjs";
+import {ANCIENT_CITIES,ancientDefense,ancientAssault,ancientTile} from "../../script/axolotl-civilisation-ancient.mjs";
 import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mjs";
 import {npcCityAt,npcCities} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryKey,territoryTile,restoreTerritoryHoldings,territoryBonuses} from "../../script/axolotl-civilisation-territory.mjs";
-import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
+import {CITY_SECTOR_SIZE,worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime,soloWallTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
 import {advanceReliefAid,normalizeRelief,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
@@ -106,11 +108,49 @@ export function issueVerifiedValleyMarch(progress,place,{x,y,hero,troops},at){
   return {kind:"territory",target:tile.key,targetName:tile.label,origin:place.uid,arrivesAt:at+travelMs,travelMs,
     route:{fromX:origin.x,fromY:origin.y,toX:x,toY:y},troops:Object.fromEntries(selected),...(hero?{hero}:{})};
 }
+export function issueVerifiedAncientMarch(progress,place,{x,y,hero,troops},at){
+  const site=ancientTile(x,y,place.region),state=place.state;
+  if(!site||state.expeditions.march||progress.ancients[site.id]?.captured||npcCityAt(progress.ai,site))return null;
+  const selected=Object.entries(troops).filter(([,n])=>n>0);
+  if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(troops)>marchCapacity(state))return null;
+  const origin=worldCity(place),speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
+  const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,site)*2400/speed)*1000);
+  const {foodCost,foodAllowed}=quoteMarchFood(state,troops,travelMs);
+  if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
+  for(const [id,n] of selected)state.troops[id]-=n;
+  endSoloProtection(progress.ai,"attack",at);
+  return {kind:"ancient",target:site.id,targetName:site.name,origin:place.uid,arrivesAt:at+travelMs,travelMs,
+    route:{fromX:origin.x,fromY:origin.y,toX:x,toY:y},troops:Object.fromEntries(selected),...(hero?{hero}:{})};
+}
 function resolveRivalMarch(city,ai,order,at,progress){
   const state=city.state;
   if(order.returnsAt){
     for(const [id,n] of Object.entries(order.troops))state.troops[id]=Math.min(TROOP_MAX,(state.troops[id]??0)+n);
     return null;
+  }
+  if(order.kind==="ancient"){
+    const site=ANCIENT_CITIES.find(row=>row.id===order.target), prior=site&&progress.ancients[site.id];
+    if(!site||prior?.captured||npcCityAt(ai,site))return {...order,returnsAt:at+order.travelMs};
+    const defense=ancientDefense(site,prior,at);
+    const battle=resolveDungeonBattle({attackers:order.troops,defenders:defense.troops,heroAttack:heroStats(state,order.hero)?.attack??0,
+      defenderTech:defense.tech,wallHp:defense.wallHp,forts:defense.forts,defenderStackLimit:20_000_000,classic:true,defenseWallLevel:site.level});
+    let siege=ancientAssault(site,prior,{...battle,allowCapture:!progress.settlement&&canOccupySoloSlot(realmOf(progress))},at);
+    if(siege.captured){
+      const captured=restoreCivilisation({economyVersion:17,lastTickAt:at,buildings:{townHall:10,storehouse:4,rallyStation:10,workshop:1,school:1,farm:1,woodcutter:1,quarry:1,ironMine:1},
+        city:{base:{townHall:1,storehouse:4,rallyStation:1,workshop:1,school:1},levels:{walls:10}},
+        fieldLevels:Object.fromEntries(["farm","woodcutter","quarry","ironMine"].map(id=>[id,{0:site.level}]))},at,VERIFIED_CITY_OPTIONS);
+      setTownPlan(captured,progress.cities[0].state.city?.plan);captured.techLevels={...state.techLevels};
+      const next=addEmpireCity(realmOf(progress),captured,verifiedTotals(progress.cities),progress.cities[0],{
+        ancient:site.id,x:Math.floor(site.x/CITY_SECTOR_SIZE),y:Math.floor(site.y/CITY_SECTOR_SIZE),worldX:site.x,worldY:site.y,region:1});
+      if(next){progress.cities.push({...next,uid:cityWorldId(next)});if(site.objective)progress.victory={at};}
+      else siege=ancientAssault(site,prior,{...battle,allowCapture:false},at);
+    }
+    progress.ancients[site.id]=siege;
+    if(order.hero){const defeated=Object.keys(defense.troops).reduce((n,id)=>n+Math.max(0,defense.troops[id]-(battle.defenders[id]??0)),0);awardHeroBattleXp(state,order.hero,defeated,battle.won);}
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at,cityId:city.uid,attackTarget:"ancient",won:battle.won,
+      message:siege.captured?"Conquered "+site.name+".":siege.unclaimed?"Open a city slot to claim "+site.name+".":battle.won?site.name+" defeated. Loyalty: "+siege.loyalty+"%.":site.name+" repelled the assault."});
+    if(ai.events.length>72)ai.events.shift();
+    return total(battle.attackers)?{...order,troops:battle.attackers,returnsAt:at+order.travelMs}:null;
   }
   if(order.kind==="territory"){
     const tile=verifiedValley(progress,city,order.route.toX,order.route.toY,at);
@@ -222,16 +262,16 @@ function recordVerifiedDaily(progress,events,realAt){
 export function serializeVerifiedWorld(progress){
   const [capital,...others]=progress.cities;
   return {city:serializeCivilisation(capital.state),capitalPlace:placeMeta(capital),
-    empire:{cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
+    empire:{sieges:progress.sieges,cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
-    ai:progress.ai,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
-function placeMeta({uid,label,x,y,region,worldX,worldY,settlement}){
-  return {uid,label,x,y,region,...(worldX!==undefined?{worldX,worldY}:{}),...(settlement?{settlement:true}:{})};
+function placeMeta({uid,label,x,y,region,worldX,worldY,settlement,ancient,npc}){
+  return {uid,label,x,y,region,...(worldX!==undefined?{worldX,worldY}:{}),...(settlement?{settlement:true}:{}),...(ancient?{ancient}:{}),...(npc?{npc}:{})};
 }
 export function selectVerifiedCity(progress,uid){
   const city=progress.cities.find(c=>c.uid===uid);
@@ -249,6 +289,10 @@ export function advanceVerifiedWorld(record,now){
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    medalSight:Object.assign(Object.create(null),record.medalSight??{}),
+    sieges:restored.sieges??{},
+    ancients:Object.fromEntries(ANCIENT_CITIES.filter(site=>Object.hasOwn(record.ancients??{},site.id)).map(site=>[site.id,record.ancients[site.id]])),
+    victory:record.victory??null,
     daily:restored.daily,timeZone:verifiedTimeZone(record.timeZone)??"UTC",
     prizeWheel:restorePrizeWheel(record.prizeWheel,verifiedLocalDay(now,verifiedTimeZone(record.timeZone)??"UTC")),
     shopStock:{soloItems:normalizeSoloItems(record.shopStock?.soloItems),
@@ -266,10 +310,27 @@ export function advanceVerifiedWorld(record,now){
   for(const city of cities)city.state.territoryRates=territoryBonuses(progress.territory,city.uid);
   const target=Math.min(requested,ai.updatedAt+MAX_WINDOW);
   if(soloProtectionActive(ai)&&verifiedTotals(cities).townHall>=5)endSoloProtection(ai,"townHall",ai.updatedAt);
+  function resolveBarbarian(city,report,time){
+    const verdict=conquestCheck({state:city.state,empire:realmOf(progress),totals:verifiedTotals(cities),roster:[...cities,...npcCities(ai,city.region)],place:city,report,time});
+    if(!verdict?.allowed||progress.settlement)return;
+    const inherited=inheritBarbarianCity(verdict,time);
+    if(!inherited)return;
+    const state=restoreCivilisation(serializeCivilisation(inherited.state),time,VERIFIED_CITY_OPTIONS);
+    state.techLevels={...city.state.techLevels};
+    const added=addEmpireCity(realmOf(progress),state,verifiedTotals(cities),cities[0],{...inherited.site,region:city.region});
+    if(!added)return;
+    cities.push({...added,uid:cityWorldId(added)});
+    ai.events.push({id:String(++ai.serial),type:"playerAttack",at:time,cityId:city.uid,attackTarget:"barbarian",won:true,message:"Conquered Barbarian city level "+verdict.tile.level+"."});
+    if(ai.events.length>72)ai.events.shift();
+  }
   const settle=when=>{
-    for(const city of cities){
-      const before=watchQuestEvents(city.state);
-      advanceCivilisation(city.state,when,{unlimitedOffline:true});
+    for(const city of [...cities]){
+      const before=watchQuestEvents(city.state), known=progress.sieges[city.region];
+      if(known)city.state.expeditions.barbarians=restoreExpeditions({barbarians:known},city.state.lastTickAt,true).barbarians;
+      advanceCivilisation(city.state,when,{unlimitedOffline:true,onBattle:(report,at)=>resolveBarbarian(city,report,at)});
+      if(Object.keys(city.state.expeditions.barbarians??{}).length)progress.sieges[city.region]=structuredClone(city.state.expeditions.barbarians);
+      const medal={medals:progress.medals,seen:progress.medalSight,builderScripts:progress.questBook.builderScripts};
+      observeMedals(medal,city.state,when,city.uid);progress.questBook.builderScripts=medal.builderScripts;
       recordVerifiedDaily(progress,questEvents(before,city.state,when),soloWallTime(record.clock,when));
       deliverVerifiedMarket(progress,city,when);
     }
@@ -305,15 +366,16 @@ export function advanceVerifiedWorld(record,now){
     const march=progress.rivalMarch, marchDue=march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;
     const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
     const marketDue=nextVerifiedMarketDelivery(progress,ai.updatedAt);
+    const expeditionDue=Math.min(Infinity,...cities.map(({state})=>{const march=state.expeditions.march;return march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;}));
     const reliefDue=Math.min(Infinity,...progress.relief.orders.filter(row=>!row.refundPending&&row.arrivesAt>ai.updatedAt).map(row=>row.arrivesAt));
     const currentWall=soloWallTime(record.clock,ai.updatedAt), targetWall=soloWallTime(record.clock,target);
     const boundary=verifiedDayBoundary(currentWall,targetWall,progress.timeZone);
     const dayDue=Number.isFinite(boundary)?Math.max(ai.updatedAt+1,soloGameTime(record.clock,boundary)-1):Infinity;
-    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue);
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue,expeditionDue);
     if(ai.updatedAt<next)step(next);
-    else if(researchDue<=ai.updatedAt)settle(ai.updatedAt);
+    else if(researchDue<=ai.updatedAt||expeditionDue<=ai.updatedAt)settle(ai.updatedAt);
     if(ai.updatedAt<next||ai.gameOver)break;
-    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt||dayDue<=ai.updatedAt;
+    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt||dayDue<=ai.updatedAt||expeditionDue<=ai.updatedAt;
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
     if(progress.rivalMarch&&marchDue<=ai.updatedAt){
       const origin=cities.find(city=>city.uid===(march.origin??1));
@@ -322,6 +384,7 @@ export function advanceVerifiedWorld(record,now){
     if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
     if(ai.updatedAt>=target||!changed)break;
   }
+  for(const city of cities){const known=progress.sieges[city.region];if(known)city.state.expeditions.barbarians=restoreExpeditions({barbarians:known},ai.updatedAt,true).barbarians;}
   recordVerifiedDaily(progress,null,now);
   recordDungeonClears(progress.questBook,...cities.map(city=>city.state));
   cities.forEach((city,i)=>{city.label="City "+(i+1);});

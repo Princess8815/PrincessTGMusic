@@ -5,6 +5,7 @@ import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mj
 import {npcCityAt} from "../../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryTile} from "../../../script/axolotl-civilisation-territory.mjs";
 import {DUNGEON_TILES} from "../../../script/axolotl-civilisation-world-map.mjs";
+import {ANCIENT_CAPITAL,ancientDefense} from "../../../script/axolotl-civilisation-ancient.mjs";
 import {CITY_WALL_INDEX} from "../../../script/axolotl-civilisation-city-plots.mjs";
 import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
 import {verifiedWithStorage,verifiedCampaignService,verifiedRankWithStorage} from "../civilisation-verified.mjs";
@@ -553,7 +554,10 @@ test("the daily wheel chooses and grants a server-owned prize exactly once",asyn
  assert.equal(first.prizeWheel.free,false);assert.equal(first.prizeWheel.sequence,1);assert.ok(first.prizeWheel.last.prize);
  const retry=(await f.cmd(1,500,"wheelSpin")).campaign;
  assert.deepEqual(retry.prizeWheel,first.prizeWheel);assert.deepEqual(retry.shopStock,first.shopStock);
- await assert.rejects(f.cmd(first.revision,501,"wheelSpin"),{status:409});
+ if(first.shopStock.soloItems.wheelTicket){
+   const extra=(await f.cmd(first.revision,501,"wheelSpin")).campaign;
+   assert.equal(extra.prizeWheel.last.ticket,"paid");assert.equal(extra.prizeWheel.sequence,2);
+ }else await assert.rejects(f.cmd(first.revision,501,"wheelSpin"),{status:409});
 });
 
 test("verified item grants require an account-owned receipt for that campaign and grant once",async()=>{
@@ -573,4 +577,35 @@ test("verified item grants require an account-owned receipt for that campaign an
  assert.notEqual(reset.campaignId,initial.campaign.campaignId);
  await assert.rejects(f.cmd(reset.revision,615,"grantReceipt",args),{status:409});
  assert.equal((await f.load()).campaign.builderScripts,0);
+});
+
+test("verified demolition cannot spend an item on a stale building or remove a plot without Dynamite",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ const built=(await f.cmd(1,630,"build",{id:"house",plot:20})).campaign;
+ f.move(built.city.construction.finishesAt-f.now()+1000);
+ const args={id:"house",index:20,field:false,destroy:true,level:1};
+ await assert.rejects(f.cmd(built.revision,631,"teardown",args),{status:409});
+ patchServer(f,row=>{row.shopStock={dynamite:1};});
+ await assert.rejects(f.cmd(built.revision,632,"teardown",{...args,level:2}),{status:409});
+ assert.equal((await f.load()).campaign.shopStock.dynamite,1);
+ const destroyed=(await f.cmd(built.revision,633,"teardown",args)).campaign;
+ assert.equal(destroyed.shopStock.dynamite,0);assert.equal(destroyed.city.buildings.house,0);
+ assert.equal((await f.cmd(built.revision,633,"teardown",args)).campaign.shopStock.dynamite,0);
+});
+
+test("verified Ancient Capital capture requires an open slot and sets victory without trusting a browser flag",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ const site=ANCIENT_CAPITAL, template=ancientDefense(site,null,f.now());
+ patchServer(f,row=>{
+  row.city.buildings.rallyStation=1;row.city.troops.warrior=1000;row.city.resources.food=1000000;row.empire.cityCapacity=2;
+  row.ancients={[site.id]:{loyalty:0,unclaimed:true,wallHp:0,troops:Object.fromEntries(Object.keys(template.troops).map(id=>[id,0])),
+   forts:Object.fromEntries(Object.keys(template.forts).map(id=>[id,0])),updatedAt:f.now()}};
+ });
+ const args={x:site.x,y:site.y,hero:"",troops:{warrior:100}};
+ await assert.rejects(f.cmd(1,640,"ancientAttack",{...args,victory:true}),{status:400});
+ const launched=(await f.cmd(1,641,"ancientAttack",args)).campaign;
+ assert.equal(launched.victory,null);assert.equal(launched.world.rivalMarch.kind,"ancient");
+ f.move(launched.world.rivalMarch.arrivesAt-f.now()+1);
+ const won=(await f.load()).campaign;
+ assert.ok(won.victory);assert.equal(won.expansion.cities[1].ancient,site.id);
 });

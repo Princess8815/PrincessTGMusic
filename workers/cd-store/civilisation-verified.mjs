@@ -1,7 +1,7 @@
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
 import {PLAN_CELLS,hallCells,normalizeTownPlan} from "../../script/axolotl-civilisation-planner.mjs";
 import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
-import {GATHER_IDS,serializeCivilisation,gather,resourceCap,populationLimit,grossProductionRate,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
+import {GATHER_IDS,serializeCivilisation,gather,resourceCap,populationLimit,grossProductionRate,buildingTeardownQuote,destroyCityBuilding,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
 import {CITY_WALL_INDEX,CITY_CATALOG,cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
 import {isField,plotQuote,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
 import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
@@ -22,9 +22,9 @@ import {awardSoloStoreItem} from "../../script/axolotl-civilisation-portable-sho
 import {grantMedal} from "../../script/axolotl-civilisation-medals.mjs";
 import {MAX_STORAGE,creditQuestResources} from "../../script/axolotl-civilisation-storage.mjs";
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceExpedition} from "../../script/axolotl-civilisation-expeditions.mjs";
-import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_TILES,DUNGEON_TILES,battleTile,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
-  verifiedValley,issueVerifiedValleyMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
+  verifiedValley,issueVerifiedValleyMarch,issueVerifiedAncientMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
@@ -35,7 +35,7 @@ import {recallMarch} from "../../script/axolotl-civilisation-march-recall.mjs";
 import {HERO_IDS,HERO_ATTRIBUTES,canLeadArmy} from "../../script/axolotl-civilisation-heroes.mjs";
 import {verifiedHeroView,applyVerifiedHeroCommand} from "./civilisation-verified-heroes.mjs";
 import {MARKET_ORDER_CAP} from "../../script/axolotl-civilisation-marketplace.mjs";
-import {orderVerifiedMarket,verifiedMarketView} from "./civilisation-verified-market.mjs";
+import {orderVerifiedMarket,finishVerifiedMarketExpress,verifiedMarketView} from "./civilisation-verified-market.mjs";
 
 const fail=(message,status)=>{throw Object.assign(new Error(message),{status});};
 const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -60,11 +60,15 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  teardown:{id:id=>building(id)||typeof id==="string"&&isField(id),index:n=>plot(n)||bounded(n,0,Number.MAX_SAFE_INTEGER),
+    field:value=>typeof value==="boolean",destroy:value=>typeof value==="boolean",level:n=>bounded(n,1,Number.MAX_SAFE_INTEGER)},
+  tradeExpress:{id:id=>typeof id==="string"&&/^[a-z0-9-]{1,80}$/.test(id)},
   inventoryUse:{id:id=>typeof id==="string"&&Object.hasOwn(ITEMS,id),selection:value=>typeof value==="string"&&value.length<=128},
   grantReceipt:{id:id=>typeof id==="string"&&uuid.test(id)},
   wheelSpin:{},
   rivalTile:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
   dailyClaim:{id:id=>DAILY_IDS.includes(id)},
+  ancientAttack:{x:worldCoordinate,y:worldCoordinate,hero:id=>id===""||heroId(id),troops},
   valleyAttack:{x:worldCoordinate,y:worldCoordinate,hero:id=>id===""||heroId(id),troops},
   valleyGather:{x:worldCoordinate,y:worldCoordinate,troops},
   relief:{targetId:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),resource:id=>RELIEF_RESOURCES.includes(id),amount:n=>bounded(n,1,RELIEF_MAX_AMOUNT)},
@@ -123,7 +127,7 @@ function ageQuestContext(progress){
   const [capital,...cities]=progress.cities;
   const active=progress.cities.indexOf(progress.active)+1;
   const empire={...progress.questBook,active,cities:cities.map((city,i)=>({...city,id:i+2})),medals:progress.medals,cityCapacity:progress.capacity};
-  return {empire,home:capital,capital:capital.state,active:progress.state,totals:verifiedTotals(progress.cities)};
+  return {empire,home:capital,capital:capital.state,active:progress.state,totals:verifiedTotals(progress.cities),victory:progress.victory};
 }
 function heroCommandContext(progress,uid){
   const cityId=progress.active.uid;
@@ -141,6 +145,7 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
+    victory:current.victory,
     territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
       orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
@@ -209,14 +214,14 @@ function command(record,progress,action,args,t,now,uid){
       if(result.reward)addPrestige(state,result.reward);
       return true;
     }
-    case "valleyAttack":case "valleyGather":{
+    case "ancientAttack":case "valleyAttack":case "valleyGather":{
       if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
       if(action==="valleyGather"){
         const tile=verifiedValley(progress,active,args.x,args.y,t);
         return tile?.holding?.owner===active.uid&&dispatchResourceExpedition(state,args.troops,t,tile,active,{chargeFood:true});
       }
       if(progress.rivalMarch||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
-      const order=issueVerifiedValleyMarch(progress,active,args,t);
+      const order=(action==="ancientAttack"?issueVerifiedAncientMarch:issueVerifiedValleyMarch)(progress,active,args,t);
       if(!order)return false;
       progress.rivalMarch=order;return true;
     }
@@ -241,6 +246,13 @@ function command(record,progress,action,args,t,now,uid){
     }
     case "heal":return Boolean(healTroops(state,args.id,args.qty));
     case "dismiss":return dismissTroops(state,args.id,args.qty);
+    case "teardown":{
+      const quote=buildingTeardownQuote(state,args.id,args.index,{field:args.field,destroy:args.destroy});
+      if(!quote?.allowed||quote.level!==args.level)return false;
+      if(!args.destroy)return startBuildingDowngrade(state,args.id,args.index,t,args.field);
+      if(!progress.shopStock.dynamite||!destroyCityBuilding(state,args.id,args.index,args.field))return false;
+      progress.shopStock.dynamite--;return true;
+    }
     case "fieldDowngrade":return startBuildingDowngrade(state,args.id,args.index,t,true);
     case "levy":case "comfort":return Boolean(applyCityLoyaltyAction(state,action,t,{resource:args.resource??"gold",
       populationLimit:populationLimit(state),resourceCapacity:resourceCap(state,args.resource??"gold")}));
@@ -248,6 +260,11 @@ function command(record,progress,action,args,t,now,uid){
     case "production":return setFieldProduction(state,args.resource,args.rate);
     case "hire-hero":case "assign-hero":case "invest-hero-point":case "reward-hero":
       return applyVerifiedHeroCommand(heroCommandContext(progress,uid),action,args);
+    case "tradeExpress":{
+      const result=finishVerifiedMarketExpress(progress,active,args.id,t);
+      if(!result.ok)fail(result.reason,409);
+      return true;
+    }
     case "marketOrder":{
       const result=orderVerifiedMarket(progress,active,args,t);
       if(!result.ok)fail(result.reason,409);
@@ -308,7 +325,11 @@ function command(record,progress,action,args,t,now,uid){
       if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
       const home=worldCity(active), target=action==="expedition"?expeditionSites.get(args.id):nearestDungeonSite(state,args.level,t,home);
       if(args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
-      if(!target||progress.cities.some(city=>{const p=worldCity(city);return p.x===target.x&&p.y===target.y;})||
+      if(target?.kind==="barbarian"&&progress.cities.some(city=>{
+        const route=city.state.expeditions.march?.route;
+        return city.uid!==active.uid&&city.region===active.region&&battleTile(route?.toX,route?.toY)?.kind==="barbarian";
+      }))return false;
+      if(!target||progress.cities.some(city=>{const p=worldCity(city);return city.region===active.region&&p.x===target.x&&p.y===target.y;})||
         !dispatchDungeon(state,target.level,args.troops,t,args.hero??"",target,home,()=>true,{chargeFood:true}))return false;
       return true;
     }

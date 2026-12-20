@@ -1,4 +1,4 @@
-import {restoreCivilisation,cityBuildQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs";
+import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements} from "./axolotl-civilisation-tech.mjs";
 import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
@@ -8,6 +8,7 @@ import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs";
+import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
@@ -104,7 +105,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     const gold=offer.unitCents*quantity/100;
     if(offer.side==="buy"?state.resources.gold<gold:state.resources[offer.resource]<quantity)return {ok:false,reason:"Not enough resources for this trade."};
     return {ok:true,gold};
-  },place:args=>blocked()?false:exchange(()=>session.command("marketOrder",args))});
+  },place:args=>blocked()?false:exchange(()=>session.command("marketOrder",args)),
+    express:id=>blocked()?false:exchange(()=>session.command("tradeExpress",{id}))});
   buildExtraTrees(root,TECH,techRequirements);
   const researchTrees=[...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const researchButtons=[...root.querySelectorAll("[data-tech]")];
@@ -120,25 +122,49 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     render();
     return true;
   }
+  const teardown=get("[data-building-teardown]");
+  let teardownTarget=null;
+  function openTeardown(id,index,field,source){
+    if(!state||!teardown)return;
+    const q=buildingTeardownQuote(state,id,index,{field});if(!q)return;
+    teardownTarget={id,index,field,level:q.level,source};
+    text(get("[data-teardown-title]"),CITY_CATALOG[id]?.label??id);
+    teardown.showModal();refreshTeardown();
+  }
+  function refreshTeardown(){
+    if(!teardown?.open||!teardownTarget)return;
+    const {id,index,field,level}=teardownTarget;
+    const down=buildingTeardownQuote(state,id,index,{field}),destroy=buildingTeardownQuote(state,id,index,{field,destroy:true});
+    text(get("[data-teardown-details]"),"Level "+level+" → "+(level-1)+". Destroy removes the whole building and consumes one Dynamite.");
+    const dynamite=get("[data-destroy-building]");dynamite.hidden=false;dynamite.disabled=blocked()||!destroy?.allowed||!current.shopStock.dynamite;
+    get("[data-start-downgrade]").disabled=blocked()||!down?.allowed||down.level!==level;
+    text(get("[data-teardown-note]"),down?.reason??"");
+  }
+  for(const [selector,destroy] of [["[data-start-downgrade]",false],["[data-destroy-building]",true]])get(selector)?.addEventListener("click",async()=>{
+    if(blocked()||!teardownTarget)return;
+    const {source,...args}=teardownTarget;
+    if(await exchange(()=>session.command("teardown",{...args,destroy}))){teardown.close();if(source?.open)source.close();teardownTarget=null;}
+    else text(get("[data-teardown-note]"),status?.textContent??"");
+  });
   const plot=mountPlotInspector(root,{catalog:CITY_CATALOG,getPlot:i=>cityPlot(state,i),
     quote:(i,id)=>{
       const q=cityBuildQuote(state,i,id,limits());
       return q&&{...q,allowed:q.allowed&&!blocked(),seconds:Math.ceil(constructionMillis(state,q)/1000)};
     },
     build:(i,id)=>order("build",{plot:i,id}),open,
-    teardown:(id,i)=>order("downgrade",{plot:i,id})});
+    teardown:(id,i,source)=>openTeardown(id,i,false,source)});
   const grid=mountTownPlanner(get("[data-city-grid]"),{read:()=>state.city.plan,getPlot:cityPlot,onBuild:i=>plot.open(i),onOpen:open});
   const fields=mountFields(root,{scripts:()=>limits().scripts,
     canBuild:id=>!blocked()&&canBuild(state,id),canUpgrade:(id,i)=>!blocked()&&canUpgradeField(state,id,i),
     duration:q=>durationLabel(Math.ceil(constructionMillis(state,q)/1000)),
-    place:id=>order("field",{id,index:null}),upgrade:(id,index)=>order("field",{id,index}),teardown:(id,index)=>order("fieldDowngrade",{id,index})});
+    place:id=>order("field",{id,index:null}),upgrade:(id,index)=>order("field",{id,index}),teardown:(id,index,source)=>openTeardown(id,index,true,source)});
 
   const activePlace=()=>current?.expansion?.cities.find(city=>city.uid===current.expansion.active);
   const ownRival=()=>current?.world?.rivalMarch?.origin===activePlace()?.uid?current.world.rivalMarch:null;
   const ownSettlement=()=>current?.expansion?.settlement?.origin===activePlace()?.uid?current.expansion.settlement:null;
   const recallable=()=>state?.expeditions?.march??ownRival()??ownSettlement();
   const canSend=()=>!blocked()&&!recallable();
-  const rivals=()=>current?.world?.npcSites??[];
+  const rivals=()=>[...(current?.world?.npcSites??[]),...(activePlace()?.region===1?ANCIENT_CITIES.filter(site=>!current.expansion.cities.some(city=>city.ancient===site.id)):[])];
   const valleyFor=(x,y,place=activePlace(),t=current?.gameNow)=>{
     if(!place||!current?.territory||rivals().some(r=>r.x===x&&r.y===y)||current.expansion.cities.some(city=>{const p=worldCity(city);return city.region===place.region&&p.x===x&&p.y===y;}))return null;
     const {holdings,cycleStartedAt}=current.territory,key=territoryKey(place.region,x,y),holding=holdings[key];
@@ -154,7 +180,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     if(!quantity||quantity>marchCapacity(state)||units.some(([id,n])=>!TROOP_BY_ID[id]||!Number.isSafeInteger(n)||n>state.troops[id]))return null;
     const from=worldCity(activePlace()),speed=Math.min(...units.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
     const travelMs=Math.max(1000,Math.ceil(worldDistance(from,marker??valley)*2400/speed)*1000);
-    return {kind:valley?"territory":"rival",travelMs,...quoteMarchFood(state,troops,travelMs),quantity,from};
+    return {kind:valley?"territory":ancientCity(marker?.id)?"ancient":"rival",travelMs,...quoteMarchFood(state,troops,travelMs),quantity,from};
   };
   const reports=memorySoloStorage();
   const incoming=()=>current.world.incoming.map(row=>({...row,attackerName:row.from,cityName:row.city,
@@ -173,7 +199,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     fightRival:(site,troops,hero)=>{
       if(!canSend())return false;
       const quote=rallyQuote(site,troops);if(!quote)return false;
-      return quote.kind==="territory"?order("valleyAttack",{x:site.x,y:site.y,hero:hero??"",troops}):
+      return quote.kind==="ancient"?order("ancientAttack",{x:site.x,y:site.y,hero:hero??"",troops}):quote.kind==="territory"?order("valleyAttack",{x:site.x,y:site.y,hero:hero??"",troops}):
         order("rivalTile",{x:site.x,y:site.y,kind:"attack",hero:hero??"",troops});
     },
     quoteScout:(site,n)=>{const q=rallyQuote(site,{scout:n});return q?.kind==="rival"&&{...q,allowed:q.foodAllowed,maxQty:Math.min(marchCapacity(state),state.troops.scout)};},
@@ -342,7 +368,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       const q=cityLoyaltyQuote(state,kind,t,loyaltyOptions());button.disabled=blocked()||!q.allowed;button.title=q.reason;
     }
     const marketState=availableMarket();market.render({level:marketState.level,slots:marketState.level,shipments:marketState.orders,offers:marketState.offers,
-      now:t,stock:state.resources,cap:MARKET_ORDER_CAP,expressItems:0,blocked:blocked()});
+      now:t,stock:state.resources,cap:MARKET_ORDER_CAP,expressItems:current.shopStock.tradeExpress,blocked:blocked()});
     for(const button of researchButtons){const id=button.dataset.tech;
       button.disabled=blocked()||!canResearch(state,id);
       text(get("[data-tech-rank="+id+"]"),String(state.techLevels[id]??0));
@@ -356,12 +382,13 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
         expansion:{empire:projected,serverQuests:current.ageQuests,badges:current.achievements}});
     }
     rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);
-    grid.update(state,t);plot.refresh();fields.render(state,t,blocked());
+    grid.update(state,t);plot.refresh();fields.render(state,t,blocked());refreshTeardown();
     const march=recallable();
     if(recall)recall.disabled=blocked()||!march||!!march.returnsAt||march.arrivesAt<=t;
     text(get("[data-rally-march]"),march?(march.returnsAt?"Returning":"Marching")+" · "+durationLabel(Math.max(0,Math.ceil(((march.returnsAt??march.arrivesAt)-t)/1000))):"No active march from this city.");
     queues.render(state,t,{march,incoming:incoming()});
     operations.render(state,t);alliance.render();renderRelief(t);
+    if(current.victory)text(get("[data-solo-objective]"),"Solo campaign won");
     inventory.render(current.shopStock.soloItems,blocked());
     if(shop?.open)for(const control of purchases)control.refresh();
     wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,

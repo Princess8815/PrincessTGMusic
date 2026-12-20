@@ -88,10 +88,10 @@ export function mountMarketplace(dialog,{quote,place,express}={}){
     else copy(status,"That trade could not start. Check the latest offer and your supplies.");
     drawQuote();
   });
-  orders.addEventListener("click",event=>{
+  orders.addEventListener("click",async event=>{
     const button=event.target.closest("button[data-market-express]");
     if(!button||button.disabled)return;
-    if(express?.(button.dataset.marketExpress))copy(status,"Trade Express used. Your shipment arrived.");
+    if(await express?.(button.dataset.marketExpress))copy(status,"Trade Express used. Your shipment arrived.");
     else copy(status,"That shipment is no longer eligible for Trade Express.");
   });
   function render(snapshot){

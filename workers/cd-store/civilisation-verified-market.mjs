@@ -1,4 +1,4 @@
-import {finishMarketplaceOrders,marketplaceLevel,marketplaceOffers,placeMarketplaceOrder,restoreMarketplace} from "../../script/axolotl-civilisation-marketplace.mjs";
+import {finishMarketplaceOrders,finishMarketplaceOrderNow,marketplaceLevel,marketplaceOffers,placeMarketplaceOrder,restoreMarketplace} from "../../script/axolotl-civilisation-marketplace.mjs";
 
 const cityKey=uid=>"verified-solo:"+uid;
 const key=place=>String(place.uid);
@@ -29,6 +29,12 @@ export function orderVerifiedMarket(progress,place,args,at){
   return placed;
 }
 
+export function finishVerifiedMarketExpress(progress,place,id,at){
+  if(!(progress.shopStock.tradeExpress>0))return {ok:false,reason:"You do not own a Trade Express item."};
+  const market=activeMarket(progress,place),result=finishMarketplaceOrderNow(market,place.state,id,at);
+  if(result.ok){progress.markets[key(place)]=market;progress.shopStock.tradeExpress--;}
+  return result;
+}
 export function verifiedMarketView(progress,place,at){
   const market=activeMarket(progress,place), level=marketplaceLevel(place.state);
   return {level,offers:level?marketplaceOffers(market,at):[],orders:market.orders};

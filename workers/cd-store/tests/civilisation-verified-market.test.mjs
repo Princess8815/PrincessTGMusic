@@ -22,12 +22,13 @@ function fixture(){
  const call=input=>verifiedWithStorage({read,commit,root,uid:"alice",input,clock:()=>now});
  const load=async()=>(await call({action:"verified-read"})).campaign;
  const cmd=async(revision,n,command,args={})=>(await call({action:"verified-command",revision,requestId:id(n),command,args})).campaign;
- const seed=level=>{
+ const seed=(level,express=0)=>{
   // Test-only privileged setup. There is no command that accepts such a snapshot.
   const field=docs.get(path).fields.payload, row=JSON.parse(field.stringValue);
   row.city.city.levels.marketplace=level;
   row.city.resources.gold=2000;
   row.city.resources.wood=170;
+  row.shopStock={tradeExpress:express};
   field.stringValue=JSON.stringify(row);
  };
  return {load,cmd,seed,move:ms=>now+=ms,start:async()=>(await call({action:"verified-start",difficulty:"peaceful"})).campaign};
@@ -84,4 +85,17 @@ test("buy orders use server game time; paused orders wait and expired offers can
  assert.equal(delivered.city.resources.iron,resourceCap(delivered.city,"iron")+10);
  await assert.rejects(f.cmd(delivered.revision,4,"marketOrder",{offerId:offer.id,quantity:10}),{status:409,message:/expired/});
  await assert.rejects(f.cmd(delivered.revision,5,"marketExpress",{orderId:order.market.orders[0].id}),{status:400});
+});
+
+test("Trade Express consumes an owned item once and uses the existing shipment",async()=>{
+ const f=fixture();await f.start();f.seed(1,1);
+ const before=await f.load(), offer=before.market.offers.find(row=>row.side==="buy"&&row.resource==="iron");
+ const bought=await f.cmd(before.revision,602,"marketOrder",{offerId:offer.id,quantity:4});
+ await assert.rejects(f.cmd(bought.revision,603,"tradeExpress",{id:"market-wrong"}),{status:409});
+ assert.equal((await f.load()).shopStock.tradeExpress,1);
+ const id=bought.market.orders[0].id;
+ const done=await f.cmd(bought.revision,604,"tradeExpress",{id});
+ assert.equal(done.market.orders.length,0);assert.equal(done.shopStock.tradeExpress,0);
+ assert.equal(done.city.resources.iron,before.city.resources.iron+4);
+ assert.equal((await f.cmd(bought.revision,604,"tradeExpress",{id})).city.resources.iron,done.city.resources.iron);
 });
