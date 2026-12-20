@@ -15,7 +15,7 @@ export const FORTS = Object.freeze({
 export const emptyForts = () => Object.fromEntries(Object.keys(FORTS).map(id=>[id,0]));
 
 export const MAX_BATTLE_ROUNDS = 100;
-const count = value => Number.isSafeInteger(value) ? Math.max(0,Math.min(TROOP_MAX,value)) : 0;
+const count = (value,limit=TROOP_MAX) => Number.isSafeInteger(value) ? Math.max(0,Math.min(limit,value)) : 0;
 const active = army => army.some(unit=>unit.n);
 const ranged = unit => unit.stats.range > 150;
 const maxRange = army => Math.max(0,...army.map(unit=>unit.n ? unit.stats.range : 0));
@@ -24,8 +24,8 @@ const roster = army => Object.fromEntries(army.map(unit=>[unit.stats.id,unit.n])
 const rank = unit => unit.stats.role === "Infantry" ? 5 : unit.stats.role === "Mounted" ? 4
   : unit.stats.role === "Ranged" ? 3 : unit.stats.role === "Siege" ? 2 : 1;
 
-function stack(troop,number,tech) {
-  return {stats:troopStats({techLevels:tech},troop),n:count(number),wound:0};
+function stack(troop,number,tech,limit) {
+  return {stats:troopStats({techLevels:tech},troop),n:count(number,limit),wound:0};
 }
 
 function hurt(target,raw) {
@@ -60,10 +60,10 @@ function attackDamage(attacker,target) {
  * Defenders save surviving counts, wall HP and forts; injured troops recover
  * between separate expeditions. Untriggered one-use forts are preserved.
  */
-export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={}}={}) {
+export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={},defenderStackLimit=TROOP_MAX}={}) {
   const a = TROOPS.map(t=>stack(t,attackers[t.id],attackerTech));
   if (heroAttack) for (const stack of a) stack.stats.attack = Math.round(stack.stats.attack * (1 + heroAttack / 100));
-  const b = TROOPS.map(t=>stack(t,defenders[t.id],defenderTech));
+  const b = TROOPS.map(t=>stack(t,defenders[t.id],defenderTech,Math.min(20_000_000,defenderStackLimit)));
   const fortState = Object.fromEntries(Object.keys(FORTS).map(id=>[id,count(forts[id])]));
   let towerWounds = 0;
   let wall = Number.isSafeInteger(wallHp) ? Math.max(0,wallHp) : 0;

@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {advanceCivilisation,buildingQuote,grossProductionRate,populationLimit,restoreCivilisation,serializeCivilisation,startBuilding,constructionMillis} from "../script/axolotl-civilisation-core.mjs";
+import {advanceCivilisation,buildingQuote,grossProductionRate,populationLimit,restoreCivilisation,serializeCivilisation,startBuilding,startTraining,constructionMillis} from "../script/axolotl-civilisation-core.mjs";
 import {researchQuote,researchMillis,startResearch,techUnlocked} from "../script/axolotl-civilisation-tech.mjs";
 import {dispatchDungeon,MARCH_MS} from "../script/axolotl-civilisation-expeditions.mjs";
-import {TROOP_BY_ID,trainSeconds} from "../script/axolotl-civilisation-training.mjs";
-import {assignHero,heroStats,hireHero,investHeroPoint,heroCapacity,heroCandidate,awardHeroXp} from "../script/axolotl-civilisation-heroes.mjs";
+import {TROOPS,TROOP_BY_ID,INSTANT_TRAIN_ATTACK,trainSeconds} from "../script/axolotl-civilisation-training.mjs";
+import {assignHero,heroStats,hireHero,investHeroPoint,heroCapacity,heroCandidate,awardHeroXp,heroLevel,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "../script/axolotl-civilisation-heroes.mjs";
 
 const NOW=1000000;
 const make=(extra={})=>restoreCivilisation({economyVersion:6,landCostVersion:2,techLevels:{agriculture:3,forestry:3,stoneworking:3,metallurgy:3,house:1,...extra.techLevels},buildings:{house:2,farm:3,...extra.buildings},techPoints:20000,resources:{wood:100,stone:100,food:100,gold:100},population:3,workers:{farm:3},troops:{warrior:6}},NOW);
@@ -183,4 +183,97 @@ test("legacy heroes with no allocation metadata retain current stats and earn fu
  awardHeroXp(v,"reed",125);
  assert.equal(heroStats(v,"reed").attack,36);
  assert.equal(heroStats(v,"reed").unspent,1);
+});
+
+test("hero earns and can spend every level past the old maximum",()=>{
+ const city=restoreCivilisation({economyVersion:17,buildings:{tavern:1},heroes:{
+   reed:{role:"mayor",xp:60_025,baseLevel:1,points:{politics:49,attack:0,intelligence:0}}
+ }},NOW);
+ const stats=()=>heroStats(city,"reed");
+ assert.equal(stats().level,50);
+ assert.equal(stats().nextXp,62_500);
+ assert.equal(awardHeroXp(city,"reed",2475),2475);
+ assert.equal(stats().level,51);
+ assert.equal(stats().unspent,1);
+ assert.equal(investHeroPoint(city,"reed","politics"),true);
+ assert.equal(stats().points.politics,50);
+ assert.equal(stats().unspent,0);
+ const saved=restoreCivilisation(serializeCivilisation(city),NOW);
+ assert.deepEqual(heroStats(saved,"reed"),stats());
+ awardHeroXp(city,"reed",25*20000**2);
+ assert.ok(stats().level>20000);
+ assert.ok(mayorTimeFactor(city,"politics")>0);
+});
+
+test("hero thresholds and XP awards are exact at the safe integer boundary",()=>{
+ const rank=18_000_000, threshold=25*rank**2;
+ assert.equal(heroLevel(threshold-1),rank);
+ assert.equal(heroLevel(threshold),rank+1);
+ const city=restoreCivilisation({economyVersion:17,buildings:{tavern:1},heroes:{
+   reed:{role:"mayor",xp:HERO_XP_INTEGER_LIMIT-1,baseLevel:1,points:{politics:20000,attack:0,intelligence:0}}
+ }},NOW);
+ assert.ok(mayorTimeFactor(city,"politics")>0);
+ assert.equal(constructionMillis(city,{seconds:1_000_000}),0);
+ assert.equal(awardHeroXp(city,"reed",999),1);
+ assert.equal(heroStats(city,"reed").xp,HERO_XP_INTEGER_LIMIT);
+ assert.equal(awardHeroXp(city,"reed",1),0);
+ assert.equal(heroStats(city,"reed").nextXp,null);
+});
+
+test("all Age I troop instant attack thresholds match exactly; payment and free slots still apply",()=>{
+ const state=restoreCivilisation({economyVersion:17,buildings:{tavern:1,storehouse:100},huts:20,population:20,
+   city:{base:{townHall:1,tavern:1,barracks:1,storehouse:100},levels:{feastingHall:1},barracks:[1]},
+   heroes:{reed:{role:"mayor",xp:75_000_000,baseLevel:1,points:{politics:0,attack:0,intelligence:0}}},
+   resources:{food:1000,wood:1000,iron:1000,stone:1000}
+ },NOW);
+ const thresholds={warrior:432,worker:571,scout:709,pikeman:790,swordsman:871,archer:959,cavalry:1030,transporter:1168,cataphract:1249,ballista:1388,batteringRam:1468,catapult:1526};
+ assert.deepEqual(INSTANT_TRAIN_ATTACK,thresholds);
+ for(const template of TROOPS){
+   state.heroes.reed.points.attack=thresholds[template.id]-35;
+   assert.ok(trainSeconds(state,template)>=1,template.id);
+   state.heroes.reed.points.attack++;
+   assert.equal(trainSeconds(state,template),0,template.id);
+ }
+ state.heroes.reed.points.attack=398;
+ const before=state.prestige;
+ state.training[1]={id:"warrior",count:1,finishesAt:NOW+1000};
+ assert.equal(startTraining(state,"warrior",2,"1",NOW),false);
+ delete state.training[1];
+ assert.equal(startTraining(state,"warrior",2,"1",NOW),true);
+ assert.equal(state.troops.warrior,2);
+ assert.deepEqual(state.training,{});
+ assert.equal(state.population,18);
+ assert.equal(state.resources.food,840);
+ assert.equal(state.resources.wood,800);
+ assert.equal(state.resources.iron,900);
+ assert.equal(state.prestige,before+2);
+ advanceCivilisation(state,NOW);
+ assert.equal(state.troops.warrior,2);
+ assert.equal(state.prestige,before+2);
+});
+
+test("Politics affects all gross production and construction; Intelligence affects research",()=>{
+ const city=restoreCivilisation({economyVersion:17,buildings:{tavern:1,school:1,storehouse:100},
+   city:{base:{townHall:1,tavern:1,school:1,storehouse:100},levels:{feastingHall:1}},
+   heroes:{reed:{role:"mayor",xp:400_000_000,baseLevel:1,points:{politics:0,attack:0,intelligence:0}}},
+   resources:{food:1000,wood:1000,iron:1000,stone:1000,gold:1000}
+ },NOW);
+ assert.equal(grossProductionRate(city,"food"),0.17);
+ assert.ok(constructionMillis(city,{seconds:10})>0);
+ assert.ok(researchMillis(city,{seconds:10})>0);
+ city.heroes.reed.points.politics=1000;
+ assert.equal(grossProductionRate(city,"food"),1.67);
+ assert.equal(constructionMillis(city,{seconds:10}),0);
+ assert.ok(researchMillis(city,{seconds:10})>0);
+ city.heroes.reed.points.intelligence=1000;
+ assert.equal(researchMillis(city,{seconds:10}),0);
+ assert.equal(startBuilding(city,"hut",NOW),true);
+ assert.equal(startResearch(city,"agriculture",NOW),true);
+ assert.equal(city.construction.finishesAt,NOW);
+ assert.equal(city.research.finishesAt,NOW);
+ advanceCivilisation(city,NOW);
+ assert.equal(city.huts,1);
+ assert.equal(city.techLevels.agriculture,1);
+ assert.equal(city.construction,null);
+ assert.equal(city.research,null);
 });

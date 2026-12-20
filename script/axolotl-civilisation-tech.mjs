@@ -1,6 +1,6 @@
 import {ACADEMY_VERSION,LEGACY_HOUSING_RESEARCH,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
-import {mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
+import {mayorTimeFactor,heroJobMillis} from "./axolotl-civilisation-heroes.mjs";
 const durations = [5, 30, 180, 900, 3600, 21600, 86400, 259200, 604800, 1814400];
 const costs = [1, 5, 20, 75, 250, 800, 2500, 7500, 20000, 50000];
 export const TECH = Object.freeze({
@@ -90,7 +90,7 @@ export function canResearch(state, id) {
   return !!quote && techUnlocked(state, id) && !state.research && (quote.costs?Object.entries(quote.costs).every(([k,n])=>state.resources[k]>=n):state.techPoints >= quote.cost * 100);
 }
 
-export const researchMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence"));
+export const researchMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence"));
 
 export function startResearch(state, id, at, boost = null) {
   if (!canResearch(state, id)) return false;

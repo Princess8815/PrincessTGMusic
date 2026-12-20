@@ -187,3 +187,14 @@ test("joining uses the NPC leader's Embassy size, and neutral ally enemy flags f
  assert.equal(soloRivalRelation(ai,ai.rivals.find(r=>r.id==="rival-3")),"enemy");
  assert.equal(soloRivalRelation(ai,ai.rivals.find(r=>r.id==="rival-11")),"neutral");
 });
+
+test("Solo rival replay continues across batches without discarding a month offline",()=>{
+ const ai=game("peaceful"), until=started+30*24*60*min;
+ advanceSoloAi(ai,until,{cities:[one]});
+ assert.ok(ai.updatedAt<until,"one replay batch is bounded");
+ let batches=1;
+ while(ai.updatedAt<until&&batches++<150)advanceSoloAi(ai,until,{cities:[one]});
+ assert.ok(batches>1);
+ assert.equal(ai.updatedAt,until);
+ assert.ok(ai.rivals.some(r=>r.power>100_000),"the full absence advances rival growth");
+});

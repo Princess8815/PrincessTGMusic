@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {HERO_MAX_XP} from "../script/axolotl-civilisation-heroes.mjs";
+import {HERO_XP_INTEGER_LIMIT} from "../script/axolotl-civilisation-heroes.mjs";
 import {TROOP_MAX} from "../script/axolotl-civilisation-training.mjs";
 import {ITEMS,itemOffer,applyItem,emptyShop,supplyTargets,supplyCount} from "../script/axolotl-civilisation-shop-core.mjs";
 const at=1_000_000;
 const request=(item,more={})=>({server:"solo",item,...more});
 const use=(item,target,job)=>request(item,{action:"use",target,job});
 function apply(s,m,r){const offer=itemOffer(s,m,r,at);assert.ok(!offer.error,offer.error);return applyItem(s,m,r,offer,at);}
-test("XP bottles stock separately and award only an owned hero, capped at level 50",()=>{
- const s={heroes:{reed:{xp:100,role:"military"},ink:{xp:HERO_MAX_XP-10,role:"idle"}}},m=emptyShop();
+test("XP bottles stock separately and award only an owned hero, including past level 50",()=>{
+ const s={heroes:{reed:{xp:100,role:"military"},ink:{xp:60_015,role:"idle"}}},m=emptyShop();
  apply(s,m,request("heroXp250"));
  apply(s,m,request("heroXp1000"));
  assert.equal(s.heroes.reed.xp,100);
@@ -16,8 +16,10 @@ test("XP bottles stock separately and award only an owned hero, capped at level 
  assert.equal(supplyCount(m,"heroXp250"),1);
  assert.match(apply(s,m,use("heroXp250","hero","reed")),/250 hero XP/);
  assert.equal(s.heroes.reed.xp,350);
- assert.match(apply(s,m,use("heroXp1000","hero","ink")),/10 hero XP/);
- assert.equal(s.heroes.ink.xp,HERO_MAX_XP);
+ assert.match(apply(s,m,use("heroXp1000","hero","ink")),/1,000 hero XP/);
+ assert.equal(s.heroes.ink.xp,61_015);
+ assert.deepEqual(supplyTargets(s,ITEMS.heroXp250,at).map(row=>row.key),["reed","ink"]);
+ s.heroes.ink.xp=HERO_XP_INTEGER_LIMIT;
  assert.deepEqual(supplyTargets(s,ITEMS.heroXp250,at).map(row=>row.key),["reed"]);
 });
 test("barracks orders target one specific slot and fortification orders target wall defenses",()=>{

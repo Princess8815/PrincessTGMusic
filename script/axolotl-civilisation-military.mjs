@@ -1,7 +1,7 @@
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerSecond, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=upkeep-per-second-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerSecond, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=instant-heroes-1";
 export {TROOPS};
 
 export function mountMilitary(root,{state,free,train,busy} = {}) {
@@ -99,7 +99,7 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
       button.setAttribute("aria-label",troop.name + ": " + count.textContent + " trained" + (missing.length ? ", locked" : ""));
       text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
         "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
-        "Upkeep "+fmt(item.food)+" food/s",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
+        "Upkeep "+fmt(item.food)+" food/s",(trainSeconds(village,troop)?trainSeconds(village,troop)+"s per troop":"Instant training"),item.population+" free pop"].join(" · "));
       text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
@@ -114,7 +114,7 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     const quote = trainingQuote(village,chosen,quantity,destination.value,free());
     submit.disabled = busy() || !!quote.error;
     text(note,quote.error ?? (quote.population+" free pop · finishes in "+
-      durationLabel(Math.max(...quote.jobs.map(job=>job.seconds)))+
+      (quote.jobs.some(job=>job.seconds)?durationLabel(Math.max(...quote.jobs.map(job=>job.seconds))):"Instant")+
       (quote.jobs.length > 1 ? " · uses "+quote.jobs.length+" queues" : "")));
     const lines = slots.map(slot => {
       const job = village.training[slot];

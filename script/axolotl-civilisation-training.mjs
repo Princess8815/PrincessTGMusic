@@ -1,4 +1,5 @@
-import {mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
+import {addPrestige,troopPrestige} from "./axolotl-civilisation-prestige.mjs";
+import {mayorStat,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 import {resourceCap} from "./axolotl-civilisation-storage.mjs";
 export const TROOP_MAX = 1_000_000;
 export const MAX_TRAIN_BATCH = 6000;
@@ -36,7 +37,13 @@ export const barracksLevel = (state,slot=null) => state.city
   : state.techLevels.musterGrounds ?? 0;
 export const availableTrainingSlots = state => Array.from({length:barracksCount(state)},(_,i)=>i+1)
   .filter(slot => !state.training[slot]);
-export const trainSeconds = (state,troop) => Math.ceil(troop.seconds * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0) + (troop.role==="Mounted"?((state.city?.levels?.stable??0)*.5):0) + (troop.role==="Siege"||troop.id==="transporter"?((state.city?.levels?.forge??0)*.5):0)));
+// Classic Age I, unbuffed instant-training attack thresholds by troop.
+export const INSTANT_TRAIN_ATTACK=Object.freeze({
+  warrior:432,worker:571,scout:709,pikeman:790,swordsman:871,archer:959,
+  cavalry:1030,transporter:1168,cataphract:1249,ballista:1388,batteringRam:1468,catapult:1526,
+});
+export const trainSeconds = (state,troop) => mayorStat(state,"attack")>=(INSTANT_TRAIN_ATTACK[troop.id]??Infinity)
+  ?0:Math.max(1,Math.ceil(troop.seconds * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0) + (troop.role==="Mounted"?((state.city?.levels?.stable??0)*.5):0) + (troop.role==="Siege"||troop.id==="transporter"?((state.city?.levels?.forge??0)*.5):0))));
 export const troopRequirement = (state,troop) => ({
   barracks: barracksLevel(state) < troop.barracks,
   tech: Object.entries(troop.requires).filter(([id,level]) => (state.techLevels[id] ?? 0) < level),
@@ -91,7 +98,13 @@ export function startTraining(state, id, quantity, destination, now, free) {
     state.resources[id] = (Math.round(state.resources[id]*100) - amount*100) / 100;
   }
   state.population -= quote.population;
-  for (const {slot,id,count,seconds} of quote.jobs) state.training[slot] = {id,count,finishesAt:now+seconds*1000};
+  for (const {slot,id,count,seconds} of quote.jobs) {
+    state.training[slot]={id,count,finishesAt:now+seconds*1000};
+    if(seconds===0){
+      finishTraining(state,slot);
+      addPrestige(state,troopPrestige(count,TROOP_BY_ID[id].barracks));
+    }
+  }
   return true;
 }
 

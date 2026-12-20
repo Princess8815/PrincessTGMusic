@@ -44,7 +44,7 @@ export function mountTavern(root,actions) {
       if(card.hidden)continue;
       stats.hidden=false;
       text(stats,"Politics "+h.politics+" · Attack "+h.attack+" · Intelligence "+h.intelligence);
-      text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · Max level":modern&&h.level>1?" · "+(h.level-1)+" points already assigned":" · Recruit")+(marching?" · On expedition":""));
+      text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · "+hired.xp+" XP":modern&&h.level>1?" · "+(h.level-1)+" points already assigned":" · Recruit")+(marching?" · On expedition":""));
       const requirement=heroHireRequirement(state,id);
       hire.hidden=hall||!!hired;hire.disabled=busy||!!requirement;
       hire.title=hired?"":requirement;

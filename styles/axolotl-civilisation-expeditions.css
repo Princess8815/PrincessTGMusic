@@ -97,3 +97,5 @@
 .civ-map-flag-key{display:flex;flex-wrap:wrap;gap:.38rem .75rem;margin:0;padding:0;list-style:none;font-size:.78rem}
 .civ-map-flag-key li{display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
 .civ-map-flag-key .civ-map-flag{position:relative;inset:auto}
+[data-map-flag=ancient]{--civ-flag:#bd8ffc}
+[data-map-flag=capital]{--civ-flag:#ffc350}

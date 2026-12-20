@@ -1,7 +1,19 @@
 import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier} from "./axolotl-civilisation-medals.mjs?v=1";
-import {battleTile,resourceTile,worldCity} from "./axolotl-civilisation-world-map.mjs";
+import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
+import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
 const int=(value,otherwise=0)=>Number.isSafeInteger(value)&&value>=0?value:otherwise;
 export const CAPITAL={id:1,label:"City 1",x:16,y:16,region:1};
+function canonicalAncient(site){
+  const marker=ancientCity(site.ancient);
+  return marker&&site.region===marker.region&&site.worldX===marker.x&&site.worldY===marker.y&&
+    Math.floor(marker.x/CITY_SECTOR_SIZE)===site.x&&Math.floor(marker.y/CITY_SECTOR_SIZE)===site.y?marker:null;
+}
+function canonicalSettlement(site){
+  const {x,y,worldX,worldY}=site;
+  return site.settlement===true&&worldCoordinate(worldX)&&worldCoordinate(worldY)&&
+    Math.floor(worldX/CITY_SECTOR_SIZE)===x&&Math.floor(worldY/CITY_SECTOR_SIZE)===y&&
+    !battleTile(worldX,worldY)&&terrainAt(worldX,worldY)==="plains";
+}
 export const DAILY_IDS=["build","fields","research","train","campaign","gather"];
 const keys=["build","fields","research","train","campaign","gather"];
 const positiveRecord=(source,keys)=>Object.fromEntries(keys.map(key=>[key,int(source?.[key])]));
@@ -13,8 +25,8 @@ export function restoreEmpire(raw){
     if(!item||item.id!==id||!item.state||typeof item.state!=="object"||Array.isArray(item.state)||
       !Number.isInteger(item.x)||item.x<0||item.x>=32||!Number.isInteger(item.y)||item.y<0||item.y>=32||!int(item.region))break;
     const npc=battleTile(item.worldX,item.worldY);
-    const conquered=npc?.kind==="barbarian"&&npc.id===item.npc;
-    cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state,...(conquered?{npc:item.npc,worldX:npc.x,worldY:npc.y}:{})});
+    const conquered=npc?.kind==="barbarian"&&npc.id===item.npc, historic=canonicalAncient(item);
+    cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state,...(historic?{ancient:historic.id,worldX:historic.x,worldY:historic.y}:conquered?{npc:item.npc,worldX:npc.x,worldY:npc.y}:canonicalSettlement(item)?{settlement:true,worldX:item.worldX,worldY:item.worldY}:{})});
   }
   const seen={};
   for(let id=1;id<=cities.length+1;id++){
@@ -55,7 +67,7 @@ export function empireTotals(empire,activeState,capitalRaw){
     townHall:Math.max(1,...states.map(city=>int(city?.buildings?.townHall)))};
 }
 export function cityRoster(empire,home=CAPITAL){
-  return [{...CAPITAL,x:home?.x??16,y:home?.y??16,region:home?.region??1,...(home?.worldX!=null?{worldX:home.worldX,worldY:home.worldY,npc:home.npc}:{})},...empire.cities];
+  return [{...CAPITAL,x:home?.x??16,y:home?.y??16,region:home?.region??1,...(home?.worldX!=null?{worldX:home.worldX,worldY:home.worldY,npc:home.npc,ancient:home.ancient}:{})},...empire.cities];
 }
 export function nextCitySite(empire,home=CAPITAL){
   const used=new Set(cityRoster(empire,home).map(city=>[city.region,city.x,city.y].join(",")));
@@ -76,7 +88,10 @@ export function addEmpireCity(empire,state,totals,home=CAPITAL,conquered=null){
   const goal=cityGoal(empire.cities.length+1);
   if(!state||totals.prestige<goal.prestige||empire.medals[goal.medalTier]<goal.medals)return null;
   const canonical=conquered&&battleTile(conquered.worldX,conquered.worldY);
-  if(conquered&&(canonical?.kind!=="barbarian"||canonical.id!==conquered.npc||cityRoster(empire,home).some(city=>city.region===conquered.region&&worldCity(city).x===canonical.x&&worldCity(city).y===canonical.y)))return null;
+  if(conquered){
+    if(conquered.ancient?!canonicalAncient(conquered):conquered.settlement===true?!canonicalSettlement(conquered):(canonical?.kind!=="barbarian"||canonical.id!==conquered.npc))return null;
+    if(cityRoster(empire,home).some(city=>city.region===conquered.region&&worldCity(city).x===conquered.worldX&&worldCity(city).y===conquered.worldY))return null;
+  }
   const site=conquered??nextCitySite(empire,home);
   if(!site)return null;
   const id=empire.cities.length+2, city={...site,id,label:"City "+id,state};

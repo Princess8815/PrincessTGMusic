@@ -1,3 +1,4 @@
+import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs";
 import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=1";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
@@ -22,7 +23,7 @@ const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
 const coord=tile=>tile.x+", "+tile.y;
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -164,7 +165,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     directory.append(group);
   }
-  let center=null,lastMap="",selectedSite=null,pointer=null;
+  let center=null,lastMap="",selectedSite=null;
   const size=11;
   const compass=el("div","civ-exp-compass");
   for(const [label,dx,dy] of [["◀",-1,0],["▲",0,-1],["▼",0,1],["▶",1,0],["Home",0,0]]){
@@ -220,7 +221,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   });
   const gatherHeading=el("h2","","Gather resources"), gatherDescription=el("p","civ-exp-muted","");
   gatherForm.append(gatherHeading,gatherDescription,gatherUnits,gatherHint,gatherActions);
-  const flagLabel={neutral:"Neutral",ally:"Ally",enemy:"Enemy",barbarian:"Barbarian city",dungeon:"Dungeon"};
+  const flagLabel={neutral:"Neutral",ally:"Ally",enemy:"Enemy",barbarian:"Barbarian city",dungeon:"Dungeon",ancient:"Ancient city",capital:"Ancient Capital"};
   const makeFlag=kind=>{
     const flag=el("span","civ-map-flag");flag.dataset.mapFlag=kind;flag.setAttribute("aria-hidden","true");return flag;
   };
@@ -231,27 +232,30 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   const rivalGroup=el("optgroup","");rivalGroup.label="Solo rival cities";directory.append(rivalGroup);
   let rivalsKey="";
   const captureStatus=el("p","civ-exp-muted");captureStatus.hidden=true;
-  inspector.append(siteDetails,openLevel,captureStatus,gatherForm);
+  const settleBox=el("section","civ-exp-gather");
+  const settleDetails=el("p","civ-exp-muted");
+  const settleButton=button("Send settlers","civ-exp-button civ-exp-primary");
+  settleBox.append(el("h2","","Found a city"),el("p","","250 trained Workers, 100 each of Food, Wood, Stone, Iron, and Gold, and an open city slot."),settleDetails,settleButton);
+  settleButton.addEventListener("click",()=>{
+    if(!settleButton.disabled&&selectedSite?.type==="plains"){sendSettlement?.(selectedSite);updateMap();}
+  });
+  inspector.append(siteDetails,openLevel,captureStatus,gatherForm,settleBox);
   directory.addEventListener("change",()=>{
     const rival=(rivalCities?.()??[]).find(r=>r.id===directory.value);
-    selectedSite=rival?{...rival,label:rival.name,level:Math.min(10,rival.tier),kind:"rival-city"}:
+    selectedSite=rival?{...rival,label:rival.name,level:rival.level??Math.min(10,rival.tier),historic:rival.kind==="ancient-city",kind:"rival-city"}:
       [...DUNGEON_TILES,...BARBARIAN_TILES].find(site=>site.id===directory.value)??null;
     clearGatherTeam();
     if(selectedSite)center={x:localBound(selectedSite.x),y:localBound(selectedSite.y)};
     updateMap();
   });
-  mapGrid.addEventListener("pointerdown",event=>{
-    if(event.button!==0||event.target.closest("button"))return;
-    pointer={x:event.clientX,y:event.clientY,id:event.pointerId};
-    mapGrid.setPointerCapture(event.pointerId);
-  });
-  mapGrid.addEventListener("pointercancel",()=>{pointer=null;});
-  mapGrid.addEventListener("pointerup",event=>{
-    if(!pointer||pointer.id!==event.pointerId)return;
-    const tilePixels=mapGrid.clientWidth/size;
-    const dx=Math.round((pointer.x-event.clientX)/tilePixels),dy=Math.round((pointer.y-event.clientY)/tilePixels);
-    pointer=null;
-    if(dx||dy){center={x:localBound(center.x+dx),y:localBound(center.y+dy)};updateMap();}
+  mountMapDrag(mapGrid,{
+    getStep:()=>({x:mapGrid.clientWidth/size,y:mapGrid.clientHeight/size}),
+    pan(dx,dy){
+      if(!center)return false;
+      const next={x:localBound(center.x+dx),y:localBound(center.y+dy)};
+      if(next.x===center.x&&next.y===center.y)return false;
+      center=next;updateMap();return true;
+    },
   });
   mapLegend.append(compass,directory,mapPosition);
   if(rivalCities)mapLegend.append(flagKey);
@@ -286,10 +290,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       txt(status,march?(mode==="return"?"Returning":"Outbound"):stateLabel);
       status.dataset.active=String(!!march);
       if(!march)return;
-      const gathering=march.kind==="resource", rival=march.kind==="rival";
+      const gathering=march.kind==="resource", rival=march.kind==="rival"||march.kind==="ancient", settlement=march.kind==="settlement";
       site=rival?(rivalCities?.()??[]).find(r=>r.id===march.target)??null:march.route?(gathering?resourceTile(march.route.toX,march.route.toY,cityTile?.()):battleTile(march.route.toX,march.route.toY)):null;
-      const name=rival?march.name:gathering?(site?.label??"Resource valley"):(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
-      txt(target,(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(rival?" Rival City":gathering?" Gathering":isBarbarian(site)?" Barbarian City":" Dungeon"));
+      const name=settlement?"New city site":rival?march.name:gathering?(site?.label??"Resource valley"):(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
+      txt(target,settlement?"Settling a Plains tile":(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(rival?" Rival City":gathering?" Gathering":isBarbarian(site)?" Barbarian City":" Dungeon"));
       const home=worldCity(cityTile?.());
       const from=march.route?march.route.fromX+", "+march.route.fromY:coord(home);
       const to=march.route?march.route.toX+", "+march.route.toY:"Dungeon "+march.level;
@@ -437,11 +441,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const homeMarkers=new Map((ownedCities?.()??[]).map(other=>{
       const p=worldCity(other);return [coord(p),{...p,id:"owned-"+other.id,label:other.label,kind:"owned-city",level:other.level??1}];
     }));
-    const npcMarkers=new Map((rivalCities?.()??[]).filter(r=>!homeMarkers.has(coord(r))).map(r=>[coord(r),{...r,label:r.name,level:Math.min(10,r.tier),kind:"rival-city"}]));
+    const npcMarkers=new Map((rivalCities?.()??[]).filter(r=>!homeMarkers.has(coord(r))).map(r=>[coord(r),{...r,label:r.name,level:r.level??Math.min(10,r.tier),historic:r.kind==="ancient-city",kind:"rival-city"}]));
     const found=[...npcMarkers.values()], menuKey=found.map(r=>r.id+":"+r.label+":"+r.relation).join(";");
     if(menuKey!==rivalsKey){
       rivalsKey=menuKey;
-      rivalGroup.replaceChildren(...found.map(r=>{const option=el("option","",r.label+" · "+flagLabel[r.relation??"neutral"]);option.value=r.id;return option;}));
+      rivalGroup.replaceChildren(...found.map(r=>{const option=el("option","",r.label+" · "+(r.historic?"Level "+r.level:r.relation?flagLabel[r.relation]:"Neutral"));option.value=r.id;return option;}));
     }
     rivalGroup.hidden=!found.length;
     if(selectedSite?.kind==="rival-city")selectedSite=npcMarkers.get(coord(selectedSite))??null;
@@ -465,8 +469,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         const label=valley?valley.label+", Level "+valley.level+" ("+x+", "+y+")":(site?(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[site.level-1].name+(isBarbarian(site)?", Barbarian City Level ":", Dungeon Level ")+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
         cell.title=owned?.label??label;
         if(rival){
-          const relationship=rival.relation??"neutral";
-          cell.dataset.rivalCity=rival.id;cell.dataset.relation=relationship;cell.title=rival.label+" · "+flagLabel[relationship];
+          const relationship=rival.historic?(rival.objective?"capital":"ancient"):(rival.relation??"neutral");
+          cell.dataset.rivalCity=rival.id;if(rival.historic)cell.dataset.ancientCity=rival.id;cell.dataset.relation=relationship;cell.title=rival.label+" · "+flagLabel[relationship];
           cell.setAttribute("aria-label",cell.title+" at "+coord(rival));
           cell.setAttribute("aria-pressed",String(selectedSite?.id===rival.id));
           cell.append(createCitySprite(document,rival.level,relationship==="enemy"),el("small","civ-exp-city-level",String(rival.level)),makeFlag(relationship));
@@ -534,16 +538,22 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     txt(mapPosition,"City "+coord(city)+" · View "+coord(center));
     inspector.hidden=!selectedSite;
+    settleBox.hidden=selectedSite?.type!=="plains"||!quoteSettlement;
+    if(!settleBox.hidden){
+      const q=quoteSettlement(selectedSite);
+      settleBox.hidden=!q;
+      if(q){settleButton.disabled=!q.allowed;txt(settleDetails,q.allowed?"The settlement party arrives in "+secondsLabel(q.travelMs)+".":q.requirements.join(" "));}
+    }
     const slot=isBarbarian(selectedSite)?conquestSlot?.():null;
     captureStatus.hidden=!slot;
     if(slot)txt(captureStatus,slot.reason);
     openLevel.hidden=["resource","owned-city","rival-city"].includes(selectedSite?.kind);
-    const rival=selectedSite?.kind==="rival-city"&&/^rival-\d+$/.test(selectedSite.id);
+    const rival=selectedSite?.kind==="rival-city"&&(selectedSite.historic||/^rival-\d+$/.test(selectedSite.id));
     gatherForm.hidden=!(rival?typeof fightRival==="function"&&typeof rivalQuote==="function":
       selectedSite?.resource&&typeof gatherResource==="function"&&typeof quoteResource==="function");
-    txt(gatherHeading,rival?"Attack rival city":"Gather resources");
+    txt(gatherHeading,selectedSite?.historic?"Attack Ancient City":rival?"Attack rival city":"Gather resources");
     txt(gatherButton,rival?"Send army":"Send gathering team");
-    txt(gatherDescription,rival?"An attack may provoke the rival’s alliance. Surviving troops return after the battle.":
+    txt(gatherDescription,selectedSite?.historic?"Repeated assaults can weaken the garrison and lower loyalty. An open city slot is needed to claim it.":rival?"An attack may provoke the rival’s alliance. Surviving troops return after the battle.":
       "Your troops gather what they can carry and bring it home. Higher-level sites hold more.");
     if(selectedSite?.kind==="resource"){
       const {label,level,resource}=selectedSite;
@@ -567,7 +577,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         txt(gatherHint,gatherError||blocker||format(q.quantity)+" "+valleyOutputs[resource]+" · "+secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops");
       }
     }else if(selectedSite?.kind==="rival-city"){
-      txt(siteDetails,selectedSite.label+" · "+flagLabel[selectedSite.relation??"neutral"]+" · Town Hall "+selectedSite.level+" · "+coord(selectedSite));
+      const historic=selectedSite.historic&&scoutAncient?.(selectedSite.id);
+      txt(siteDetails,historic?selectedSite.label+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · Loyalty "+historic.loyalty+"% · "+(positive(historic.troops,names)||"Garrison cleared"):
+        selectedSite.label+" · "+flagLabel[selectedSite.relation??"neutral"]+" · Town Hall "+selectedSite.level+" · "+coord(selectedSite));
       if(!gatherForm.hidden){
         const team=resourceTeam(), qty=count(team), cap=marchCapacity(state);
         let invalid=false;

@@ -93,7 +93,7 @@ test("shop round trip preserves an upgraded village and its active troop order",
  assert.deepEqual(again.village.state,result.village.state);
 });
 
-test("hero XP purchases and use are atomic, cap XP and reject a different receipt target",async()=>{
+test("hero XP purchases and use are atomic past level 50 and reject a different receipt target",async()=>{
  const f=fixture();
  const saved=restoreCivilisation({economyVersion:10,buildings:{tavern:2},heroes:{reed:{xp:59990,role:"idle",baseLevel:1},ink:{xp:25,role:"idle",baseLevel:2}}},at);
  f.docs.set(v,{updateTime:"1",fields:fields({state:saved,revision:1})});
@@ -108,7 +108,7 @@ test("hero XP purchases and use are atomic, cap XP and reject a different receip
  const [used,replayed]=await Promise.all([f.call(use),f.call(use)]);
  for(const result of [used,replayed]){
    assert.equal(result.balance,4700);assert.equal(result.meta.supplies.heroXp250,0);
-   assert.equal(result.village.state.heroes.reed.xp,60025);
+   assert.equal(result.village.state.heroes.reed.xp,60240);
    assert.equal(result.village.state.heroes.ink.xp,25);
  }
  assert.equal(f.count(),2);

@@ -1,4 +1,4 @@
-const MINUTE=60_000, HOUR=60*MINUTE, CATCHUP=2*HOUR;
+const MINUTE=60_000;
 export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
@@ -306,9 +306,9 @@ function stat(stats,key){
 export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),loseCity=()=>{}}={}){
   if(!ai||ai.gameOver||!Number.isSafeInteger(now)||now<=ai.updatedAt)return [];
   const before=ai.serial, cfg=rules(ai), owned=playerCities(cities);
-  // No unbounded replay from old saves; due orders still resolve, but new gameplay
-  // does not replay more than the same two-hour offline window as the city.
-  const floor=Math.max(ai.updatedAt,now-CATCHUP);
+  // Replay the whole absence in bounded batches rather than dropping older time.
+  const floor=ai.updatedAt;
+  let processed=floor, exhausted=true;
   ai.nextTick=Math.max(ai.nextTick,floor);
   ai.nextAttack=Math.max(ai.nextAttack,floor);
   ai.nextAlliance=Math.max(ai.nextAlliance,floor);
@@ -317,8 +317,8 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     const nextIncoming=ai.incoming.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextOutgoing=ai.plans.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const next=Math.min(ai.nextTick,ai.nextAlliance,ai.nextPlan,cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing);
-    if(next>now)break;
-    const at=Math.max(floor,next);
+    if(next>now){exhausted=false;break;}
+    const at=Math.max(floor,next);processed=at;
     const due=ai.incoming.filter(order=>order.arrivesAt<=at);
     ai.incoming=ai.incoming.filter(order=>order.arrivesAt>at);
     for(const order of due){
@@ -374,7 +374,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       ai.nextAttack=at+Math.max(3,cfg.interval+Math.floor(random(ai)*7)-3)*MINUTE;
     }
   }
-  ai.updatedAt=now;
+  ai.updatedAt=exhausted&&!ai.gameOver?processed:now;
   return ai.events.filter(e=>Number(e.id)>before);
 }
 

@@ -4,7 +4,7 @@ import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civil
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
 import {DUNGEON_TILES,BARBARIAN_TILES,battleTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
-import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
+import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "./axolotl-civilisation-heroes.mjs";
 
 import {FORTS,emptyForts,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
@@ -113,7 +113,7 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
   const lastBattle=last && Number.isInteger(last.level) && DUNGEONS[last.level-1] && stamp(last.at) ? {
     level:last.level,won:last.won===true,at:Math.min(last.at,now),returned:roster(last.returned),
     losses:roster(last.losses),...(last.wounded?{wounded:roster(last.wounded),recoveryPercent:count(last.recoveryPercent,65)}:{}),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:count(last.rounds,100),
-    ...(HERO_IDS.includes(last.hero)?{hero:last.hero,heroXp:count(last.heroXp,60025)}:{})
+    ...(HERO_IDS.includes(last.hero)?{hero:last.hero,heroXp:count(last.heroXp,HERO_XP_INTEGER_LIMIT)}:{})
   } : null;
   if(lastBattle && Number.isSafeInteger(last.capacity)) {
     lastBattle.capacity=count(last.capacity,1_000_000_000);

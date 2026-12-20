@@ -1,14 +1,14 @@
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=civic-singletons-1";
-import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
+import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=upkeep-per-second-1';
+import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=instant-heroes-1';
 import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 
 import {restoreExpeditions,finishExpedition,finishReturn,finishFort,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
@@ -18,7 +18,7 @@ export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gol
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
 
-import {restoreHeroes,mayorStat,mayorTimeFactor,awardHeroXp,mayorId,heroLevel} from "./axolotl-civilisation-heroes.mjs";
+import {restoreHeroes,mayorStat,mayorTimeFactor,awardHeroXp,mayorId,heroLevel,heroJobMillis} from "./axolotl-civilisation-heroes.mjs";
 const LEGACY_ECONOMY_VERSION = 5;
 const ECONOMY_VERSION = 6;
 const HERO_ECONOMY_VERSION = 7;
@@ -190,8 +190,9 @@ export function grossProductionRate(state, resource) {
   const modern=state.economyVersion>=FIELDS_VERSION;
   const workers=id&&modern?Math.min(state.workers[id],fieldTarget(state,id)):state.workers[id];
   const baseline=state.economyVersion>=ACADEMY_VERSION?({food:.15,wood:.15,stone:.08,iron:.08}[resource]??0):0;
-  return baseline+(id && tech ? Math.round(workers * (modern?FIELD_INFO[id].base*100:WORK_RATE) *
-    techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(1+mayorStat(state,"politics")/100)*(modern?1:productionPercent(state,resource)/100)) / 100 : 0);
+  const produced=id&&tech ? workers*(modern?FIELD_INFO[id].base*100:WORK_RATE) *
+    techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(modern?1:productionPercent(state,resource)/100) : 0;
+  return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100))/100;
 }
 function resourceRateUnits(state) {
   const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: Math.round(state.population * state.taxRate * (1+cityLevel(state,"marketplace")*.05))};
@@ -420,13 +421,39 @@ function accrueTechPoints(state, seconds) {
   return changed;
 }
 
-function simulateSeconds(state, count) {
+// In a modern city, starvation never changes the civilian workforce. With
+// settled loyalty, production and upkeep are constant until the next birth
+// or decline. Stop before that boundary: its final second still runs the
+// usual population and worker reassignment logic.
+function steadySeconds(state,count,armyUpkeep) {
+  if (count<2 || state.economyVersion<FIELDS_VERSION) return null;
+  const loyalty=state.loyalty;
+  if (loyalty&&(loyalty.seconds!==0||loyalty.grievance||loyalty.value!==targetLoyalty(loyalty,state.taxRate))) return null;
+  const trend=populationDirection(state);
+  if (trend!==state.populationTrend || (!trend&&state.growthSeconds)) return null;
+  const seconds=trend?Math.min(count,GROWTH_INTERVAL-state.growthSeconds-1):count;
+  if (seconds<2) return null;
+  const rates=resourceRateUnits(state), cap=resourceCap(state);
+  rates.food-=armyUpkeep*100;
+  let changed=accrueTechPoints(state,seconds);
+  for (const id of RESOURCE_IDS) {
+    const current=hundredths(state.resources[id]), rate=rates[id];
+    if (!rate || (rate>0 && current>=cap*100)) continue;
+    const next=stock(current+rate*seconds,rate<0?MAX_STORAGE:cap);
+    if (next!==state.resources[id]) {state.resources[id]=next;changed=true;}
+  }
+  if (trend) {state.growthSeconds+=seconds;changed=true;}
+  return {seconds,changed};
+}
+function simulateSeconds(state, count, batchModern = false) {
   let changed = false;
   const armyUpkeep = armyFoodPerSecond(state);
   // Offline, a settled village or a repeating hunger/growth cycle can skip
   // identical ticks without changing stock, assignments or population.
   const seen = count > 120 ? new Map() : null;
   for (let i = 0; i < count; i++) {
+    const steady=batchModern?steadySeconds(state,count-i,armyUpkeep):null;
+    if(steady){changed=steady.changed||changed;i+=steady.seconds-1;continue;}
     if (seen && seen.size < 10000) {
       const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed,
         state.loyalty?.value,state.loyalty?.grievance,state.loyalty?.seconds,
@@ -454,15 +481,15 @@ function simulateSeconds(state, count) {
   return changed;
 }
 
-export function advanceCivilisation(state, now, {onBattle}={}) {
+export function advanceCivilisation(state, now, {onBattle,unlimitedOffline=false}={}) {
   let changed = false;
-  const economyUntil = Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
+  const economyUntil = unlimitedOffline ? now : Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
   const events = [["construction",state.construction],["research",state.research],[state.expeditions.march?.returnsAt ? "return":"march",state.expeditions.march && {finishesAt:state.expeditions.march.returnsAt ?? state.expeditions.march.arrivesAt}],["fort",state.expeditions.fortJob],...Object.entries(state.training)]
     .filter(([,entry])=>entry && entry.finishesAt <= now)
     .sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
   while (events.length) {
     const [type,entry]=events.shift();
-    simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
+    simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)), unlimitedOffline);
     if (type === "research") {
       awardHeroXp(state,mayorId(state),Math.min(600,5+Math.ceil((researchQuote(state,entry.id)?.cost??Object.values(researchQuote(state,entry.id)?.costs??{}).reduce((sum,n)=>sum+n,0))*1.5)));
       finishResearch(state); addPrestige(state,researchPrestige(state.techLevels[entry.id])); syncPopulationTrend(state);
@@ -512,7 +539,7 @@ export function advanceCivilisation(state, now, {onBattle}={}) {
     changed = true;
   }
   const elapsed = Math.max(0, Math.floor((economyUntil - state.lastTickAt) / 1000));
-  changed = simulateSeconds(state, elapsed) || changed;
+  changed = simulateSeconds(state, elapsed, unlimitedOffline) || changed;
   // Consume the whole absence, so repeated ticks cannot claim another window.
   if (economyUntil < now) { state.lastTickAt = now; changed = true; }
   return changed;
@@ -524,7 +551,7 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
     && (state.economyVersion>=FIELDS_VERSION || !FIELD_BUILDINGS.includes(id) || fieldsUsed(state.buildings)<fieldsAllowed(state))
     && (state.economyVersion>=ACADEMY_VERSION||state.land >= quote.land) && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
-export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + (state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0)));
+export const constructionMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + (state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0)));
 export function startBuilding(state, id, now, boost = null) {
   if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost);
   if (!isBuilding(id)) return false;

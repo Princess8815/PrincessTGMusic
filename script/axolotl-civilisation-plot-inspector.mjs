@@ -7,7 +7,7 @@ const describeCost=q=>q?[
   ...Object.entries(q.costs).filter(([,n])=>n>0).map(([id,n])=>fmt.format(n)+" "+id),
   ...(q.scriptCost>0?[q.scriptCost+" "+BUILDER_SCRIPT]:[]),
   ...(q.land>0?[fmt.format(q.land)+" land"]:[]),
-  ...(q.seconds>0?[fmt.format(q.seconds)+"s"]:[]),
+  ...(q.instant?["Instant"]:q.seconds>0?[fmt.format(q.seconds)+"s"]:[]),
 ].join(" · "):"";
 const describeBlocks=q=>q?.allowed?"":q?.requirements?.length?q.requirements.join(" "):q?.reason||"Unavailable on this plot.";
 

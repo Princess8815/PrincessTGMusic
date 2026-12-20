@@ -13,15 +13,20 @@ export const HEROES = Object.freeze({
   star: Object.freeze({name:"Star Moonreed",icon:"⭐",politics:25,attack:19,intelligence:41,gold:70,recruitLevel:10}),
 });
 export const HERO_IDS = Object.freeze(Object.keys(HEROES));
-export const HERO_MAX_XP = 25 * 49 ** 2;
-export const heroLevel = xp => 1 + Math.floor(Math.sqrt(xp / 25));
+// This is storage precision, not a gameplay level cap.
+export const HERO_XP_INTEGER_LIMIT = Number.MAX_SAFE_INTEGER;
+export function heroLevel(xp) {
+  const rank=Math.floor(Math.sqrt(xp/25));
+  // Correct rounding at exact square thresholds even near the JS integer limit.
+  return 1+(25*rank**2>xp?rank-1:25*(rank+1)**2<=xp?rank+1:rank);
+}
 export const innLevel=state=>Math.min(10,state.buildings?.tavern??0);
 export const heroCapacity=state=>state.economyVersion>=ACADEMY_VERSION?Math.min(10,cityLevel(state,"feastingHall")):innLevel(state);
 export const HERO_ATTRIBUTES=["politics","attack","intelligence"];
 const heroThreshold=level=>25*(level-1)**2;
 const isModern=state=>state.economyVersion>=ACADEMY_VERSION;
 const startingLevel=(state,id)=>isModern(state)?
-  Math.min(50,1+Math.max(0,innLevel(state)-1)*3+(HEROES[id].recruitLevel-1)%4):
+  1+Math.max(0,innLevel(state)-1)*3+(HEROES[id].recruitLevel-1)%4:
   Math.min(HEROES[id].recruitLevel,innLevel(state)+2);
 
 function recruitSeed(scope,id){
@@ -71,7 +76,7 @@ export function restoreHeroes(saved, tavern) {
   for (const id of HERO_IDS) {
     const item = saved?.[id];
     if (!item || !Number.isSafeInteger(item.xp) || !roles.includes(item.role)) continue;
-    const xp=Math.max(0,Math.min(HERO_MAX_XP,item.xp)), level=heroLevel(xp);
+    const xp=Math.max(0,item.xp), level=heroLevel(xp);
     const role=item.role==="mayor"&&Object.values(heroes).some(h=>h.role==="mayor")?"idle":item.role;
     // Old heroes retain all stats already earned. New heroes spend one point per earned level.
     const row={xp,role};
@@ -116,7 +121,8 @@ export function heroStats(state,id) {
   const spent=HERO_ATTRIBUTES.reduce((sum,key)=>sum+(row.points?.[key]??0),0);
   const base=row.rollSeed===undefined?HEROES[id]:rollRecruit(id,row.rollSeed,1).base;
   const attrs=Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,base[key]+(row.baseLevel??level)-1+(row.points?.[key]??0)]));
-  return {...row,...attrs,level,unspent:row.baseLevel?level-row.baseLevel-spent:0,nextXp:level<50?heroThreshold(level+1):null};
+  const next=heroThreshold(level+1);
+  return {...row,...attrs,level,unspent:row.baseLevel?level-row.baseLevel-spent:0,nextXp:Number.isSafeInteger(next)?next:null};
 }
 export function investHeroPoint(state,id,attribute) {
   const hero=heroStats(state,id);
@@ -140,13 +146,16 @@ export function mayorStat(state,stat) {
   return id ? heroStats(state,id)[stat] : 0;
 }
 export const mayorTimeFactor = (state,stat) => 0.995 ** mayorStat(state,stat);
+// Construction and research complete immediately once their adjusted timer
+// is under one second. Extreme attributes can safely underflow to zero.
+export const heroJobMillis = millis => millis < 1000 ? 0 : Math.round(millis);
 export function awardHeroBattleXp(state,id,defeated,won) {
   return awardHeroXp(state,id,12*defeated+(won?25:0));
 }
 export function awardHeroXp(state,id,xp) {
-  if (!id||!state.heroes?.[id]) return 0;
+  if (!id||!state.heroes?.[id]||!Number.isSafeInteger(xp)||xp<=0) return 0;
   const hero=state.heroes[id], before=hero.xp;
   if(!hero.baseLevel){hero.baseLevel=heroLevel(before);hero.points={politics:0,attack:0,intelligence:0};}
-  hero.xp=Math.min(HERO_MAX_XP,hero.xp+xp);
+  hero.xp=before+Math.min(xp,HERO_XP_INTEGER_LIMIT-before);
   return hero.xp-before;
 }

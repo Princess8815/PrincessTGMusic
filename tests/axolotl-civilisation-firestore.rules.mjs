@@ -234,3 +234,15 @@ test("modern city saves accept training above slot ten only if the Barracks exis
  invalid.training[12]=invalid.training[11];
  await assertFails(store.save(user,invalid,1));
 });
+
+test("cloud hero saves accept legitimate XP and points above the old maximum",async()=>{
+ const user="high-level-hero-owner", store=firestoreVillageStore(sdk,auth(user));
+ const raw={economyVersion:17,buildings:{tavern:1},city:{base:{townHall:1,tavern:1},levels:{feastingHall:1}},
+    heroes:{reed:{xp:62_500,role:"idle",baseLevel:1,rollSeed:100,points:{politics:50,attack:0,intelligence:0}}}};
+ const city=serializeCivilisation(restoreCivilisation(raw,1000));
+ assert.equal(city.heroes.reed.xp,62_500);
+ assert.equal(await assertSucceeds(store.save(user,city,0)),1);
+ const invalid=structuredClone(city);
+ invalid.heroes.reed.points.attack=1;
+ await assertFails(store.save(user,invalid,1));
+});
