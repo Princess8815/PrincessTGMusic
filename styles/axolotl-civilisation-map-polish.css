@@ -108,3 +108,9 @@
 }
 .civ-exp-world-tile[data-valley-controlled=true]{outline:2px solid #79e6a4;outline-offset:-3px}
 [data-solo-territory-bonuses]:not([hidden]){color:#a7ebba;font-size:.85em}
+.civ-map-coordinate-search{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:0;max-width:100%}
+.civ-map-coordinate-search label{display:flex;align-items:center;gap:.4rem;font-size:.83rem;font-weight:660}
+.civ-map-coordinate-search input{box-sizing:border-box;width:6.2rem;min-width:0;border-radius:.4rem;padding:.42rem .48rem;color:#f2edff;background:#232442;border:1px solid #8177a2;font:inherit}
+.civ-map-coordinate-search input[aria-invalid=true]{border-color:#ff858b}
+.civ-map-coordinate-search small{color:#d3cbea}
+[data-map-draggable] [data-coordinate-target=true]{outline:2px solid #fff0b5;outline-offset:-3px}

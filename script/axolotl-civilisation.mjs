@@ -1,5 +1,5 @@
 import {SOLO_DIFFICULTIES,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation} from "./axolotl-civilisation-solo-ai.mjs?v=embassy-1";
-import {SOLO_CONTINUE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs";
+import {SOLO_CONTINUE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=world-frontier-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -9,12 +9,13 @@ import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=emb
 import {resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {admitWounded,splitCasualties,recoveryPercent} from "./axolotl-civilisation-hospital.mjs";
-import {restoreEmpire,cityRoster,cityGoal,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=territories-1";
+import {restoreEmpire,cityRoster,cityGoal,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=world-frontier-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=territories-1";
 import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-gates-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {worldCity,worldDistance,terrainAt} from "./axolotl-civilisation-world-map.mjs";
+import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navigation.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=auto-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
@@ -39,7 +40,7 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyFoodPerSecond,TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=instant-heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=instant-heroes-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=territories-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=world-frontier-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
@@ -164,7 +165,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   let ai=fileMode?restoreSoloAi(campaign.ai,campaign.difficulty,now()):null;
   if(ai&&campaign.gameOver)ai.gameOver=true;
   if(fileMode){
-    campaign.territory=restoreTerritoryHoldings(campaign.territory);
+    const oldMap=campaign.worldVersion!==2;
+    campaign.territory=restoreTerritoryHoldings(campaign.territory,{legacy:oldMap});
+    if(oldMap&&campaign.settlement?.destination&&legacyTerrainAt(campaign.settlement.destination.worldX,campaign.settlement.destination.worldY)==="plains")
+      campaign.settlement.destination.legacyTerrain=true;
+    campaign.worldVersion=2;
     campaign.abandoned=Object.fromEntries(Object.entries(campaign.abandoned??{}).flatMap(([key,row])=>{
       const record=restoreAbandonedRecord(row,now());return record?.id===key?[[key,record]]:[];
     }));
@@ -185,7 +190,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const totals=()=>empireTotals(realm,state,capitalRaw);
   const busy=()=>saves.isLoading()||saves.isShopBusy();
   const catchingUp=()=>!!ai&&now()-ai.updatedAt>15000;
-  const cityId=place=>{const p=worldCity(place);return (place.region-1)*25600+p.y*160+p.x+1;};
+  const cityId=cityWorldId;
+  const lostSites=region=>(ai?.events??[]).filter(e=>e.type==="lost").flatMap(e=>{
+    const point=worldPointForCityId(e.cityId);return point?.region===region?[{...e,...point}]:[];
+  });
   let territoryRevision=0;
   function valleyFor(x,y,place=currentPlace(),time=now()){
     if(!ai)return null;
@@ -276,9 +284,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     return [
       ...Object.values(campaign.abandoned).filter(row=>row.region===currentRegion&&!row.captured).map(row=>({...row,tier:row.level,relation:"barbarian"})),
       ...(currentRegion===1?[...ai.rivals.map(r=>({...r,relation:soloRivalRelation(ai,r)})),...ANCIENT_CITIES.map(s=>({...s,tier:s.level}))]:[]),
-      ...ai.events.filter(e=>e.type==="lost"&&Math.floor((e.cityId-1)/25600)+1===currentRegion).map(e=>({
+      ...lostSites(currentRegion).map(e=>({
         id:"occupied-"+e.cityId,name:e.attackerName+" Outpost",relation:soloRivalRelation(ai,ai.rivals.find(r=>r.name===e.attackerName)),
-        tier:townHallLevel(state),x:(e.cityId-1)%160,y:Math.floor((e.cityId-1)/160)%160,
+        tier:townHallLevel(state),x:e.x,y:e.y,
       })),
     ];
   }
@@ -309,13 +317,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const target=order.destination, at=order.arrivesAt;
     const rivalTiles=[
       ...(origin.region===1?[...ai.rivals,...ANCIENT_CITIES].map(r=>({...r,kind:"rival-city",region:1})):[]),
-      ...ai.events.filter(e=>e.type==="lost"&&Math.floor((e.cityId-1)/25600)+1===origin.region).map(e=>({
-        kind:"rival-city",region:origin.region,x:(e.cityId-1)%160,y:Math.floor((e.cityId-1)/160)%160,
+      ...lostSites(origin.region).map(e=>({
+        kind:"rival-city",region:origin.region,x:e.x,y:e.y,
       })),
     ];
     for(const row of Object.values(campaign.abandoned))if(row.region===origin.region&&!row.captured)rivalTiles.push({...row,kind:"rival-city"});
     const site=settlementSite({roster:[...roster(),...rivalTiles],place:origin,target});
-    if(site)site.plainLevel=valleyFor(site.worldX,site.worldY,origin,at)?.level??1;
+    if(site)site.plainLevel=target.legacyTerrain?(target.plainLevel??legacyResourceTile(site.worldX,site.worldY,origin)?.level??1):(valleyFor(site.worldX,site.worldY,origin,at)?.level??1);
     const fresh=restoreCivilisation(null,at,{upgradeAcademy:true}), existing=cityState();
     setTownPlan(fresh,existing.city?.plan?.hall!=null?existing.city.plan:{hall:3,roads:[]});
     const next=restoreEmpire(realm), newCity=site&&addEmpireCity(next,pack(fresh),totals(),shopHome(),site);
@@ -389,8 +397,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function plainAtCity(place,time=now()){
     if(!ai||place.ancient||place.npc)return 0;
     const tile=worldCity(place);
-    if(terrainAt(tile.x,tile.y)!=="plains")return 0;
-    return place.plainLevel??territoryTile(tile.x,tile.y,{region:place.region,worldX:(tile.x+1)%160,worldY:tile.y},{
+    if(terrainAt(tile.x,tile.y)!=="plains"&&(!place.settlement||legacyTerrainAt(tile.x,tile.y)!=="plains"))return 0;
+    return place.plainLevel??territoryTile(tile.x,tile.y,{region:place.region,worldX:(tile.x+1)%WORLD_SIZE,worldY:tile.y},{
       now:time,cycleStartedAt:ai.startedAt,seed:campaign.id
     })?.level??1;
   }
@@ -443,7 +451,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         advanceCivilisation(updateValleyRates(village,origin),at,{unlimitedOffline:true});
         if(origin.id===1)capitalRaw=pack(village);else origin.state=pack(village);
       }
-      campaign.territory[tile.key]={region:origin.region,x:tile.x,y:tile.y,level:tile.level,owner:cityId(origin),acquiredAt:at};
+      campaign.territory[tile.key]={region:origin.region,x:tile.x,y:tile.y,level:tile.level,terrain:tile.type,owner:cityId(origin),acquiredAt:at};
       territoryRevision++;
       if(origin.id===realm.active)updateValleyRates();
       message=origin.label+" conquered "+tile.label+" level "+tile.level+". +"+tile.level+"% gross "+tile.resource+" production.";
@@ -949,7 +957,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(cart)cart.hidden=fileMode||realm.active!==1;
       const inventory=root.querySelector("[data-army-inventory-open]");
       if(inventory)inventory.hidden=fileMode||realm.active!==1;
-      text(root.querySelector("[data-city]"),"City tile "+place.x+", "+place.y+(place.region>1?" · Region "+place.region:""));
+      const position=worldCity(place);
+      text(root.querySelector("[data-city]"),"World tile "+position.x+", "+position.y+(place.region>1?" · Region "+place.region:""));
     }
     const tpRate = techPointRate(state) / 100;
     text(fields.get("tech-rate"), (tpRate > 0 ? "+" : "") + displayNum(tpRate) + "/s");

@@ -1,4 +1,6 @@
 
+import {WORLD_SIZE,CITY_SECTORS,barbarianTile} from "./axolotl-civilisation-world-map.mjs";
+
 export const SOLO_FILE_EXTENSION=".axociv";
 export const SOLO_FILE_FORMAT="axolotl-civilisation-solo";
 const VERSION=1, MAX_BYTES=8*1024*1024, MAX_NODES=500000;
@@ -25,13 +27,13 @@ function checkTree(value){
   }
 }
 function homeOf(home){
-  if(!record(home)||!int(home.x,0,31)||!int(home.y,0,31)||!int(home.region,1))throw invalid();
+  if(!record(home)||!int(home.x,0,CITY_SECTORS-1)||!int(home.y,0,CITY_SECTORS-1)||!int(home.region,1))throw invalid();
   const normalized={x:home.x,y:home.y,region:home.region};
   if(home.worldX!==undefined||home.worldY!==undefined){
-    if(!int(home.worldX,0,159)||!int(home.worldY,0,159))throw invalid();
+    if(!int(home.worldX,0,WORLD_SIZE-1)||!int(home.worldY,0,WORLD_SIZE-1))throw invalid();
     Object.assign(normalized,{worldX:home.worldX,worldY:home.worldY});
   }
-  if(typeof home.npc==="string"&&/^b(?:[1-9]|10)$/.test(home.npc))normalized.npc=home.npc;
+  if(barbarianTile(home.npc))normalized.npc=home.npc;
   if(home.settlement===true)normalized.settlement=true;
   if(int(home.plainLevel,1,10))normalized.plainLevel=home.plainLevel;
   if(typeof home.ancient==="string"&&/^ancient-(12|14|16|18)-[1-7]$/.test(home.ancient))normalized.ancient=home.ancient;
@@ -41,7 +43,7 @@ function normalizedSnapshot(snapshot){
   if(!record(snapshot))throw invalid();
   const {savedAt,difficulty="normal",capital,empire,ai}=snapshot,gameOver=snapshot.gameOver===true;
   if(!int(savedAt,0,8.64e15)||!DIFFICULTIES.includes(difficulty)||!(record(capital)||(capital===null&&gameOver))||!record(empire)||!record(ai))throw invalid();
-  const {id,reports,attacksWon,rivalMarches,settlement,ancients,victory,territory,abandoned}=snapshot;
+  const {id,reports,attacksWon,rivalMarches,settlement,ancients,victory,territory,abandoned,worldVersion}=snapshot;
   if(abandoned!==undefined&&!record(abandoned))throw invalid();
   if(territory!==undefined&&!record(territory))throw invalid();
   if(ancients!==undefined&&!record(ancients))throw invalid();
@@ -52,7 +54,7 @@ function normalizedSnapshot(snapshot){
   if(id!==undefined&&(typeof id!=="string"||!/^[A-Za-z0-9-]{1,80}$/.test(id)))throw invalid();
   if(reports!==undefined&&!record(reports))throw invalid();
   return {savedAt,difficulty,capital,empire,ai,...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
-    ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{})};
+    ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{}),...(worldVersion===2?{worldVersion}:{})};
 }
 function checkSize(text){
   if(typeof text!=="string")throw invalid();

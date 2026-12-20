@@ -16,7 +16,7 @@ export function legacySolo(storage){
 }
 export function freshCampaign(difficulty,now){
   const state=restoreCivilisation(null,now,{upgradeAcademy:true});
-  return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,difficulty,capital:serializeCivilisation(state),empire:{},ai:{}};
+  return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,worldVersion:2,difficulty,capital:serializeCivilisation(state),empire:{},ai:{}};
 }
 export function currentCampaign(storage){
   return readSoloContinue(storage,SOLO_CONTINUE)??legacySolo(storage);

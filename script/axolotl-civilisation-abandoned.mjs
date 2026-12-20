@@ -1,12 +1,12 @@
 import {BARBARIAN_CITIES,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {CITY_SECTOR_SIZE,resourceTile,worldCity,worldCoordinate} from "./axolotl-civilisation-world-map.mjs";
+import {CITY_SECTOR_SIZE,CITY_SECTORS,WORLD_SIZE,resourceTile,legacyResourceTile,worldCity,worldCoordinate} from "./axolotl-civilisation-world-map.mjs";
 
 const HOLD=BARBARIAN_RECOVERY_TICK_MS;
 const tier=value=>Number.isSafeInteger(value)&&value>=1&&value<=10?value:0;
 const bounded=(value,max,fallback)=>Number.isSafeInteger(value)?Math.max(0,Math.min(value,max)):fallback;
 const clock=(value,fallback)=>Number.isSafeInteger(value)&&value>=0?value:fallback;
 const own=(input,key)=>Object.hasOwn(input??{},key);
-const absolute=(raw)=>Number.isInteger(raw?.x)&&raw.x>=0&&raw.x<32&&Number.isInteger(raw?.y)&&raw.y>=0&&raw.y<32?worldCity(raw):null;
+const absolute=(raw)=>Number.isInteger(raw?.x)&&raw.x>=0&&raw.x<CITY_SECTORS&&Number.isInteger(raw?.y)&&raw.y>=0&&raw.y<CITY_SECTORS?worldCity(raw):null;
 const byProfile=(raw,standards,prior=standards)=>Object.fromEntries(Object.entries(standards).map(([id,max])=>[id,bounded(raw?.[id],max,prior[id]??0)]));
 const empty=stock=>Object.fromEntries(Object.keys(stock).map(id=>[id,0]));
 const refill=(value,max,steps)=>Math.min(max,value+Math.floor(max*steps/10));
@@ -17,8 +17,9 @@ function siteMarker(site){
   const hasExact=own(site,"worldX")||own(site,"worldY");
   const point=worldCoordinate(exactX)&&worldCoordinate(exactY)?{x:exactX,y:exactY}:hasExact?null:absolute(site);
   if(!point||!Number.isSafeInteger(site?.region)||site.region<1)return null;
-  const sentinel=point.x===159&&point.y===159?{worldX:0,worldY:0}:{worldX:159,worldY:159};
-  const plains=resourceTile(point.x,point.y,sentinel);
+  const sentinel=point.x===WORLD_SIZE-1&&point.y===WORLD_SIZE-1?{worldX:0,worldY:0}:{worldX:WORLD_SIZE-1,worldY:WORLD_SIZE-1};
+  const modern=resourceTile(point.x,point.y,sentinel);
+  const plains=modern?.type==="plains"?modern:legacyResourceTile(point.x,point.y,sentinel);
   if(plains?.type!=="plains")return null;
   const level=tier(site.plainLevel)||plains.level;
   const id="abandoned-"+site.region+"-"+point.x+"-"+point.y;

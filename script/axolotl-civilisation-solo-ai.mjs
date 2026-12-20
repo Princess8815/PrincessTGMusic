@@ -1,3 +1,6 @@
+import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
+import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
+
 const MINUTE=60_000;
 export const SOLO_ALLIANCE_CAP=10;
 
@@ -9,7 +12,32 @@ export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
 const names=["Marshwatch","Moonfen","Riverwatch","Coppergill","Reedguard","Dawnpool","Stonefin","Brookward","Siltsong","Starford","Amberwake","Deepgate","Restingfen","Pondward","Springreach","Willowgate","Mistbrook","Goldfin","Silvermarsh","Lilycrest","Duskmere","Shoreward","Tidehollow","The Glasswater Court"];
-const roster=names.map((name,i)=>({id:"rival-"+(i+1),name}));
+const frontierNames=[
+  "Fernvale","Lantern Shoals","Quartzfen","Pinewater","Golden Reedhaven","Cloudmere","Rainwillow","Foxglove Bank",
+  "Copperbell Crossing","Opal Springs","Glacial Creek","Waterlily Haven","Whiteglass Harbor","Brackenreach","Sapphireinlet","Mosswhistle",
+  "Frostpetal Landing","Evening Tarn","Dewbridge","Sundrift","Shimmerfen","Blue Heron Bridge","Garnet Brook","Rosewater Quay",
+  "Silver Lotus","Windmill Ford","Fallowstar","Tealwater Citadel","Birchgrove","Sunstone Landing","Driftwood Hall","Larkwater",
+  "Tanglewillow","Quietstone","Irisport","Seaglass Watch","Glowmoss Outpost","Pelican's Rest","Honeysilt","Crescent Mills",
+  "Velvet Spring","Marigold Reach","Thistleford","Kingsfisher Pool","Moonstone Weir","Glimmerdock","Lowmist Riverport","Wavelight Keep",
+];
+// Preserve the first twenty-four names, IDs, and scenery exactly. The three
+// frontier quadrants each get one new city per forty-tile square.
+const frontierCells=Array.from({length:64},(_,i)=>[i%8,Math.floor(i/8)]).filter(([x,y])=>x>=4||y>=4);
+const frontierSite=([column,row])=>{
+  const span=24,area=span**2;
+  const offset=(Math.imul(column+3,0x45d9f3b)^Math.imul(row+11,0x119de1f3))>>>0;
+  for(let n=0;n<area;n++){
+    const id=(offset+n*137)%area;
+    const x=column*40+8+id%span,y=row*40+8+Math.floor(id/span);
+    // Leave legacy town-sector centers free, in addition to named map sites.
+    if(x%5===2&&y%5===2||battleTile(x,y)||ancientTile(x,y))continue;
+    if(["water","lake","swamp"].includes(terrainAt(x,y)))continue;
+    return {x,y};
+  }
+  throw Error("No open frontier city site in cell "+column+","+row);
+};
+const roster=[...names.map((name,i)=>({id:"rival-"+(i+1),name,x:8+(i*19)%140,y:9+(i*43)%140})),
+  ...frontierNames.map((name,i)=>({id:"rival-"+(names.length+i+1),name,...frontierSite(frontierCells[i])}))];
 const rivalIds=new Set(roster.map(r=>r.id));
 const builtIns=[
   {id:"reed-pact",name:"Reed Pact",members:["rival-1","rival-2","rival-5"],prestige:90,embassyLevel:4},
@@ -102,10 +130,11 @@ export function restoreSoloAi(raw,difficulty,now=Date.now()){
   const alliances=restored.length?[...new Map(restored.map(a=>[a.id,a])).values()]:baseAlliances();
   for(const a of alliances)a.wars=a.wars.filter(target=>target!==a.id&&alliances.some(other=>other.id===target));
   const start=timestamp(source.startedAt,now);
+  const savedRivals=new Map(list(source.rivals).filter(r=>rivalIds.has(r?.id)).map(r=>[r.id,r]));
   const rivals=roster.map((entry,i)=>{
-    const prior=list(source.rivals).find(r=>r?.id===entry.id);
-    return {...entry,allianceId:null,tier:int(prior?.tier,1,40,1),power:int(prior?.power,0,240_000,24+i*4),
-      readyAt:timestamp(prior?.readyAt,start),region:0,x:8+(i*19)%140,y:9+(i*43)%140};
+    const prior=savedRivals.get(entry.id);
+    return {...entry,allianceId:null,tier:int(prior?.tier,1,40,1),power:int(prior?.power,0,240_000,24+(i%names.length)*4),
+      readyAt:timestamp(prior?.readyAt,start),region:0};
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
   const ai={difficulty:id,startedAt:start,updatedAt:timestamp(source.updatedAt,start),

@@ -1,4 +1,4 @@
-import {RESOURCE_TERRAINS,resourceTile,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {RESOURCE_TERRAINS,resourceTile,legacyResourceTile,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
 
 // Static descriptors shared by rules, previews, and mission resolution.
 export const TERRITORY_TERRAINS=Object.freeze(Object.fromEntries(
@@ -16,8 +16,8 @@ export function territoryKey(region,x,y){
 }
 // Without a city, the coordinate is independent of which settlement currently
 // owns it. For previews, resourceTile excludes the exact supplied city.
-function underlyingTile(x,y,place){
-  return resourceTile(x,y,place??{worldX:x===0?WORLD_SIZE-1:0,worldY:y});
+function underlyingTile(x,y,place,legacy=false){
+  return (legacy?legacyResourceTile:resourceTile)(x,y,place??{worldX:x===0?WORLD_SIZE-1:0,worldY:y});
 }
 const roundInt=(n,m)=>Math.max(0,Math.floor(n*m));
 const guards=(tile,region)=>{
@@ -55,7 +55,9 @@ function currentLevel(tile,key,{now,cycleStartedAt,holding,seed}){
 }
 
 export function territoryTile(x,y,place,options={}){
-  const region=place?.region??1, key=territoryKey(region,x,y), tile=key&&underlyingTile(x,y,place);
+  const region=place?.region??1, key=territoryKey(region,x,y), base=key&&(underlyingTile(x,y,place)??(options.holding?.terrain?underlyingTile(x,y,place,true):null));
+  const type=base&&(TERRITORY_TERRAINS[options.holding?.terrain]?.resource?options.holding.terrain:base.type);
+  const tile=base&&{...base,type};
   const profile=tile&&TERRITORY_TERRAINS[tile.type];
   if(!profile)return null;
   const level=currentLevel(tile,key,options);
@@ -63,18 +65,19 @@ export function territoryTile(x,y,place,options={}){
     troops:profile.resource?guards({...tile,level},region):{},tech:{},forts:{},wallHp:0};
 }
 
-export function restoreTerritoryHoldings(raw){
+export function restoreTerritoryHoldings(raw,{legacy=false}={}){
   if(!isRecord(raw))return {};
   const restored={};
   for(const [key,row] of Object.entries(raw)){
     if(!isRecord(row))continue;
     const {region,x,y,owner,acquiredAt,vacatedAt}=row;
     if(key!==territoryKey(region,x,y))continue;
-    const tile=underlyingTile(x,y);
-    if(!TERRITORY_TERRAINS[tile?.type]?.resource||(row.level!==undefined&&!validLevel(row.level)))continue;
-    const level=row.level??tile.level;
-    if(validOwner(owner)&&validTime(acquiredAt))restored[key]={region,x,y,owner,level,acquiredAt};
-    else if(owner===null&&validTime(vacatedAt))restored[key]={region,x,y,owner:null,level,vacatedAt};
+    const tile=underlyingTile(x,y,undefined,legacy), terrain=row.terrain??tile?.type;
+    if(!TERRITORY_TERRAINS[terrain]?.resource||(row.level!==undefined&&!validLevel(row.level)))continue;
+    const level=row.level??tile?.level??1;
+    const biome=(legacy||row.terrain)?{terrain}:{};
+    if(validOwner(owner)&&validTime(acquiredAt))restored[key]={region,x,y,owner,level,acquiredAt,...biome};
+    else if(owner===null&&validTime(vacatedAt))restored[key]={region,x,y,owner:null,level,vacatedAt,...biome};
   }
   return restored;
 }
@@ -85,7 +88,7 @@ export function territoryBonuses(holdings,owner){
   for(const [key,row] of Object.entries(holdings)){
     if(row?.owner!==owner||key!==territoryKey(row.region,row.x,row.y)||!validTime(row.acquiredAt))continue;
     const tile=underlyingTile(row.x,row.y);
-    const resource=tile&&TERRITORY_TERRAINS[tile.type]?.resource;
+    const resource=TERRITORY_TERRAINS[row.terrain??tile?.type]?.resource;
     if(resource)points[resource]+=validLevel(row.level)?row.level:tile.level;
   }
   for(const resource of Object.keys(points))points[resource]/=100;

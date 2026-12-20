@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {TROOP_BY_ID} from "../script/axolotl-civilisation-training.mjs";
-import {BARBARIAN_TILES,DUNGEON_TILES,resourceTile} from "../script/axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_TILES,DUNGEON_TILES,resourceTile,legacyResourceTile,WORLD_SIZE} from "../script/axolotl-civilisation-world-map.mjs";
 import {
  TERRITORY_TERRAINS,TERRITORY_LEVEL_PERIOD_MS,territoryBonuses,territoryKey,territoryTile,restoreTerritoryHoldings,
 } from "../script/axolotl-civilisation-territory.mjs";
@@ -40,7 +40,7 @@ test("city center and special battle sites never become valley claims; stronger 
  const lower=site("forest",1), upper=site("forest",10);
  assert.equal(territoryTile(lower.x,lower.y,{worldX:lower.x,worldY:lower.y,region:1}),null);
  assert.equal(territoryKey(-1,0,0),null);
- assert.equal(territoryKey(1,160,2),null);
+ assert.equal(territoryKey(1,WORLD_SIZE,2),null);
  assert.ok(upper.troops.warrior>lower.troops.warrior);
  assert.ok(upper.troops.archer>0&&upper.troops.cavalry>0);
 });
@@ -97,4 +97,21 @@ test("locked territory bonuses stay frozen; a released level ten valley wraps af
  assert.equal(territoryBonuses(released,1).food,0);
  assert.equal(territoryTile(lake.x,lake.y,undefined,{...options,holding:released[lake.key],now:vacant.vacatedAt+day-1}).level,10);
  assert.equal(territoryTile(lake.x,lake.y,undefined,{...options,holding:released[lake.key],now:vacant.vacatedAt+day}).level,1);
+});
+
+test("old occupied resources keep their original biome, ranks and income after the terrain redesign",()=>{
+ let spot;
+ for(let y=0;y<160&&!spot;y++)for(let x=0;x<160&&!spot;x++){
+   const old=legacyResourceTile(x,y), current=resourceTile(x,y);
+   if(old?.resource==="wood"&&current?.type==="plains")spot=old;
+ }
+ assert.ok(spot);
+ const key=territoryKey(1,spot.x,spot.y), raw={[key]:{region:1,x:spot.x,y:spot.y,owner:17,acquiredAt:1000,level:8}};
+ const holding=restoreTerritoryHoldings(raw,{legacy:true});
+ const roundTrip=restoreTerritoryHoldings(JSON.parse(JSON.stringify(holding)));
+ assert.equal(roundTrip[key].terrain,"forest");
+ const tile=territoryTile(spot.x,spot.y,undefined,{holding:roundTrip[key]});
+ assert.equal(tile.type,"forest");
+ assert.equal(tile.level,8);
+ assert.equal(territoryBonuses(roundTrip,17).wood,.08);
 });

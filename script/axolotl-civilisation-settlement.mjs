@@ -3,7 +3,7 @@ import {medalName} from "./axolotl-civilisation-medals.mjs";
 import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
-import {CITY_SECTOR_SIZE,battleTile,resourceTile,worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {CITY_SECTOR_SIZE,battleTile,resourceTile,legacyResourceTile,worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 
 export const SETTLEMENT_WORKERS=250;
 export const SETTLEMENT_COSTS=Object.freeze({food:100,wood:100,stone:100,iron:100,gold:100});
@@ -23,7 +23,7 @@ function worldOccupied(city,region,x,y){
 export function settlementSite({roster=[],place,target}={}){
   const region=regionId(place?.region),x=target?.worldX??target?.x,y=target?.worldY??target?.y;
   if(!worldCoordinate(x)||!worldCoordinate(y)||regionId(target?.region,region)!==region)return null;
-  if(battleTile(x,y)||resourceTile(x,y,place)?.type!=="plains")return null;
+  if(battleTile(x,y)||(target?.legacyTerrain===true?legacyResourceTile:resourceTile)(x,y,place)?.type!=="plains")return null;
   if(roster.some(city=>worldOccupied(city,region,x,y)))return null;
   return {x:Math.floor(x/CITY_SECTOR_SIZE),y:Math.floor(y/CITY_SECTOR_SIZE),worldX:x,worldY:y,region,settlement:true};
 }

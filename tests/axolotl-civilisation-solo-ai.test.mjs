@@ -1,3 +1,5 @@
+import {battleTile,terrainAt} from "../script/axolotl-civilisation-world-map.mjs";
+import {ancientTile} from "../script/axolotl-civilisation-ancient.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
@@ -197,4 +199,50 @@ test("Solo rival replay continues across batches without discarding a month offl
  assert.ok(batches>1);
  assert.equal(ai.updatedAt,until);
  assert.ok(ai.rivals.some(r=>r.power>100_000),"the full absence advances rival growth");
+});
+
+
+test("first 24 rival cities never move; all 48 more occupy separate dry frontier cells",()=>{
+ const ai=restoreSoloAi(null,"normal",started);
+ assert.equal(ai.rivals.length,72);
+ assert.equal(new Set(ai.rivals.map(r=>r.name)).size,72);
+ assert.equal(new Set(ai.rivals.map(r=>r.x+":"+r.y)).size,72);
+ for(const [i,rival] of ai.rivals.slice(0,24).entries()){
+   assert.equal(rival.id,"rival-"+(i+1));
+   assert.equal(rival.x,8+(i*19)%140);
+   assert.equal(rival.y,9+(i*43)%140);
+ }
+ assert.equal(ai.rivals[0].name,"Marshwatch");
+ assert.equal(ai.rivals[23].name,"The Glasswater Court");
+ const frontier=ai.rivals.slice(24);
+ assert.equal(new Set(frontier.map(r=>Math.floor(r.x/40)+":"+Math.floor(r.y/40))).size,48);
+ for(const rival of frontier){
+   assert.ok(rival.x>=160||rival.y>=160);
+   assert.ok(rival.x<320&&rival.y<320);
+   assert.ok(rival.x%5!==2||rival.y%5!==2);
+   assert.ok(!battleTile(rival.x,rival.y)&&!ancientTile(rival.x,rival.y));
+   assert.ok(!["water","lake","swamp"].includes(terrainAt(rival.x,rival.y)));
+ }
+ assert.deepEqual(restoreSoloAi(JSON.parse(JSON.stringify(ai)),null,started+min).rivals,ai.rivals);
+});
+
+test("legacy twenty-four-city campaign preserves live rival stats and alliances when expanding",()=>{
+ const save=restoreSoloAi(null,"normal",started);
+ save.rivals=save.rivals.slice(0,24);
+ save.rivals[0].power=432;
+ save.rivals[0].tier=8;
+ save.rivals[0].readyAt=started+10*min;
+ save.playerAlliance="reed-pact";
+ const a=restoreSoloAi(JSON.parse(JSON.stringify(save)),null,started+min);
+ assert.equal(a.rivals.length,72);
+ assert.equal(a.rivals[0].power,432);
+ assert.equal(a.rivals[0].tier,8);
+ assert.equal(a.rivals[0].readyAt,started+10*min);
+ assert.equal(a.rivals[0].allianceId,"reed-pact");
+ assert.equal(a.playerAlliance,save.playerAlliance);
+ assert.deepEqual(a.alliances,save.alliances);
+ assert.equal(a.nextAttack,save.nextAttack);
+ const later=started+60*min;
+ advanceSoloAi(a,later,{cities:[one],resolveRaid:()=>({won:false})});
+ assert.ok(a.events.filter(e=>e.type==="incoming").length<=2,"global Normal cadence is unchanged by adding rivals");
 });

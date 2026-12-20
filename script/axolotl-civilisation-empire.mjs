@@ -1,6 +1,6 @@
 import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier} from "./axolotl-civilisation-medals.mjs?v=1";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
-import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {battleTile,resourceTile,worldCity,worldCoordinate,terrainAt,legacyTerrainAt,barbarianTile,CITY_SECTOR_SIZE,CITY_SECTORS} from "./axolotl-civilisation-world-map.mjs";
 const int=(value,otherwise=0)=>Number.isSafeInteger(value)&&value>=0?value:otherwise;
 export const CAPITAL={id:1,label:"City 1",x:16,y:16,region:1};
 function canonicalAncient(site){
@@ -12,7 +12,7 @@ function canonicalSettlement(site){
   const {x,y,worldX,worldY}=site;
   return site.settlement===true&&worldCoordinate(worldX)&&worldCoordinate(worldY)&&
     Math.floor(worldX/CITY_SECTOR_SIZE)===x&&Math.floor(worldY/CITY_SECTOR_SIZE)===y&&
-    !battleTile(worldX,worldY)&&terrainAt(worldX,worldY)==="plains";
+    !battleTile(worldX,worldY)&&(terrainAt(worldX,worldY)==="plains"||legacyTerrainAt(worldX,worldY)==="plains");
 }
 export const DAILY_IDS=["build","fields","research","train","campaign","gather"];
 const keys=["build","fields","research","train","campaign","gather"];
@@ -23,7 +23,7 @@ export function restoreEmpire(raw){
   for(const item of list){
     const id=cities.length+2;
     if(!item||item.id!==id||!item.state||typeof item.state!=="object"||Array.isArray(item.state)||
-      !Number.isInteger(item.x)||item.x<0||item.x>=32||!Number.isInteger(item.y)||item.y<0||item.y>=32||!int(item.region))break;
+      !Number.isInteger(item.x)||item.x<0||item.x>=CITY_SECTORS||!Number.isInteger(item.y)||item.y<0||item.y>=CITY_SECTORS||!int(item.region))break;
     const npc=battleTile(item.worldX,item.worldY);
     const conquered=npc?.kind==="barbarian"&&npc.id===item.npc, historic=canonicalAncient(item);
     cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state,...(historic?{ancient:historic.id,worldX:historic.x,worldY:historic.y}:conquered?{npc:item.npc,worldX:npc.x,worldY:npc.y}:canonicalSettlement(item)?{settlement:true,worldX:item.worldX,worldY:item.worldY,...(Number.isInteger(item.plainLevel)&&item.plainLevel>=1&&item.plainLevel<=10?{plainLevel:item.plainLevel}:{})}:{})});
@@ -32,7 +32,7 @@ export function restoreEmpire(raw){
   for(let id=1;id<=cities.length+1;id++){
     const entry=raw?.seen?.[id];if(entry)seen[id]={battle:int(entry.battle),resource:int(entry.resource)};
   }
-  const sieges=Object.fromEntries(Object.entries(raw?.sieges??{}).filter(([region,data])=>/^[1-9]\d*$/.test(region)&&data&&typeof data==="object").map(([region,data])=>[region,Object.fromEntries(Object.entries(data).filter(([id,row])=>/^b(?:[1-9]|10)$/.test(id)&&row&&typeof row==="object"))]));
+  const sieges=Object.fromEntries(Object.entries(raw?.sieges??{}).filter(([region,data])=>/^[1-9]\d*$/.test(region)&&data&&typeof data==="object").map(([region,data])=>[region,Object.fromEntries(Object.entries(data).filter(([id,row])=>barbarianTile(id)&&row&&typeof row==="object"))]));
   const d=raw?.daily,day=typeof d?.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)?d.day:"";
   return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),builderScripts:int(raw?.builderScripts),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
@@ -73,7 +73,7 @@ export function nextCitySite(empire,home=CAPITAL){
   const used=new Set(cityRoster(empire,home).map(city=>[city.region,city.x,city.y].join(",")));
   // Frontier regions reuse the map dimensions, not another city's territory or save.
   const possible=[];
-  for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+  for(let y=0;y<CITY_SECTORS;y++)for(let x=0;x<CITY_SECTORS;x++){
     const world=worldCity({x,y});
     if(battleTile(world.x,world.y)||resourceTile(world.x,world.y)?.type!=="plains")continue;
     possible.push({x,y});

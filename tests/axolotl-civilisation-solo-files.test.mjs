@@ -32,7 +32,7 @@ test("Solo file losslessly carries city, layout, empire, incoming attacks and di
 test("import refuses incompatible versions, server data, unsafe keys and oversized files",async()=>{
   const valid=JSON.parse(encodeSoloFile(sample()));
   for(const data of ["not-json","{}",JSON.stringify({...valid,server:"multiplayer"}),
-    JSON.stringify({...valid,capital:null}),JSON.stringify({...valid,home:{x:32,y:1,region:1}}),
+    JSON.stringify({...valid,capital:null}),JSON.stringify({...valid,home:{x:64,y:1,region:1}}),
     JSON.stringify({...valid,home:{x:2,y:1,region:1,worldX:42}}),
     JSON.stringify({...valid,difficulty:"anything"}),
     JSON.stringify({...valid,empire:JSON.parse('{"nested":{"__proto__":{"changed":true}}}')})]){
@@ -89,4 +89,12 @@ test("picker permission failure falls back to a normal downloadable .axociv",asy
   assert.equal(link.download,"my city.axociv");
   assert.equal(clicked&&removed&&revoked,true);
   assert.deepEqual(await loadSoloFile(blob),sample());
+});
+
+test("an expanded frontier capital round-trips while legacy capitals keep exact coordinates",()=>{
+ const encoded=encodeSoloFile({...sample(),worldVersion:2,home:{x:63,y:60,region:1,worldX:318,worldY:302,npc:"b60"}});
+ const loaded=decodeSoloFile(encoded);
+ assert.equal(loaded.worldVersion,2);
+ assert.deepEqual(loaded.home,{x:63,y:60,region:1,worldX:318,worldY:302,npc:"b60"});
+ assert.deepEqual(decodeSoloFile(encodeSoloFile({...sample(),home:{x:16,y:16,region:1,worldX:82,worldY:82}})).home,{x:16,y:16,region:1,worldX:82,worldY:82});
 });
