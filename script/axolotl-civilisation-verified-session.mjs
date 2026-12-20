@@ -1,0 +1,110 @@
+// Standalone transport for a fully authoritative Solo interface. It never sends local game state.
+const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
+  research:["id"],train:["id","qty","slot"],claim:["id"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],
+  selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
+  tax:["rate"],production:["resource","rate"],pause:[],resume:[]});
+const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
+const difficulties=new Set(["peaceful","easy","normal","hard"]);
+const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+const validRevision=value=>Number.isSafeInteger(value)&&value>=1&&value<Number.MAX_SAFE_INTEGER;
+const failure=(code,message)=>({ok:false,code,message});
+
+function encodeArguments(command,args){
+  if(!Object.hasOwn(fields,command)||!record(args))return null;
+  const keys=fields[command];
+  if(Object.keys(args).length!==keys.length||!keys.every(key=>Object.hasOwn(args,key)))return null;
+  const output={};
+  for(const key of keys){
+    const value=args[key];
+    if(key==="troops"){
+      if(!record(value)||Object.keys(value).length>20)return null;
+      const entries=Object.entries(value).sort(([a],[b])=>a.localeCompare(b));
+      if(!entries.length||!entries.every(([id,n])=>/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(id)&&Number.isSafeInteger(n)&&n>=0))return null;
+      output[key]=Object.fromEntries(entries);
+    }else if(["plot","index","qty","slot","level","x","y","rate"].includes(key)||key==="id"&&command==="selectCity"){
+      if(!(Number.isSafeInteger(value)||(key==="index"&&value===null)))return null;
+      output[key]=value;
+    }else if(key==="open"){
+      if(typeof value!=="boolean")return null;
+      output[key]=value;
+    }else{
+      if(typeof value!=="string"||value.length>80)return null;
+      output[key]=value;
+    }
+  }
+  return output;
+}
+
+/** A session belongs to one verified Firebase UID. Close and recreate it on account change. */
+export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,randomId=()=>globalThis.crypto.randomUUID(),
+  timeout=()=>AbortSignal.timeout(12_000)}={}){
+  const first=currentUser?.();
+  if(!first?.uid||!first.emailVerified||first.isAnonymous)throw TypeError("A verified Firebase account is required.");
+  const uid=first.uid;
+  const connection=new AbortController();
+  let busy=false,pending=null,campaign=null,serverNow=null;
+  const account=()=>{
+    const user=currentUser();
+    return !connection.signal.aborted&&user?.uid===uid&&user.emailVerified&&!user.isAnonymous?user:null;
+  };
+  const close=()=>{connection.abort();campaign=null;serverNow=null;pending=null;};
+  function disconnected(){if(account())return false;close();return true;}
+  async function exchange(data,{isCommand=false}={}){
+    if(disconnected())return failure("account-changed","Reopen Solo with your verified Firebase account.");
+    if(busy)return failure("busy","Waiting for Firebase.");
+    busy=true;
+    try{
+      const user=account(), idToken=await user.getIdToken();
+      if(disconnected())return failure("account-changed","Your account changed.");
+      const response=await fetchRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+        signal:AbortSignal.any([connection.signal,timeout()]),body:JSON.stringify({...data,idToken})});
+      const json=await response.json();
+      if(disconnected())return failure("account-changed","Your account changed.");
+      if(!response.ok){
+        if(isCommand&&response.status>=400&&response.status<500&&![408,425,429].includes(response.status)){
+          pending=null;
+          if(response.status===409){campaign=null;serverNow=null;}
+        }
+        return failure(response.status===409?"refresh":"rejected",typeof json?.error==="string"?json.error:"Firebase did not accept the request.");
+      }
+      if(!Number.isSafeInteger(json?.serverNow)||!(json.campaign===null||record(json.campaign)&&record(json.campaign.city)&&validRevision(json.campaign.revision))||
+        (data.action!=="verified-read"&&json.campaign===null)||
+        (isCommand&&json.campaign.revision<=data.revision)||
+        (campaign&&(json.campaign===null||json.campaign.revision<campaign.revision)))
+        return failure("response","Firebase did not return valid verified progress.");
+      if(isCommand)pending=null;
+      campaign=json.campaign;serverNow=json.serverNow;
+      return {ok:true,campaign:structuredClone(campaign),serverNow};
+    }catch{
+      if(disconnected())return failure("account-changed","Your account changed.");
+      return failure("network",isCommand?"Retry the same order to confirm it with Firebase.":"Couldn't reach Firebase.");
+    }finally{busy=false;}
+  }
+  return {
+    read:()=>exchange({action:"verified-read"}),
+    start(difficulty){
+      if(!difficulties.has(difficulty))return Promise.resolve(failure("invalid","Choose a valid difficulty."));
+      if(pending)return Promise.resolve(failure("pending","Confirm your previous order first."));
+      return exchange({action:"verified-start",difficulty});
+    },
+    command(command,args={}){
+      if(disconnected())return Promise.resolve(failure("account-changed","Reopen Solo with your verified Firebase account."));
+      if(busy)return Promise.resolve(failure("busy","Waiting for Firebase."));
+      const payload=encodeArguments(command,args);
+      if(!payload)return Promise.resolve(failure("invalid","Unsupported order or invalid arguments."));
+      const signature=JSON.stringify([command,payload]);
+      if(pending){
+        if(signature!==pending.signature)return Promise.resolve(failure("pending","Confirm your previous order first."));
+        return exchange(pending.data,{isCommand:true});
+      }
+      if(!campaign)return Promise.resolve(failure("load","Load the verified campaign before issuing an order."));
+      if(campaign.catchingUp||campaign.world?.gameOver)return Promise.resolve(failure("unavailable","This campaign can't take orders right now."));
+      pending={signature,data:{action:"verified-command",revision:campaign.revision,requestId:randomId(),command,args:payload}};
+      return exchange(pending.data,{isCommand:true});
+    },
+    retry:()=>pending?exchange(pending.data,{isCommand:true}):Promise.resolve(failure("no-order","No order is waiting for confirmation.")),
+    close,
+    get snapshot(){return disconnected()||serverNow===null?null:{campaign:structuredClone(campaign),serverNow};},
+    get awaitingConfirmation(){return !disconnected()&&pending!==null;},
+  };
+}
