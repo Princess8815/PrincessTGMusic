@@ -80,17 +80,17 @@ try {
  await click("[data-start] button");
  await ready('document.querySelector("[data-campaign]")?.hidden===false');
  assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
- await click('[data-plan-cell="22"]');
+ await click('[data-plan-cell="19"]');
  await ready('document.querySelector(".civ-plot-dialog")?.open');
  await click('[data-building-choice="house"] button');
  await ready('document.querySelector("[data-orders]").textContent.includes("House")');
  const job=JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).city.construction;
- assert.equal(job.plot,23);
+ assert.equal(job.plot,20);
  serverClock=job.finishesAt+1000;
  await click("[data-read]");
- await ready('document.querySelector("[data-plan-cell=\\"22\\"]").dataset.terrain==="building"');
+ await ready('document.querySelector("[data-plan-cell=\\"19\\"]").dataset.terrain==="building"');
  await c("Page.reload");
- await ready('document.querySelector("[data-plan-cell=\\"22\\"]")?.dataset.terrain==="building"');
+ await ready('document.querySelector("[data-plan-cell=\\"19\\"]")?.dataset.terrain==="building"');
  const stored=database.get("civilisationVerified/alice");
  const decoded=JSON.parse(stored.fields.payload.stringValue);
  Object.assign(decoded.ai,{protectionActive:false,protectionEndedBy:"attack",protectionEndedAt:serverClock,

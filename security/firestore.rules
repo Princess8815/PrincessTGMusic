@@ -40,6 +40,10 @@ service cloud.firestore {
       }
     }
 
+    // Ranking rows can only be written by the service after verified gameplay.
+    match /civilisationSoloPrestige/{uid} { allow read, write: if false; }
+    match /civilisationVerifiedPrestige/{uid} { allow read, write: if false; }
+
     // Verified campaigns are handled by the authenticated game service only.
     match /civilisationVerified/{uid} {
       allow read, write: if false;

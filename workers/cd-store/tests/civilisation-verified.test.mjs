@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mjs";
 import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
-import {verifiedWithStorage,verifiedCampaignService} from "../civilisation-verified.mjs";
+import {verifiedWithStorage,verifiedCampaignService,verifiedRankWithStorage} from "../civilisation-verified.mjs";
 const root="projects/fixture/databases/(default)/documents", path="civilisationVerified/alice";
 const START=1700000000000, id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 function fixture(){
@@ -15,17 +15,20 @@ function fixture(){
   if(conflicts-->0)return false;
   const short=key=>key.slice(root.length+1);
   for(const write of writes){
-   const existing=docs.get(short(write.verify??write.update.name)), expected=write.currentDocument;
+   const existing=docs.get(short(write.verify??write.delete??write.update.name)), expected=write.currentDocument;
    if(expected.exists===false?existing:existing?.updateTime!==expected.updateTime)return false;
   }
   for(const w of writes)if(w.update)docs.set(short(w.update.name),{updateTime:String(++serial),fields:structuredClone(w.update.fields)});
+  for(const w of writes)if(w.delete)docs.delete(short(w.delete));
   return true;
  };
  const call=(input,uid="alice")=>verifiedWithStorage({read,commit,root,uid,input,clock:()=>now});
  const load=(uid)=>call({action:"verified-read"},uid);
  const start=(uid,difficulty="normal")=>call({action:"verified-start",difficulty},uid);
  const cmd=(revision,n,command,args={},uid)=>call({action:"verified-command",revision,requestId:id(n),command,args},uid);
- return {docs,call,load,start,cmd,move:ms=>now+=ms,setConflict:n=>conflicts=n,now:()=>now};
+ const listRanked=async()=>[...docs].filter(([key])=>key.startsWith("civilisationVerifiedPrestige/")).map(([key,row])=>({...row,name:root+"/"+key})).sort((a,b)=>Number(b.fields.prestige.integerValue)-Number(a.fields.prestige.integerValue));
+ const rank=(input,uid="alice")=>verifiedRankWithStorage({read,commit,listRanked,root,uid,input});
+ return {docs,call,load,start,cmd,rank,move:ms=>now+=ms,setConflict:n=>conflicts=n,now:()=>now};
 }
 test("fresh identity starts its own city once and other accounts cannot retrieve it",async()=>{
  const f=fixture(), empty=await f.load();
@@ -59,7 +62,7 @@ test("build quotes, resources and completion run on the server; duplicate retrie
  const state=start.campaign.city;
  const road=state.city.plan.roads[0]+1;
  await assert.rejects(f.cmd(1,1,"build",{id:"house",plot:road}),{status:409});
- const plot=23;f.setConflict(1);
+ const plot=20;f.setConflict(1);
  const built=await f.cmd(1,2,"build",{id:"house",plot});
  const job=built.campaign.city.construction;
  assert.equal(job.id,"house");assert.equal(job.plot,plot);
@@ -102,7 +105,7 @@ test("starter quest rewards are checked on the server and granted exactly once",
  const f=fixture();await f.start();
  await assert.rejects(f.cmd(1,1,"claim",{id:"first-farm"}),{status:409});
  await assert.rejects(f.cmd(1,2,"claim",{id:"first-home"}),{status:409});
- const order=await f.cmd(1,3,"build",{id:"house",plot:23});
+ const order=await f.cmd(1,3,"build",{id:"house",plot:20});
  f.move(order.campaign.city.construction.finishesAt-f.now()+1000);
  const before=await f.load();
  assert.equal(before.campaign.quest.ready,true);
@@ -221,4 +224,26 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  assert.equal(parent.campaign.city.taxRate,0);
  assert.equal(parent.campaign.expansion.cities.length,2);
  assert.equal((await f.cmd(6,8,"selectCity",{id:uid})).campaign.city.taxRate,20);
+});
+
+test("public scores ignore all client saves and are projected from committed verified progress",async()=>{
+ const f=fixture();
+ f.docs.set("users/alice/civilisationSoloBackups/continue",{fields:{prestige:{integerValue:"1000000"}}});
+ const publish={action:"verified-rank-publish",alias:"Alice Axolotl"};
+ await assert.rejects(f.rank(publish),{status:409});
+ await assert.rejects(f.rank({...publish,prestige:1000000}),{status:400});
+ await assert.rejects(f.rank({...publish,uid:"bob"}),{status:400});
+ await f.start();
+ await assert.rejects(f.rank(publish),{status:409});
+ await f.cmd(1,101,"build",{id:"house",plot:20});
+ f.move(100000);
+ await f.cmd(2,102,"claim",{id:"first-home"});
+ const result=await f.rank(publish);
+ assert.ok(result.prestige>0&&result.prestige<1000000);
+ const {entries}=await f.rank({action:"verified-rank-list"},"bob");
+ assert.deepEqual(entries,[{alias:"Alice Axolotl",prestige:result.prestige,townHall:1,mine:false,rank:1}]);
+ await f.rank({action:"verified-rank-remove"},"bob");
+ assert.equal((await f.rank({action:"verified-rank-list"})).entries.length,1);
+ await f.rank({action:"verified-rank-remove"});
+ assert.equal((await f.rank({action:"verified-rank-list"})).entries.length,0);
 });

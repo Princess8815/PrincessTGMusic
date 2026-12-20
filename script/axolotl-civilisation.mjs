@@ -40,8 +40,8 @@ import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=decade-scripts
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
-import {mountPrestige,firestorePrestigeBoard} from "./axolotl-civilisation-rankings.mjs";
-import {PRESTIGE_VERSION} from "./axolotl-civilisation-prestige.mjs";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=1";
+
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
@@ -1465,11 +1465,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta(),permitLimits()));},
     upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>beginFieldUpgrade(id,index,time));},
   });
-  const prestige=mountPrestige(root,{save:()=>{
-    if(saves.isLoading()||saves.isShopBusy())return null;
-    if(state.prestige>0)state.economyVersion=Math.max(state.economyVersion,PRESTIGE_VERSION);
-    return saves.saveNow();
-  }});
+  const prestige=mountVerifiedRankings(root);
   const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
     send:(level,troops,hero,target)=>!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(target)&&action(time=>{
       if(battleTile(target?.x,target?.y)?.kind==="barbarian"){
@@ -1716,6 +1712,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
         if(usingLocalFirebaseEmulators)return;
         onIdTokenChanged(auth,user=>{
+          prestige.connect(user);
           const next=canUseSoloCloud(user)?user:null;
           if(next?.uid===soloCloudOwner?.uid)return;
           soloCloudOwner=next;soloCloudStore=next?firestoreSoloBackup(sdk,db):null;
@@ -1745,7 +1742,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       .then(([{app,auth,db,usingLocalFirebaseEmulators}, {onAuthStateChanged}, sdk]) => {
         const store = firestoreVillageStore(sdk, db);
         onAuthStateChanged(auth, user => {
-          prestige.connect(user&&!user.isAnonymous?firestorePrestigeBoard(sdk,db,user.uid):null);
+          prestige.connect(user);
           shop.connect(user,auth,usingLocalFirebaseEmulators,firestoreWalletReader(sdk,db));
           void saves.select(user && !user.isAnonymous ? {
             uid:user.uid, scope:app.options.projectId + (usingLocalFirebaseEmulators ? "-preview" : ""), store,

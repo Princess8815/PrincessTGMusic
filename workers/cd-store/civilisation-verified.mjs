@@ -19,6 +19,9 @@ import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-ci
 const fail=(message,status)=>{throw Object.assign(new Error(message),{status});};
 const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const rankActions=new Set(["verified-rank-list","verified-rank-publish","verified-rank-remove"]);
+const rankCollection="civilisationVerifiedPrestige";
+const validAlias=name=>typeof name==="string"&&/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$/.test(name);
 const difficulty=new Set(["peaceful","easy","normal","hard"]);
 const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
   Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
@@ -47,6 +50,10 @@ function request(input){
   if(!input||typeof input!=="object"||Array.isArray(input))fail("Invalid campaign request.",400);
   const keys=["action",...(Object.hasOwn(input,"idToken")?["idToken"]:[])];
   if(input.action==="verified-read"&&exact(input,keys))return null;
+  if(rankActions.has(input.action)){
+    if(input.action==="verified-rank-publish"?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys))return null;
+    fail("Invalid leaderboard request.",400);
+  }
   if(input.action==="verified-start"&&exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
   if(input.action!=="verified-command"||!exact(input,[...keys,"revision","requestId","command","args"])||
     !bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1)||typeof input.requestId!=="string"||!uuid.test(input.requestId)||
@@ -194,6 +201,41 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
   }
   fail("The verified campaign changed. Refresh and try again.",409);
 }
+export async function verifiedRankWithStorage({read,commit,listRanked,root,uid,input}){
+  request(input);
+  if(!rankActions.has(input?.action)||typeof uid!=="string"||!uid||uid.length>128||uid.includes("/"))fail("Invalid leaderboard request.",400);
+  const profile="users/"+uid, campaign="civilisationVerified/"+uid, entry=rankCollection+"/"+uid;
+  if(input.action==="verified-rank-list"){
+    allowAccount(await read(profile));
+    let rank=0,last;
+    return {entries:(await listRanked()).slice(0,25).map(doc=>{
+      const alias=doc.fields?.alias?.stringValue,prestige=Number(doc.fields?.prestige?.integerValue),townHall=Number(doc.fields?.townHall?.integerValue);
+      return {alias,prestige,townHall,mine:doc.name===root+"/"+entry};
+    }).filter(row=>validAlias(row.alias)&&bounded(row.prestige,1,Number.MAX_SAFE_INTEGER)&&bounded(row.townHall,1,Number.MAX_SAFE_INTEGER)).map((row,i)=>{
+      if(last!==row.prestige){rank=i+1;last=row.prestige;}return {...row,rank};
+    })};
+  }
+  for(let attempt=0;attempt<4;attempt++){
+    const [account,previous,source]=await Promise.all([read(profile),read(entry),input.action==="verified-rank-publish"?read(campaign):null]);
+    allowAccount(account);
+    const writes=[{verify:root+"/"+profile,currentDocument:{updateTime:account.updateTime}}];
+    if(input.action==="verified-rank-remove"){
+      if(!previous)return {removed:true};
+      if(await commit([...writes,{delete:root+"/"+entry,currentDocument:{updateTime:previous.updateTime}}]))return {removed:true};
+      continue;
+    }
+    const record=parse(source);
+    if(!record)fail("Only a server-verified campaign can publish Prestige.",409);
+    // Rank only committed gameplay. Never read an imported save or accept a score from a request.
+    const capital=record.cities?.[0]?.state??record.city, score=capital?.prestige, hall=capital?.buildings?.townHall;
+    if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
+    writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}},
+      {update:{name:root+"/"+entry,fields:{alias:{stringValue:input.alias},prestige:{integerValue:String(score)},townHall:{integerValue:String(hall)}}},
+       currentDocument:previous?{updateTime:previous.updateTime}:{exists:false}});
+    if(await commit(writes))return {published:true,prestige:score,townHall:hall};
+  }
+  fail("The score changed. Refresh and try again.",409);
+}
 export async function verifiedCampaignService(env,input){
   const project=env.FIREBASE_PROJECT;
   if(!["yes","staging"].includes(env.CIVILISATION_VERIFIED)||env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)
@@ -218,5 +260,15 @@ export async function verifiedCampaignService(env,input){
     if([409,412].includes(response.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(body.error?.status))return false;
     fail("Verified campaign storage is unavailable.",503);
   };
+  if(rankActions.has(input.action)){
+    const listRanked=async()=>{
+      const response=await fetch(url+":runQuery",{method:"POST",headers,body:JSON.stringify({structuredQuery:{
+        from:[{collectionId:rankCollection}],orderBy:[{field:{fieldPath:"prestige"},direction:"DESCENDING"}],limit:25
+      }})});
+      if(!response.ok)fail("Verified rankings are unavailable.",503);
+      return (await response.json()).flatMap(row=>row.document?[row.document]:[]);
+    };
+    return verifiedRankWithStorage({read,commit,listRanked,root,uid,input});
+  }
   return verifiedWithStorage({read,commit,root,uid,input});
 }

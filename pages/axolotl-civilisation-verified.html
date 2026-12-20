@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-verified.css?v=1">
-<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=beta-1"></script>
+<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=verified-rank-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -30,6 +30,20 @@
     <label>Difficulty <select name="difficulty"><option value="normal">Normal</option><option value="peaceful">Peaceful</option><option value="easy">Easy</option><option value="hard">Hard</option></select></label>
     <button type="submit">Start server-verified city</button>
   </form>
+  <section class="civ-panel civ-prestige" data-verified-rankings aria-labelledby="verified-rank-title">
+    <h2 id="verified-rank-title">Verified high scores</h2>
+    <p>Publishing shares only your chosen nickname, verified Prestige, and Town Hall level.</p>
+    <form class="civ-prestige-actions">
+      <label>Ranking nickname <input type="text" data-rank-name autocomplete="off" minlength="3" maxlength="24" required></label>
+      <button type="submit" data-rank-publish>Publish verified score</button>
+      <button type="button" data-rank-remove>Remove my score</button>
+      <button type="button" data-rank-refresh>Refresh rankings</button>
+    </form>
+    <p role="status" data-rank-status>Sign in to see verified scores.</p>
+    <table hidden><caption class="civ-sr-only">Top 25 verified Prestige scores</caption>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th><th scope="col">Town Hall</th></tr></thead><tbody></tbody>
+    </table>
+  </section>
   <div data-campaign hidden>
     <section class="civ-panel" aria-label="City totals">
       <div data-resources class="civ-verified-totals"></div>

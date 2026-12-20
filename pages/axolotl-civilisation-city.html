@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=city-viewport-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-wheel-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=saved-city-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=verified-rank-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -426,18 +426,15 @@
   <section id="prestige-panel" class="civ-panel civ-prestige" data-prestige-panel role="tabpanel" aria-labelledby="prestige-tab" tabindex="0" hidden>
     <h2>Prestige <output data-prestige-score>0</output></h2>
     <p>Earn Prestige by completing buildings, research, troop training, fortifications, and winning battles. Losses do not erase it.</p>
-    <h3>Solo rankings</h3>
-    <p>Optional Alpha standings based on cloud saves, not a competitive multiplayer ladder. Other signed-in players can see the nickname you choose, your published Prestige, and Town Hall level.</p>
-    <form class="civ-prestige-actions">
-      <label>Ranking nickname <input type="text" autocomplete="off" maxlength="24" data-rank-name required></label>
-      <button type="submit" data-rank-publish>Save &amp; publish</button>
+    <div data-verified-rankings>
+      <h3>Verified high scores</h3>
+      <p>The Prestige shown above is your personal Solo score. Only server-verified gameplay can post to the public rankings. Saved files and Firebase backups cannot post scores.</p>
       <button type="button" data-rank-refresh>Refresh rankings</button>
-      <button type="button" data-rank-remove hidden>Remove my entry</button>
-    </form>
-    <p role="status" data-rank-status>Sign in to view or join Solo rankings.</p>
-    <table hidden><caption class="civ-sr-only">Top 25 Solo Prestige rankings</caption>
+      <p role="status" data-rank-status>Sign in to see verified scores.</p>
+    <table hidden><caption class="civ-sr-only">Top 25 verified Prestige scores</caption>
       <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th><th scope="col">Town Hall</th></tr></thead><tbody></tbody>
     </table>
+    </div>
   </section>
   </div>
   <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>

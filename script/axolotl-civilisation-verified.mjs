@@ -1,3 +1,4 @@
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
@@ -14,6 +15,7 @@ import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-sol
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const fmt=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
 const root=document.querySelector("#civilisation-verified"), get=s=>root.querySelector(s);
+const rankings=mountVerifiedRankings(root,{canPublish:true});
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
 const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
 let user=null, campaign=null, busy=false, generation=0, viewTime=0, pending=null;
@@ -228,6 +230,7 @@ Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")]).then(([{au
   if(usingLocalFirebaseEmulators){msg("This test requires a verified Firebase account.");return;}
   onIdTokenChanged(auth,next=>{
     const verified=next?.emailVerified&&!next.isAnonymous?next:null;
+    rankings.connect(verified);
     if(user&&verified?.uid===user.uid){user=verified;return;}
     ++generation;user=verified;campaign=null;viewTime=0;busy=false;pending=null;
     presence.connect(null);render();
