@@ -638,7 +638,7 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
   const level=plot.level??0, stacking=STACKED_CITY.includes(id), barrack=id==="barracks";
   const singleton=isSingletonCityBuilding(state,id);
   const cap=state.classicHousing&&id==="house"?Number.MAX_SAFE_INTEGER:CITY_CATALOG[id].cap;
-  if(!level && singleton&&firstCityPlot(state,id)!==null)return {costs:{},seconds:0,allowed:false,reason:singletonMessage};
+  if(!level && singleton&&firstCityPlot(state,id)!==null)return {costs:{},seconds:0,allowed:false,alreadyBuilt:true,reason:singletonMessage};
   if(level>=cap)return {costs:{},seconds:0,allowed:false,reason:"Maximum level reached"};
   if(!level&&barrack){
     const modern=state.economyVersion>=ACADEMY_VERSION;

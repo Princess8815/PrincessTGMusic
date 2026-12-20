@@ -81,6 +81,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardo
       for(const {id,row,summary,cost,lock,action} of rows){
         if(id==="house")text(summary,houseCapacityHelp(0,getHousing?.()));
         const q=quote(index,id), available=Boolean(q?.allowed), label=describeBlocks(q);
+        row.hidden=q?.alreadyBuilt===true;
         row.dataset.available=String(available);
         text(cost,describeCost(q));cost.hidden=!cost.textContent;
         text(lock,label);lock.hidden=!label;

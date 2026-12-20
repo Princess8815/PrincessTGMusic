@@ -165,6 +165,8 @@ test("civic buildings are unique but existing duplicates and upgrades are preser
  for(const [id,index] of [["school",firstCityPlot(s,"school")],["tavern",firstCityPlot(s,"tavern")]]){
    const next=nextCityPlot(s);
    assert.match(cityBuildQuote(s,next,id).reason,/One per city/);
+   assert.equal(cityBuildQuote(s,next,id).alreadyBuilt,true);
+   assert.notEqual(cityBuildQuote(s,index,id).alreadyBuilt,true);
    const wood=s.resources.wood;
    assert.equal(startCityBuilding(s,next,id,s.lastTickAt),false);
    assert.equal(s.resources.wood,wood);
@@ -174,6 +176,7 @@ test("civic buildings are unique but existing duplicates and upgrades are preser
  assert.equal(restoreCivilisation(save(s),s.lastTickAt).buildings.school,2);
  assert.equal(cityBuildQuote(s,nextCityPlot(s),"storehouse").allowed,true);
  assert.equal(cityBuildQuote(s,nextCityPlot(s),"hut").allowed,true);
+ for(const id of ["storehouse","barracks","hut","house","embassy"])assert.notEqual(cityBuildQuote(s,nextCityPlot(s),id).alreadyBuilt,true);
 });
 
 test("available plots can hold more than ten Barracks, including active queues after reload",()=>{
