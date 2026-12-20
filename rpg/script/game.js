@@ -88,7 +88,7 @@ import {inventoryPrice} from "./inventory-capacity.js";
 import { ToolSlot } from "./tools.js?v=smithing-item-art";
 import { Equipment,EquipmentHUD,equipFromInventory,unequipToInventory } from "./equipment.js?v=smithing-item-art";
 import { VitalsHUD } from "./stats.js";
-import { SaveManager } from "./save-manager.js?v=dungeon-checkpoint-1-cutoff-2";
+import { SaveManager } from "./save-manager.js?v=email-required-1";
 import { restoreSave } from "./save-state.js";
 import { RpgMembership } from "./membership.js";
 import { watchGlobalXp,eventState,eventLabel,boostedXp } from "./xp-events.js";

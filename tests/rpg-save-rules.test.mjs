@@ -10,10 +10,22 @@ const state={position:{x:1858.97,y:594.58,facing:"left",mapId:"outside",gameMinu
 const envelope=s=>({version:1,revision:randomUUID(),state:s,updatedAt:serverTimestamp()});
 before(async()=>{env=await initializeTestEnvironment({projectId:"demo-axolotl-rpg",firestore:{rules:readFileSync("security/firestore.rules","utf8")}});});
 after(async()=>{await env?.cleanup();});
+test("RPG saves require the save owner to confirm their email",async()=>{
+ await env.clearFirestore();
+ const noEmail=doc(env.authenticatedContext(uid,{email_verified:false}).firestore(),path);
+ const confirmed=doc(env.authenticatedContext(uid,{email_verified:true}).firestore(),path);
+ const other=doc(env.authenticatedContext("other",{email_verified:true}).firestore(),path);
+ await assertFails(setDoc(noEmail,envelope(null)));
+ await assertSucceeds(setDoc(confirmed,envelope(null)));
+ await assertFails(getDoc(noEmail));
+ await assertFails(setDoc(noEmail,envelope(state)));
+ await assertFails(getDoc(other));
+ await assertSucceeds(getDoc(confirmed));
+});
 test("owner can save a newly tilled plot using the normal transaction; protected fields remain protected",async()=>{
  await env.clearFirestore();
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(state));});
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path);
  const tilled=structuredClone(state);tilled.position.farmTiles=[{x:37,y:12,crop:null,growth:0,watered:11,dead:false}];
  await assertSucceeds(runTransaction(db,async tx=>{await tx.get(ref);tx.set(ref,envelope(tilled));}));
  const stored=await getDoc(ref);if(stored.data().state.position.farmTiles.length!==1)throw Error("Plot not saved");
@@ -28,7 +40,7 @@ test("owner can save a newly tilled plot using the normal transaction; protected
 test("farm estate migration and sawmill purchases save with existing protections",async()=>{
  await env.clearFirestore();
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(state));});
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path),next=structuredClone(state);
  Object.assign(next.position,{farmEstateVersion:1,farmLand:["49,52"],farmTiles:Array.from({length:1100},(_,i)=>({x:24+i%36,y:68+Math.floor(i/36),crop:null,growth:0,watered:18,dead:false})),staminaShards:{upgrades:1,progress:0},lodestones:["willowfin","northwind"]});
  next.inventory.coins=63;next.shopPurchases={day:20,iron_nails:10};
  await assertSucceeds(runTransaction(db,async tx=>{await tx.get(ref);tx.set(ref,envelope(next));}));
@@ -38,7 +50,7 @@ test("farm estate migration and sawmill purchases save with existing protections
 test("new private gameplay features need no per-feature rules and cannot alter protected capacities",async()=>{
  await env.clearFirestore();
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(state));});
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path),next=structuredClone(state);
  next.features={construction:{level:2,blueprints:["shed"]},newQuest:{stage:1},futureSkill:{xp:12}};
  await assertSucceeds(setDoc(ref,envelope(next)));
  const bad=structuredClone(next);bad.inventory.unlockedSlots=20;await assertFails(setDoc(ref,envelope(bad)));
@@ -50,14 +62,14 @@ test("new private gameplay features need no per-feature rules and cannot alter p
 
 test("old clients cannot erase purchased farm land, tilled plots or construction",async()=>{
  await env.clearFirestore();const saved=structuredClone(state);Object.assign(saved.position,{farmEstateVersion:1,farmLand:["49,52"],farmTiles:[{x:25,y:68,crop:null,growth:0,watered:11,dead:false}]});saved.features={construction:{xp:80,buildings:[{id:"barn",kind:"barn",used:{plank:30}}]},livestock:{animals:[]}};
- await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(saved));});const ref=doc(env.authenticatedContext(uid).firestore(),path);
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(saved));});const ref=doc(env.authenticatedContext(uid,{email_verified:true}).firestore(),path);
  for(const change of [v=>{delete v.features;},v=>{delete v.position.farmLand;},v=>{delete v.position.farmEstateVersion;},v=>{v.position.farmTiles=[];},v=>{v.features.construction.buildings=[];},v=>{delete v.features.livestock;}]){const next=structuredClone(saved);change(next);await assertFails(setDoc(ref,envelope(next)));}
  const next=structuredClone(saved);next.position.farmTiles[0].crop="turnip";next.features.construction.buildings[0].used.iron_nails=5;await assertSucceeds(setDoc(ref,envelope(next)));await assertSucceeds(setDoc(ref,envelope(null)));
 });
 
 test("combined mining harvest construction and inventory autosave stays within expression budget",async()=>{
  await env.clearFirestore();const prior=structuredClone(state);Object.assign(prior.position,{farmEstateVersion:1,farmLand:[],farmTiles:Array.from({length:32},(_,i)=>({x:25+i%16,y:68+Math.floor(i/16),crop:"barley",growth:5,watered:38,dead:false})),staminaShards:{upgrades:2,progress:0},lodestones:["willowfin","northwind"],mineResources:Object.fromEntries(Array.from({length:10},(_,i)=>["mine"+i,{rocks:[],mined:[]}]))});prior.features={construction:{xp:0,buildings:[],furniture:[],stock:{}},livestock:{animals:[],mounted:null,lastDay:39},seedMakers:{}};prior.inventory.unlockedSlots=30;prior.inventory.coins=185;prior.shopPurchases={day:34,barley_seed:30};
- await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(prior));});const next=structuredClone(prior);Object.assign(next.position,{x:612.66,y:220.39,mapId:"ore-mine-willowfin-mines-1",elevation:-1,gameMinutes:56760,staminaShards:{upgrades:2,progress:1}});next.position.farmTiles.forEach(p=>Object.assign(p,{crop:null,growth:0,watered:-1}));next.position.mineResources.mine0.mined=Array.from({length:9},(_,i)=>({x:i,y:4,collected:true}));next.features.construction.buildings.push({id:"room",kind:"room",x:9,y:4,used:{plank:0,iron_nails:0,stone:0}});next.features.construction.stock.f16=1;next.inventory.coins=523;next.inventory.slots[0]={id:"barley_seed",quantity:30};next.skills.mining=500;next.stats.stamina=15;next.activeTool="pickaxe";next.shopPurchases.day=39;next.messages[0].text="Mined copper";const ref=doc(env.authenticatedContext(uid).firestore(),path);await assertSucceeds(setDoc(ref,envelope(next)));
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),path),envelope(prior));});const next=structuredClone(prior);Object.assign(next.position,{x:612.66,y:220.39,mapId:"ore-mine-willowfin-mines-1",elevation:-1,gameMinutes:56760,staminaShards:{upgrades:2,progress:1}});next.position.farmTiles.forEach(p=>Object.assign(p,{crop:null,growth:0,watered:-1}));next.position.mineResources.mine0.mined=Array.from({length:9},(_,i)=>({x:i,y:4,collected:true}));next.features.construction.buildings.push({id:"room",kind:"room",x:9,y:4,used:{plank:0,iron_nails:0,stone:0}});next.features.construction.stock.f16=1;next.inventory.coins=523;next.inventory.slots[0]={id:"barley_seed",quantity:30};next.skills.mining=500;next.stats.stamina=15;next.activeTool="pickaxe";next.shopPurchases.day=39;next.messages[0].text="Mined copper";const ref=doc(env.authenticatedContext(uid,{email_verified:true}).firestore(),path);await assertSucceeds(setDoc(ref,envelope(next)));
 });
 
 test("world layout is publicly readable but only active staff can publish sequential revisions",async()=>{
@@ -76,7 +88,7 @@ test("world layout is publicly readable but only active staff can publish sequen
 
 test("dungeon character can round-trip rewards and personal times",async()=>{
  await env.clearFirestore();
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path),next=structuredClone(state);
  next.position.dungeonRewards={abyssal:{completed:true}};next.position.dungeonBestTimes={abyssal:420};
  await assertSucceeds(setDoc(ref,envelope(next)));
  next.position.dungeonBestTimes.abyssal=400;
@@ -86,7 +98,7 @@ test("dungeon character can round-trip rewards and personal times",async()=>{
 
 test("new accounts still require valid cosmetics, and only owners can write their saves",async()=>{
  await env.clearFirestore();
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),bad=structuredClone(state);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path),bad=structuredClone(state);
  bad.character.skin="invalid";await assertFails(setDoc(ref,envelope(bad)));
  await assertFails(setDoc(doc(env.authenticatedContext("other").firestore(),path),envelope(state)));
  await assertSucceeds(setDoc(ref,envelope(state)));
@@ -98,7 +110,7 @@ test("new accounts still require valid cosmetics, and only owners can write thei
 
 test("first save and reset enforce base capacity without stopping a new character",async()=>{
  await env.clearFirestore();
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path);
  const badBank=structuredClone(state);badBank.bank.capacity=125;
  const badSlots=structuredClone(state);badSlots.inventory.unlockedSlots=20;
  await assertFails(setDoc(ref,envelope(badBank)));
@@ -112,7 +124,7 @@ test("first save and reset enforce base capacity without stopping a new characte
 
 test("non-dungeon character can round-trip its new loadout and Ranged XP",async()=>{
  await env.clearFirestore();
- const db=env.authenticatedContext(uid).firestore(),ref=doc(db,path),next=structuredClone(state);
+ const db=env.authenticatedContext(uid,{email_verified:true}).firestore(),ref=doc(db,path),next=structuredClone(state);
  Object.assign(next.equipment,{fishing_bait:{id:"feather",quantity:15},fishing_hook:null,fishing_addon:null});
  next.skills.ranged=1234;next.equipment.sword={id:"wooden_shortbow",quantity:1};
  await assertSucceeds(setDoc(ref,envelope(next)));

@@ -1,4 +1,4 @@
-import {readRpgRoster,readSlotLaunch,selectedSlot,setSelectedSlot,writeSlotLaunch} from "./character-slots.js";
+import {readRpgRoster,readSlotLaunch,selectedSlot,setSelectedSlot,writeSlotLaunch} from "./character-slots.js?v=email-required-1";
 import {normalizeCharacterMode,modeXpMultiplier,modeLootMultiplier} from "./character-modes.js";
 const id=x=>document.getElementById(x);
 const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
@@ -9,7 +9,7 @@ function modeText(raw){
 export class CharacterRoster{
  constructor(game,{load=readRpgRoster}={}){
   this.game=game;this.load=load;this.dialog=id("rpg-character-roster");this.list=id("rpg-character-list");this.form=id("rpg-character-mode-form");
-  this.status=id("rpg-character-roster-status");this.preview=id("rpg-character-bonus");this.iron=id("rpg-character-trading");this.difficulty=id("rpg-character-difficulty");
+  this.status=id("rpg-character-roster-status");this.accountLink=id("rpg-character-account-link");this.preview=id("rpg-character-bonus");this.iron=id("rpg-character-trading");this.difficulty=id("rpg-character-difficulty");
   this.traveler=id("rpg-character-traveler");this.adventurous=id("rpg-character-adventurous");this.leave=false;
   this.form.addEventListener("input",()=>this.paintBonus());
   this.form.onsubmit=e=>{e.preventDefault();if(this.draft)this.launch(this.draft,this.readMode());};
@@ -27,6 +27,7 @@ export class CharacterRoster{
   this.busy=true;this.leave=false;
   try{
    if(this.game.active){await this.game.leave();if(this.game.active)return;}
+   this.accountLink.hidden=true;this.data=null;this.draft=null;
    this.list.replaceChildren();this.form.hidden=true;this.list.hidden=false;this.status.textContent="Loading characters…";
    if(!this.dialog.open)this.dialog.showModal();
    this.data=await this.load();
@@ -39,7 +40,10 @@ export class CharacterRoster{
     if(!this.data.slots.some(s=>s.used)){this.newCharacter(preferred);return;}
    }
    this.render();
-  }catch(e){this.status.textContent="Couldn’t load your characters. No save was changed. Close and try again.";console.warn("Character roster",e);}
+  }catch(e){
+   if(e.code==="rpg/email-unconfirmed"||e.code==="rpg/sign-in-required"){
+    this.status.textContent=e.message;this.accountLink.hidden=false;
+   }else this.status.textContent="Couldn’t load your characters. No save was changed. Close and try again.";console.warn("Character roster",e);}
   finally{this.busy=false;}
  }
  render(){

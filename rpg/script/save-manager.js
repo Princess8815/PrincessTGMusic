@@ -1,4 +1,5 @@
-import {guestSaveKey,readGuestSlot,rpgSlotId,RPG_SLOT_IDS} from "./character-slots.js";
+import {guestSaveKey,readGuestSlot,rpgSlotId,RPG_SLOT_IDS} from "./character-slots.js?v=email-required-1";
+import {canPlayRpg,requireRpgEmail} from "./email-access.mjs";
 import {canCharacterFastTravel,canUsePurchasedStarCoins,characterMode} from "./character-modes.js";
 import {acquireRpgSession} from "../../script/session-handoff.js";
 import {bankPrice,BANK_MAX,BANK_STEP} from "./bank.js";
@@ -44,9 +45,10 @@ export class SaveManager{
     const [{auth,db,usingLocalFirebaseEmulators},sdk,authSdk]=await Promise.all([
       import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")
     ]);
+    const initial=await requireRpgEmail(auth);
     this.releaseSession=await acquireRpgSession(()=>this.handoff());
-    await auth.authStateReady();
-    this.auth=auth;this.db=db;this.sdk=sdk;this.uid=auth.currentUser?.uid??null;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
+    if(!canPlayRpg(auth.currentUser)||auth.currentUser.uid!==initial.uid)throw Error("Your account changed. Try again.");
+    this.auth=auth;this.db=db;this.sdk=sdk;this.uid=initial.uid;this.emulator=usingLocalFirebaseEmulators;this.deathDebitAllowed=deathDebitEnabled(this.uid,location.origin,isLocalPreview()?getLocalFirebaseMode():null,this.emulator);
     this.slotId=choice&&choice.ownerUid===this.uid?rpgSlotId(choice.slotId):"character";
     this.guestKey=guestSaveKey(this.slotId);
     let record;
@@ -58,12 +60,11 @@ export class SaveManager{
       this.testKey=testSaveKey(this.uid,this.emulator);this.deathDebitAllowed=true;
       record=JSON.parse(localStorage.getItem(this.testKey)||"null");
       this.testCoins=Number.isSafeInteger(record?.testCoins)&&record.testCoins>=0?record.testCoins:TEST_START_COINS;
-    }else if(this.uid){
+    }else{
       this.ref=sdk.doc(db,"users",this.uid,"rpgSaves",this.slotId);
       const snap=await sdk.getDocFromServer(this.ref);record=snap.exists()?snap.data():null;
-    }else{
-      try{record=readGuestSlot(this.slotId);}catch{record=null;}
     }
+    if(!canPlayRpg(auth.currentUser)||auth.currentUser.uid!==this.uid)throw Error("Your account changed. Try again.");
     if(record?.state?.features?.hardcoreDeath?.at)throw Error("That Hardcore character died permanently. Return to Characters and choose another slot.");
     if(record?.state&&choice?.create&&choice.ownerUid===this.uid&&this.slotId===choice.slotId)throw Error("This slot was created in another tab. Reopen Characters to load it.");
     if(record&&record.version!==1)throw Error("Unsupported RPG save version");
@@ -74,8 +75,15 @@ export class SaveManager{
     if(isLocalPreview())globalThis.downloadRpgFarmBackups=()=>{const blob=new Blob([JSON.stringify(readFarmSnapshots(this.backupKey),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="rpg-farm-backups.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
     this.message(this.testMode?"Separate test save loaded (this browser)":this.uid?"Account save loaded":"Guest progress saves on this browser");
     this.watchWallet();
-    this.unwatch=authSdk.onAuthStateChanged(auth,user=>{
-      if((user?.uid??null)!==this.uid){this.walletUnwatch?.();document.getElementById("rpg-star-balance").textContent="Account changed; reload";this.blocked=true;this.stop();this.message("Account changed. Reload to continue saving.");this.game.notify("Account changed. Reload the RPG before continuing.");}
+    this.unwatch=authSdk.onIdTokenChanged(auth,user=>{
+      if(canPlayRpg(user)&&user.uid===this.uid)return;
+      this.walletUnwatch?.();this.blocked=true;this.stop();
+      const g=this.game;
+      g.active=false;g.clearKeys();g.idleLogout?.stop();g.desktopMouse?.release();
+      if(g.frame!=null){cancelAnimationFrame(g.frame);g.frame=null;}
+      for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();
+      g.audio?.updateSoundscape(null,null,null,false,false);
+      g.loading.hidden=false;g.loadingMessage.textContent="Sign in with a confirmed email, then reload to play.";g.retry.hidden=false;
     });
     return record?.state??null;
   }

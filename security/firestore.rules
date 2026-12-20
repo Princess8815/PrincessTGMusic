@@ -334,6 +334,9 @@ service cloud.firestore {
     function rpgDebitSlot(d) { return d.get('rpgSpendAt',null) == request.time ? d.get('rpgSpendSlot','') : 'character'; }
 
     match /users/{uid}/rpgSaves/{saveId} {
+      function verifiedSaveOwner() {
+        return isOwner(uid) && request.auth.token.get("email_verified", false) == true;
+      }
       function modeValid(m) {
         return m is map && m.keys().hasOnly(['iron','difficulty','traveler','adventurous'])
           && m.iron is bool && m.traveler is bool && m.adventurous is bool
@@ -506,7 +509,7 @@ service cloud.firestore {
               ? (next == null || validCharacter(next))
               : (s.position.mapId == 'house' && next != null && next.name == prior.name && validCharacter(next)));
       }
-      allow get: if isOwner(uid) && rpgSlot(saveId) && (saveId == 'character' || rpgModePilot());
+      allow get: if verifiedSaveOwner() && rpgSlot(saveId) && (saveId == 'character' || rpgModePilot());
       function capacitiesAuthorized(s,old) {
         let bag=old.inventory.unlockedSlots;
         let nextBag=s.inventory.unlockedSlots;
@@ -533,8 +536,8 @@ service cloud.firestore {
             && validGameplayState(s)
             && (s.get('character',null) == null || validCharacter(s.character))));
       }
-      allow create: if isOwner(uid) && rpgSlot(saveId) && newSlotAuthorized(request.resource.data.state) && validInitialSave(request.resource.data);
-      allow update: if isOwner(uid) && rpgSlot(saveId)
+      allow create: if verifiedSaveOwner() && rpgSlot(saveId) && newSlotAuthorized(request.resource.data.state) && validInitialSave(request.resource.data);
+      allow update: if verifiedSaveOwner() && rpgSlot(saveId)
         && (resource.data.state == null
           ? (newSlotAuthorized(request.resource.data.state) && validInitialSave(request.resource.data))
           : allowedRpgUpdate(request.resource.data,resource.data.state));

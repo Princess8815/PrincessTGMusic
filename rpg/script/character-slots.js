@@ -1,5 +1,6 @@
 // Slot 1 keeps the original document and localStorage key. Slots 2 and 3 never
 // copy or migrate that data, so upgrading cannot overwrite the first character.
+import {canPlayRpg,requireRpgEmail} from "./email-access.mjs";
 export const RPG_SLOT_IDS=Object.freeze(["character","character2","character3"]);
 const GUEST_KEY="axolotl-rpg:guest-save-v1";
 const LAUNCH_KEY="axolotl-rpg:character-launch-v1";
@@ -23,10 +24,8 @@ export function readSlotLaunch(session=globalThis.sessionStorage){
 }
 export async function readRpgRoster(){
  const [{auth,db},sdk]=await Promise.all([import("../../script/firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js")]);
- await auth.authStateReady();
- const uid=auth.currentUser?.uid??null;
+ const {uid}=await requireRpgEmail(auth);
  const slots=await Promise.all(RPG_SLOT_IDS.map(async id=>{
-  if(!uid)return slotSummary(readGuestSlot(id),id);
   try{
    const snapshot=await sdk.getDocFromServer(sdk.doc(db,"users",uid,"rpgSaves",id));
    return slotSummary(snapshot.exists()?snapshot.data():null,id);
@@ -35,6 +34,6 @@ export async function readRpgRoster(){
    throw e;
   }
  }));
- if((auth.currentUser?.uid??null)!==uid)throw Error("Your account changed. Reopen Characters to continue.");
+ if(!canPlayRpg(auth.currentUser)||auth.currentUser.uid!==uid)throw Error("Your account changed. Reopen Characters to continue.");
  return {uid,slots,modeSupport:slots.slice(1).every(s=>!s.unavailable)};
 }
