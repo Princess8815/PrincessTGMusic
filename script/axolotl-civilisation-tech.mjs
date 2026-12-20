@@ -92,21 +92,25 @@ export function canResearch(state, id) {
 
 export const researchMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence"));
 
-export function startResearch(state, id, at, boost = null) {
+export function startResearch(state, id, at, boost = null, {pinLevel=false}={}) {
   if (!canResearch(state, id)) return false;
   const quote = researchQuote(state, id);
   if(quote.costs)for(const [k,n] of Object.entries(quote.costs))state.resources[k]=(Math.round(state.resources[k]*100)-n*100)/100;
   else state.techPoints -= quote.cost * 100;
-  state.research = {id, finishesAt:at + timedJobDuration(boost,at,researchMillis(state,quote))};
+  state.research = {id, finishesAt:at + timedJobDuration(boost,at,researchMillis(state,quote)),
+    ...(pinLevel?{targetLevel:(state.techLevels[id]??0)+1,...(quote.costs?{paidCosts:{...quote.costs}}:{})}:{})};
   return true;
 }
 
 export function finishResearch(state) {
-  const id = state.research.id;
-  const before = baseLand(state.techLevels.landManagement);
-  state.techLevels[id]++;
-  state.land += baseLand(state.techLevels.landManagement) - before;
-  state.research = null;
+  const order=state.research, id=order.id, last=state.techLevels[id]??0;
+  const target=Number.isSafeInteger(order.targetLevel)?order.targetLevel:last+1;
+  state.research=null;
+  if(target!==last+1||target>techMaxLevel(id))return false;
+  const before=baseLand(state.techLevels.landManagement);
+  state.techLevels[id]=target;
+  state.land+=baseLand(state.techLevels.landManagement)-before;
+  return true;
 }
 
 export function canAcquireLand(state) {

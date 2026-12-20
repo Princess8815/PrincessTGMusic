@@ -14,9 +14,9 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=starter-row-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-rail-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=queue-direction-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=presence-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=march-tabs-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=empire-research-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -188,7 +188,7 @@
       <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
       <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd><dd class="civ-rate" data-rate="iron" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
       <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd><dd class="civ-rate" data-rate="gold" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
+      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth civ-base-pop" data-village="housing-cap" hidden></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
       <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
     </dl>
   </aside>
@@ -264,6 +264,7 @@
     <p class="civ-sr-only" data-village="building" role="status"></p>
   </section>
   <dialog id="tech-panel" class="civ-panel civ-tech civ-building-dialog" aria-label="Academy">
+    <p data-shared-research-note hidden>Completed research applies to every city. Each city queues research in its own Academy.</p>
     <div class="civ-building-dialog-bar"><strong>Academy</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Academy">Close</button></form></div>
     <div class="civ-subtabs civ-research-tabs" data-civ-tabs role="tablist" aria-label="Research trees">
       <button type="button" class="ptg-theme-exempt" id="economy-tree-tab" role="tab" aria-selected="true" aria-controls="economy-tree-panel">Economy</button>

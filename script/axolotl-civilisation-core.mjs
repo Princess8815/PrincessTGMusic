@@ -9,7 +9,7 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=instant-heroes-1';
-import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
+import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
 
 import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
@@ -209,7 +209,7 @@ export const resourceRates = state => {
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false}={}) {
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false}={}) {
   const academy=upgradeAcademy||saved?.economyVersion===ACADEMY_VERSION;
   const plotted=academy||upgradeCity||saved?.economyVersion===CITY_VERSION;
   const loyal=plotted||upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
@@ -221,7 +221,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const techLevels = Object.fromEntries(TECH_IDS.map(id => [id, clampInt(saved?.techLevels?.[id], techMaxLevel(id))]));
   // A prerequisite can itself be invalid in old/malformed imports. Resolve transitively.
   let unlinked;
-  do {
+  if(!sharedResearch)do {
     unlinked = false;
     for (const id of TECH_IDS) if (techLevels[id] && !(academy&&LEGACY_HOUSING_RESEARCH.includes(id)) && !techUnlocked({techLevels,buildings,...(plotted&&saved?.city?{city:saved.city}: {})}, id)) {
       techLevels[id] = 0;
@@ -232,11 +232,15 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   if (!academy&&!techLevels.bigHouse) buildings.bigHouse = 0;
   const acquiredLand = clampInt(saved?.acquiredLand, ACQUIRED_LAND_LIMIT);
   const landCap = baseLand(techLevels.landManagement) + acquiredLand;
-  const researchId = saved?.research?.id;
-  const researchTime = saved?.research?.finishesAt;
-  let research = techUnlocked({techLevels,buildings,...(plotted&&saved?.city?{city:saved.city}: {})}, researchId) && researchQuote({techLevels},researchId)
-    && Number.isSafeInteger(researchTime) && researchTime > 0
-    ? {id:researchId, finishesAt:Math.min(researchTime, now + researchQuote({techLevels},researchId).seconds * 1000)} : null;
+  const researchId = saved?.research?.id, researchTime=saved?.research?.finishesAt;
+  const pinned=sharedResearch&&Number.isSafeInteger(saved?.research?.targetLevel)?saved.research.targetLevel:null;
+  const paid=sharedResearch&&saved?.research?.paidCosts&&typeof saved.research.paidCosts==="object"?
+    Object.fromEntries(Object.entries(saved.research.paidCosts).filter(([key,n])=>RESOURCE_IDS.includes(key)&&Number.isSafeInteger(n)&&n>=0&&n<=MAX_STORAGE)):null;
+  const researchState={techLevels,buildings,...(sharedResearch?{economyVersion:academy?ACADEMY_VERSION:0}:{}),...(plotted&&saved?.city?{city:saved.city}: {})};
+  const quote=researchQuote(researchState,researchId);
+  let research=techUnlocked(researchState,researchId)&&quote&&Number.isSafeInteger(researchTime)&&researchTime>0&&
+    (pinned===null||pinned===techLevels[researchId]+1)
+    ? {id:researchId,finishesAt:Math.min(researchTime,now+quote.seconds*1000),...(pinned!==null?{targetLevel:pinned,...(paid?{paidCosts:paid}:{})}:{})}:null;
   const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
     ? Math.min(saved.lastTickAt, now) : now;
   const finishesAt = saved?.construction?.finishesAt ?? saved?.pendingHut?.finishesAt;
@@ -503,8 +507,11 @@ export function advanceCivilisation(state, now, {onBattle,unlimitedOffline=false
     const [type,entry]=events.shift();
     simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)), unlimitedOffline);
     if (type === "research") {
-      awardHeroXp(state,mayorId(state),Math.min(600,5+Math.ceil((researchQuote(state,entry.id)?.cost??Object.values(researchQuote(state,entry.id)?.costs??{}).reduce((sum,n)=>sum+n,0))*1.5)));
-      finishResearch(state); addPrestige(state,researchPrestige(state.techLevels[entry.id])); syncPopulationTrend(state);
+      const quote=researchQuote(state,entry.id);
+      if(finishResearch(state)){
+        awardHeroXp(state,mayorId(state),Math.min(600,5+Math.ceil((quote?.cost??Object.values(quote?.costs??{}).reduce((sum,n)=>sum+n,0))*1.5)));
+        addPrestige(state,researchPrestige(state.techLevels[entry.id]));syncPopulationTrend(state);
+      }
     }
     else if (type === "construction" && entry.downgrade) {
       state.construction=null;
