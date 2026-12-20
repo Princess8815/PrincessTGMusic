@@ -243,6 +243,12 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   comfort?.addEventListener("click",()=>order("comfort",{}));
   const tax=get("#civ-tax");
   tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
+  const pause=get("[data-solo-pause]"), resume=get("[data-solo-resume]"), pauseDialog=get("[data-solo-pause-dialog]");
+  pause?.addEventListener("click",()=>order("pause",{}));
+  pauseDialog?.addEventListener("cancel",event=>{if(current.paused)event.preventDefault();});
+  resume?.addEventListener("click",()=>void exchange(()=>session.awaitingConfirmation?session.retry():session.command("resume",{})));
+  const pauseSave=get("[data-paused-save]");
+  if(pauseSave){text(pauseSave,"Refresh from Firebase");pauseSave.addEventListener("click",()=>void exchange(()=>session.awaitingConfirmation?session.retry():session.read()));}
   const refreshButton=get("[data-solo-account-save]");
   if(refreshButton){
     refreshButton.hidden=false;
@@ -272,6 +278,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       range.disabled=blocked();
     }
     if(refreshButton){refreshButton.disabled=busy;text(refreshButton,session.awaitingConfirmation?"Confirm last order":"Refresh from Firebase");}
+    if(pause){pause.hidden=!!current.world.gameOver;pause.disabled=blocked();pause.setAttribute("aria-pressed",String(current.paused));}
+    if(pauseDialog){
+      if(current.paused&&!pauseDialog.open)pauseDialog.showModal();
+      else if(!current.paused&&pauseDialog.open)pauseDialog.close();
+      text(get("[data-paused-status]"),status?.textContent??"");
+      text(get("[data-paused-truce]"),current.world.protected?"Beginner truce is active.":"");
+      if(resume)resume.disabled=busy;
+      if(pauseSave)pauseSave.disabled=busy;
+    }
     tavern.render(state,blocked(),t);military.render(t);hospital.render(state,blocked());
     if(gates){gates.disabled=blocked();gates.checked=state.gatesOpen!==false;}
     if(fort){const quote=fortQuote(state,fortType.value,Number(fortQty.value),t);fort.querySelector("[data-build-fort]").disabled=blocked()||!quote?.allowed;}

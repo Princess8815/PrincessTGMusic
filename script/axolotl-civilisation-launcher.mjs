@@ -32,7 +32,7 @@ const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelect
 const removeLocal=menu.querySelector("[data-remove-local-solo]");
 const accountLoad=menu.querySelector("[data-solo-account-load]");
 const retainedCloud=menu.querySelector("[data-solo-retained-cloud]");
-let rankedAuthority=null,foundRanked=null,rankedUid=null;
+let rankedAuthority=null,foundRanked=null,rankedUid=null,rankedPrevious=null;
 retainedCloud?.addEventListener("click",()=>{if(foundCloud)location.assign(SOLO_CITY+"&legacy=1");});
 let session=0, legacyAccess={}, cloudUser=null, backup=null;
 const newGame=menu.querySelector("[data-solo-new] button[type=submit]"), moveBrowser=menu.querySelector("[data-solo-migrate]"), previousCloud=menu.querySelector("[data-solo-previous-cloud]");
@@ -98,10 +98,10 @@ menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
     if(newGame.disabled||!firebaseSoloUser(firebaseAuth?.currentUser))return;
     const current=foundCloud;
     if(rankedAuthority){
-      if(foundRanked)return;
-      if(current&&!confirm("Start a server-verified Solo city? Your earlier Firebase city stays available."))return;
+      if(foundRanked&&!confirm("Start a new verified Solo game? This one will be kept as your previous verified city."))return;
+      if(!foundRanked&&current&&!confirm("Start a server-verified Solo city? Your earlier Firebase city stays available."))return;
       void firebaseMenuAction(async()=>{
-        const result=await rankedAuthority.start(select.value);
+        const result=await (foundRanked?rankedAuthority.reset(select.value):rankedAuthority.start(select.value,current?savedSoloPlan({getItem:()=>null},{latest:current.snapshot}):undefined));
         if(!result.ok||!result.campaign)throw Error(result.message??"No server-verified campaign was created.");
       });return;
     }
@@ -124,7 +124,15 @@ if(firebaseOnly){
     void firebaseMenuAction(uid=>firebaseAccess.moveLegacy(uid,localStorage,current));
   });
   previousCloud.addEventListener("click",async()=>{
-    if(previousCloud.disabled||!foundCloud||!foundPrevious)return;
+    if(previousCloud.disabled)return;
+    if(foundRanked&&rankedPrevious){
+      const revision=rankedPrevious.revision;
+      if(confirm("Restore your previous verified Solo city? Your current city becomes the previous save."))void firebaseMenuAction(async()=>{
+        const result=await rankedAuthority.restore(revision);
+        if(!result.ok)throw Error(result.message);
+      });return;
+    }
+    if(!foundCloud||!foundPrevious)return;
     if(!confirm("Restore the previous Firebase campaign? Your current game becomes the previous save."))return;
     const now=foundCloud,previous=foundPrevious;
     void firebaseMenuAction(async uid=>{
@@ -137,7 +145,7 @@ if(firebaseOnly){
 async function openFirebaseMenu(){
   const run=++menuRun;
   resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=true;
-  moveBrowser.hidden=previousCloud.hidden=true;foundCloud=foundPrevious=browserMigration=foundRanked=null;
+  moveBrowser.hidden=previousCloud.hidden=true;foundCloud=foundPrevious=browserMigration=foundRanked=rankedPrevious=null;
   if(retainedCloud)retainedCloud.hidden=true;
   resume.textContent="Continue from Firebase";
   if(!firebaseReady){message.textContent="Checking your account…";return;}
@@ -157,7 +165,11 @@ async function openFirebaseMenu(){
     foundCloud=loaded;foundPrevious=prior;
     if(ranked&&!ranked.ok)throw Error(ranked.message);
     if(ranked?.campaign){
-      foundRanked=ranked.campaign;resume.disabled=false;
+      foundRanked=ranked.campaign;resume.disabled=newGame.disabled=false;
+      const archive=await rankedAuthority.archive();
+      if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid||!menu.open)return;
+      rankedPrevious=archive.ok?archive.previous:null;
+      if(rankedPrevious){previousCloud.hidden=previousCloud.disabled=false;}
       if(retainedCloud)retainedCloud.hidden=!loaded;
       message.textContent="Continue: "+SOLO_DIFFICULTIES[foundRanked.difficulty].name+" · "+(foundRanked.totals?.prestige??foundRanked.city.prestige).toLocaleString("en-US")+" Prestige";
       return;

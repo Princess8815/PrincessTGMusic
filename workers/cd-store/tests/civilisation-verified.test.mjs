@@ -420,3 +420,32 @@ test("normal city relief and recovery use the server-owned roster and balances",
  const after=(await f.load()).campaign;
  assert.equal(after.relief.orders.length,0);assert.equal(after.relief.history[0].status,"delivered");
 });
+
+test("verified New Game archives the old city and Restore swaps it without accepting snapshot data",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,row=>{row.city.prestige=889;});
+ const reset={action:"verified-reset",difficulty:"hard",revision:1};
+ await assert.rejects(f.call({...reset,city:{prestige:99}}),{status:400});
+ await assert.rejects(f.call(reset,"bob"),{status:409});
+ const restarted=(await f.call(reset)).campaign;
+ assert.equal(restarted.revision,2);assert.equal(restarted.totals.prestige,0);assert.equal(restarted.difficulty,"hard");
+ await assert.rejects(f.call(reset),{status:409});
+ const earlier=(await f.call({action:"verified-archive-read"})).previous;
+ assert.deepEqual(earlier,{revision:1,difficulty:"easy",prestige:889});
+ assert.equal((await f.call({action:"verified-archive-read"},"bob")).previous,null);
+ await assert.rejects(f.call({action:"verified-restore",revision:2,archiveRevision:2}),{status:409});
+ const restored=(await f.call({action:"verified-restore",revision:2,archiveRevision:1})).campaign;
+ assert.equal(restored.revision,3);assert.equal(restored.totals.prestige,889);assert.ok(restored.paused);
+ assert.equal((await f.call({action:"verified-archive-read"})).previous.difficulty,"hard");
+});
+
+test("a verified campaign may reuse cosmetic road and hall positions only",async()=>{
+ const f=fixture(), plan={hall:8,roads:[0,7,21,28]};
+ const request={action:"verified-start",difficulty:"easy",plan};
+ await assert.rejects(f.call({...request,plan:{...plan,prestige:990}}),{status:400});
+ const result=(await f.call(request)).campaign;
+ assert.deepEqual(result.city.city.plan,plan);
+ assert.equal(result.city.prestige,0);assert.equal(result.city.resources.gold,20);
+ const changed=(await f.call({action:"verified-reset",revision:1,difficulty:"hard"})).campaign;
+ assert.deepEqual(changed.city.city.plan,plan);assert.equal(changed.city.prestige,0);
+});

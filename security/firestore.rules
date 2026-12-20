@@ -48,6 +48,7 @@ service cloud.firestore {
     match /civilisationVerified/{uid} {
       allow read, write: if false;
     }
+    match /civilisationVerified/{uid}/saves/{slot} { allow read, write: if false; }
 
     // Audio metadata is public; only trusted Admin SDK jobs may write.
     // Push tokens are private; only authenticated server callables may access them.

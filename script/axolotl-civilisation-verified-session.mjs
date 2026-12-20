@@ -67,6 +67,11 @@ export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,r
         }
         return failure(response.status===409?"refresh":"rejected",typeof json?.error==="string"?json.error:"Firebase did not accept the request.");
       }
+      if(data.action==="verified-archive-read"){
+        const previous=json?.previous;
+        return previous===null||record(previous)&&validRevision(previous.revision)&&difficulties.has(previous.difficulty)&&Number.isSafeInteger(previous.prestige)?
+          {ok:true,previous:structuredClone(previous)}:failure("response","The server did not return valid archive information.");
+      }
       if(!Number.isSafeInteger(json?.serverNow)||!(json.campaign===null||record(json.campaign)&&record(json.campaign.city)&&validRevision(json.campaign.revision))||
         (data.action!=="verified-read"&&json.campaign===null)||
         (isCommand&&json.campaign.revision<=data.revision)||
@@ -82,10 +87,19 @@ export function verifiedSoloSession({currentUser,fetchRequest=globalThis.fetch,r
   }
   return {
     read:()=>exchange({action:"verified-read"}),
-    start(difficulty){
+    archive:()=>exchange({action:"verified-archive-read"}),
+    reset(difficulty){
+      if(!difficulties.has(difficulty)||!campaign||pending)return Promise.resolve(failure("invalid","Load the campaign and confirm pending orders first."));
+      return exchange({action:"verified-reset",revision:campaign.revision,difficulty});
+    },
+    restore(archiveRevision){
+      if(!validRevision(archiveRevision)||!campaign||pending)return Promise.resolve(failure("invalid","Load both campaigns and confirm pending orders first."));
+      return exchange({action:"verified-restore",revision:campaign.revision,archiveRevision});
+    },
+    start(difficulty,plan){
       if(!difficulties.has(difficulty))return Promise.resolve(failure("invalid","Choose a valid difficulty."));
       if(pending)return Promise.resolve(failure("pending","Confirm your previous order first."));
-      return exchange({action:"verified-start",difficulty});
+      return exchange({action:"verified-start",difficulty,...(plan?{plan}:{} )});
     },
     command(command,args={}){
       if(disconnected())return Promise.resolve(failure("account-changed","Reopen Solo with your verified Firebase account."));

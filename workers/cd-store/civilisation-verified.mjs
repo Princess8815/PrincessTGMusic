@@ -1,4 +1,5 @@
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
+import {PLAN_CELLS,hallCells,normalizeTownPlan} from "../../script/axolotl-civilisation-planner.mjs";
 import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
 import {GATHER_IDS,serializeCivilisation,gather,resourceCap,populationLimit,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
 import {CITY_WALL_INDEX,CITY_CATALOG,cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
@@ -33,10 +34,13 @@ const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const rankActions=new Set(["verified-rank-list","verified-rank-publish","verified-rank-remove"]);
 const rankCollection="civilisationVerifiedPrestige";
+const archiveActions=new Set(["verified-archive-read","verified-reset","verified-restore"]);
 const validAlias=name=>typeof name==="string"&&/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$/.test(name);
 const difficulty=new Set(["peaceful","easy","normal","hard"]);
 const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
   Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+const planLayout=value=>exact(value,["hall","roads"])&&(value.hall===null||hallCells(value.hall).length>0)&&
+  Array.isArray(value.roads)&&value.roads.length<=PLAN_CELLS&&value.roads.every(index=>bounded(index,0,PLAN_CELLS-1));
 const resource=value=>GATHER_IDS.includes(value);
 const plot=value=>value===CITY_WALL_INDEX||bounded(value,0,49);
 const building=value=>typeof value==="string"&&Object.hasOwn(CITY_CATALOG,value);
@@ -76,11 +80,19 @@ function request(input){
   if(!input||typeof input!=="object"||Array.isArray(input))fail("Invalid campaign request.",400);
   const keys=["action",...(Object.hasOwn(input,"idToken")?["idToken"]:[])];
   if(input.action==="verified-read"&&exact(input,keys))return null;
+  if(archiveActions.has(input.action)){
+    const revise=bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1);
+    if(input.action==="verified-archive-read"&&exact(input,keys))return null;
+    if(input.action==="verified-reset"&&revise&&exact(input,[...keys,"revision","difficulty"])&&difficulty.has(input.difficulty))return null;
+    if(input.action==="verified-restore"&&revise&&exact(input,[...keys,"revision","archiveRevision"])&&bounded(input.archiveRevision,1,Number.MAX_SAFE_INTEGER-1))return null;
+    fail("Invalid save management request.",400);
+  }
   if(rankActions.has(input.action)){
     if(input.action==="verified-rank-publish"?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys)||exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
     fail("Invalid leaderboard request.",400);
   }
-  if(input.action==="verified-start"&&exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
+  if(input.action==="verified-start"&&difficulty.has(input.difficulty)&&
+    (exact(input,[...keys,"difficulty"])||exact(input,[...keys,"difficulty","plan"])&&planLayout(input.plan)))return null;
   if(input.action!=="verified-command"||!exact(input,[...keys,"revision","requestId","command","args"])||
     !bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1)||typeof input.requestId!=="string"||!uuid.test(input.requestId)||
     typeof input.command!=="string"||!Object.hasOwn(commandShapes,input.command))fail("Invalid or unsupported campaign command.",400);
@@ -243,9 +255,39 @@ function command(record,progress,action,args,t,now,uid){
     }
   }
 }
+async function manageVerifiedSaves({read,commit,root,uid,input,clock}){
+  const userPath="users/"+uid, path="civilisationVerified/"+uid, previous=path+"/saves/previous";
+  const [account,activeDoc,previousDoc]=await Promise.all([read(userPath),read(path),read(previous)]);
+  allowAccount(account);
+  const active=parse(activeDoc), archived=parse(previousDoc);
+  if(input.action==="verified-archive-read")return {previous:archived?{revision:archived.revision,difficulty:archived.difficulty,prestige:archived.city.prestige}:null};
+  if(active?.revision!==input.revision||input.action==="verified-restore"&&archived?.revision!==input.archiveRevision)fail("The campaign changed. Refresh before replacing it.",409);
+  const now=Math.max(active.updatedAt,clock()), priorProgress=advanceVerifiedWorld(active,now);
+  if(priorProgress.catchingUp)fail("Open the campaign once to finish pending activity before replacing it.",409);
+  const previousSave={...active,...serializeVerifiedWorld(priorProgress),updatedAt:now,clock:pauseSoloClock(active.clock,now)};
+  delete previousSave.last;
+  let next,progress;
+  if(input.action==="verified-reset"){
+    progress=initialVerifiedWorld(input.difficulty,now,freshCampaign(input.difficulty,now,active.city.city?.plan).capital);
+    next={version:1,difficulty:input.difficulty,revision:active.revision+1,clock:{offset:0},updatedAt:now,...serializeVerifiedWorld(progress)};
+  }else{
+    next={...archived,revision:active.revision+1,updatedAt:now};
+    delete next.last;
+    progress=advanceVerifiedWorld(next,now);
+  }
+  const put=(path,save,doc)=>{
+    const payload=JSON.stringify(save);
+    if(new TextEncoder().encode(payload).length>750_000)fail("The verified campaign exceeded the allowed data size.",503);
+    return {update:{name:root+"/"+path,fields:{payload:{stringValue:payload}}},currentDocument:doc?{updateTime:doc.updateTime}:{exists:false}};
+  };
+  if(!(await commit([{verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},put(previous,previousSave,previousDoc),put(path,next,activeDoc)])))
+    fail("The campaign changed. Refresh before replacing it.",409);
+  return view(next,now,progress,uid);
+}
 export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date.now}){
   const fingerprint=request(input);
   if(typeof uid!=="string"||!uid||uid.length>128||uid.includes("/")||/[\u0000-\u001f]/.test(uid))fail("Sign in first.",401);
+  if(archiveActions.has(input.action))return manageVerifiedSaves({read,commit,root,uid,input,clock});
   const userPath="users/"+uid, path="civilisationVerified/"+uid;
   for(let attempt=0;attempt<4;attempt++){
     const [account,doc]=await Promise.all([read(userPath),read(path)]);
@@ -258,7 +300,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       if(!progress.catchingUp&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
       next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch};
     }else if(input.action==="verified-start"){
-      const capital=freshCampaign(input.difficulty,now).capital;
+      const capital=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined).capital;
       progress=initialVerifiedWorld(input.difficulty,now,capital);
       next={version:1,difficulty:input.difficulty,revision:1,clock:{offset:0},ai:progress.ai};
     }else{

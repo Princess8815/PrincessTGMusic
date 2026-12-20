@@ -176,7 +176,27 @@ try {
  assert.ok(database.has("civilisationVerifiedPrestige/solo-board-easy"));
  await click("[data-solo-alliance]");
  await ready('document.querySelector("[data-solo-alliance-dialog]").open && document.querySelector("[data-solo-alliance-body]").textContent.includes("Rival alliances")');
+ await click("[data-solo-pause]");
+ await ready('document.querySelector("[data-solo-pause-dialog]").open');
+ assert.ok(JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).clock.pausedAt);
+ await click("[data-solo-resume]");
+ await ready('!document.querySelector("[data-solo-pause-dialog]").open');
  assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
+ const oldBob=JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue);
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:"window.confirm=()=>true;"});
+ await c("Page.navigate",{url:title});
+ await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("Continue: Easy")');
+ await v('document.querySelector("[data-solo-difficulty]").value="hard"');
+ await click("[data-solo-new] button[type=submit]");
+ await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+ assert.equal(JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).difficulty,"hard");
+ assert.equal(JSON.parse(database.get("civilisationVerified/bob/saves/previous").fields.payload.stringValue).city.prestige,oldBob.city.prestige);
+ await c("Page.navigate",{url:title});
+ await ready('document.querySelector("[data-solo-previous-cloud]")?.hidden===false&&!document.querySelector("[data-solo-previous-cloud]").disabled');
+ await click("[data-solo-previous-cloud]");
+ await ready('document.querySelector("[data-solo-pause-dialog]")?.open');
+ assert.equal(JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).city.prestige,oldBob.city.prestige);
+ assert.equal(JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).difficulty,"easy");
  console.log("Original Solo City, Resource Fields, and Prestige controls complete server commands and publish to the matching difficulty in an isolated fixture.");
  console.log("Chrome through actual command service with test storage: campaign starts, server charges for House, only server time completes it, reload carries it and a second account sees its own empty slot. Scout report precedes incoming combat and no strength is shown without the Observation Tower.");
 } finally {ws?.close();chrome.kill();server.close();}
