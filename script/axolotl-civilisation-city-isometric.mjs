@@ -21,17 +21,21 @@ function solid(doc,g,u,v,w,d,h,colors,z=0){
   tile(doc,g,u,v,w,d,z+h,colors[0]);
 }
 const stone=["#c1b49a","#7f7b6b","#9a9582"], pillar=["#ccbf9f","#777262","#a39c83"];
-const hallU=4.74,hallV=1.96;
+export const COURTYARD_LINES=Object.freeze([1.53,2.47,3.41,4.62,5.56,6.50]);
+const hallCol=3,hallRow=1;
+const hallU=COURTYARD_LINES[hallCol],hallV=COURTYARD_LINES[hallRow];
+export const HALL_PLAZA=Object.freeze({width:1.02,depth:1.02});
 const [hallX,hallY]=point(hallU,hallV);
 export const TOWN_HALL_SITE=Object.freeze({x:hallU,y:hallV,px:hallX,py:hallY});
 const spots=[];
 for(let r=0;r<6;r++)for(let c=0;c<6;c++){
   if((r===0||r===5)&&(c===0||c===5))continue;
-  const step=[1.53,2.47,3.41,4.62,5.56,6.5];
-  let x=step[c],y=step[r];
-  // Clear the inner courtyard for the Hall without dropping or renumbering saved plots.
-  if(c===3&&r===0){x=1.53;y=1.53;}
-  if(c===3&&r===1){x=6.50;y=1.53;}
+  // Only scenery coordinates change; the same 32 plot ids keep their buildings.
+  let col=c,row=r;
+  if(c===hallCol&&r===hallRow){col=0;row=0;}
+  if(c===hallCol-1&&r===hallRow){col=0;row=5;}
+  if(c===hallCol&&r===hallRow+1){col=5;row=0;}
+  const x=COURTYARD_LINES[col],y=COURTYARD_LINES[row];
   const [px,py]=point(x,y);
   spots.push(Object.freeze({x,y,px,py}));
 }
@@ -97,8 +101,7 @@ export function makeTownScene(doc){
     tile(doc,ground,s.x-.37,s.y-.37,.74,.74,.2,"#8f9b6c","#9a926b");
     tile(doc,ground,s.x-.28,s.y-.28,.56,.56,.4,"#afa887","#8a8864");
   }
-  tile(doc,ground,hallU-.72,hallV-.66,1.44,1.32,1,"#c9ba99","#a0977b");
-  tile(doc,ground,hallU-.62,hallV+.45,1.16,.51,1,"#c7b792","#a29677");
+  tile(doc,ground,hallU-HALL_PLAZA.width/2,hallV-HALL_PLAZA.depth/2,HALL_PLAZA.width,HALL_PLAZA.depth,1,"#c9ba99","#a0977b");
   const back=layer();
   wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
   tower(doc,back,.04,.04);tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
@@ -140,19 +143,19 @@ export const HALL_ART_BOX=Object.freeze({left:hallX-79,top:hallY-94,width:158,he
 export function makeTownHall(doc,level){
   const {left,top,width,height}=HALL_ART_BOX;
   const g=svgNode(doc,"svg",{viewBox:[left,top,width,height].join(" "),class:"civ-town-hall-building","aria-hidden":"true"});
-  const u=hallU-.49,v=hallV-.42,w=.98,d=.84;
+  const u=hallU-.46,v=hallV-.42,w=.92,d=.84;
   const z=34+Math.min(8,Math.max(0,level-1))*1.05;
   const timber="#4c372c", plaster=["#e6d2a3","#b8a282","#dfc79c"];
   tile(doc,g,u+.17,v+.22,1.10,.87,1,"#544b343b");
-  solid(doc,g,u-.075,v-.08,w+.15,d+.16,6,["#c8b799","#948569","#b3a180"]);
+  solid(doc,g,u-.045,v-.06,w+.09,d+.12,6,["#c8b799","#948569","#b3a180"]);
   solid(doc,g,u,v,w,d,z,plaster,6);
   // Crossbeams and windows follow each visible wall rather than floating above it.
   surface(doc,g,[[u,v+d+.003,19],[u+w,v+d+.003,19],[u+w,v+d+.003,23],[u,v+d+.003,23]],timber);
   surface(doc,g,[[u+w+.003,v,19],[u+w+.003,v+d,19],[u+w+.003,v+d,23],[u+w+.003,v,23]],timber);
-  for(const x of [u+.03,u+.31,u+.64,u+.93]){
+  for(const x of [u+.03,u+.31,u+.62,u+.86]){
     surface(doc,g,[[x,v+d+.004,6],[x+.043,v+d+.004,6],[x+.043,v+d+.004,z+6],[x,v+d+.004,z+6]],timber);
   }
-  for(const x of [u+.13,u+.72]){
+  for(const x of [u+.13,u+.69]){
     surface(doc,g,[[x,v+d+.006,26],[x+.15,v+d+.006,26],[x+.15,v+d+.006,z+1],[x,v+d+.006,z+1]],"#584f42");
     surface(doc,g,[[x+.06,v+d+.008,27],[x+.10,v+d+.008,27],[x+.10,v+d+.008,z],[x+.06,v+d+.008,z]],"#c5a673");
   }
@@ -170,6 +173,6 @@ export function makeTownHall(doc,level){
     g.append(svgNode(doc,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#c0ba93",opacity:.23,"stroke-width":1.2}));
   }
   solid(doc,g,u+.20,v+.29,.12,.17,15,["#ac7e63","#725649","#997259"],ridge-8);
-  if(level>=4)solid(doc,g,u+.86,v+.59,.19,.20,22,["#c8b799","#80745e","#ac9a7d"],eave-4);
+  if(level>=4)solid(doc,g,u+.74,v+.59,.19,.20,22,["#c8b799","#80745e","#ac9a7d"],eave-4);
   return g;
 }
