@@ -79,6 +79,7 @@ try {
  await ready('document.querySelector("[data-start]")?.hidden===false');
  await click("[data-start] button");
  await ready('document.querySelector("[data-campaign]")?.hidden===false');
+ assert.ok(await v('[...document.querySelectorAll("[data-resources] span")].some(el=>el.textContent.startsWith("Gold:") && el.textContent.includes(" / 1T") && el.title.endsWith("1,000,000,000,000"))'));
  assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
  await click('[data-plan-cell="19"]');
  await ready('document.querySelector(".civ-plot-dialog")?.open');

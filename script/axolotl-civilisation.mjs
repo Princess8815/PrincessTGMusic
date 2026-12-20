@@ -1930,7 +1930,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     for (const [id, output] of counters) {
       const count = state.resources[id], rate = perSecond[id], cap=resourceCap(state,id);
-      const total=cityResourceTotal(count,state.classicResources&&id==="gold"?null:cap);
+      const total=cityResourceTotal(count,cap);
       text(output,total.text);
       if(output.title!==total.exact)output.title=total.exact;
       output.closest("dd")?.toggleAttribute("data-wide-total",total.wide);

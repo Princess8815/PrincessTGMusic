@@ -1,5 +1,6 @@
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
+import {cityResourceTotal} from "./axolotl-civilisation-resource-display.mjs?v=1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
@@ -148,8 +149,14 @@ function render(){
   }
   const pause=get("[data-pause]");pause.textContent=paused?"Resume":"Pause";pause.disabled=busy;
   for(const [id,{box,text}] of quantities){
+    if(id==="gold"){
+      const gold=cityResourceTotal(s.resources.gold,resourceCap(s,"gold"));
+      text.textContent="Gold: "+gold.text+" (+"+fmt.format(goldTaxPerHour(s))+"/h)";
+      text.title=gold.exact;
+      continue;
+    }
     text.textContent=id==="population"?"Population: "+fmt.format(s.population)+" / "+fmt.format(populationLimit(s))+" · Free: "+fmt.format(freePopulation(s)):
-      label(id)+": "+fmt.format(s.resources[id])+(id==="gold"?" (+"+fmt.format(goldTaxPerHour(s))+"/h)":" / "+fmt.format(resourceCap(s,id)));
+      label(id)+": "+fmt.format(s.resources[id])+" / "+fmt.format(resourceCap(s,id));
     const button=box.querySelector("button");if(button)button.disabled=busy||paused||s.resources[id]>=resourceCap(s,id);
   }
   const job=(order,words,names)=>order?(names[order.id]?.label??label(order.id))+" · "+Math.max(0,Math.ceil((order.finishesAt-campaign.gameNow)/1000))+"s remaining":words+" idle";

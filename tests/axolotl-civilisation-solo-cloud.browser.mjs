@@ -327,8 +327,9 @@ try {
  await v('sessionStorage.goldFixture="pending"');
  await c("Page.navigate",{url:city});
  await ready('document.querySelector("[data-rate=gold]")?.textContent==="+100/h"');
- assert.equal(await v('document.querySelector("[data-resource=gold]").textContent'),"90,000");
- console.log("Gold counter reports 100 per hour for 1,000 residents at 10% tax and displays no warehouse limit.");
+ assert.equal(await v('document.querySelector("[data-resource=gold]").textContent'),"90K / 1T");
+ assert.equal(await v('document.querySelector("[data-resource=gold]").title'),"90,000 / 1,000,000,000,000");
+ console.log("Gold counter shows hourly taxes and the existing 1 trillion capacity.");
  console.log("Mudgate shows its own countdown and returns to Ready on restock.");
  console.log("The Dungeon tab counts down a real restock from City and clears at expiry.");
  console.log("Star Coin shop and daily wheel share the usable Solo inventory.");
