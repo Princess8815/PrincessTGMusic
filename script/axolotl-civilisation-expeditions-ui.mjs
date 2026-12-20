@@ -1,3 +1,4 @@
+import {createDungeonLoadouts,mountDungeonLoadouts} from "./axolotl-civilisation-dungeon-loadouts.mjs?v=dungeon-presets-1";
 import {mountAutoDungeonControl} from "./axolotl-civilisation-auto-dungeon-ui.mjs?v=auto-dungeon-reports-1";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs?v=classic-parity-1";
@@ -76,7 +77,7 @@ export function raidLootFact(event){
 }
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at,autoDungeon}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at,autoDungeon,loadoutScope}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -117,6 +118,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     const name=el("span","",troop.name);
     const available=el("small","");
     const input=el("input");
+    input.dataset.dungeonUnit=troop.id;
     input.type="number"; input.min="0"; input.step="1"; input.value="0"; input.inputMode="numeric";
     label.append(name,input,available);
     fields.set(troop.id,{label,input,available});
@@ -193,25 +195,40 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const tip=el("p","civ-exp-muted","Each dungeon level has one site. Dungeon marches take 1 minute each way; Barbarian travel still depends on distance and troop speed.");
   const formFooter=el("div","civ-exp-actions");
   const reset=button("Clear selection");
+  reset.dataset.dungeonClear="";
   reset.addEventListener("click",()=>{
     for(const {input} of fields.values()) input.value="0";
     heroSelect.value="";error="";update();
   });
+  const loadouts=createDungeonLoadouts({getStorage:()=>document.defaultView?.localStorage,scope:loadoutScope});
+  const presets=mountDungeonLoadouts({el,button,fields,model:loadouts,update:()=>{error="";update();}});
+  let sending=false;
   const dispatch=button("Send army","civ-exp-button civ-exp-primary");
   dispatch.type="submit";
   formFooter.append(reset,dispatch);
   const validation=el("p","civ-exp-muted");
   validation.setAttribute("aria-live","polite");
-  form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,projectedCargo,travel,validation,formFooter);
+  form.append(el("h2","","Assemble your army"),tip,heroPicker,presets.box,unitList,total,projectedCargo,travel,validation,formFooter);
   const autoControl=mountAutoDungeonControl(form,autoDungeon);
   form.addEventListener("input",()=>{error="";update();});
-  form.addEventListener("submit",event=>{
+  form.addEventListener("submit",async event=>{
     event.preventDefault();
-    if(dispatch.disabled) return;
-    const troops=picked();
+    if(dispatch.disabled||sending||event.submitter&&event.submitter!==dispatch)return;
+    const troops=picked(), hero=heroSelect.value;
     const tile=raidCity??nearestDungeonSite(state,selected,currentTime,cityTile?.());
-    if(!tile || !send?.(tile.level,troops,heroSelect.value,tile)) error="The army could not leave. Check your troops and try again.";
-    else {error="";heroSelect.value="";for(const {input} of fields.values()) input.value="0";}
+    const before=[...fields.values()].map(({input})=>[input,input.value]);
+    sending=true;update();
+    let accepted=false;
+    try{accepted=!!tile&&await send?.(tile.level,troops,hero,tile);}
+    catch{accepted=false;}
+    finally{sending=false;}
+    if(accepted){
+      if(tile.kind==="dungeon")loadouts.remember(troops);
+      error="";
+      if(before.every(([input,value])=>value===input.value)&&heroSelect.value===hero){
+        heroSelect.value="";for(const {input} of fields.values())input.value="0";
+      }
+    }else error="The army could not leave. Check your troops and try again.";
     update();
   });
   const marchStatus=el("p","civ-exp-banner");
@@ -1060,7 +1077,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     txt(projectedCargo,qty?"Carrying capacity before battle: "+format(lootCapacity(state,troops))+" resources. Casualties reduce it.":"");
     txt(total,format(qty)+" / "+format(cap)+" troops selected");
     txt(validation,error || blocker);
-    dispatch.disabled=!!blocker||!qty;
+    dispatch.disabled=sending||!!blocker||!qty;
+    presets.render({exp,troops,raid:!!raidCity});
     reset.disabled=!qty&&!bad;
     autoControl.render({raid:!!raidCity,hall:townHallLevel(state),level:stage.level,troops,now:currentTime,
       allowed:current.unlocked&&!bad&&qty>0&&qty<=cap&&canSend?.()!==false,

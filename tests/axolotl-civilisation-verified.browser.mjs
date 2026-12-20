@@ -82,6 +82,63 @@ try {
 
 
 
+ if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"){
+  await c("Page.navigate",{url:title});
+  await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
+  await v('document.querySelector("[data-solo-difficulty]").value="easy"');
+  await click("[data-solo-new] button[type=submit]");
+  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+  const saved=database.get("civilisationVerified/alice"), payload=JSON.parse(saved.fields.payload.stringValue);
+  payload.city.city.base.rallyStation=1;payload.city.buildings.rallyStation=1;
+  Object.assign(payload.city.troops,{warrior:30,worker:10});payload.city.resources.food=10000;
+  saved.fields.payload.stringValue=JSON.stringify(payload);
+  await c("Page.reload");
+  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-dungeon-last-army]")');
+  await click("[data-civ-view=dungeon]");
+  const q=selector=>"document.querySelector("+JSON.stringify(selector)+")";
+  const input=id=>'.civ-exp-unit input[data-dungeon-unit="'+id+'"]';
+  const val=(s,value)=>v('(()=>{const el='+q(s)+';el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  const last='[data-dungeon-last-army]', submit='.civ-exp-order button[type=submit]', chooser='[data-dungeon-preset]';
+  const clear='[data-dungeon-clear]', presetName='[data-dungeon-preset-name]';
+  await ready(q(last)+'.disabled');
+  await val(input("warrior"),"12");
+  await val(input("worker"),"3");
+  await click("[data-dungeon-loadouts] summary");
+  await val(presetName,"Loot mix");
+  const before=JSON.parse(saved.fields.payload.stringValue).revision;
+  await click("[data-dungeon-preset-save]");
+  await ready(q(chooser)+'.value==="Loot mix"');
+  assert.equal(JSON.parse(saved.fields.payload.stringValue).revision,before);
+  await click(clear);
+  assert.equal(await v(q(input("warrior"))+".value"),"0");
+  await click("[data-dungeon-preset-load]");
+  assert.equal(await v(q(input("warrior"))+".value"),"12");
+  assert.equal(await v(q(input("worker"))+".value"),"3");
+  await click(submit);
+  await ready('document.querySelector("[data-solo-account-status]").textContent==="Saved to Firebase." && '+q(input("warrior"))+'.value==="0" && !'+q(last)+'.disabled');
+  const marched=JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue);
+  assert.equal(marched.city.expeditions.march.troops.warrior,12);
+  assert.equal(marched.city.expeditions.march.troops.worker,3);
+  const lastRevision=marched.revision;
+  await click(last);
+  assert.equal(await v(q(input("warrior"))+".value"),"12");
+  assert.equal(await v(q(input("worker"))+".value"),"3");
+  assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).revision,lastRevision);
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await c("Page.reload");
+  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-dungeon-last-army]")');
+  await click("[data-civ-view=dungeon]");
+  await click(last);
+  await click("[data-dungeon-loadouts] summary");
+  assert.equal(await v(q(input("warrior"))+".value"),"12");
+  assert.ok(await v(q(chooser)+'.querySelector(\'option[value="Loot mix"]\')'));
+  assert.ok(await v('(()=>{const a=document.querySelector("[data-dungeon-loadouts]").getBoundingClientRect();return a.width>0&&a.right<=390;})()'));
+  await v(q(chooser)+'.value="Loot mix";'+q(chooser)+'.dispatchEvent(new Event("change"))');
+  await click("[data-dungeon-preset-remove]");
+  await ready('!'+q(chooser)+'.querySelector(\'option[value="Loot mix"]\')');
+  console.log("Normal Solo: exact refill from a successful authenticated order, presets survive reload, no campaign writes from presets, controls fit phone width.");
+ } else
+ {
  const beta=origin+"/pages/axolotl-civilisation-verified.html";
  await c("Page.navigate",{url:beta});
  await ready('document.querySelector("[data-start]")?.hidden===false');
@@ -246,4 +303,6 @@ try {
  assert.equal(JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).difficulty,"easy");
  console.log("Original Solo City, Resource Fields, and Prestige controls complete server commands and publish to the matching difficulty in an isolated fixture.");
  console.log("Chrome through actual command service with test storage: campaign starts, server charges for House, only server time completes it, reload carries it and a second account sees its own empty slot. Scout report precedes incoming combat and no strength is shown without the Observation Tower.");
+
+ }
 } finally {ws?.close();chrome.kill();server.close();}

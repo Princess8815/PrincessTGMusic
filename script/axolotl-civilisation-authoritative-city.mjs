@@ -7,7 +7,7 @@ import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=auto-dungeon-reports-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-presets-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -215,7 +215,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       isPaused:()=>!!current?.paused,
       originName:id=>current?.expansion?.cities.find(city=>String(city.uid)===String(id))?.label,
     },
-    send:(_level,troops,hero,site)=>canSend()&&!!site&&order("expedition",{id:site.id,hero:hero??"",troops}),
+    loadoutScope:user?.uid?"account:"+user.uid:undefined,
+    send:(_level,troops,hero,site)=>canSend()&&!!site&&!blocked()&&exchange(()=>session.command("expedition",{id:site.id,hero:hero??"",troops})),
     valleyFor,valleyStamp:()=>JSON.stringify(current?.territory??null),
     gatherResource:(site,troops)=>canSend()&&valleyFor(site.x,site.y)?.controlled&&order("valleyGather",{x:site.x,y:site.y,troops}),
     quoteResource:(site,troops)=>valleyFor(site.x,site.y)?.controlled?resourceExpeditionQuote(state,troops,site,activePlace(),{chargeFood:true}):null,

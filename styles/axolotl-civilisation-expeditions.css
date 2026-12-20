@@ -42,6 +42,12 @@
 .civ-exp-unit span{font-weight:650}
 .civ-exp-unit input{box-sizing:border-box;width:100%;min-width:0;padding:.26rem .45rem;background:#242039;color:#f3efff;border:1px solid #6c6194;border-radius:.3rem}
 .civ-exp-unit small{color:#bbb2d6}
+.civ-dungeon-loadouts{display:flex;flex-wrap:wrap;align-items:start;gap:.6rem;margin:.65rem 0}
+.civ-dungeon-loadouts details{flex:1 1 12rem;min-width:0;padding:.48rem .6rem;border:1px solid #60568d;border-radius:.55rem;background:#201c35}
+.civ-dungeon-loadouts summary{cursor:pointer;padding:.15rem 0;font-weight:650}
+.civ-dungeon-preset-row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.55rem}
+.civ-dungeon-preset-row :is(input,select){box-sizing:border-box;flex:1 1 10rem;min-width:0;max-width:100%;padding:.46rem;color:#f3efff;background:#242039;border:1px solid #6c6194;border-radius:.35rem}
+.civ-dungeon-loadouts [role=status]:empty{display:none}
 .civ-exp-order-total{color:#ffdba3;font-weight:700}
 .civ-exp-actions,.civ-exp-map-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.7rem}
 .civ-exp-results{margin-top:1rem}
