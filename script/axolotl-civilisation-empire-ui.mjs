@@ -1,9 +1,9 @@
-import {STARTER_QUESTS,dailyQuests} from "./axolotl-civilisation-quests.mjs?v=classic-gates-1";
+import {STARTER_QUESTS,dailyQuests,starterHomeName,starterQuestDescription} from "./axolotl-civilisation-quests.mjs?v=classic-housing-1";
 import {citySlot} from "./axolotl-civilisation-empire.mjs?v=third-city-1";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";
 const format=new Intl.NumberFormat("en-US");
 const guide=[
-  ["Give your first axolotl a home","I’m Brook. Start with a Hut on any open city plot. That gives your first resident somewhere to live.","city","Go to City"],
+  ["Give your first axolotl a home",state=>"I’m Brook. Start with a "+starterHomeName(state)+" on any open city plot. That gives your first resident somewhere to live.","city","Go to City"],
   ["Get resources flowing","Open Resource Fields and pick the + plot. A Farm makes food once a villager can work it.","fields","Open Resource Fields"],
   ["Make room for city two","Claim your starter rewards here. They include two Cross Medals. When you have enough Prestige and both medals, choose a vacant Plains tile on the map. Bring 250 trained Workers and 100 of each resource.","",""],
 ];
@@ -66,12 +66,12 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   const guideTitle=group.querySelector("[data-guide-title]"), guideCopy=group.querySelector("[data-guide-copy]"), go=group.querySelector("[data-guide-go]");
   const advance=group.querySelector("[data-guide-next]"),dismiss=group.querySelector("[data-guide-dismiss]"), replay=panel.querySelector("[data-quest-replay]");
   const drawStarterStrip=mountStarterStrip(root,claim);
-  let step=0,replaying=false,current=null,renderKey="";
+  let step=0,replaying=false,current=null,questCity=null,renderKey="";
   function drawGuide(){
     if(!current)return;
     group.hidden=!replaying&&current.tutorial!=="new";replay.hidden=!group.hidden;
     const [head,line,target,label]=guide[step];
-    copy(guideTitle,head);copy(guideCopy,line);
+    copy(guideTitle,head);copy(guideCopy,typeof line==="function"?line(questCity):line);
     go.hidden=!target;copy(go,label);
     copy(advance,step+1===guide.length?"Done":"Next tip");
   }
@@ -85,7 +85,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
   function row(quest,state,isDaily=false){
     const node=doc.createElement("li");node.className="civ-quest-row";node.dataset.questId=quest.id;node.dataset.status=state;
     const details=doc.createElement("div"),name=doc.createElement("strong"),desc=doc.createElement("p"),reward=doc.createElement("small");
-    name.textContent=quest.title;desc.textContent=quest.description??(isDaily?"Done today: "+quest.count+" / "+quest.need:"");
+    name.textContent=quest.title;desc.textContent=starterQuestDescription(quest,questCity)??(isDaily?"Done today: "+quest.count+" / "+quest.need:"");
     reward.textContent=rewardText(quest);
     details.append(name,desc,reward);
     const actions=doc.createElement("div");actions.className="civ-quest-actions";
@@ -97,7 +97,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     node.append(details,actions);return node;
   }
   return {render({empire,capital,totals,busy=false,message=""}){
-    current=empire;drawGuide();
+    current=empire;questCity=capital;drawGuide();
     copy(panel.querySelector("[data-quest-scripts]"),"Builder’s Scripts: "+format.format(empire.builderScripts));
     const count=empire.cities.length+1, {goal,available}=citySlot(empire,totals);
     copy(city,"City "+empire.active+" / "+count);
@@ -117,7 +117,7 @@ export function mountEmpireUi(root,{cycle,found,claim,open,tutorial}={}){
     const starterRows=STARTER_QUESTS.map(quest=>[quest,empire.claims.includes(quest.id)?"claimed":quest!==nextStarter?"locked":starterReady?"ready":"current"]);
     const dailyRows=dailyQuests(totals.townHall).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
       empire.daily.claims.includes(q.id)?"claimed":empire.daily.counts[q.id]>=q.need?"ready":"current"]);
-    const key=JSON.stringify([starterRows.map(([q,s])=>[q.id,s]),dailyRows.map(([q,s])=>[q.id,q.count,s]),empire.daily.day]);
+    const key=JSON.stringify([starterHomeName(capital),starterRows.map(([q,s])=>[q.id,s]),dailyRows.map(([q,s])=>[q.id,q.count,s]),empire.daily.day]);
     if(key!==renderKey){
       const focused=doc.activeElement?.closest?.("[data-quest-id]")?.dataset.questId;
       starter.replaceChildren(...starterRows.map(([q,s])=>row(q,s)));

@@ -6,7 +6,14 @@ import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=meda
 const sum=values=>values.reduce((a,b)=>a+(Number(b)||0),0);
 const techs=s=>sum(Object.values(s?.techLevels??{}));
 const level=(s,id)=>highestCityPlot(s,id);
-const home=s=>s?.huts>0||s?.buildings?.house>0||s?.city?.housing?.mansion>0||s?.buildings?.bigHouse>0||s?.city?.housing?.castle>0;
+export const starterHomeName=state=>state?.classicHousing===true?"House":"Hut";
+const hasHouse=s=>s?.buildings?.house>0||Object.values(s?.city?.lots??{}).some(lot=>lot?.id==="house"&&lot.level>0)||s?.city?.base?.house>0;
+const home=s=>hasHouse(s)||s?.classicHousing!==true&&(
+  s?.huts>0||s?.city?.housing?.mansion>0||s?.buildings?.bigHouse>0||s?.city?.housing?.castle>0
+);
+export function starterQuestDescription(quest,state){
+  return quest?.id==="first-home"?"Select an empty City plot and build a "+starterHomeName(state)+".":quest?.description;
+}
 const army=s=>sum(Object.values(s?.troops??{}))+sum(Object.values(s?.expeditions?.march?.troops??{}));
 
 const starter=(id,title,description,target,done,prestige=8,resources={},medals=0)=>({id,title,description,target,done,prestige,resources,medals,...(medals?{medalTier:"cross"}:{})});
