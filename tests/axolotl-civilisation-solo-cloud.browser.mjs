@@ -25,7 +25,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(route==="/script/firebase.js"||route.startsWith("/__mock/")){
    const scripts={
-    "/script/firebase.js":"export const fixtureUser={uid:'fixture',emailVerified:"+(!firebaseOnly)+",isAnonymous:false,getIdToken:async()=>localStorage.testRole||'owner-token'};export const auth={get currentUser(){return fixtureUser}},db={},app={options:{projectId:'fixture'}},usingLocalFirebaseEmulators=false;",
+    "/script/firebase.js":"export const fixtureUser={uid:'fixture',get emailVerified(){return "+(!firebaseOnly)+"||localStorage.fixtureEmailConfirmed==='1';},isAnonymous:false,getIdToken:async()=>localStorage.testRole||'owner-token'};export const auth={get currentUser(){return fixtureUser}},db={},app={options:{projectId:'fixture'}},usingLocalFirebaseEmulators=false;",
     "/__mock/firebase-auth.js":"export function onIdTokenChanged(a,fn){fn(a.currentUser);} export const onAuthStateChanged=onIdTokenChanged;",
     "/__mock/firebase-firestore.js":"export const doc=(_,...keys)=>keys.join(\"/\");\nconst nx=async data=>{const response=await fetch(\"/__mockdata\",{method:\"POST\",body:JSON.stringify(data)});return response.json();};\nexport const serverTimestamp=()=>Date.now();\nexport async function getDocFromServer(key){if(localStorage.cloudUnavailable==='1')throw Error('Fixture offline');const value=await nx({op:\"get\",key});return {exists:()=>value!==null,data:()=>value};}\nexport async function runTransaction(_,run){\n const rows=[];const result=await run({get:getDocFromServer,set:(key,value)=>rows.push([key,value])});await nx({op:\"set\",rows});return result;\n}",
    };
@@ -103,6 +103,10 @@ try {
   assert.equal(decodeSoloFile(docs.get(cloudPath+"/parts/00").text).id,cloud.id);
   await v('delete localStorage.cloudUnavailable');await c("Page.reload");
   await ready('document.querySelector("#civilisation").hidden===false && document.querySelector("#civ-tax").value==="13"');
+  assert.equal(await v('document.querySelector("[data-rank-status]").textContent'),"Confirm your email to see verified scores.");
+  await v('localStorage.fixtureEmailConfirmed="1"');await c("Page.reload");
+  await ready('document.querySelector("[data-rank-status]").textContent==="Refresh to see the verified leaderboard."&&!document.querySelector("[data-rank-refresh]").disabled');
+  console.log("The signed-in Firebase session reaches the rankings panel, with the right email confirmation message.");
   console.log("Firebase-only launch uses the account city, commits changes, leaves browser saves untouched, and fails closed offline.");
  }else{
  await c("Page.navigate",{url:title});

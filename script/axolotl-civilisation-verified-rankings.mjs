@@ -57,9 +57,10 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
   return {
     connect(next){
       const accepted=next?.emailVerified&&!next?.isAnonymous?next:null;
-      if(user?.uid===accepted?.uid){user=accepted;return;}
+      const signedInPrompt=next&&!next.isAnonymous?"Confirm your email to see verified scores.":"Sign in to see verified scores.";
+      if(user?.uid===accepted?.uid){user=accepted;if(!accepted)say(signedInPrompt);return;}
       ++generation;user=accepted;busy=false;draw([]);if(name)name.value="";
-      say(user?"Refresh to see the verified leaderboard.":"Sign in to see verified scores.");controls();
+      say(user?"Refresh to see the verified leaderboard.":signedInPrompt);controls();
     },
     render(state){if(score){const n=fmt.format(state.prestige??0);if(score.textContent!==n)score.textContent=n;}},
   };

@@ -43,7 +43,7 @@ import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=hourly-field-o
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
-import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=1";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=account-ranks-1";
 
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
@@ -1854,6 +1854,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }).catch(()=>text(status,"Account connection unavailable."));
   }
   if(firebaseSession){
+    prestige.connect(accountSession.user);
     root.querySelector("#civ-save").hidden=true;
     accountSave.hidden=false;accountSave.addEventListener("click",()=>void saveSoloAccount(true));
     for(const button of root.querySelectorAll("[data-paused-save],[data-solo-save-final]"))text(button,"Save to Firebase");
@@ -1897,7 +1898,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const presence=playerPresence=mountCivilisationPresence(root,{isPlaying:()=>!ai.gameOver&&!paused()&&!switchingSoloTab});
     Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")])
       .then(([{auth,usingLocalFirebaseEmulators},{onIdTokenChanged}])=>{
-        if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>presence.connect(user));
+        if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>{
+          presence.connect(user);
+          if(firebaseSession)prestige.connect(accountSession.accountMatches()?user:null);
+        });
       }).catch(()=>{});
   }
   if (!fileMode && (saveButton || root.querySelector?.("[data-shop-items]"))) {
@@ -2231,7 +2235,7 @@ async function openFirebaseGame(root){
         if(!loaded){status.textContent="This account doesn’t have a Firebase campaign yet. Return to Solo Menu to move an existing game or start a new one.";return;}
         const memory=memorySoloStorage();
         root.hidden=false;panel.hidden=true;
-        startCivilisationUI(root,{loaded,uid:owner.uid,store:access.store,accountMatches:()=>auth.currentUser?.uid===owner.uid&&firebaseSoloUser(auth.currentUser),memory});
+        startCivilisationUI(root,{loaded,user:owner,uid:owner.uid,store:access.store,accountMatches:()=>auth.currentUser?.uid===owner.uid&&firebaseSoloUser(auth.currentUser),memory});
         playedUid=owner.uid;
       }catch(error){
         root.hidden=true;panel.hidden=false;
