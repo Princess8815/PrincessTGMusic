@@ -58,7 +58,7 @@ const rawAt=(state,index)=>state.city.lots[index]??baseAt(state.city.base,index)
 export function cityPlot(state,index){
   if(!state.city || !Number.isSafeInteger(index)||index<0||index>MAX_CITY_INDEX)return null;
   const row=rawAt(state,index), job=state.construction;
-  const pending=job?.plot===index?{id:job.id,finishesAt:job.finishesAt}:null;
+  const pending=job?.plot===index?{id:job.id,finishesAt:job.finishesAt,...(job.downgrade?{downgrade:true}:{})}:null;
   if(state.economyVersion>=ACADEMY_VERSION){
     if(index===CITY_WALL_INDEX){
       const level=cityLevel(state,"walls");

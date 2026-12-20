@@ -3,7 +3,7 @@ import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-pla
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=civic-singletons-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
-import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
+import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs";
@@ -11,7 +11,7 @@ import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=instant-heroes-1';
 import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 
-import {restoreExpeditions,finishExpedition,finishReturn,finishFort,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
+import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 export {RESOURCE_CAP,resourceCap,capacityForStorehouses};
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
@@ -145,6 +145,7 @@ function syncPopulationTrend(state) {
 }
 
 export function startTraining(state,id,quantity,destination,now) {
+  if (state.construction?.downgrade && state.construction.id==='barracks')return false;
   if (!queueTroops(state,id,quantity,destination,now,freePopulation(state))) return false;
   if(state.economyVersion>=FIELDS_VERSION)refitFieldWorkers(state);
   syncPopulationTrend(state);
@@ -272,10 +273,11 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   }
   const state = {
     ...(plotted?{city}:{}),
+    ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
     economyVersion: academy ? ACADEMY_VERSION : plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
-    resources: normaliseResources(saved?.resources ?? saved ?? (academy?{food:30,wood:50,stone:20,iron:10,gold:20}:null), saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings,city})),
+    resources: normaliseResources(saved?.resources ?? saved ?? (academy?{food:30,wood:50,stone:20,iron:10,gold:20}:null), saved?.economyVersion >= 3,expeditions.hasPlunder || (academy&&saved?.keptStock===true) ? MAX_STORAGE : resourceCap({buildings,city})),
     huts, buildings,
     population: clampInt(saved?.population, populationLimit({huts, buildings, techLevels,city})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
@@ -304,6 +306,15 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
         state.construction={id:building,plot:index,finishesAt:Math.min(finishesAt,now+Math.ceil(seconds)*1000)};
       }
     }
+  }
+  const order=saved?.construction;
+  if(academy&&order?.downgrade===true){
+    state.construction=null;
+    const target=teardownTarget(state,order.id,order.plot??order.field,order.field!==undefined);
+    if(target&&target.level===order.level&&validDuration(order.duration)&&Number.isSafeInteger(order.finishesAt)&&order.finishesAt>0)
+      state.construction={...teardownOrder(target),downgrade:true,level:target.level,duration:order.duration,finishesAt:Math.min(order.finishesAt,now+order.duration)};
+  }else if(academy&&state.construction&&validDuration(order?.recordedMs)){
+    state.construction.recordedMs=order.recordedMs;
   }
   for (let slot=1; slot<=barracksCount(state); slot++) {
     const job = saved?.training?.[slot];
@@ -494,7 +505,18 @@ export function advanceCivilisation(state, now, {onBattle,unlimitedOffline=false
       awardHeroXp(state,mayorId(state),Math.min(600,5+Math.ceil((researchQuote(state,entry.id)?.cost??Object.values(researchQuote(state,entry.id)?.costs??{}).reduce((sum,n)=>sum+n,0))*1.5)));
       finishResearch(state); addPrestige(state,researchPrestige(state.techLevels[entry.id])); syncPopulationTrend(state);
     }
+    else if (type === "construction" && entry.downgrade) {
+      state.construction=null;
+      const target=teardownTarget(state,entry.id,entry.plot??entry.field,entry.field!==undefined);
+      if(target?.level===entry.level&&!teardownBlock(state,target,target.level-1)) applyTeardown(state,target,target.level-1);
+    }
     else if (type === "construction") {
+      if(validDuration(entry.recordedMs)){
+        const target=entry.plot!==undefined?teardownTarget(state,entry.id,entry.plot,false):null;
+        const key=entry.plot!==undefined?"c:"+entry.plot+":"+((target?.level??0)+1):
+          "f:"+entry.id+":"+(entry.field??owned(state,entry.id))+":"+(entry.field===undefined?1:fieldLevel(state,entry.id,entry.field)+1);
+        (state.buildTimes??={})[key]=entry.recordedMs;
+      }
       const plot=state.city&&isCityBuilding(entry.id)?(entry.plot??defaultCityIndex(state,entry.id)):null;
       const civic=plot!==null;
       const upgrading=entry.field!==undefined;
@@ -552,8 +574,8 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
     && (state.economyVersion>=ACADEMY_VERSION||state.land >= quote.land) && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
 export const constructionMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + (state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0)));
-export function startBuilding(state, id, now, boost = null) {
-  if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost);
+export function startBuilding(state, id, now, boost = null, limits={}) {
+  if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost,limits);
   if (!isBuilding(id)) return false;
   const quote = buildingQuote(id, owned(state, id),state);
   if (!canBuild(state, id, quote)) return false;
@@ -563,7 +585,7 @@ export function startBuilding(state, id, now, boost = null) {
   if(state.economyVersion<ACADEMY_VERSION)state.land -= quote.land;
   if(id==="hospital")state.economyVersion=Math.max(state.economyVersion,HOSPITAL_VERSION);
   if(id==="tavern"&&owned(state,id)>0)state.economyVersion=Math.max(state.economyVersion,10);
-  state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};
+  state.construction = constructionOrder({id},state,quote,now,boost,limits.recordTiming&&isField(id));
   return true;
 }
 const extraBase={
@@ -646,7 +668,7 @@ export function startCityBuilding(state,index,id,now,boost=null,limits={}){
   if(!quote?.allowed)return false;
   for(const [key,n] of Object.entries(quote.costs))state.resources[key]=(hundredths(state.resources[key])-n*100)/100;
   state.land-=quote.land;
-  state.construction={id,plot:index,finishesAt:now+timedJobDuration(boost,now,constructionMillis(state,quote))};
+  state.construction=constructionOrder({id,plot:index},state,quote,now,boost,limits.recordTiming);
   return true;
 }
 export function townPlanOccupied(state){
@@ -689,6 +711,130 @@ export function startFieldUpgrade(state,id,index,now,boost=null,limits={}){
   const quote=plotQuote(state,id,index,limits);
   if(!canUpgradeField(state,id,index,quote))return false;
   for(const [key,n] of Object.entries(quote.costs))state.resources[key]=(hundredths(state.resources[key])-n*100)/100;
-  state.construction={id,field:index,finishesAt:now+timedJobDuration(boost,now,constructionMillis(state,quote))};
+  state.construction=constructionOrder({id,field:index},state,quote,now,boost,limits.recordTiming);
+  return true;
+}
+
+const validDuration=n=>Number.isSafeInteger(n)&&n>=0&&n<=32*86400000;
+function constructionOrder(target,state,quote,now,boost,record){
+  const duration=timedJobDuration(boost,now,constructionMillis(state,quote));
+  return {...target,finishesAt:now+duration,...(record&&validDuration(duration)?{recordedMs:duration}:{})};
+}
+function restoreTeardownData(saved,enabled){
+  if(!enabled)return {};
+  const source=saved?.buildTimes;
+  const entries=source&&typeof source==="object"&&!Array.isArray(source)?Object.entries(source).filter(([key,n])=>
+    /^(?:c:\d{1,7}|f:(?:farm|woodcutter|quarry|ironMine):\d{1,9}):[1-9]\d{0,15}$/.test(key)&&validDuration(n)):[];
+  return {...(entries.length?{buildTimes:Object.fromEntries(entries)}:{}),...(saved?.keptStock===true?{keptStock:true}:{})};
+}
+function teardownTarget(state,id,index,field){
+  if(state.economyVersion<ACADEMY_VERSION||!state.city)return null;
+  const plot=field?null:cityPlot(state,index);
+  const level=field?fieldLevel(state,id,index):(plot?.id===id?plot.level:0);
+  if(!Number.isSafeInteger(level)||level<1)return null;
+  return {id,index,field,level,slot:plot?.slot};
+}
+const teardownOrder=t=>({id:t.id,...(t.field?{field:t.index}:{plot:t.index})});
+const baseLots=state=>Object.values(state.city.base).reduce((sum,count)=>sum+count,0);
+function teardownBlock(state,target,next){
+  const {id,index,field}=target;
+  if(id==="townHall"&&next<1)return "The Town Hall must stay at level 1 or higher.";
+  if(!field&&next===0&&index<baseLots(state)&&baseLots(state)>10000)return "This inherited plot cannot be cleared.";
+  if(id==="school"&&state.research)return "Finish the active research first.";
+  if(id==="barracks"&&Object.keys(state.training).length)return "Finish active troop training first.";
+  if(id==="hospital"&&hospitalOccupied(state)>next*BEDS_PER_LEVEL)return "Heal wounded troops before reducing hospital capacity.";
+  if(id==="feastingHall"&&Object.keys(state.heroes??{}).length>next)return "Make room for your hired heroes first.";
+  if(id==="walls"&&(state.expeditions.fortJob||usedWallSpace(state)>550*next**2||
+      Object.entries(state.expeditions.forts).some(([key,n])=>n>0&&FORTS[key]?.wallLevel>next)))
+    return "These fortifications need the current Walls level.";
+  return "";
+}
+function reducePlot(state,{id,index,field,level,slot},next){
+  const city=state.city;
+  if(field){
+    const levels={...state.fieldLevels[id]};
+    delete levels[index];
+    if(next>1)levels[index]=next;
+    if(!next){
+      for(const [key,n] of Object.entries(levels)){
+        const at=Number(key);if(at>index){delete levels[key];levels[at-1]=n;}
+      }
+      state.buildings[id]--;
+    }
+    state.fieldLevels={...state.fieldLevels,[id]:levels};
+    return;
+  }
+  if(id==="walls"){city.levels.walls=next;return;}
+  if(!next){
+    if(index<baseLots(state)){
+      const lots={...city.lots}, count=baseLots(state);
+      for(let i=0;i<count;i++){
+        const plot=cityPlot(state,i);
+        if(plot?.id)lots[i]={id:plot.id,level:STACKED_CITY.includes(plot.id)?plot.level:1,...(plot.slot?{slot:plot.slot}:{})};
+      }
+      city.lots=lots;city.base={};
+    }
+    const lots={...city.lots};delete lots[index];
+    if(id==="barracks"){
+      city.barracks.splice(slot-1,1);
+      for(const key of Object.keys(lots)){
+        const lot=lots[key];if(lot.id==="barracks"&&lot.slot>slot)lots[key]={...lot,slot:lot.slot-1};
+      }
+    }
+    city.lots=lots;
+    if(Object.hasOwn(HOUSING_GROWTH,id))city.housing[id]--;
+    else if(id==="hut")state.huts--;
+    else if(Object.hasOwn(state.buildings,id))state.buildings[id]--;
+    if(EXTRA_CITY.includes(id))city.levels[id]=0;
+  }else if(id==="barracks")city.barracks[slot-1]=next;
+  else if(STACKED_CITY.includes(id))city.lots={...city.lots,[index]:{id,level:next}};
+  else if(EXTRA_CITY.includes(id))city.levels[id]=next;
+  else state.buildings[id]=next;
+}
+function applyTeardown(state,target,next){
+  reducePlot(state,target,next);
+  if(state.buildTimes){
+    const {id,index,field}=target;
+    const times={};
+    for(const [key,ms] of Object.entries(state.buildTimes)){
+      const [group,a,b,c]=key.split(":");
+      if(field&&group==="f"&&id===a){
+        if(+b===index&&+c>next)continue;
+        if(!next&&+b>index){times["f:"+id+":"+(+b-1)+":"+c]=ms;continue;}
+      }else if(!field&&group==="c"&&+a===index&&+b>next)continue;
+      times[key]=ms;
+    }
+    state.buildTimes=times;
+  }
+  if(target.id==="storehouse"&&Object.values(state.resources).some(n=>n>resourceCap(state)))state.keptStock=true;
+  refitFieldWorkers(state);
+  syncPopulationTrend(state);
+}
+export function buildingTeardownQuote(state,id,index,{field=false,destroy=false}={}){
+  const target=teardownTarget(state,id,index,field);
+  if(!target)return null;
+  const next=destroy?0:target.level-1;
+  const reason=state.construction?"Finish the current construction first.":teardownBlock(state,target,next);
+  const key=field?"f:"+id+":"+index+":"+target.level:"c:"+index+":"+target.level;
+  let duration=state.buildTimes?.[key];
+  if(!destroy&&!reason&&!validDuration(duration)){
+    const previous={...state,buildings:{...state.buildings},city:{...state.city,housing:{...state.city.housing},levels:{...state.city.levels},barracks:[...state.city.barracks]}};
+    reducePlot(previous,target,next);
+    const build=field?(next?plotQuote(previous,id,index):buildingQuote(id,owned(previous,id),previous)):cityBuildQuote(previous,index,id);
+    duration=build?.seconds===0||!build?1000:constructionMillis(previous,build);
+  }
+  return {...target,next,reason,allowed:!reason,duration:destroy?0:Math.ceil((duration??0)/2)};
+}
+export function startBuildingDowngrade(state,id,index,now,field=false){
+  const quote=buildingTeardownQuote(state,id,index,{field});
+  if(!quote?.allowed)return false;
+  state.construction={...teardownOrder(quote),downgrade:true,level:quote.level,duration:quote.duration,finishesAt:now+quote.duration};
+  return true;
+}
+// Solo's caller owns inventory; it uses one item only after this validated removal succeeds.
+export function destroyCityBuilding(state,id,index,field=false){
+  const quote=buildingTeardownQuote(state,id,index,{field,destroy:true});
+  if(!quote?.allowed)return false;
+  applyTeardown(state,quote,0);
   return true;
 }

@@ -11,7 +11,7 @@ const describeCost=q=>q?[
 ].join(" · "):"";
 const describeBlocks=q=>q?.allowed?"":q?.requirements?.length?q.requirements.join(" "):q?.reason||"Unavailable on this plot.";
 
-export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove,speedup}){
+export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardown,speedup}){
   if(!root.ownerDocument||!root.querySelector("[data-city-grid]"))return {open(){},refresh(){}};
   const doc=root.ownerDocument, el=(tag,label)=>{
     const node=doc.createElement(tag);if(label)node.textContent=label;return node;
@@ -26,7 +26,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove
   const chooser=el("ul");chooser.className="civ-building-list";chooser.setAttribute("aria-label","Buildings available for this plot");
   const details=el("p"), price=el("p"), reason=el("p");reason.className="civ-building-lock";
   const actions=el("div");actions.className="civ-planner-inspector-actions";
-  const start=button("Upgrade"), manage=button("Open building"), demolish=button("Remove Hut");
+  const start=button("Upgrade"), manage=button("Open building"), demolish=button("Downgrade");
   actions.append(start,manage,demolish);dialog.append(bar,chooser,details,price,reason,actions);root.append(dialog);
   let index=null;
   const text=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -64,12 +64,12 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove
     }
     text(details,info?.description??"");
     manage.hidden=!UTILITIES.has(row.id);
-    demolish.hidden=row.id!=="hut"||Boolean(row.pending);
+    demolish.hidden=!teardown||!row.id||(row.id==="townHall"&&row.level<=1)||Boolean(row.pending);
     text(manage,"Open "+(info?.label??"building"));
     start.dataset.buildAction=String(!row.pending);
     if(row.pending){
-      text(price,"Construction in progress.");
-      reason.hidden=true;start.hidden=false;start.disabled=false;text(start,"Use speedup");
+      text(price,row.pending.downgrade?"Downgrade in progress.":"Construction in progress.");
+      reason.hidden=true;start.hidden=Boolean(row.pending.downgrade);start.disabled=start.hidden;text(start,"Use speedup");
       return;
     }
     const q=quote(index,id), costs=describeCost(q);
@@ -81,10 +81,10 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove
   }
   start.addEventListener("click",()=>{
     const row=getPlot(index);
-    if(row?.pending){dialog.close();speedup(index);}
+    if(row?.pending){if(row.pending.downgrade)return;dialog.close();speedup(index);}
     else{const id=row?.id||(index===CITY_WALL_INDEX?"walls":null);if(id&&quote(index,id)?.allowed&&build(index,id))dialog.close();}
   });
   manage.addEventListener("click",()=>{const id=getPlot(index)?.id;dialog.close();if(id)open(id,index);});
-  demolish.addEventListener("click",()=>{if(remove(index))dialog.close();});
+  demolish.addEventListener("click",()=>{const row=getPlot(index);if(row?.id&&!row.pending)teardown?.(row.id,index,dialog);});
   return {open(plot){if(!getPlot(plot))return;index=plot;if(!dialog.open)dialog.showModal();dialog.scrollTop=0;refresh();},refresh};
 }

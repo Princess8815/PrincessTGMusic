@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=resource-rail-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=resource-rail-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=solo-dynamite-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -94,7 +94,7 @@
       <button type="button" id="civ-save">Save Game</button>
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
       <span id="civ-save-status" role="status">Continue is saved in this browser. Save Game writes a file.</span>
-      <span data-solo-mode></span><span data-solo-objective></span>
+      <span data-solo-mode></span><span data-solo-objective></span><span data-solo-truce hidden></span>
       <output data-solo-territory-bonuses hidden></output>
       <button type="button" data-army-inventory-open>Army &amp; Hero Inventory</button>
       <output data-speedup-total class="civ-speedup-total"></output>
@@ -107,6 +107,22 @@
       <audio data-radio-audio preload="none"></audio>
     </section>
   </header>
+  <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-solo-shop aria-labelledby="solo-shop-title">
+    <div class="civ-building-dialog-bar"><strong id="solo-shop-title">Solo Item Shop</strong><form method="dialog"><button class="ptg-theme-exempt">Close</button></form></div>
+    <p>Buy Dynamite with in-game Gold. Use one to instantly remove a building from its plot.</p>
+    <p data-dynamite-stock></p>
+    <button type="button" class="ptg-theme-exempt" data-buy-dynamite>Buy Dynamite &middot; 75 Gold</button>
+    <p data-dynamite-status role="status"></p>
+  </dialog>
+  <dialog class="civ-panel civ-building-dialog civ-solo-menu" data-building-teardown aria-labelledby="teardown-title">
+    <div class="civ-building-dialog-bar"><strong id="teardown-title" data-teardown-title>Downgrade building</strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Cancel</button></form></div>
+    <p data-teardown-details></p>
+    <div class="civ-planner-inspector-actions">
+      <button type="button" class="ptg-theme-exempt" data-start-downgrade>Downgrade</button>
+      <button type="button" class="ptg-theme-exempt" data-destroy-building hidden>Destroy &middot; 1 Dynamite</button>
+    </div>
+    <p data-teardown-note role="status"></p>
+  </dialog>
   <dialog class="civ-panel civ-solo-menu" id="solo-alliance-dialog" data-solo-alliance-dialog aria-labelledby="solo-alliance-heading">
     <h2 id="solo-alliance-heading">Alliances</h2>
     <p data-solo-alliance-status role="status"></p>
@@ -204,6 +220,7 @@
           <li class="civ-building-choice" data-field-choice="ironMine"><div><strong>Iron Mine</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-ironMine" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="ironMine" aria-label="Build Iron Mine" aria-describedby="civ-field-lock-ironMine">Build</button></li>
         </ul>
         <button type="button" class="ptg-theme-exempt civ-field-upgrade" data-field-upgrade hidden>Upgrade</button>
+        <button type="button" class="ptg-theme-exempt" data-field-teardown hidden>Downgrade</button>
       </dialog>
     </div>
     <dialog id="storage-panel" class="civ-subpanel civ-building-dialog" aria-label="Warehouse">
@@ -298,6 +315,7 @@
     <div class="civ-town-hall">
       <div data-town-art class="civ-town-art" aria-hidden="true"></div>
       <h2>Town Hall <span data-town-hall-level>Level 1 / 10</span></h2>
+      <button type="button" class="ptg-theme-exempt" data-hall-downgrade hidden>Downgrade Town Hall</button>
       <p data-field-count></p>
       <div class="civ-town-actions">
         <span class="civ-build-slot">

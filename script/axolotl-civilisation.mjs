@@ -1,5 +1,5 @@
-import {SOLO_DIFFICULTIES,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation} from "./axolotl-civilisation-solo-ai.mjs?v=embassy-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=save-recovery-1";
+import {SOLO_DIFFICULTIES,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation} from "./axolotl-civilisation-solo-ai.mjs?v=normal-truce-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=normal-truce-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -19,9 +19,9 @@ import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navi
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=auto-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
-import {plotQuote} from "./axolotl-civilisation-fields.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=resource-rail-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-gates-1";
+import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=teardown-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=teardown-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
@@ -47,9 +47,9 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=instant-heroes-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=teardown-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=territories-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=teardown-1";
 export * from "./axolotl-civilisation-core.mjs?v=territories-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
@@ -650,7 +650,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     realm=proposed;
     empireNotice="Barbarian City level "+outcome.tile.level+" conquered automatically. It is now City "+city.id+".";
   }
-  const permitLimits=()=>({scripts:realm.builderScripts});
+  const permitLimits=()=>({scripts:realm.builderScripts,recordTiming:fileMode});
   function useBuilderScript(cost,run){
     if(!cost)return run();
     if(realm.builderScripts<cost)return false;
@@ -722,14 +722,75 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(id==="hospital")root.querySelector("[data-hospital-summary]")?.scrollIntoView?.({block:"nearest"});
     return Boolean(dialog);
   };
-  const removeHut=plot=>{
-    if(!saves.isFreshSolo()){
-      globalThis.alert?.("Hut removal is available only in your device-only Solo preview.");
-      return false;
+  const soloShop=root.querySelector("[data-solo-shop]"), teardownDialog=root.querySelector("[data-building-teardown]");
+  const soloCart=root.querySelector(".civ-cart-link"), buyDynamite=soloShop?.querySelector("[data-buy-dynamite]");
+  const downgradeButton=teardownDialog?.querySelector("[data-start-downgrade]"), destroyButton=teardownDialog?.querySelector("[data-destroy-building]");
+  const DYNAMITE_PRICE=75, stock=()=>realm.dynamite??0;
+  let teardownSelection=null;
+  function refreshTeardown(){
+    if(soloShop?.open){
+      text(soloShop.querySelector("[data-dynamite-stock]"),"Gold: "+displayNum(state.resources.gold)+" · Dynamite: "+stock());
+      buyDynamite.disabled=busy()||state.resources.gold<DYNAMITE_PRICE||stock()>=999;
     }
-    if(!globalThis.confirm?.("Remove this Hut from your Solo city? Your other buildings and cloud save won’t change."))return false;
-    return action(()=>removePlacedHut(state,plot));
-  };
+    if(!teardownDialog?.open||!teardownSelection)return;
+    const {id,index,field,level}=teardownSelection;
+    const quote=buildingTeardownQuote(state,id,index,{field});
+    if(!quote||quote.level!==level){teardownDialog.close();return;}
+    const destroy=buildingTeardownQuote(state,id,index,{field,destroy:true});
+    text(downgradeButton,quote.next?"Downgrade to Level "+quote.next:"Downgrade and clear plot");
+    downgradeButton.disabled=busy()||!quote.allowed;
+    destroyButton.hidden=!stock()||id==="townHall";
+    destroyButton.disabled=busy()||!destroy?.allowed;
+    const duration=quote.duration?new Intl.NumberFormat("en-US",{maximumFractionDigits:3}).format(quote.duration/1000)+"s":"Instant";
+    text(teardownDialog.querySelector("[data-teardown-details]"),
+      (quote.allowed?"One level down: "+duration+". ":quote.reason+" ")+
+      (!destroyButton.hidden?"Destroy clears every level instantly. ":"")+"No resources are refunded.");
+    text(teardownDialog.querySelector("[data-teardown-note]"),!destroyButton.hidden&&!destroy?.allowed&&quote.allowed?destroy.reason:"");
+  }
+  const hallDowngrade=root.querySelector("[data-hall-downgrade]");
+  hallDowngrade?.addEventListener("click",()=>openTeardown("townHall",0,false,hallDowngrade.closest("dialog")));
+  function openTeardown(id,index,field,source){
+    if(!fileMode||!teardownDialog)return;
+    const quote=buildingTeardownQuote(state,id,index,{field});
+    if(!quote)return;
+    teardownSelection={id,index,field,level:quote.level,source};
+    text(teardownDialog.querySelector("[data-teardown-title]"),FIELD_INFO[id]?.label??CITY_CATALOG[id]?.label??id);
+    teardownDialog.showModal();
+    refreshTeardown();
+  }
+  function submitTeardown(destroy){
+    if(!teardownSelection)return;
+    const {id,index,field,level,source}=teardownSelection;
+    if(action(time=>{
+      const q=buildingTeardownQuote(state,id,index,{field,destroy});
+      if(!q?.allowed||q.level!==level)return false;
+      if(!destroy)return startBuildingDowngrade(state,id,index,time,field);
+      if(!stock()||!destroyCityBuilding(state,id,index,field))return false;
+      realm.dynamite=stock()-1;return true;
+    })){
+      if(teardownDialog.open)teardownDialog.close();
+      if(source?.open)source.close();
+    }
+  }
+  downgradeButton?.addEventListener("click",()=>submitTeardown(false));
+  destroyButton?.addEventListener("click",()=>submitTeardown(true));
+  if(fileMode&&soloShop&&soloCart){
+    soloCart.setAttribute("aria-label","Solo Item Shop");soloCart.title="Solo Item Shop";
+    soloCart.setAttribute("aria-haspopup","dialog");
+    soloCart.addEventListener("click",event=>{
+      event.preventDefault();
+      if(!soloShop.open)soloShop.showModal();
+      text(soloShop.querySelector("[data-dynamite-status]"),"");refreshTeardown();
+    });
+    buyDynamite.addEventListener("click",()=>{
+      const bought=action(()=>{
+        if(state.resources.gold<DYNAMITE_PRICE||stock()>=999)return false;
+        state.resources.gold=(Math.round(state.resources.gold*100)-DYNAMITE_PRICE*100)/100;
+        realm.dynamite=stock()+1;return true;
+      });
+      if(bought)text(soloShop.querySelector("[data-dynamite-status]"),"Dynamite added. Select a building to use it.");
+    });
+  }
   const plotInspector=mountPlotInspector(root,{
     catalog:CITY_CATALOG,
     getPlot:plot=>cityPlot(state,plot),
@@ -743,10 +804,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     },
     build:(plot,id)=>action(time=>beginCityOrder(plot,id,time)),
     open:openCityBuilding,
-    remove:removeHut,
+    teardown:fileMode?(id,index,source)=>openTeardown(id,index,false,source):null,
     speedup:plot=>{
       const job=state.construction;
-      if(job?.plot===plot&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);
+      if(job?.plot===plot&&!job.downgrade&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);
     },
   });
   const cityQueues=mountCityQueues(root);
@@ -758,9 +819,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   });
   const fieldUI=mountFields(root,{
     scripts:()=>realm.builderScripts,
+    teardown:fileMode?(id,index,source)=>openTeardown(id,index,true,source):null,
     canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index,plotQuote(state,id,index,permitLimits())),
     duration:(quote,time)=>{const seconds=Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000);return seconds?durationLabel(seconds):"Instant";},
-    place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta()));},
+    place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta(),permitLimits()));},
     upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>beginFieldUpgrade(id,index,time));},
   });
   const prestige=mountPrestige(root,{save:()=>{
@@ -895,6 +957,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const restoreSolo=root.querySelector("[data-restore-solo]");
     if(restoreSolo)restoreSolo.hidden=fileMode||!saves.isFreshSolo();
     if(fileMode){
+      const truce=root.querySelector("[data-solo-truce]");
+      const remaining=Math.max(0,(ai.truceUntil??0)-time);
+      if(truce){
+        truce.hidden=!remaining;
+        if(remaining)text(truce,"Normal truce: "+(remaining>=3600000?Math.ceil(remaining/3600000)+"h":Math.ceil(remaining/60000)+"m")+" left");
+      }
       text(root.querySelector("[data-solo-objective]"),campaign.victory?"Solo campaign won":"Solo goal: conquer ("+ANCIENT_CAPITAL.x+", "+ANCIENT_CAPITAL.y+")");
       if(campaign.victory&&!victoryShown&&!root.querySelector("dialog[open]")){victoryShown=true;victory?.showModal();}
       const reset=root.querySelector("[data-legacy-solo-options]");if(reset)reset.hidden=true;
@@ -947,6 +1015,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
     military.render(time);
     fieldUI.render(state,time,saves.isLoading()||saves.isShopBusy());
+    refreshTeardown();
+    if(hallDowngrade)hallDowngrade.hidden=!fileMode||state.buildings.townHall<=1;
     hospital.render(state,saves.isLoading()||saves.isShopBusy());
     text(fields.get("free"), String(free));
     text(fields.get("land"), state.land + " / " + landLimit(state));
@@ -954,7 +1024,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     shop?.render();
     if(empireEnabled){
       const place=currentPlace(), cart=root.querySelector(".civ-cart-link");
-      if(cart)cart.hidden=fileMode||realm.active!==1;
+      if(cart)cart.hidden=!fileMode&&realm.active!==1;
       const inventory=root.querySelector("[data-army-inventory-open]");
       if(inventory)inventory.hidden=fileMode||realm.active!==1;
       const position=worldCity(place);

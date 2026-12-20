@@ -1,3 +1,4 @@
+import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=normal-truce-1";
 import {hallCells} from "./axolotl-civilisation-planner.mjs";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs";
 import {readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs";
@@ -55,7 +56,7 @@ export async function findLegacySoloCopies(storage,{key,loadCloud}={}){
 export function freshCampaign(difficulty,now){
   const state=restoreCivilisation(null,now,{upgradeAcademy:true});
   setTownPlan(state,{hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]});
-  return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,worldVersion:2,difficulty,capital:serializeCivilisation(state),empire:{},ai:{}};
+  return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,worldVersion:2,difficulty,capital:serializeCivilisation(state),empire:{},ai:createSoloAi(difficulty,now)};
 }
 export function currentCampaign(storage){
   return readSoloContinue(storage,SOLO_CONTINUE)??legacySolo(storage);

@@ -18,7 +18,7 @@ export function cityQueueRows(state,now){
     const label=CITY_CATALOG[job.id]?.label??FIELD_INFO[job.id]?.label??job.id;
     const plot=job.plot===undefined?null:cityPlot(state,job.plot);
     const upgrade=job.field!==undefined?fieldLevel(state,job.id,job.field)+1:plot?.id?(plot.level??0)+1:null;
-    building={kind:"building",label,detail:upgrade?"Upgrading to level "+n.format(upgrade):"Under construction",time:remaining(job.finishesAt,now)};
+    building={kind:"building",label,detail:job.downgrade?"Downgrading "+label:upgrade?"Upgrading to level "+n.format(upgrade):"Under construction",time:remaining(job.finishesAt,now)};
   }
   if(tech)research={kind:"research",label:TECH[tech.id]?.label??tech.id,detail:"Researching level "+((state.techLevels?.[tech.id]??0)+1),time:remaining(tech.finishesAt,now)};
   const level=state.buildings?.rallyStation??0,cap=marchCapacity(state);
@@ -42,6 +42,7 @@ export const queueFillPercent=(started,finishes,now)=>Math.max(0,Math.min(100,Ma
 export function queueTiming(state,kind){
   const job=state.construction, tech=state.research, march=state.expeditions?.march;
   if(kind==="building"&&job){
+    if(job.downgrade)return {key:"down:"+job.id+":"+(job.plot??job.field),finish:job.finishesAt,duration:job.duration,exactStart:job.finishesAt-job.duration};
     const q=job.plot!==undefined?cityBuildQuote({...state,construction:null},job.plot,job.id):
       Object.hasOwn(FIELD_INFO,job.id)?plotQuote(state,job.id,job.field??null):buildingQuote(job.id,owned(state,job.id),state);
     const duration=q?constructionMillis(state,q):1000;

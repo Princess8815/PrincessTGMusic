@@ -12,6 +12,7 @@ export function mountFields(root,actions){
     info=get("[data-field-details]"), build=get("[data-field-place]"), upgrade=get("[data-field-upgrade]"),
     dialog=get("[data-field-dialog]"), upgradeLock=get("[data-field-upgrade-lock]"), controls=get(".civ-field-pages"),
     prev=get("[data-field-prev]"), next=get("[data-field-next]"), count=get("[data-field-page]"), district=get("[data-field-district]");
+  const teardown=get("[data-field-teardown]");
   const doc=root.ownerDocument, label=id=>FIELD_INFO[id].label;
   const text=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
   const add=(parent,tag,className)=>{const node=doc.createElement(tag);node.className=className;parent.append(node);return node;};
@@ -117,13 +118,16 @@ export function mountFields(root,actions){
     if(!dialog.open)return;
     if(!selected){dialog.close();return;}
     upgradeLock.hidden=true;
+    if(teardown)teardown.hidden=true;
     build.hidden=!!row;upgrade.hidden=!row;
     if(row){
       const {id,index,level}=row, pending=(newJob?.id===id&&row.pending)||(job?.id===id&&job.field===index);
       text(title,row.pending?label(id)+" under construction":label(id)+" · Level "+fmt.format(level));
       const q=row.pending?null:plotQuote(state,id,index,{scripts:actions.scripts?.()??0});
       const details=row.pending?"":"Full crew: "+fmt.format(fieldCrew(level))+" · Full output: "+fmt.format(fieldCrew(level)*FIELD_INFO[id].base)+"/s before bonuses. ";
-      text(info,details+(pending?(row.pending?"Construction":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(q)));
+      text(info,details+(pending?(row.pending?"Construction":job.downgrade?"Downgrade":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(q)));
+      if(teardown){teardown.hidden=!actions.teardown||pending;teardown.disabled=busy;}
+      if(pending&&job.downgrade)upgrade.hidden=true;
       upgrade.dataset.buildAction=String(!pending);
       text(upgrade,pending?"Use a speedup":"Upgrade to level "+fmt.format(level+1));
       upgrade.disabled=busy||(!pending&&!actions.canUpgrade(id,index));
@@ -161,8 +165,12 @@ export function mountFields(root,actions){
     draw();
     if(dialog.open&&!upgrade.hidden&&!upgrade.disabled)upgrade.focus({preventScroll:true});
   });
+  teardown?.addEventListener("click",()=>{
+    if(teardown.hidden||!dialog.open||!selection)return;
+    const [id,index]=selection.split(":");actions.teardown?.(id,Number(index),dialog);
+  });
   upgrade.addEventListener("click",()=>{
-    if(!dialog.open||!selection||selection==="empty")return;
+    if(upgrade.hidden||!dialog.open||!selection||selection==="empty")return;
     const [id,index]=selection.split(":");
     if(state.construction?.id===id&&state.construction.field===undefined&&state.buildings[id]===Number(index)){
       dialog.close();actions.place(id);
