@@ -33,3 +33,12 @@
 .civ-building-dialog :is(.civ-building-choice button.ptg-theme-exempt,button.ptg-theme-exempt[data-build-action=true]):hover:not(:disabled):not([aria-disabled=true]){background:#287d52;border-color:#92d5aa}
 
 .civ-hero-roster [hidden]{display:none!important}
+.civ-hero-roster[data-mode=hall]:not([hidden]){grid-template-columns:minmax(0,1fr);gap:.35rem}
+.civ-hero-roster[data-mode=hall] article{padding:0;min-width:0}
+.civ-hero-roster[data-mode=hall] article>div{padding:0 .7rem .65rem;overflow-wrap:anywhere}
+.civ-hero-disclosure{box-sizing:border-box;width:100%;min-height:42px;display:flex;gap:.5rem;align-items:center;text-align:left;border:0;border-radius:inherit;padding:.45rem .65rem;color:inherit;background:transparent;font:inherit;cursor:pointer}
+.civ-hero-disclosure::before{content:"";flex:none;width:.4rem;height:.4rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-inline-end:.13rem}
+.civ-hero-disclosure[aria-expanded=true]::before{transform:rotate(45deg)}
+.civ-hero-disclosure:focus-visible{outline:2px solid #caa7ff;outline-offset:-2px}
+.civ-hero-disclosure strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.civ-hero-gift-status{margin-inline-start:auto;white-space:nowrap;color:#ffdfac;font-size:.8rem;font-variant-numeric:tabular-nums}

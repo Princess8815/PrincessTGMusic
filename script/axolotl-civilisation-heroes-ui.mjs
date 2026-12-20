@@ -10,6 +10,18 @@ export function mountTavern(root,actions) {
   const rows=HERO_IDS.map(id=>{
     const hero=HEROES[id], card=el("article"), name=el("strong",hero.icon+" "+hero.name);
     card.dataset.heroId=id;
+    const toggle=el("button"), headline=el("strong"), gift=el("span"), details=el("div");
+    let expanded=false;
+    toggle.type="button";toggle.className="civ-hero-disclosure ptg-theme-exempt";
+    gift.className="civ-hero-gift-status";gift.setAttribute("role","timer");
+    details.id="civ-hero-details-"+id;
+    toggle.setAttribute("aria-controls",details.id);
+    toggle.append(headline,gift);
+    const show=compact=>{
+      toggle.hidden=!compact;name.hidden=compact;details.hidden=compact&&!expanded;
+      toggle.setAttribute("aria-expanded",String(expanded));
+    };
+    toggle.addEventListener("click",()=>{expanded=!expanded;show(true);});
     const loyalty=el("p"), reward=el("button","Reward"), stats=el("p"), progress=el("p"), hire=el("button","Hire · "+hero.gold+" gold");
     const label=el("label","Assignment "), roles=el("select");
     roles.setAttribute("aria-label",hero.name+" assignment");
@@ -25,12 +37,14 @@ export function mountTavern(root,actions) {
       button.type="button";button.addEventListener("click",()=>actions.invest(id,attribute));attrs.append(button);
     }
     reward.type="button";reward.className="ptg-theme-exempt";reward.addEventListener("click",()=>actions.reward?.(id));
-    label.append(roles);card.append(name,stats,progress,loyalty,reward,hire,label,attrs);roster.append(card);
-    return {id,card,name,stats,progress,loyalty,reward,hire,label,roles,attrs,points};
+    label.append(roles);details.append(stats,progress,loyalty,reward,hire,label,attrs);
+    card.append(name,toggle,details);roster.append(card);
+    return {id,card,name,headline,gift,show,stats,progress,loyalty,reward,hire,label,roles,attrs,points};
   });
   return {setMode(value){mode=value==="hall"?"hall":"inn";},render(state,busy,time){
     const modern=state.economyVersion>=ACADEMY_VERSION, capacity=heroCapacity(state), hiredCount=Object.keys(state.heroes??{}).length, inn=innLevel(state);
     const hall=mode==="hall";
+    roster.dataset.mode=mode;
     if(title)text(title,hall?"Feasting Hall":"Inn");
     const recruits=!hall&&actions.recruitChoices?actions.recruitChoices(time):null;
     roster.hidden=hall?!hiredCount:recruits?!recruits.length:!inn&&!hiredCount;
@@ -43,17 +57,22 @@ export function mountTavern(root,actions) {
       (inn?"Inn level "+inn+". ":"Build an Inn to recruit heroes. ")+usage+overflow+refresh+
       (!capacity&&modern&&!overflow?" Build a Feasting Hall to recruit your first hero.":" Mayors earn XP from completed buildings and research."));
     if(roster.hidden)return;
-    for(const {id,card,name,stats,progress,loyalty,reward,hire,label,roles,attrs,points} of rows){
+    for(const {id,card,name,headline,gift,show,stats,progress,loyalty,reward,hire,label,roles,attrs,points} of rows){
       const hired=heroStats(state,id), h=hired??heroCandidate(state,id,actions.recruitScope?.()), marching=state.expeditions.march?.hero===id||actions.away?.(id);
       card.hidden=hall?!hired:!!recruits&&!recruits.includes(id);
       card.style.order=recruits?String(recruits.indexOf(id)):"";
       if(card.hidden)continue;
+      show(hall);
       const shown=hired?actions.displayHeroName?.(id)??HEROES[id].name:HEROES[id].name;
       text(name,HEROES[id].icon+" "+shown);
+      text(headline,HEROES[id].icon+" "+shown+" · Lv "+h.level+(marching?" · Away":hired?.role==="mayor"?" · Mayor":""));
       const assignment=shown+" assignment";
       if(roles.getAttribute("aria-label")!==assignment)roles.setAttribute("aria-label",assignment);
       const morale=hired?actions.loyalty?.(id):null;
       loyalty.hidden=reward.hidden=!morale;
+      const cooldown=Number.isFinite(morale?.readyAt)&&Number.isFinite(time)?Math.max(0,Math.ceil((morale.readyAt-time)/1000)):0;
+      gift.hidden=!cooldown;
+      if(cooldown)text(gift,"Gift in "+Math.floor(cooldown/60)+":"+String(cooldown%60).padStart(2,"0"));
       if(morale){
         text(loyalty,"Loyalty "+morale.loyalty+" / 100");
         text(reward,"Reward · "+morale.goldCost.toLocaleString("en-US")+" Gold (+"+morale.gain+")");

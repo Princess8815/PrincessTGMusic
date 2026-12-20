@@ -1,0 +1,67 @@
+/* Accent clickable actions without restyling navigation tabs or map art. */
+.civ :is(
+  .civ-shop button, .civ-shop-wallet-actions button,
+  [data-solo-shop] button, [data-prize-wheel] button,
+  [data-army-inventory] button, [data-speedup-dialog] button,
+  .civ-building-dialog-bar button, .civ-building-choice button,
+  .civ-planner-inspector-actions > button,
+  button[data-build-action], button[data-field-upgrade],
+  button[data-field-teardown], button[data-hall-downgrade],
+  button[data-market-place], button[data-market-express], button[data-relief-send],
+  .civ-wall-yard button, .civ-hero-roster article > div button
+):not([hidden]) {
+  --civ-action-fill:#493679;
+  --civ-action-edge:#a38bdb;
+  --civ-action-hover:#604697;
+  color:#fff7ff !important;
+  background:var(--civ-action-fill) !important;
+  border:1px solid var(--civ-action-edge) !important;
+  border-radius:.4rem;
+  cursor:pointer;
+}
+
+.civ :is(.civ-building-choice button,button[data-build-action],button[data-field-upgrade],
+  .civ-plot-dialog .civ-planner-inspector-actions > button:first-child):not([hidden],:disabled,[aria-disabled="true"]) {
+  --civ-action-fill:#206843;
+  --civ-action-edge:#69b989;
+  --civ-action-hover:#287d52;
+}
+
+.civ :is(button[data-start-downgrade],button[data-destroy-building],button[data-field-teardown],button[data-hall-downgrade],
+  .civ-plot-dialog .civ-planner-inspector-actions > button:last-child):not([hidden],:disabled,[aria-disabled="true"]) {
+  --civ-action-fill:#8f2c40;
+  --civ-action-edge:#fa879b;
+  --civ-action-hover:#a83c50;
+}
+
+.civ :is(
+  .civ-shop button, .civ-shop-wallet-actions button,
+  [data-solo-shop] button, [data-prize-wheel] button,
+  [data-army-inventory] button, [data-speedup-dialog] button,
+  .civ-building-dialog-bar button, .civ-building-choice button,
+  .civ-planner-inspector-actions > button,
+  button[data-build-action], button[data-field-upgrade],
+  button[data-field-teardown], button[data-hall-downgrade],
+  button[data-market-place], button[data-market-express], button[data-relief-send],
+  .civ-wall-yard button, .civ-hero-roster article > div button
+):not([hidden]):not(:disabled,[aria-disabled="true"]):hover {
+  background:var(--civ-action-hover) !important;
+}
+
+.civ :is(
+  .civ-shop button, .civ-shop-wallet-actions button,
+  [data-solo-shop] button, [data-prize-wheel] button,
+  [data-army-inventory] button, [data-speedup-dialog] button,
+  .civ-building-dialog-bar button, .civ-building-choice button,
+  .civ-planner-inspector-actions > button,
+  button[data-build-action], button[data-field-upgrade],
+  button[data-field-teardown], button[data-hall-downgrade],
+  button[data-market-place], button[data-market-express], button[data-relief-send],
+  .civ-wall-yard button, .civ-hero-roster article > div button
+):not([hidden]):is(:disabled,[aria-disabled="true"]) {
+  --civ-action-fill:#393b43;
+  --civ-action-edge:#777984;
+  color:#c5c8d2 !important;
+  cursor:not-allowed;
+  opacity:1;
+}

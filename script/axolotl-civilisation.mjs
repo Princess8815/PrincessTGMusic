@@ -48,7 +48,7 @@ import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mj
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
-import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=attack-commanders-1";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-rows-1";
 import {hireHero, innRecruitChoices,assignHero,heroCapacity,mayorId,mayorStat,canLeadArmy,heroStats,awardHeroBattleXp,HEROES} from "./axolotl-civilisation-heroes.mjs?v=attack-commanders-1";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=portable-campaign-1";
 import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,awardSoloStoreItem,SOLO_STORE_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=solo-star-catalog-1";
