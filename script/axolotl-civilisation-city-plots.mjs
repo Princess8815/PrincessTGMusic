@@ -94,8 +94,9 @@ export function firstCityPlot(state,id){
   const [key]=Object.entries(state.city.lots).find(([,lot])=>lot.id===id)??[];
   return key===undefined?null:Number(key);
 }
-export function restoreCity(raw,{huts,buildings,techLevels,perimeterWalls=false}){
+export function restoreCity(raw,{huts,buildings,techLevels,perimeterWalls=false,uncappedHouse=false}){
   const legacy=!raw;
+  const levelCap=id=>uncappedHouse&&id==="house"?Number.MAX_SAFE_INTEGER:10;
   const queues=legacy?Math.max(count(techLevels.garrisonNetwork,10),Number(!!techLevels.musterGrounds)):0;
   const barracks=legacy?Array(queues).fill(Math.max(1,count(techLevels.musterGrounds,10))):
     Array.isArray(raw.barracks)?Array.from(raw.barracks.slice(0,perimeterWalls?PLAN_CELLS:BARRACKS_CAP),n=>Math.max(1,count(n,10))):[];
@@ -113,7 +114,7 @@ export function restoreCity(raw,{huts,buildings,techLevels,perimeterWalls=false}
     if(perimeterWalls&&(x.id==="walls"||i===CITY_WALL_INDEX))continue;
     const prior=baseAt(base,i);
     if(prior&&!(perimeterWalls&&prior.id==="walls")){
-      if(prior.id===x.id&&STACKED_CITY.includes(x.id)&&x.level>1)city.lots[i]={id:x.id,level:Math.max(1,count(x.level,10))};
+      if(prior.id===x.id&&STACKED_CITY.includes(x.id)&&x.level>1)city.lots[i]={id:x.id,level:Math.max(1,count(x.level,levelCap(x.id)))};
       continue;
     }
     if(used[x.id]>=total(x.id))continue;
@@ -122,7 +123,7 @@ export function restoreCity(raw,{huts,buildings,techLevels,perimeterWalls=false}
       if(!slot||usedSlots.has(slot))continue;
       usedSlots.add(slot);
       city.lots[i]={id:x.id,level:1,slot};
-    }else city.lots[i]={id:x.id,level:STACKED_CITY.includes(x.id)?Math.max(1,count(x.level,10)):1};
+    }else city.lots[i]={id:x.id,level:STACKED_CITY.includes(x.id)?Math.max(1,count(x.level,levelCap(x.id))):1};
     used[x.id]++;
   }
   // Import older or incomplete layouts without dropping counted buildings.

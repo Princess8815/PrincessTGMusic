@@ -1,6 +1,7 @@
-import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs";
+import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
+import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=classic-housing-1";
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
-import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=civic-singletons-1";
+import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=classic-housing-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
@@ -95,13 +96,21 @@ export function hutQuote(huts) {
   return {wood: costs.wood, seconds};
 }
 
-export const populationLimit = state => state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) *
+const baseSoloHousing=state=>{
+  let capacity=(state.buildings?.house??0)*soloHouseCapacity(1);
+  for(const lot of Object.values(state.city?.lots??{}))if(lot.id==="house")capacity+=Math.max(0,soloHouseCapacity(lot.level)-soloHouseCapacity(1));
+  return Math.min(Number.MAX_SAFE_INTEGER,capacity);
+};
+export const populationLimit = state => state.classicHousing?baseSoloHousing(state):state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) *
   (BUILDINGS.house.population + (state.techLevels?.homeExtensions ?? 0) + 2*(state.techLevels?.upperStories ?? 0))
   + (state.buildings?.bigHouse ?? 0)*BUILDINGS.bigHouse.population
   + luxuryHomes(state,"mansion")*HOUSING_GROWTH.mansion + luxuryHomes(state,"castle")*HOUSING_GROWTH.castle
   + cityUpgradeBonus(state,"mansion")*5 + cityUpgradeBonus(state,"castle")*10
   + cityUpgradeBonus(state,"hut") + cityUpgradeBonus(state,"house")*2 + cityUpgradeBonus(state,"bigHouse")*3;
-export const effectivePopulationLimit = state => Math.floor(populationLimit(state) * (state.loyalty?.value ?? (100 - state.taxRate)) / 100);
+export const effectivePopulationLimit = state => {
+  const capacity=populationLimit(state), percent=state.loyalty?.value??(100-state.taxRate);
+  return Math.floor(capacity/100)*percent+Math.floor((capacity%100)*percent/100);
+};
 export const owned = (state, id) => id === "hut" ? state.huts : state.buildings[id];
 export const workerLimit = (state, id) => state.economyVersion>=FIELDS_VERSION && isField(id) ? fieldCapacity(state,id) : JOB_IDS.includes(id)
   ? Math.floor(owned(state, id) * (10 + owned(state, id)) / 10)+cityUpgradeBonus(state,id) : 0;
@@ -156,7 +165,7 @@ export function nextPopulationBatch(state) {
   const remaining = effectivePopulationLimit(state) - state.population;
   const distance = Math.abs(remaining);
   return !remaining ? null : {
-    count: Math.sign(remaining) * Math.min(distance, Math.max(1, Math.floor(distance / 100))),
+    count: Math.sign(remaining) * Math.min(distance, Math.max(1,Math.floor(distance/100))),
     seconds: GROWTH_INTERVAL - state.growthSeconds,
   };
 }
@@ -209,7 +218,7 @@ export const resourceRates = state => {
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false}={}) {
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false,classicHousing=false}={}) {
   const academy=upgradeAcademy||saved?.economyVersion===ACADEMY_VERSION;
   const plotted=academy||upgradeCity||saved?.economyVersion===CITY_VERSION;
   const loyal=plotted||upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
@@ -266,7 +275,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     row.baseLevel=heroLevel(row.xp);
     row.points={politics:0,attack:0,intelligence:0};
   }
-  const city=plotted?restoreCity(saved?.economyVersion>=CITY_VERSION?saved.city:null,{huts,buildings,techLevels,perimeterWalls:academy}):null;
+  const city=plotted?restoreCity(saved?.economyVersion>=CITY_VERSION?saved.city:null,{huts,buildings,techLevels,perimeterWalls:academy,uncappedHouse:classicHousing}):null;
   let refunded=0;
   if(plotted){
     if(research && ["musterGrounds","garrisonNetwork"].includes(research.id)){
@@ -277,6 +286,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   }
   const state = {
     ...(plotted?{city}:{}),
+    ...(classicHousing?{classicHousing:true}:{}),
     ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
     economyVersion: academy ? ACADEMY_VERSION : plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
@@ -284,7 +294,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     resources: normaliseResources(saved?.resources ?? saved ?? (academy?{food:30,wood:50,stone:20,iron:10,gold:20}:null), saved?.economyVersion >= 3,expeditions.hasPlunder || (academy&&saved?.keptStock===true) ? MAX_STORAGE : resourceCap({buildings,city})),
     huts, buildings,
     // Solo residents over housing capacity leave on the timer, even after reload.
-    population: clampInt(saved?.population, soloLoyalty?1_000_000_000:populationLimit({huts, buildings, techLevels,city})),
+    population: clampInt(saved?.population, classicHousing?Number.MAX_SAFE_INTEGER:soloLoyalty?1_000_000_000:populationLimit({huts, buildings, techLevels,city})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
     techLevels, acquiredLand, research,
     techPoints: academy?0:Math.min(TECH_POINT_LIMIT_UNITS,clampInt(saved?.techPoints, TECH_POINT_LIMIT_UNITS)+refunded),
@@ -304,7 +314,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     const index=academy&&building==="walls"?CITY_WALL_INDEX:saved?.construction?.plot??defaultCityIndex(state,building);
     const current=cityPlot(state,index);
     if(current&&(!current.id||current.id===building)&&Number.isSafeInteger(finishesAt)&&finishesAt>0){
-      const quote=cityBuildQuote({...state,construction:null},index,building);
+      const quote=cityBuildQuote({...state,construction:null,classicHousing:state.classicHousing&&!isRemovedSoloHousing(building)},index,building);
       if(quote){
         // Orders paid before the new placement cap still finish at their original pace.
         const seconds=quote.reason===singletonMessage&&building==="school"?buildingQuote(building,owned(state,building),state).seconds:quote.seconds;
@@ -312,10 +322,12 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
       }
     }
   }
+  if(classicHousing&&state.city)migrateSoloHousing(state);
   const order=saved?.construction;
   if(academy&&order?.downgrade===true){
     state.construction=null;
-    const target=teardownTarget(state,order.id,order.plot??order.field,order.field!==undefined);
+    const originalId=classicHousing&&isRemovedSoloHousing(order.id)?"house":order.id;
+    const target=teardownTarget(state,originalId,order.plot??order.field,order.field!==undefined);
     if(target&&target.level===order.level&&validDuration(order.duration)&&Number.isSafeInteger(order.finishesAt)&&order.finishesAt>0)
       state.construction={...teardownOrder(target),downgrade:true,level:target.level,duration:order.duration,finishesAt:Math.min(order.finishesAt,now+order.duration)};
   }else if(academy&&state.construction&&validDuration(order?.recordedMs)){
@@ -610,7 +622,7 @@ function defaultCityIndex(state,id){
   return isSingletonCityBuilding(state,id)?(firstCityPlot(state,id)??nextCityPlot(state)):nextCityPlot(state);
 }
 export function cityBuildQuote(state,index,id,{scripts=0}={}){
-  if(!state.city||!isCityBuilding(id)||(state.economyVersion<ACADEMY_VERSION&&Object.hasOwn(HOUSING_GROWTH,id)))return null;
+  if(!state.city||!isCityBuilding(id)||state.classicHousing&&isRemovedSoloHousing(id)||(state.economyVersion<ACADEMY_VERSION&&Object.hasOwn(HOUSING_GROWTH,id)))return null;
   if(state.economyVersion>=ACADEMY_VERSION&&id==="researchFacility")return {costs:{},seconds:0,allowed:false,reason:"Research now takes place at the Academy."};
   if(state.economyVersion>=ACADEMY_VERSION&&(index===CITY_WALL_INDEX)!==(id==="walls"))return null;
   const plot=cityPlot(state,index);
@@ -620,7 +632,7 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
     return {costs:{},seconds:0,allowed:false,reason:"This tile is reserved in your city layout."};
   const level=plot.level??0, stacking=STACKED_CITY.includes(id), barrack=id==="barracks";
   const singleton=isSingletonCityBuilding(state,id);
-  const cap=CITY_CATALOG[id].cap;
+  const cap=state.classicHousing&&id==="house"?Number.MAX_SAFE_INTEGER:CITY_CATALOG[id].cap;
   if(!level && singleton&&firstCityPlot(state,id)!==null)return {costs:{},seconds:0,allowed:false,reason:singletonMessage};
   if(level>=cap)return {costs:{},seconds:0,allowed:false,reason:"Maximum level reached"};
   if(!level&&barrack){
@@ -637,7 +649,10 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
     quote={...seed,seconds:id==="house"?Math.max(15,seed.seconds):Math.max(60,seed.seconds)};
   }else if(stacking&&level){
     const seed=buildingQuote(id,0,state),scale=1.6**level;
-    quote={costs:Object.fromEntries(Object.entries(seed.costs).map(([k,v])=>[k,Math.round(v*scale)])),seconds:Math.round(seed.seconds*scale*10)/10,land:0};
+    const unlimited=state.classicHousing&&id==="house";
+    const scaled=n=>unlimited?Math.min(MAX_STORAGE,Math.round(n*scale)):Math.round(n*scale);
+    const time=Math.round(seed.seconds*scale*10)/10;
+    quote={costs:Object.fromEntries(Object.entries(seed.costs).map(([k,v])=>[k,scaled(v)])),seconds:unlimited?Math.min(30*86400,time):time,land:0};
   }else{
     quote=buildingQuote(id,stacking?owned(state,id):level,state);
     if(!quote)return null;
@@ -650,7 +665,7 @@ export function cityBuildQuote(state,index,id,{scripts=0}={}){
   const modernAcademy=state.economyVersion>=ACADEMY_VERSION;
   const requirement=modernAcademy?null:BUILDINGS[id]?.requires;
   const town=state.buildings.townHall;
-  const housingGate=!modernAcademy||level?"":id==="house"&&highestCityPlot(state,"hut")<1?"Build a Hut first.":id==="bigHouse"&&(town<2||highestCityPlot(state,"house")<2)?"Requires Town Hall 2 and House 2.":id==="mansion"&&(town<3||highestCityPlot(state,"bigHouse")<2)?"Requires Town Hall 3 and Big House 2.":id==="castle"&&(town<5||highestCityPlot(state,"mansion")<3||cityLevel(state,"walls")<3)?"Requires Town Hall 5, Mansion 3 and Walls 3.":"";
+  const housingGate=state.classicHousing||!modernAcademy||level?"":id==="house"&&highestCityPlot(state,"hut")<1?"Build a Hut first.":id==="bigHouse"&&(town<2||highestCityPlot(state,"house")<2)?"Requires Town Hall 2 and House 2.":id==="mansion"&&(town<3||highestCityPlot(state,"bigHouse")<2)?"Requires Town Hall 3 and Big House 2.":id==="castle"&&(town<5||highestCityPlot(state,"mansion")<3||cityLevel(state,"walls")<3)?"Requires Town Hall 5, Mansion 3 and Walls 3.":"";
   const classic=classicBuildGate(state,id,level+1,scripts);
   const missing=id==="townHall"&&!modernAcademy?hallRequirements(state).join(", "):id==="stable"&&!cityLevel(state,"forge")?"Build a Forge first.":
     !modernAcademy&&id==="reliefStation"&&!cityLevel(state,"embassy")?"Build an Embassy first.":
