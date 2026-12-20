@@ -54,6 +54,7 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
   const heading=make("summary","","Infinity Dungeon");
   heading.style.cursor="pointer";heading.style.fontWeight="750";
   const intro=make("p","civ-exp-lede","Each wave reaches the dungeon in 60 seconds and attacks once. Send multiple waves; defenders do not heal between attacks or when you reload. The run resets every Monday at 00:00 UTC.");
+  const inherited=make("p","civ-exp-muted","This city can earn Infinity loot and Solo items. Waves from an earlier save replace the shared-wallet prize with a speedup for that weekly run.");
   const floor=make("p","civ-exp-status"),defenders=make("p"),reset=make("p","civ-exp-muted");
   floor.dataset.infinityFloor="";defenders.dataset.infinityDefenders="";reset.dataset.infinityReset="";
   const last=make("section","civ-exp-results"),lastHeading=make("h3","","Last wave"),lastLines=make("div");
@@ -91,7 +92,7 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
   launch.type="submit";launch.dataset.infinitySend="";
   army.append(inputs,count,eligibility);
   form.append(army,launch,notice);
-  details.append(heading,intro,floor,defenders,reset,form,flight,last,crates,open);
+  details.append(heading,intro,inherited,floor,defenders,reset,form,flight,last,crates,open);
   const target=panel.querySelector(".civ-exp-content")??panel;
   if(target.matches(".civ-exp-content")&&target.firstElementChild?.matches(".civ-exp-intro"))target.firstElementChild.after(details);
   else target.prepend(details);
@@ -104,6 +105,7 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
     current={state,infinity,now,realNow,blocked};
     details.hidden=!infinity;
     if(!infinity)return;
+    inherited.hidden=!infinity.migratedSavedCity;
     text(floor,"Floor "+number(infinity.floor));
     text(defenders,"Defenders remaining: "+(summary(infinity.defenders,troopName)||"None")+(total(infinity.defenderWounds)?" · "+number(total(infinity.defenderWounds))+" HP damage carried over":""));
     text(reset,Number.isFinite(infinity.resetAt)?weeklyCountdown(infinity.resetAt-realNow):"Weekly reset");

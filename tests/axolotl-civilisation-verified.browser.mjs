@@ -1,5 +1,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict'; import {pathToFileURL} from "node:url";
+import {encodeSoloFile} from "../script/axolotl-civilisation-solo-files.mjs";
+import {freshCampaign} from "../script/axolotl-civilisation-solo-campaign.mjs";
 const pause=(ms=100)=>new Promise(r=>setTimeout(r,ms));
 const root=process.cwd(), dir=fs.mkdtempSync(path.join(os.tmpdir(),"civ-fields-test-"));
 const main='/pages/axolotl-civilisation-city.html';
@@ -28,11 +30,17 @@ const server=http.createServer(async(req,res)=>{
    return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(result));
   }catch(e){return res.writeHead(e.status??500,{"Content-Type":"application/json"}).end(JSON.stringify({error:e.message}));}
  }
+ if(route==="/__legacy-doc"){
+   const path=new URL(req.url,"http://localhost").searchParams.get("key");
+   const fields=database.get(path)?.fields;
+   const row=fields?Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.stringValue??Number(v.integerValue)])):null;
+   return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(row));
+ }
  if(route==="/script/firebase.js"||route.startsWith("/__mock/")){
    const scripts={
     "/script/firebase.js":"export const auth={get currentUser(){return {uid:localStorage.verifiedTestUid||\'alice\',emailVerified:true,isAnonymous:false,getIdToken:async()=>localStorage.verifiedTestUid||\'alice\'}}},db={},app={options:{projectId:'fixture'}},usingLocalFirebaseEmulators=false;",
     "/__mock/firebase-auth.js":"export function onIdTokenChanged(a,fn){fn({uid:localStorage.verifiedTestUid||'alice',emailVerified:true,isAnonymous:false,getIdToken:async()=>localStorage.verifiedTestUid||'alice'});} export const onAuthStateChanged=onIdTokenChanged;",
-    "/__mock/firebase-firestore.js":"export const doc=(...x)=>x; export async function getDocFromServer(key){return {exists:()=>!key.includes(\'civilisationSoloBackups\'),data:()=>({balance:5000})};}",
+    "/__mock/firebase-firestore.js":"export const doc=(...x)=>x; export async function getDocFromServer(key){if(key.includes('civilisationSoloBackups')){const row=await (await fetch('/__legacy-doc?key='+encodeURIComponent(key.slice(1).join('/')))).json();return {exists:()=>!!row,data:()=>row};}return {exists:()=>true,data:()=>({balance:5000})};}",
    };
    return res.writeHead(200,{"Content-Type":"text/javascript"}).end(scripts[route]??"");
  }
@@ -82,7 +90,25 @@ try {
 
 
 
- if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"||process.env.CIV_INFINITY_SMOKE==="1"){
+ if(process.env.CIV_MIGRATION_SMOKE==="1"){
+  const header="users/alice/civilisationSoloBackups/continue";
+  const legacy=freshCampaign("easy",serverClock);
+  legacy.capital.prestige=838;legacy.capital.troops.warrior=27;
+  legacy.capital.buildings.rallyStation=1;legacy.capital.city.base.rallyStation=1;
+  database.set(header,{updateTime:"fixture-head",fields:{format:{stringValue:"axolotl-solo-cloud-1"},campaignId:{stringValue:legacy.id},revision:{integerValue:"2"},parts:{integerValue:"1"}}});
+  database.set(header+"/parts/00",{updateTime:"fixture-part",fields:{revision:{integerValue:"2"},text:{stringValue:encodeSoloFile(legacy)}}});
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"window.confirm=()=>true;"});
+  await c("Page.navigate",{url:title});
+  await ready('document.querySelector("[data-solo-move-earlier]")?.hidden===false && !document.querySelector("[data-solo-move-earlier]").disabled');
+  await click("[data-solo-move-earlier]");
+  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+  assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).city.prestige,838);
+  assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).city.troops.warrior,27);
+  await click("[data-civ-view=dungeon]");
+  await ready('document.querySelector("[data-infinity-dungeon]")?.hidden===false && document.querySelector("[data-infinity-floor]").textContent==="Floor 1"');
+  assert.equal(database.get(header).fields.revision.integerValue,"2");
+  console.log("Live entry fixture: earlier Firebase city migrated without reset, original untouched, Infinity available.");
+ } else if(process.env.CIV_DUNGEON_PRESETS_SMOKE==="1"||process.env.CIV_RALLY_SMOKE==="1"||process.env.CIV_INFINITY_SMOKE==="1"){
   await c("Page.navigate",{url:title});
   await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
   await v('document.querySelector("[data-solo-difficulty]").value="easy"');

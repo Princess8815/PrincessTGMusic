@@ -32,7 +32,9 @@ const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelect
 const removeLocal=menu.querySelector("[data-remove-local-solo]");
 const accountLoad=menu.querySelector("[data-solo-account-load]");
 const retainedCloud=menu.querySelector("[data-solo-retained-cloud]");
-let rankedAuthority=null,foundRanked=null,rankedUid=null,rankedPrevious=null;
+const moveEarlier=menu.querySelector("[data-solo-move-earlier]"), migrationArchive=menu.querySelector("[data-solo-migration-archive]");
+const migrationHelp=menu.querySelector("[data-solo-migration-help]");
+let rankedAuthority=null,foundRanked=null,rankedUid=null,rankedPrevious=null,migrationPrevious=null;
 retainedCloud?.addEventListener("click",()=>{if(foundCloud)location.assign(SOLO_CITY+"&legacy=1");});
 let session=0, legacyAccess={}, cloudUser=null, backup=null;
 const newGame=menu.querySelector("[data-solo-new] button[type=submit]"), moveBrowser=menu.querySelector("[data-solo-migrate]"), previousCloud=menu.querySelector("[data-solo-previous-cloud]");
@@ -123,6 +125,27 @@ if(firebaseOnly){
     if(current&&!confirm("Move this newer copy into your account? The current Firebase copy will be kept as the previous game."))return;
     void firebaseMenuAction(uid=>firebaseAccess.moveLegacy(uid,localStorage,current));
   });
+  moveEarlier.addEventListener("click",()=>{
+    const legacyRevision=foundCloud?.manifest?.revision;
+    if(moveEarlier.disabled||!legacyRevision||!rankedAuthority||(foundRanked?.migratedSavedCity||migrationPrevious?.migratedSavedCity))return;
+    const preserve=foundRanked?" Your active verified campaign will be kept separately so you can switch back.":"";
+    if(!confirm("Move your earlier Firebase city into verified Solo? Your original Firebase backup will stay unchanged."+preserve+" Your historical score stays labeled Saved. This imported city can earn other Infinity Dungeon rewards, but not shared-wallet Star Coins."))return;
+    const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const authority=rankedAuthority;
+    void firebaseMenuAction(async()=>{
+      const result=await authority.migrateSaved({legacyRevision,timeZone});
+      if(!result.ok||!result.campaign)throw Error(result.message??"The earlier city could not be moved.");
+    });
+  });
+  migrationArchive.addEventListener("click",()=>{
+    if(migrationArchive.disabled||!migrationPrevious||!rankedAuthority)return;
+    if(!confirm("Switch to your separately preserved verified campaign? Your current verified campaign will be kept in its place. Your original Firebase backup is unchanged."))return;
+    const authority=rankedAuthority, revision=migrationPrevious.revision;
+    void firebaseMenuAction(async()=>{
+      const result=await authority.restoreMigration(revision);
+      if(!result.ok||!result.campaign)throw Error(result.message??"The preserved campaign could not be opened.");
+    });
+  });
   previousCloud.addEventListener("click",async()=>{
     if(previousCloud.disabled)return;
     if(foundRanked&&rankedPrevious){
@@ -143,10 +166,12 @@ if(firebaseOnly){
   });
 }
 async function openFirebaseMenu(){
+  if(cloudMenuBusy)return;
   const run=++menuRun;
-  resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=true;
-  moveBrowser.hidden=previousCloud.hidden=true;foundCloud=foundPrevious=browserMigration=foundRanked=rankedPrevious=null;
-  if(retainedCloud)retainedCloud.hidden=true;
+  resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=moveEarlier.disabled=migrationArchive.disabled=true;
+  moveBrowser.hidden=previousCloud.hidden=moveEarlier.hidden=migrationArchive.hidden=migrationHelp.hidden=true;
+  foundCloud=foundPrevious=browserMigration=foundRanked=rankedPrevious=migrationPrevious=null;
+  if(retainedCloud){retainedCloud.hidden=true;retainedCloud.disabled=false;}
   resume.textContent="Continue from Firebase";
   if(!firebaseReady){message.textContent="Checking your account…";return;}
   const owner=firebaseAuth?.currentUser;
@@ -156,7 +181,7 @@ async function openFirebaseMenu(){
   try{
     if(rankedUid!==owner.uid){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
     if(NORMAL_SOLO_AUTHORITY&&!rankedAuthority){
-      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=auto-dungeon-reports-1");
+      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=verified-city-migration-1");
       if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid)return;
       rankedAuthority=verifiedSoloSession({currentUser:()=>firebaseAuth.currentUser});rankedUid=owner.uid;
     }
@@ -164,13 +189,19 @@ async function openFirebaseMenu(){
     if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid||!menu.open)return;
     foundCloud=loaded;foundPrevious=prior;
     if(ranked&&!ranked.ok)throw Error(ranked.message);
-    if(ranked?.campaign){
-      foundRanked=ranked.campaign;resume.disabled=newGame.disabled=false;
+    foundRanked=ranked?.campaign??null;
+    if(foundRanked){
       const archive=await rankedAuthority.archive();
       if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid||!menu.open)return;
       rankedPrevious=archive.ok?archive.previous:null;
+      const preserved=await rankedAuthority.migrationArchive().catch(()=>null);
+      if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid||!menu.open)return;
+      migrationPrevious=preserved?.ok?preserved.previous:null;
+      if(migrationPrevious)migrationArchive.hidden=migrationArchive.disabled=false;
+      resume.disabled=newGame.disabled=false;
       if(rankedPrevious){previousCloud.hidden=previousCloud.disabled=false;}
       if(retainedCloud)retainedCloud.hidden=!loaded;
+      if(loaded?.manifest?.revision&&!foundRanked.migratedSavedCity&&!migrationPrevious?.migratedSavedCity)moveEarlier.hidden=moveEarlier.disabled=migrationHelp.hidden=false;
       message.textContent="Continue: "+SOLO_DIFFICULTIES[foundRanked.difficulty].name+" · "+(foundRanked.totals?.prestige??foundRanked.city.prestige).toLocaleString("en-US")+" Prestige";
       return;
     }
@@ -178,6 +209,7 @@ async function openFirebaseMenu(){
       resume.disabled=false;newGame.disabled=false;
       if(prior){previousCloud.hidden=false;previousCloud.disabled=false;}
       message.textContent="Firebase save: "+describeSolo(loaded.snapshot);
+      if(rankedAuthority&&loaded.manifest?.revision)moveEarlier.hidden=moveEarlier.disabled=migrationHelp.hidden=false;
       try{
         const olderLocal=currentCampaign(localStorage);
         if(olderLocal?.id===loaded.snapshot.id&&olderLocal.savedAt>loaded.snapshot.savedAt){
@@ -201,7 +233,8 @@ async function firebaseMenuAction(action){
   const owner=firebaseAuth?.currentUser;
   if(cloudMenuBusy||!firebaseAccess||!firebaseSoloUser(owner))return;
   const run=++menuRun;cloudMenuBusy=true;
-  resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=true;
+  resume.disabled=newGame.disabled=moveBrowser.disabled=previousCloud.disabled=moveEarlier.disabled=migrationArchive.disabled=true;
+  if(retainedCloud)retainedCloud.disabled=true;
   message.textContent="Saving to Firebase…";
   try{await action(owner.uid);if(run===menuRun&&firebaseAuth.currentUser?.uid===owner.uid)location.assign(SOLO_CITY);}
   catch(error){if(run===menuRun)message.textContent=(error?.message||"Firebase did not confirm the save.")+" Close and reopen Solo to check your account save.";}

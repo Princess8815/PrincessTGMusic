@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=solo-menu-2">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=auto-dungeon-reports-1"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=verified-city-migration-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -50,8 +50,11 @@
         <input type="file" accept=".axociv,application/json" data-solo-file hidden>
         <button class="ptg-theme-exempt" type="button" data-solo-migrate hidden>Move my browser save to Firebase</button>
         <button class="ptg-theme-exempt" type="button" data-solo-retained-cloud hidden>Continue earlier Firebase city</button>
+        <button class="ptg-theme-exempt" type="button" data-solo-move-earlier hidden aria-describedby="civ-migration-help">Move earlier city to verified Solo</button>
+        <button class="ptg-theme-exempt" type="button" data-solo-migration-archive hidden>Switch to preserved verified campaign</button>
         <button class="ptg-theme-exempt" type="button" data-solo-previous-cloud hidden>Restore previous Firebase game</button>
       </div>
+      <p id="civ-migration-help" data-solo-migration-help hidden>Your original Firebase backup stays intact. An active verified campaign is preserved separately. Your earlier score stays labeled Saved. This imported city can earn other Infinity Dungeon rewards, but not shared-wallet Star Coins.</p>
       <p data-solo-title-status role="status"></p>
     </section>
     <form class="civ-solo-menu-section" data-solo-new>
