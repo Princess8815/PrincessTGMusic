@@ -39,12 +39,16 @@ export const ITEMS = Object.freeze(Object.fromEntries(Object.entries({
   armyMedkit25:{name:"Field Medkit", price:400, kind:"medkit", troops:25, description:"Return up to 25 wounded troops of one type from the hospital to your army without spending gold."},
   armyFort15:{name:"Fortification Orders", price:500, kind:"armyOrder", target:"fort", ms:900000, description:"Take up to 15 minutes off the active wall-defense construction order."},
   randomTp:{name:"Random Teleport", price:500, kind:"randomTp", description:"Move your city to a different random tile."},
-  advancedTp:{name:"Advanced Teleport", price:1250, kind:"advancedTp", description:"Move your city to the tile you choose."},
+  advancedTp:{name:"Advanced Teleport", price:1250, kind:"advancedTp", description:"Move your city to an empty Plains tile you choose."},
+  dynamite:{name:"Dynamite",price:75,kind:"soloConsumable",description:"Instantly remove one eligible city building."},
+  wheelTicket:{name:"Prize Wheel Ticket",price:500,kind:"soloConsumable",description:"One extra spin. The free daily spin is still available without a purchase."},
 }).map(([id,item])=>[id,Object.freeze(item)])));
 export const PORTABLE_CAMPAIGN_ITEMS = Object.freeze(Object.keys(ITEMS).filter(id=>ITEMS[id].kind==="portableCampaign"));
+export const SOLO_STORE_ITEMS=Object.freeze(Object.keys(ITEMS).filter(id=>ITEMS[id].kind!=="shield"));
 export function portableCampaignOffer(id){
-  if(!PORTABLE_CAMPAIGN_ITEMS.includes(id))return null;
-  const item=ITEMS[id],contents=item.medals?{medals:item.medals}:id==="tradeExpress"?{tradeExpress:1}:{builderScripts:1};
+  if(!SOLO_STORE_ITEMS.includes(id))return null;
+  const item=ITEMS[id],contents=item.medals?{medals:item.medals}:id==="tradeExpress"?{tradeExpress:1}:
+    id==="builderScript"?{builderScripts:1}:id==="dynamite"?{dynamite:1}:{items:{[id]:1}};
   return {...item,contents,reference:item.price+":"+JSON.stringify(contents)};
 }
 export const emptyShop = () => ({city:{x:16,y:16}, boostUntil:0, shieldUntil:0, shieldReadyAt:0, speedups:{}});

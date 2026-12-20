@@ -1,9 +1,9 @@
-import {MEDAL_TIERS,normalizeMedals} from "./axolotl-civilisation-medals.mjs";
-import {ITEMS,PORTABLE_CAMPAIGN_ITEMS,portableCampaignOffer} from "./axolotl-civilisation-shop-core.mjs?v=trade-express-1";
+import {normalizeMedals} from "./axolotl-civilisation-medals.mjs";
+import {ITEMS,PORTABLE_CAMPAIGN_ITEMS,SOLO_STORE_ITEMS,portableCampaignOffer} from "./axolotl-civilisation-shop-core.mjs?v=solo-star-catalog-1";
 
 const ENDPOINT="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const ITEM="builderScript",PENDING_PREFIX="ptg:civ:portable-shop:pending:";
-export {PORTABLE_CAMPAIGN_ITEMS};
+export {PORTABLE_CAMPAIGN_ITEMS,SOLO_STORE_ITEMS};
 const uuid=id=>typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 const validCampaign=id=>typeof id==="string"&&/^[A-Za-z0-9-]{1,80}$/.test(id);
 export const BUILDER_SCRIPT_STAR_PRICE=ITEMS[ITEM].price;
@@ -11,37 +11,49 @@ export function normalizePortableCampaignReceipts(raw){
   return Array.isArray(raw)?[...new Set(raw.filter(uuid).map(id=>id.toLowerCase()))]:[];
 }
 export const normalizeBuilderScriptReceipts=normalizePortableCampaignReceipts;
-const counterFor=item=>item===ITEM?"builderScripts":item==="tradeExpress"?"tradeExpress":null;
-function validContents(receipt){
-  if(!receipt.contents||typeof receipt.contents!=="object")return false;
-  const counter=counterFor(receipt.item);
-  if(counter)return receipt.contents[counter]===1&&Object.keys(receipt.contents).length===1;
-  const medals=receipt.contents.medals;
-  return medals&&typeof medals==="object"&&Object.keys(receipt.contents).length===1&&Object.keys(medals).length>0&&
-    Object.keys(medals).every(tier=>MEDAL_TIERS.includes(tier)&&Number.isSafeInteger(medals[tier])&&medals[tier]>=1&&medals[tier]<=20);
+const counterFor=item=>item===ITEM?"builderScripts":item==="tradeExpress"?"tradeExpress":item==="dynamite"?"dynamite":null;
+export function normalizeSoloItems(raw){
+  return Object.fromEntries(SOLO_STORE_ITEMS.filter(id=>!PORTABLE_CAMPAIGN_ITEMS.includes(id)&&id!=="dynamite").flatMap(id=>
+    Number.isSafeInteger(raw?.[id])&&raw[id]>0?[[id,raw[id]]]:[]));
 }
-export function applyPortableCampaignReceipt(campaignId,realm,receipt){
-  if(!realm||typeof realm!=="object"||!validCampaign(campaignId)||receipt?.campaignId!==campaignId||
-     !PORTABLE_CAMPAIGN_ITEMS.includes(receipt.item)||receipt.quantity!==1||!uuid(receipt.id)||!validContents(receipt))return false;
-  const seen=normalizePortableCampaignReceipts([...(Array.isArray(realm.portableShopReceipts)?realm.portableShopReceipts:[]),
-    ...(Array.isArray(realm.builderScriptReceipts)?realm.builderScriptReceipts:[])]);
-  const id=receipt.id.toLowerCase();
-  if(seen.includes(id))return true;
-  const counter=counterFor(receipt.item);
+function validContents(receipt){
+  const expected=portableCampaignOffer(receipt.item)?.contents, actual=receipt.contents;
+  if(!expected||!actual||typeof actual!=="object"||Array.isArray(actual))return false;
+  const same=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.entries(a).every(([key,value])=>
+    Object.hasOwn(b,key)&&(typeof value==="object"?b[key]&&typeof b[key]==="object"&&!Array.isArray(b[key])&&same(value,b[key]):b[key]===value));
+  return same(expected,actual);
+}
+export function awardSoloStoreItem(realm,id){
+  const offer=portableCampaignOffer(id);
+  if(!realm||!offer)return false;
+  const counter=counterFor(id);
   if(counter){
     const owned=realm[counter]??0;
     if(!Number.isSafeInteger(owned)||owned<0||owned===Number.MAX_SAFE_INTEGER)return false;
     realm[counter]=owned+1;
-  }else{
+  }else if(offer.contents.medals){
     const medals=normalizeMedals(realm.medals);
-    for(const [tier,amount] of Object.entries(receipt.contents.medals)){
+    for(const [tier,amount] of Object.entries(offer.contents.medals)){
       if(medals[tier]>Number.MAX_SAFE_INTEGER-amount)return false;
       medals[tier]+=amount;
     }
     realm.medals=medals;
+  }else{
+    const items=normalizeSoloItems(realm.soloItems), owned=items[id]??0;
+    if(owned===Number.MAX_SAFE_INTEGER)return false;
+    items[id]=owned+1;realm.soloItems=items;
   }
-  realm.portableShopReceipts=[...seen,id];
   return true;
+}
+export function applyPortableCampaignReceipt(campaignId,realm,receipt){
+  if(!realm||typeof realm!=="object"||!validCampaign(campaignId)||receipt?.campaignId!==campaignId||
+     !SOLO_STORE_ITEMS.includes(receipt.item)||receipt.quantity!==1||!uuid(receipt.id)||!validContents(receipt))return false;
+  const seen=normalizePortableCampaignReceipts([...(Array.isArray(realm.portableShopReceipts)?realm.portableShopReceipts:[]),
+    ...(Array.isArray(realm.builderScriptReceipts)?realm.builderScriptReceipts:[])]);
+  const id=receipt.id.toLowerCase();
+  if(seen.includes(id))return true;
+  if(!awardSoloStoreItem(realm,receipt.item))return false;
+  realm.portableShopReceipts=[...seen,id];return true;
 }
 export const applyBuilderScriptReceipt=(id,realm,receipt)=>receipt?.item===ITEM&&applyPortableCampaignReceipt(id,realm,receipt);
 
@@ -51,7 +63,7 @@ export const applyBuilderScriptReceipt=(id,realm,receipt)=>receipt?.item===ITEM&
 export function mountPortableCampaignItem(button,{
   item=ITEM,campaignId,grant,status,onBalance,canBuy=()=>true,win=globalThis,endpoint=ENDPOINT,
 }={}){
-  if(!button||!PORTABLE_CAMPAIGN_ITEMS.includes(item))return {connect(){},busy:()=>false,refresh(){}};
+  if(!button||!SOLO_STORE_ITEMS.includes(item))return {connect(){},busy:()=>false,refresh(){}};
   let user=null,pending=false;
   const {price,name,description,reference}=portableCampaignOffer(item),labels=new Intl.NumberFormat("en-US");
   const message=value=>{if(status&&status.textContent!==value)status.textContent=value;};
