@@ -1,5 +1,8 @@
 export const CITY_VERSION=16;
-export const CITY_PAGE_SIZE=16;
+export const ACADEMY_VERSION=17;
+export const HOUSING_GROWTH=Object.freeze({mansion:25,castle:60});
+export const LEGACY_HOUSING_RESEARCH=Object.freeze(["house","homeExtensions","upperStories","bigHouse"]);
+export const CITY_PAGE_SIZE=25;
 export const MAX_CITY_INDEX=9_000_000;
 export const BARRACKS_CAP=10;
 const catalog={
@@ -8,11 +11,13 @@ const catalog={
   hut:["Hut","🛖","Housing","+1 base housing per Hut.",10,true],
   house:["House","🏠","Housing","+5 base housing per House, plus housing research.",10,true],
   bigHouse:["Big House","🏘","Housing","+10 base housing per Big House.",10,true],
+  mansion:["Mansion","🏡","Housing","+25 base housing. Requires Town Hall 3 and a Big House 2.",10],
+  castle:["Castle","🏰","Housing","+60 base housing. Requires Town Hall 5, a Mansion 3, and Walls 3.",10],
   barracks:["Barracks","⚔","Military","Each Barracks provides one queue. Its level unlocks higher-tier troops for that queue.",10,true],
   tavern:["Inn / Tavern","🍺","Government","Recruits heroes and increases your hero roster limit.",10,true],
   feastingHall:["Feasting Hall","🍽","Government","Improves the active mayor's construction speed.",10],
-  school:["Academy / School","📚","Economy","Generates Tech Points. Academy levels meet research requirements.",10,true],
-  researchFacility:["Research Facility","🔬","Economy","Opens slots for research workers.",10,true],
+  school:["Academy","📚","Economy","Uses resources to research new technologies. Higher levels unlock more research.",10,true],
+  researchFacility:["Research Facility","🔬","Economy","Legacy building. New research takes place in the Academy.",10,false],
   storehouse:["Warehouse / Storehouse","📦","Economy","Adds 10% storage per building or upgrade, compounding.",10,true],
   marketplace:["Marketplace","⚖","Economy","Extra gold from tax collection. Player trading remains locked.",10],
   rallyStation:["Rally Spot","🚩","Military","Adds 10,000 troops per march per level.",10,true],
@@ -25,12 +30,19 @@ const catalog={
   reliefStation:["Relief Station","✦","Government","Reserved for allied transport in multiplayer.",10],
 };
 export const CITY_CATALOG=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,[label,icon,group,description,cap,opens]])=>[id,{label,icon,group,description,cap,opens}])));
-export const STACKED_CITY=Object.freeze(["hut","house","bigHouse","school","researchFacility","storehouse"]);
+export const STACKED_CITY=Object.freeze(["hut","house","bigHouse","school","researchFacility","storehouse","mansion","castle"]);
 export const EXTRA_CITY=Object.freeze(["walls","feastingHall","marketplace","forge","stable","beaconTower","embassy","reliefStation"]);
 export const isCityBuilding=id=>Object.hasOwn(CITY_CATALOG,id);
 const count=(n,max)=>Number.isSafeInteger(n)?Math.max(0,Math.min(max,n)):0;
 export const cityLevel=(state,id)=>state.city?.levels?.[id]??0;
 export const cityBarracks=state=>state.city?.barracks??[];
+export const luxuryHomes=(state,id)=>state.city?.housing?.[id]??0;
+export function highestCityPlot(state,id){
+  if(!state.city)return 0;
+  let level=firstCityPlot(state,id)===null?0:1;
+  for(const row of Object.values(state.city.lots))if(row.id===id)level=Math.max(level,row.level);
+  return level;
+}
 const baseAt=(base,index)=>{
   let start=0;
   for(const id of Object.keys(CITY_CATALOG)){
@@ -74,10 +86,11 @@ export function restoreCity(raw,{huts,buildings,techLevels}){
   const barracks=legacy?Array(queues).fill(Math.max(1,count(techLevels.musterGrounds,10))):
     Array.isArray(raw.barracks)?Array.from(raw.barracks.slice(0,10),n=>Math.max(1,count(n,10))):[];
   const levels=Object.fromEntries(EXTRA_CITY.map(id=>[id,legacy?(id==="walls"?count(techLevels.fortifications,10):0):count(raw.levels?.[id],10)]));
-  const total=id=>id==="hut"?huts:id==="barracks"?barracks.length:EXTRA_CITY.includes(id)?Number(levels[id]>0):
+  const housing=Object.fromEntries(Object.keys(HOUSING_GROWTH).map(id=>[id,count(raw?.housing?.[id],1_000_259)]));
+  const total=id=>id==="hut"?huts:Object.hasOwn(housing,id)?housing[id]:id==="barracks"?barracks.length:EXTRA_CITY.includes(id)?Number(levels[id]>0):
     STACKED_CITY.includes(id)?buildings[id]:Number(buildings[id]>0);
   const base=Object.fromEntries(Object.keys(CITY_CATALOG).map(id=>[id,legacy?total(id):count(raw.base?.[id],total(id))]));
-  const city={base,lots:{},levels,barracks};
+  const city={base,lots:{},levels,barracks,housing};
   if(legacy)return city;
   const used={...base}, usedSlots=new Set(Array.from({length:base.barracks},(_,i)=>i+1));
   for(const [key,x] of Object.entries(raw.lots??{})){
@@ -133,5 +146,6 @@ export function finishCityPlot(state,id,index){
   }else if(id==="barracks")city.barracks[before.slot-1]++;
   else if(STACKED_CITY.includes(id))city.lots={...city.lots,[index]:{id,level:before.level+1}};
   if(EXTRA_CITY.includes(id))city.levels[id]++;
+  if(Object.hasOwn(HOUSING_GROWTH,id) && !before.id)city.housing[id]++;
   return {existed:!!before.id,level:cityPlot(state,index).level};
 }

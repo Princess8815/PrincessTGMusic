@@ -1,4 +1,7 @@
+import {createCitySprite} from "./axolotl-civilisation-city-art.mjs";
 const SHAPES={
+  mansion:"M2 21V11l5-4h10l5 4v10zM7 7l5-4 5 4M5 13h3m8 0h3m-9 8v-7h4v7M6 17h2m8 0h2",
+  castle:"M2 21V8h3V5h2v3h3v3h4V8h3V5h2v3h3v13zM10 21v-6q2-3 4 0v6M6 12v3m12-3v3",
   hut:"M3 13 12 5l9 8v8H3zM10 21v-6h4v6",
   house:"M3 12 12 4l9 8v9H3zM10 21v-6h4v6M6 13h2m8 0h2",
   bigHouse:"M2 12 12 3l10 9v9H2zM9 21v-6h6v6M5 14h2m10 0h2m-8-5h2",
@@ -25,7 +28,7 @@ const SHAPES={
 };
 const OPENABLE=new Set(["townHall","barracks","rallyStation","academy","researchFacility","school","tavern","hospital","walls","wall","storehouse"]);
 const GROUPS={
-  townHall:"Civic",hut:"Housing",house:"Housing",bigHouse:"Housing",cottage:"Housing",
+  townHall:"Civic",hut:"Housing",house:"Housing",bigHouse:"Housing",mansion:"Housing",castle:"Housing",cottage:"Housing",
   barracks:"Military",rallyStation:"Military",beaconTower:"Military",walls:"Military",wall:"Military",stable:"Military",hospital:"Military",
   academy:"Research",school:"Research",researchFacility:"Research",forge:"Research",workshop:"Research",
   inn:"Services",tavern:"Services",feastingHall:"Services",embassy:"Services",reliefStation:"Services",
@@ -44,7 +47,7 @@ function costLabel(costs={}){
   const labels=RESOURCE.filter(key=>costs[key]>0).map(key=>fmt.format(costs[key])+" "+LABELS[key]);
   return labels.length?labels.join(" · "):"No resource cost";
 }
-export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}){
+export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,onResources}){
   const host=root.querySelector("[data-city-grid]");
   if(!host||!plots||!quote)return ()=>{};
   const doc=host.ownerDocument;
@@ -70,18 +73,32 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}
     svg.append(path);
     return svg;
   }
-  let page=0,selection=null,choice=null,state,time,rows=[];
+  let page=0,selection=null,choice=null,state,time,rows=[],district=[],hall=null,lastHallLevel;
   host.classList.add("civ-city-plot-board");
   const header=el("header","civ-city-plot-header");
-  const head=el("div"), title=el("h2","","City plots");
-  head.append(title,el("p","","Choose a plot to build or upgrade."));
+  const head=el("div"), title=el("h2","","Your City");
+  head.append(title,el("p","","Town Hall opens city management. Select a plot to build."));
   const pagination=el("nav","civ-city-plot-pages");
   pagination.setAttribute("aria-label","City plot pages");
   const goBack=button("civ-city-plot-nav","‹",()=>turnPage(-1)), goNext=button("civ-city-plot-nav","›",()=>turnPage(1));
   goBack.setAttribute("aria-label","Previous city plots");goNext.setAttribute("aria-label","Next city plots");
   const pageLabel=el("span");
   pagination.append(goBack,pageLabel,goNext);header.append(head,pagination);
+  if(typeof onResources==="function")pagination.append(button("civ-city-plot-resources","Resource Fields",onResources));
   const board=el("div","civ-city-plot-layout");
+  const scene=el("div","civ-city-plot-scene");
+  const plaza=el("div","civ-city-plot-plaza");
+  plaza.append(el("span","civ-city-plaza-gardens"));
+  const hallButton=button("civ-city-plot-hall","",()=>{
+    if(!hall)return;
+    selection=hall.index;choice=null;render();
+    if(onOpen)onOpen("townHall",hall.index);else detailTitle.focus();
+  });
+  hallButton.addEventListener("keydown",event=>{
+    if(event.key==="ArrowDown"&&district.length){event.preventDefault();tileNodes[0].b.focus();}
+  });
+  const hallPicture=el("span","civ-city-hall-art"),hallCaption=el("span","civ-city-hall-caption","Town Hall"),hallLevel=el("span","civ-city-hall-level");
+  hallButton.append(hallPicture,hallCaption,hallLevel);plaza.append(hallButton);
   const tiles=el("div","civ-city-plot-tiles");
   tiles.setAttribute("role","group");tiles.setAttribute("aria-label","City plot selection");
   const detail=el("section","civ-city-plot-detail");
@@ -126,10 +143,10 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}
   });
   actions.append(submit,open);
   detail.append(detailTitle,description,picker,quoteLine,availability,actions);
-  board.append(tiles,detail);host.append(header,board);
-  const tileNodes=Array.from({length:16},(_,slot)=>{
+  scene.append(plaza,tiles);board.append(scene,detail);host.append(header,board);
+  const tileNodes=Array.from({length:25},(_,slot)=>{
     const b=button("civ-city-plot-tile","",()=>{
-      const plot=rows[slot];
+      const plot=district[slot];
       if(!plot)return;
       const repeated=selection===plot.index;
       selection=plot.index;
@@ -139,9 +156,11 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}
       else if(repeated)detailTitle.focus();
     });
     b.addEventListener("keydown",event=>{
-      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[event.key];
+      const columns=Number(doc.defaultView?.getComputedStyle(tiles).getPropertyValue("--city-columns"))||5;
+      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[event.key];
       if(step===undefined)return;
       const next=slot+step;
+      if(next<0&&event.key==="ArrowUp"&&hall){event.preventDefault();hallButton.focus();return;}
       if(next<0||next>=tileNodes.length||tileNodes[next].b.hidden)return;
       event.preventDefault();
       tileNodes[next].b.focus();
@@ -162,11 +181,22 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}
     if(!state)return;
     rows=plots(state,page)??[];
     if(selection!==null&&!rows.some(row=>row.index===selection)){selection=null;choice=null;}
+    hall=rows.find(row=>row.index===0&&row.id==="townHall")??null;
+    district=rows.filter(row=>row!==hall);
+    plaza.hidden=!hall;
+    if(hall){
+      if(lastHallLevel!==hall.level){hallPicture.replaceChildren(createCitySprite(doc,hall.level));lastHallLevel=hall.level;}
+      const level="Level "+hall.level;
+      text(hallLevel,level+" · Manage city"+(hall.pending?" · Upgrading":""));
+      hallButton.setAttribute("aria-label","Town Hall, "+level+", manage city");
+      hallButton.setAttribute("aria-pressed",String(selection===hall.index));
+    }
     goBack.disabled=page===0;
-    goNext.disabled=rows.length!==16||rows.some(row=>!row.id&&!row.pending);
-    text(pageLabel,"Page "+(page+1));
+    goNext.disabled=!rows.length||rows.some(row=>!row.id&&!row.pending);
+    tiles.dataset.district=hall&&district.length===24?"central":"outer";
+    text(pageLabel,page?"District "+(page+1):"City center");
     for(const [slot,node] of tileNodes.entries()){
-      const plot=rows[slot];
+      const plot=district[slot];
       node.b.hidden=!plot;
       if(!plot)continue;
       const pending=plot.pending===true?state.construction:plot.pending;
@@ -184,6 +214,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}
     const selected=rows.find(row=>row.index===selection);
     picker.hidden=!selected||!!selected.id||!!selected.pending;
     quoteLine.hidden=true;availability.hidden=true;submit.hidden=true;open.hidden=true;
+    detail.hidden=!selected;
     if(!selected){
       text(detailTitle,"Select a plot");
       text(description,"Pick an empty plot to place a building, or select an existing one to see its next level.");

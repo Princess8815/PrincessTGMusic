@@ -1,4 +1,4 @@
-import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
+import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
@@ -217,7 +217,7 @@ export function finishExpedition(state) {
   const capacity=lootCapacity(state,returned);
   const loot=battle.won ? splitLoot(stock,capacity) : {};
   const homeAt=Object.keys(returned).length||hasWounded ? arrivesAt+(route?.travelMs??RETURN_MS) : 0;
-  const land=battle.won && homeAt && !defense.captured ? Math.min(ACQUIRED_LAND_LIMIT-state.acquiredLand,
+  const land=state.economyVersion<ACADEMY_VERSION && battle.won && homeAt && !defense.captured ? Math.min(ACQUIRED_LAND_LIMIT-state.acquiredLand,
     Math.floor(target.land*1.1**(state.techLevels.landManagement??0))) : 0;
   state.economyVersion=Math.max(state.economyVersion,8);
   const wallHp=Math.max(0,Math.floor(battle.wallHp));
@@ -272,7 +272,7 @@ export function finishReturn(state) {
       if(delivered) report.loot[id]=delivered;
       else delete report.loot[id];
     }
-    report.land=grantLand(state,report.land);
+    report.land=state.economyVersion<ACADEMY_VERSION?grantLand(state,report.land):0;
     if(lootTotal(report.loot))state.expeditions.hasPlunder=true;
   }
   state.expeditions.march=null;

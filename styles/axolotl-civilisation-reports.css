@@ -1,0 +1,14 @@
+[data-civ-view-panel=reports]:not([hidden]){box-sizing:border-box;position:fixed;z-index:960;inset:calc(var(--civ-shell-top) + var(--civ-toolbar-height)) 0 0 var(--civ-shell-left);overflow:auto;overscroll-behavior:contain;padding:1.25rem clamp(1rem,4vw,3rem) 2rem;background:radial-gradient(ellipse at 12% 0%,#292346 0,transparent 56%),#141326;color:#f2efff;text-align:left}
+.civ-reports-movements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.civ-reports-empty{margin-top:1rem}
+.civ-movement-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.4rem;margin-bottom:.5rem}
+.civ-movement-heading h2{margin:0;font-size:1.08rem}
+.civ-movement-badge{padding:.17rem .48rem;border-radius:10rem;color:#d9d2ee;font-size:.73rem;font-weight:700;background:#2f2949;border:1px solid #595078}
+.civ-movement-badge[data-active=true]{color:#ffe5a9;background:#41382c;border-color:#897449}
+.civ-movement-badge[data-mode=return][data-active=true]{color:#bcebd1;background:#234239;border-color:#557e69}
+.civ-movement-card .civ-movement-timer{font-weight:750;color:#f6d797;font-variant-numeric:tabular-nums}
+.civ-movement-target{color:#f0e9ff}
+.civ-movement-active p{overflow-wrap:anywhere}
+.civ-movement-active button{margin-top:.35rem}
+@media(max-width:780px){.civ-reports-movements{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.civ-reports-movements{grid-template-columns:minmax(0,1fr)}[data-civ-world]{gap:.25rem}[data-civ-world] [data-civ-view]{padding-inline:clamp(.35rem,1.5vw,.6rem);font-size:.84rem}}

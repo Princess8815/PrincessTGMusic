@@ -51,11 +51,11 @@ test("click updates only the matching counter, caps and survives reload",()=>{
   mountCivilisation(a.root,store);
   for(let i=0;i<105;i++)a.buttons[0].click();
   assert.equal(a.buttons[0].disabled,true);
-  assert.deepEqual(a.outputs.map(o=>o.textContent),["100 / 100","0 / 100","0 / 100","0 / 100","0 / 100"]);
+  assert.deepEqual(a.outputs.map(o=>o.textContent),["100 / 100","50 / 100","20 / 100","10 / 100","20 / 100"]);
   a.buttons[3].click();
   const b=fixture();
   mountCivilisation(b.root,store);
-  assert.equal(b.outputs[3].textContent,"1 / 100");
+  assert.equal(b.outputs[3].textContent,"11 / 100");
   assert.equal(b.buttons[0].disabled,true);
 });
 test("gathering and totals collapse independently and remember their settings",()=>{
@@ -79,7 +79,7 @@ test("blocked local storage does not block play",()=>{
   const a=fixture();
   mountCivilisation(a.root,()=>{throw Error("Unavailable");});
   a.buttons[2].click();
-  assert.equal(a.outputs[2].textContent,"1 / 100");
+  assert.equal(a.outputs[2].textContent,"21 / 100");
 });
 test("both listings link to Alpha 0.0.1; the Village has a hut and both new resource counters",()=>{
   const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -101,18 +101,14 @@ test("both listings link to Alpha 0.0.1; the Village has a hut and both new reso
   assert.match(shop,/City Items/);
   assert.doesNotMatch(shop,/data-gather=|data-server-options/);
   assert.match(html,/Alpha 0\.0\.1/);
-  assert.equal((html.match(/data-gather=/g)||[]).length,4);
+  assert.equal((html.match(/data-gather=/g)||[]).length,0);
   assert.equal((html.match(/data-resource=/g)||[]).length,5);
   assert.match(html,/role="tab" aria-selected="true" aria-controls="village-panel">Village/);
-  assert.match(html,/id="village-panel"[^>]*>[\s\S]*data-build="hut"/);
+  assert.match(html,/id="village-panel"[^>]*>[\s\S]*data-city-grid/);
   assert.match(html,/data-village="population">0 \/ 0/);
-  assert.match(html,/aria-controls="management-panel"[^>]*>Management/);
   assert.match(html,/data-village="free">0/);
   assert.match(html,/id="civ-tax" min="0" max="100"/);
   assert.equal((html.match(/data-rate=/g)||[]).length,5);
-  assert.match(html,/data-village="land">100 \/ 100/);
-  assert.match(html,/aria-describedby="hut-tooltip">Hut<\/button>/);
-  assert.match(html,/role="tooltip"[^>]*>[\s\S]*\+1 max pop/);
   assert.doesNotMatch(html,/Build Hut|Each hut adds|civ-owned/);
 });
 

@@ -1,4 +1,4 @@
-import {cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
+import {ACADEMY_VERSION,LEGACY_HOUSING_RESEARCH,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
 import {mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 const durations = [5, 30, 180, 900, 3600, 21600, 86400, 259200, 604800, 1814400];
@@ -48,7 +48,7 @@ export const baseLand = level => Math.floor(100 * techMultiplier(level) + 1e-9);
 export const landLimit = state => baseLand(state.techLevels.landManagement) + state.acquiredLand;
 export const landPurchaseGain = state => Math.min(ACQUIRED_LAND_LIMIT - state.acquiredLand,
   Math.floor(10 * techMultiplier(state.techLevels.landManagement) + 1e-9));
-export const techPointRate = state => (state.buildings.school+cityUpgradeBonus(state,"school")) * 10 + state.workers.researchFacility * 110;
+export const techPointRate = state => state.economyVersion>=ACADEMY_VERSION?0:(state.buildings.school+cityUpgradeBonus(state,"school")) * 10 + state.workers.researchFacility * 110;
 export const EXTENDED_TECH_IDS = Object.freeze(TECH_IDS.filter(id =>
   !["agriculture","forestry","stoneworking","metallurgy","house","landManagement"].includes(id)));
 export const techRequirements = id => {
@@ -58,13 +58,15 @@ export const techRequirements = id => {
   if (tech.requires) return tech.requires;
   return tech.tree === "military" || id === "agriculture" ? {} : {agriculture:1};
 };
-const academyLevel=state=>(state.buildings?.school??0)+cityUpgradeBonus(state,"school");
+export const academyLevel=state=>(state.buildings?.school??0)+cityUpgradeBonus(state,"school");
 export const techUnlocked = (state,id) => Object.hasOwn(TECH,id)
+  && ((state.economyVersion??0)<ACADEMY_VERSION || (!LEGACY_HOUSING_RESEARCH.includes(id)&&id!=="landManagement"))
   && (!state.city || !["musterGrounds","garrisonNetwork"].includes(id))
+  && ((state.economyVersion??0)<ACADEMY_VERSION || academyLevel(state)>=1)
   && (!TECH[id].academy || academyLevel(state) >= TECH[id].academy)
   && Object.entries(techRequirements(id)).every(([parent,level]) => (state.techLevels[parent] ?? 0) >= level);
 export const researchRequirementLabel = (state,id) => [
-  ...((TECH[id].academy ?? 0) > academyLevel(state) ? [TECH[id].academy + " Academy levels"] : []),
+  ...(Math.max(state.economyVersion>=ACADEMY_VERSION?1:0,TECH[id].academy??0) > academyLevel(state) ? ["Academy Level "+Math.max(1,TECH[id].academy??0)] : []),
   ...Object.entries(techRequirements(id)).filter(([parent,level]) => (state.techLevels[parent] ?? 0) < level)
     .map(([parent,level]) => TECH[parent].label + " " + level),
 ].join(", ");
@@ -74,12 +76,18 @@ export function researchQuote(state, id) {
   const level = state.techLevels[id] ?? 0;
   if (level >= techMaxLevel(id)) return null;
   const tech = TECH[id];
-  return {cost: tech.cost ?? costs[level] * tech.costScale, seconds: tech.seconds ?? durations[level]};
+  const cost=tech.cost ?? costs[level] * tech.costScale;
+  const seconds=tech.seconds ?? durations[level];
+  if(state.economyVersion>=ACADEMY_VERSION){
+    const secondary=tech.tree==="military"?"iron":tech.resource??"stone";
+    return {costs:{gold:Math.max(5,Math.ceil(cost*.6)),wood:Math.max(5,Math.ceil(cost*.85))+(secondary==="wood"?Math.ceil(cost*.45):0),...(secondary!=="wood"?{[secondary]:Math.max(3,Math.ceil(cost*.45))}:{})},seconds};
+  }
+  return {cost,seconds};
 }
 
 export function canResearch(state, id) {
   const quote = researchQuote(state, id);
-  return !!quote && techUnlocked(state, id) && !state.research && state.techPoints >= quote.cost * 100;
+  return !!quote && techUnlocked(state, id) && !state.research && (quote.costs?Object.entries(quote.costs).every(([k,n])=>state.resources[k]>=n):state.techPoints >= quote.cost * 100);
 }
 
 export const researchMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence"));
@@ -87,7 +95,8 @@ export const researchMillis = (state,quote) => Math.round(quote.seconds * 1000 *
 export function startResearch(state, id, at, boost = null) {
   if (!canResearch(state, id)) return false;
   const quote = researchQuote(state, id);
-  state.techPoints -= quote.cost * 100;
+  if(quote.costs)for(const [k,n] of Object.entries(quote.costs))state.resources[k]=(Math.round(state.resources[k]*100)-n*100)/100;
+  else state.techPoints -= quote.cost * 100;
   state.research = {id, finishesAt:at + timedJobDuration(boost,at,researchMillis(state,quote))};
   return true;
 }

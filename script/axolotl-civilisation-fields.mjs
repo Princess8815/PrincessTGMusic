@@ -1,5 +1,6 @@
 import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 export const FIELDS_VERSION=14;
 export {FIELD_BUILDINGS};
 export const FIELD_INFO=Object.freeze({
@@ -39,7 +40,7 @@ export function plotQuote(state,id,index=null){
   if(material!=="wood")costs[material]=scaled(5);
   const survey=!level&&!surveyedField(state);
   if(survey)costs.wood+=5;
-  return {costs,land:level?0:1,seconds:Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0)};
+  return {costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0)};
 }
 export function refitFieldWorkers(state){
   const research=Math.min(state.population,state.workers.researchFacility??0);

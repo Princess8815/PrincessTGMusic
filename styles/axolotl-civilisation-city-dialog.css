@@ -1,0 +1,6 @@
+.civ-building-dialog{color:var(--text-primary,#f7effd);background:#202638;border:1px solid #596078;border-radius:1rem;padding:1rem;width:min(760px,calc(100% - 2rem));max-width:100%;max-height:calc(100dvh - 2rem);overflow:auto;margin:auto;overscroll-behavior:contain}
+.civ-building-dialog:not([open]){display:none!important}
+.civ-building-dialog::backdrop{background:#0b0c17be}
+.civ-building-dialog-bar{display:flex;justify-content:space-between;gap:.75rem;align-items:center;border-bottom:1px solid #43495c;padding-bottom:.65rem;margin-bottom:1rem}
+.civ-building-dialog-bar form{margin:0}
+.civ-building-dialog-bar button{padding:.35rem .65rem;border:1px solid #797090;border-radius:.4rem;background:#38304c;color:#fff}

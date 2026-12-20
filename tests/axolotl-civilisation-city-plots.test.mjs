@@ -15,7 +15,7 @@ function construct(state,idx,id){
 }
 test("classic buildings and separate barracks, houses and walls use physical city plots",()=>{
   const s=make();
-  assert.equal(cityPlots(s,0).length,16);
+  assert.equal(cityPlots(s,0).length,25);
   for(const id of ["townHall","hut","house","bigHouse","walls","barracks","tavern","feastingHall","school","storehouse","marketplace","rallyStation","workshop","forge","stable","beaconTower","embassy","reliefStation"])assert.ok(CITY_CATALOG[id]);
   const x=nextCityPlot(s)+5;
   construct(s,x,"hut");

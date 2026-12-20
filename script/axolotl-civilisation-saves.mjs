@@ -33,7 +33,7 @@ export function firestoreVillageStore(sdk, db, server = "solo") {
 
 const safeRevision = value => Number.isSafeInteger(value) && value >= 0;
 const validRemote = data => data != null && safeRevision(data.revision) && data.revision > 0
-  && [3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(data.state?.economyVersion) && typeof data.state === "object";
+  && [3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].includes(data.state?.economyVersion) && typeof data.state === "object";
 
 function withLoadDeadline(promise, ms = 4500) {
   let timer;
@@ -55,6 +55,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     if (account === slot) notify({message, saving:!!slot.busy, loading:!!slot.loading, conflict:!!slot.conflict});
   };
   function cache(state, played = false) {
+    if(slot.localRun)return write(slot.key+":fresh-solo",state);
     if (!slot.uid) return write(saveKey, state);
     if (played) { slot.dirty = true; slot.playCount++; }
     return write(slot.key, {state, revision:slot.revision, dirty:slot.dirty});
@@ -68,16 +69,21 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
   }
   async function select({uid, scope, store} = {}) {
     if (!uid) {
-      if (slot !== guest) { slot = guest; apply(read(saveKey)); }
+      if (slot !== guest) { slot = guest; apply(guest.localRun ? read(saveKey+":fresh-solo") : read(saveKey)); }
       signal("Sign in to save across devices.");
       return;
     }
     const key = saveKey + ":" + scope + ":" + encodeURIComponent(uid);
     if (slot.key === key) return;
     const local = read(key);
+    const fresh=server==="solo"?read(key+":fresh-solo"):null;
     const account = {uid, key, store, revision:safeRevision(local?.revision) ? local.revision : null,
       dirty:!!local?.dirty, playCount:0, loading:true};
     slot = account;
+    if(fresh){
+      account.localRun=true;account.loading=false;
+      apply(fresh);signal("Fresh Solo city on this device. Your cloud city is unchanged.");return;
+    }
     apply(local?.state ?? null);
     signal("Checking your cloud save…");
     try {
@@ -110,6 +116,10 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     const account = slot;
     if (account.loading || account.busy || account.conflict) return;
     const state = snapshot(), localOk = cache(state);
+    if (account.localRun) {
+      signal(localOk?"Fresh Solo city saved on this device.":"This browser blocked the device save.");
+      return;
+    }
     if (!account.uid) {
       signal(localOk ? "Saved on this device. Sign in for cloud saves." : "This browser blocked the device save.");
       return;
@@ -169,6 +179,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
   }
   async function shopPurchase(run) {
     const account = slot;
+    if (account.localRun) throw Error("Your fresh device-only city cannot spend shared Star Coins.");
     if (!account.uid || account.busy || account.loading || account.conflict) throw Error("Load your account village before shopping.");
     account.busy = true;
     account.shopBusy=true;
@@ -204,6 +215,36 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
       signal(account.conflict ? "Another device saved newer progress. Your local copy is safe." : "Cloud save ready.",account);
     }
   }
-  return {cache, select, saveNow, loadCloud, shopPurchase, isLoading:() => !!slot.loading,
+  if(server==="solo"&&read(saveKey+":fresh-solo")){
+    guest.localRun=true;
+  }
+  function startFreshSolo(){
+    const account=slot;
+    if(server!=="solo"||account.loading||account.busy)return false;
+    const before=snapshot();
+    if(!write(account.key+":solo-backup",{state:before,revision:account.revision??null,dirty:!!account.dirty})){
+      signal("Reset stopped because the old city could not be backed up.");return false;
+    }
+    apply(null);
+    if(!write(account.key+":fresh-solo",snapshot())){
+      apply(before);signal("Reset stopped because the fresh city could not be saved.");return false;
+    }
+    account.localRun=true;
+    signal("Fresh Solo city started on this device. Your old city is backed up.");
+    return true;
+  }
+  function restorePreviousSolo(){
+    const account=slot, prior=read(account.key+":solo-backup");
+    if(!account.localRun||account.busy||!prior?.state)return false;
+    try{storage().removeItem(account.key+":fresh-solo");}catch{return false;}
+    account.localRun=false;
+    account.revision=prior.revision;
+    account.dirty=prior.dirty;
+    apply(prior.state);
+    cache(snapshot());
+    signal("Restored your previous Solo city.");
+    return true;
+  }
+  return {cache, select, saveNow, loadCloud, shopPurchase, startFreshSolo,restorePreviousSolo,isFreshSolo:()=>!!slot.localRun, isLoading:() => !!slot.loading,
     isShopBusy:() => !!slot.shopBusy};
 }

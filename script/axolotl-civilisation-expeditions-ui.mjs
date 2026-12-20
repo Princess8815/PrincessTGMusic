@@ -140,7 +140,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   layout.append(stageCard,form);
   const dungeonContent=el("div","civ-exp-content");
   const dungeonIntro=el("div","civ-exp-intro");
-  dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to claim land and plunder. Defenders you leave alive stay until you win."));
+  dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to bring home loot. Defenders you leave alive stay until you win."));
   dungeonContent.append(dungeonIntro,stageList,marchStatus,layout,results);
   panels.dungeon.append(dungeonContent);
   const mapContent=el("div","civ-exp-content");
@@ -212,11 +212,65 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   mapBox.append(mapLegend,mapGrid,inspector);
   mapContent.append(mapIntro,mapBox,mapRaid);panels.map.append(mapContent);
 
+  const reportIntro=el("header","civ-exp-intro");
+  reportIntro.append(el("span","civ-exp-eyebrow","Army activity"),el("h1","","Reports"),
+    el("p","","Track your armies on the way out and back, and review your latest battle."));
+  const reportsContent=el("div","civ-exp-content");
+  const movements=el("div","civ-reports-movements");
+  function movementCard(title,stateLabel,emptyCopy,mode){
+    const card=el("section","civ-exp-card civ-movement-card");
+    const header=el("div","civ-movement-heading");
+    const status=el("span","civ-movement-badge",stateLabel);status.dataset.mode=mode;
+    header.append(el("h2","",title),status);
+    const empty=el("p","civ-exp-muted",emptyCopy);
+    const active=el("div","civ-movement-active");active.hidden=true;
+    const target=el("strong","civ-movement-target"), route=el("p","civ-exp-muted");
+    const timer=el("p","civ-movement-timer"), troops=el("p"), wounds=el("p"), leader=el("p","civ-exp-muted");
+    const locate=button("Show on map");locate.hidden=true;
+    let site;
+    locate.addEventListener("click",()=>{
+      if(!site)return;
+      selectedSite=site;directory.value=site.id;
+      center={x:localBound(site.x),y:localBound(site.y)};setView("map",true);
+    });
+    active.append(target,route,timer,troops,wounds,leader,locate);
+    card.append(header,empty,active);movements.append(card);
+    return march=>{
+      empty.hidden=!!march;active.hidden=!march;
+      txt(status,march?(mode==="return"?"Returning":"Outbound"):stateLabel);
+      status.dataset.active=String(!!march);
+      if(!march)return;
+      site=march.route?battleTile(march.route.toX,march.route.toY):null;
+      const name=(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
+      txt(target,(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(isBarbarian(site)?" Barbarian City":" Dungeon"));
+      const home=worldCity(cityTile?.());
+      const from=march.route?march.route.fromX+", "+march.route.fromY:coord(home);
+      const to=march.route?march.route.toX+", "+march.route.toY:"Dungeon "+march.level;
+      txt(route,(mode==="return"?to+" → "+from:from+" → "+to));
+      const due=march.returnsAt??march.arrivesAt;
+      txt(timer,(mode==="return"?"Home in ":"Arrives in ")+secondsLabel(due-currentTime));
+      txt(troops,format(count(march.troops))+" troops"+(count(march.troops)?": "+positive(march.troops,names):""));
+      wounds.hidden=!count(march.wounded);
+      if(!wounds.hidden)txt(wounds,"Wounded: "+positive(march.wounded,names));
+      leader.hidden=!HEROES[march.hero];
+      if(!leader.hidden)txt(leader,"Commander: "+HEROES[march.hero].name);
+      locate.hidden=!site;
+    };
+  }
+  const outbound=movementCard("Outgoing marches","None","No army is on its way to a target.","outbound");
+  const returning=movementCard("Returning armies","None","No army is on its way home.","return");
+  const incoming=movementCard("Incoming marches","Solo","Other players cannot send hostile marches to your city on the Solo server.","incoming");
+  const noBattle=el("section","civ-exp-card civ-reports-empty");
+  noBattle.append(el("h2","","Latest battle report"),el("p","civ-exp-muted","No battles to report yet."));
+  reportsContent.append(reportIntro,movements,noBattle);panels.reports?.append(reportsContent);
+
   function setView(next,focus=false) {
     if(!Object.hasOwn(panels,next)) return false;
     measure();
     if(next!==view) error="";
     if(next!=="map"&&raidCity)returnRaidLayout();
+    if(next==="reports")reportsContent.append(results);
+    else if(view==="reports")dungeonContent.append(results);
     view=next;
     root.dataset.civWorldView=next;
     for(const [id,panel] of Object.entries(panels)) panel.hidden=id!==next;
@@ -331,8 +385,15 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   }
   function update(){
     if(view==="map")updateMap();
-    if(!state||(view!=="dungeon"&&!raidCity)) return;
+    if(!state)return;
     const exp=state.expeditions??{};
+    if(view==="reports"){
+      outbound(exp.march&&!exp.march.returnsAt?exp.march:null);
+      returning(exp.march?.returnsAt?exp.march:null);
+      incoming(null);noBattle.hidden=!!exp.lastBattle;
+      updateBattleReport(exp);return;
+    }
+    if(view!=="dungeon"&&!raidCity)return;
     const stage=raidCity?BARBARIAN_CITIES[raidCity.level-1]:(DUNGEONS.find(d=>d.level===selected) ?? DUNGEONS[0]);
     if(!stage) return;
     for(const [level,{control,status}] of stageButtons){
@@ -370,8 +431,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       .map(([key,level])=>key.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+level).join(" · ");
     txt(research,tech?"Defender tech: "+tech:"No defender technology");
     const lootLine=positive(target?current.stock:stage.loot);
-    txt(loot,(raidCity||current.captured?"Remaining loot: ":"Victory rewards: "+format(stage.land)+" land · ")+(lootLine||"None"));
-    txt(clearCount,raidCity?"Garrison rebuilds in one hour; stockpile refills in eight hours. Raids do not award land.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
+    txt(loot,(raidCity||current.captured?"Remaining loot: ":"Victory loot: ")+(lootLine||"None"));
+    txt(clearCount,raidCity?"Garrison rebuilds in one hour; stockpile refills in eight hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
     marchStatus.hidden=!march;
     if(march) {
       const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));
@@ -399,7 +460,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     txt(validation,error || blocker);
     dispatch.disabled=!!blocker||!qty;
     reset.disabled=!qty&&!bad;
-    const battle=exp.lastBattle;
+    updateBattleReport(exp);
+  }
+  function updateBattleReport(exp){
+    const march=exp.march,battle=exp.lastBattle;
     results.hidden=!battle;
     if(battle){
       heroResult.hidden=!battle.hero;
@@ -424,8 +488,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       walls.hidden=!battle.wallBefore;
       txt(walls,"Wall HP: "+format(battle.wallBefore)+" → "+format(battle.wallAfter));
       const gathered=positive(battle.loot);
-      txt(resultLand,battle.won?(pending?"In transit: ":"Delivered: ")+(cityBattle?(gathered||"No loot"):format(battle.land)+" land"+(gathered?" · "+gathered:"")):
-        "No loot or land. Surviving defenders remain for the next attempt.");
+      txt(resultLand,battle.won?(pending?"In transit: ":"Delivered: ")+(gathered||"No loot"):
+        "No loot. Surviving defenders remain for the next attempt.");
       cargoSummary.hidden=!(modern&&battle.won);
       if(!cargoSummary.hidden){
         const stage=DUNGEONS[battle.level-1], carried=lootTotal(battle.loot);
