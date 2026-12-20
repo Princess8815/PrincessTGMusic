@@ -61,8 +61,18 @@ export function mountController(root) {
   root.addEventListener("pointerdown", leaveController);
   worldNav?.addEventListener("pointerdown",leaveController);
   root.addEventListener("keydown", event => { if (event.isTrusted) leaveController(); });
+  let idleTimer=null,frameId=null;
+  function schedule(hot){
+    if(frameId!==null||idleTimer!==null||document.hidden)return;
+    if(hot)frameId=requestAnimationFrame(frame);
+    else idleTimer=setTimeout(()=>{idleTimer=null;schedule(true);},900);
+  }
+  const wake=()=>{clearTimeout(idleTimer);idleTimer=null;schedule(true);};
+  document.defaultView?.addEventListener("gamepadconnected",wake);
+  document.defaultView?.addEventListener("focus",wake);
+  document.addEventListener("visibilitychange",wake);
   function frame(time) {
-    requestAnimationFrame(frame);
+    frameId=null;
     const seconds = Math.min(50, Math.max(0,time - lastFrame)) / 1000;
     lastFrame = time;
     if (document.hidden || !document.hasFocus()) {
@@ -71,15 +81,16 @@ export function mountController(root) {
       return;
     }
     let pads;
-    try { pads = navigator.getGamepads(); } catch { return; }
+    try { pads = navigator.getGamepads(); } catch { schedule(false);return; }
     const pad = [...pads].find(device => device?.connected && device.mapping === "standard");
     if (!pad) {
       read(null, time);
       previousIndex = null;
       if (hint) hint.hidden = true;
       leaveController();
-      return;
+      schedule(false);return;
     }
+    schedule(true);
     if (pad.index !== previousIndex) {
       previousIndex = pad.index;
       read = createPadReader();
@@ -157,5 +168,5 @@ export function mountController(root) {
     const options = controls.filter(el => el !== active).map(el => [el, el.getBoundingClientRect()]);
     focus(directionalTarget(active.getBoundingClientRect(), options, action));
   }
-  requestAnimationFrame(frame);
+  schedule(true);
 }

@@ -66,10 +66,10 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=hourly-upkeep-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=march-recall-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=mobile-drag-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
@@ -1502,6 +1502,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     },
   });
   const cityQueues=mountCityQueues(root);
+  const gameControls=root.querySelector("[data-mobile-game-toggle]");
+  gameControls?.addEventListener("click",()=>gameControls.setAttribute("aria-expanded",String(gameControls.getAttribute("aria-expanded")!=="true")));
+  const starterTab=root.ownerDocument?.querySelector?.("[data-civ-view=quests]");
+  const starterCueKey=campaign?"ptg:civ:starter-tab:"+campaign.id:"";
+  let visitedStarterTab=false;
+  if(starterCueKey)try{visitedStarterTab=globalThis.sessionStorage?.getItem(starterCueKey)==="1";}catch{}
   const rallyRecall=root.querySelector("[data-rally-recall]"),rallyRefresh=root.querySelector("[data-rally-refresh]"),rallyMarchText=root.querySelector("[data-rally-march]");
   const recallableMarch=()=>state.expeditions?.march??ownRivalMarch()??ownSettlement();
   rallyRecall?.addEventListener("click",()=>action(time=>{
@@ -1557,7 +1563,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     quoteSettlement,sendSettlement,chargeMarchFood:fileMode,
     canSend:()=>!saves.isLoading() && !saves.isShopBusy()&&!ownRivalMarch()&&!ownSettlement()&&!catchingUp(),
     marchBlocker:()=>catchingUp()?"Waiting for offline activity to catch up.":"",
-    onView:view=>{ const header=root.querySelector(".civ-city-heading"); if(header)header.inert=view!=="city"; },
+    onView:view=>{
+      const header=root.querySelector(".civ-city-heading");if(header)header.inert=view!=="city";
+      if(view==="quests"&&!visitedStarterTab){
+        visitedStarterTab=true;starterTab?.removeAttribute("data-starter-quest-cue");starterTab?.removeAttribute("title");
+        if(starterCueKey)try{globalThis.sessionStorage?.setItem(starterCueKey,"1");}catch{}
+      }
+    },
     cityTile:()=>currentPlace(),
   }) : {render() {}};
   const gatesToggle=root.querySelector("[data-open-city-gates]");
@@ -1846,6 +1858,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
   }
   function render(time) {
+    if(starterTab&&fileMode){
+      const cue=!visitedStarterTab&&Boolean(nextStarterQuest(realm.claims));
+      if(starterTab.hasAttribute("data-starter-quest-cue")!==cue){
+        starterTab.toggleAttribute("data-starter-quest-cue",cue);
+        if(cue)starterTab.title="Starter quests are available";else starterTab.removeAttribute("title");
+      }
+    }
     cityGrid.update(state,time);
     const rallyMarch=recallableMarch();
     cityQueues.render(state,time,{march:rallyMarch,
@@ -2051,10 +2070,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         ? !free || state.workers[id] >= workerLimit(state, id) : !state.workers[id]));
     }
   }
-  function tick() {
+  function tick({paint=true}={}) {
     const time = now();
     if (!switchingSoloTab&&!busy()&&!ai?.gameOver){const changed=fileMode?runSolo(time):advanceCity(time);if(changed||fileMode)cacheCity();}
-    render(time);
+    if(paint)render(time);
   }
   function action(fn) {
     if (switchingSoloTab || busy() || ai?.gameOver || catchingUp()) return false;
@@ -2112,7 +2131,10 @@ if (root && new URLSearchParams(globalThis.location.search).get("server") !== "s
     root.querySelector(".civ-cart-link")?.click();
   }
   if(root.querySelector("[data-civ-radio]"))void import("./axolotl-civilisation-radio.mjs?v=music-tabs-1").then(m=>m.mountCityRadio(root)).catch(console.error);
-  setInterval(tick, 200);
+  const phone=globalThis.matchMedia?.("(max-width: 850px) and (pointer: coarse)");
+  let cadence;
+  const setCadence=()=>{clearInterval(cadence);cadence=setInterval(()=>tick({paint:!document.hidden}),phone?.matches?1000:200);};
+  setCadence();phone?.addEventListener?.("change",setCadence);
   // Returning via browser Back must rehydrate the purchase or relocated city.
   globalThis.addEventListener("pageshow", event => { if(event.persisted) globalThis.location.reload(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });

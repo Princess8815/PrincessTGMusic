@@ -1,0 +1,28 @@
+/* Phones get the entire board first; the normal side rails remain on desktop. */
+.civ .civ-mobile-game-toggle{display:none}
+@media(max-width:600px){
+  .civ-world-page{margin-inline:0}
+  .civ .civ-mobile-game-toggle{display:inline-flex;align-items:center;gap:.4rem;min-height:40px;margin:.15rem 0 .45rem;padding:.25rem .55rem;font-size:.82rem}
+  .civ .civ-mobile-game-toggle::after{content:"▾"}
+  .civ .civ-mobile-game-toggle[aria-expanded=true]::after{content:"▴"}
+  .civ .civ-mobile-game-toggle[aria-expanded=false]+.civ-save-row{display:none}
+  .civ-world-page .civ-city-heading h1{margin:.3rem 0 .42rem;font-size:1.28rem;gap:.3rem}
+  .civ-world-page .civ-city-server{margin:.15rem 0 .4rem}
+  .civ-world-page #civilisation{padding-inline:.35rem}
+  .civ-world-page .civ-city-heading{padding-inline:.3rem}
+  #civ-city-view .civ-village{padding-inline:.25rem}
+  #civ-city-view :is(.civ-planner-board,.civ-field-grid){width:100%;max-width:100%;min-width:0}
+  #civ-city-view .civ-starter-strip{display:none!important}
+  #civ-city-view .civ-city-queues{margin:.5rem 0}
+  #civ-city-view .civ-city-resources{margin-block:.25rem .65rem}
+  #civ-city-view .civ-city-resources .civ-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #civ-city-view .civ-city-resources .civ-counts dd{font-size:.77rem}
+  .civ-world-header [data-civ-view=quests][data-starter-quest-cue]{
+    background:#4b3c25;color:#fff2c6;border-color:#eec97b;box-shadow:inset 0 0 0 1px #8f713e}
+  .civ-world-header [data-civ-view=quests][data-starter-quest-cue]::after{
+    content:"";display:inline-block;width:.4rem;height:.4rem;margin-inline-start:.32rem;border-radius:50%;background:#ffcf6a;vertical-align:middle}
+}
+@media(max-width:600px) and (pointer:coarse){
+  .civ-world-header [data-civ-world] :is([data-civ-view],[data-solo-alliance]),
+  .civ button:is([data-rally-recall],[data-rally-refresh]){min-height:44px}
+}

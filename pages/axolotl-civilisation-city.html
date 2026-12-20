@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=march-recall-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=mobile-city-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -93,7 +94,8 @@
     <h1>Axolotl Civilisation <span class="civ-version">Beta 1.0.0</span></h1>
     <aside class="civ-player-counts" data-civ-player-counts hidden aria-label="Civilisation player counts (owner only)"></aside>
     <p class="civ-city-server">Server 1 · Solo <span data-city>City tile 16, 16</span> <span data-village="prestige">Prestige 0</span></p>
-    <div class="civ-save-row">
+    <button type="button" class="civ-mobile-game-toggle ptg-theme-exempt" data-mobile-game-toggle aria-controls="civ-save-controls" aria-expanded="false">Game controls</button>
+    <div id="civ-save-controls" class="civ-save-row">
       <button type="button" id="civ-save">Download Save</button>
       <button type="button" data-solo-account-save hidden>Save to Firebase</button>
       <span data-solo-account-status role="status"></span>
@@ -210,37 +212,6 @@
   <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
   <div class="civ-city-desk">
 
-
-  <aside class="civ-resources civ-city-resources" aria-label="Resources" data-city-resources>
-    <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
-    <dl id="civ-resource-totals" class="civ-counts">
-      <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd><dd class="civ-rate" data-rate="wood" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd><dd class="civ-rate" data-rate="iron" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd><dd class="civ-rate" data-rate="gold" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
-      <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
-    </dl>
-  </aside>
-  <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
-    <ul>
-      <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
-        <div class="civ-queue-heading"><span>Building</span><span data-queue-time>Idle</span></div>
-        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-building-queue-details" data-queue-description></span>
-      </li>
-      <li data-city-queue="research" data-idle="true" aria-describedby="civ-research-queue-details">
-        <div class="civ-queue-heading"><span>Research</span><span data-queue-time>Idle</span></div>
-        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-research-queue-details" data-queue-description></span>
-      </li>
-      <li data-city-queue="march" data-idle="true" aria-describedby="civ-march-queue-details">
-        <div class="civ-queue-heading"><span data-march-heading>Marching</span><span data-queue-time>Idle</span></div>
-        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-march-queue-details" data-queue-description></span>
-      </li>
-    </ul>
-    <ul class="civ-queue-incoming" data-incoming-marches aria-label="Incoming enemy marches" hidden></ul>
-    <p class="civ-sr-only" data-incoming-announcement role="status"></p>
-  </aside>
 
   <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
@@ -443,6 +414,37 @@
     </table>
     </div>
   </section>
+  <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
+    <ul>
+      <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
+        <div class="civ-queue-heading"><span>Building</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-building-queue-details" data-queue-description></span>
+      </li>
+      <li data-city-queue="research" data-idle="true" aria-describedby="civ-research-queue-details">
+        <div class="civ-queue-heading"><span>Research</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-research-queue-details" data-queue-description></span>
+      </li>
+      <li data-city-queue="march" data-idle="true" aria-describedby="civ-march-queue-details">
+        <div class="civ-queue-heading"><span data-march-heading>Marching</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-march-queue-details" data-queue-description></span>
+      </li>
+    </ul>
+    <ul class="civ-queue-incoming" data-incoming-marches aria-label="Incoming enemy marches" hidden></ul>
+    <p class="civ-sr-only" data-incoming-announcement role="status"></p>
+  </aside>
+
+  <aside class="civ-resources civ-city-resources" aria-label="Resources" data-city-resources>
+    <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
+    <dl id="civ-resource-totals" class="civ-counts">
+      <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd><dd class="civ-rate" data-rate="wood" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd><dd class="civ-rate" data-rate="iron" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd><dd class="civ-rate" data-rate="gold" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
+      <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
+    </dl>
+  </aside>
   </div>
   </div>
   <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>

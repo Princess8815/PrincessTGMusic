@@ -97,7 +97,7 @@ try {
  assert.equal(await v('document.querySelector(".civ-heading h1").textContent.includes("Beta 1.0.0")'),true);
  // Exercise the original tabs and dialogs, and keep both rails within the viewport.
  await v('document.body.classList.add("ptg-shell-ready"); if(!document.querySelector(".ptg-sidebar")){const nav=document.createElement("aside");nav.className="ptg-sidebar";document.body.append(nav)}');
- for(const width of [1920,1280,1152,1024,900,390]){
+ for(const width of [1920,1280,1152,1024,900,390,320]){
   await c('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await ready('window.innerWidth==='+width);
   if(width>=1024)await ready(`(()=>{const board=document.querySelector(".civ-planner-board").getBoundingClientRect();const res=document.querySelector("[data-city-resources]").getBoundingClientRect(),queue=document.querySelector("[data-city-queues]").getBoundingClientRect();const village=document.querySelector("#village-panel").getBoundingClientRect();return Math.abs(queue.top-board.top)<2&&Math.abs(res.top-village.top)<2&&board.top-res.top>40;})()`);
@@ -113,11 +113,35 @@ try {
    assert.ok(geometry.res[1]<geometry.city[0]&&geometry.queue[0]>geometry.city[1],JSON.stringify({width,geometry}));
    // Resource totals start at the City / Resource Fields panel, not at the map.
    assert.ok(Math.abs(geometry.res[2]-geometry.village[2])<=2&&geometry.city[2]-geometry.res[2]>40&&Math.abs(geometry.queue[2]-geometry.city[2])<=2,JSON.stringify({width,geometry}));
-  }else if(width===390){
-   assert.ok(geometry.res[2]<geometry.queue[2]&&geometry.queue[2]<geometry.city[2],JSON.stringify({width,geometry}));
+  }else if(width<=390){
+   assert.ok(geometry.city[2]<geometry.queue[2]&&geometry.queue[2]<geometry.res[2],JSON.stringify({width,geometry}));
+   assert.ok(geometry.city[1]-geometry.city[0]>geometry.client*.85,JSON.stringify({width,geometry}));
+   assert.ok(await v('getComputedStyle(document.querySelector(".civ-starter-strip")).display==="none"'));
+   assert.ok(await v('getComputedStyle(document.querySelector("#civ-save-controls")).display==="none"'));
+   await click("[data-mobile-game-toggle]");
+   assert.ok(await v('getComputedStyle(document.querySelector("#civ-save-controls")).display!=="none"'));
+   await click("[data-mobile-game-toggle]");
+   assert.ok(await v('document.querySelector("[data-civ-view=quests]").hasAttribute("data-starter-quest-cue")'));
   }
   for(const r of [geometry.city,geometry.res,geometry.queue,geometry.shop,geometry.radio])assert.ok(r[0]>=-1&&r[1]<=geometry.client+1,JSON.stringify({width,geometry}));
  }
+
+ await c('Emulation.setDeviceMetricsOverride',{width:390,height:850,deviceScaleFactor:1,mobile:true});
+ await c("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+ await click("[data-civ-view=map]");
+ const mapPoint=await v(`(()=>{const grid=document.querySelector(".civ-exp-world-grid");grid.scrollIntoView({block:"center"});const b=grid.getBoundingClientRect();return {x:b.left+b.width*.6,y:b.top+b.height*.5};})()`);
+ const beforeDrag=await v('document.querySelector(".civ-map-coordinate-search + p").textContent');
+ await c("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[mapPoint]});
+ for(const n of [14,42,76])await c("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:mapPoint.x-n,y:mapPoint.y}]});
+ await c("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await ready('document.querySelector(".civ-map-coordinate-search + p").textContent!=='+JSON.stringify(beforeDrag));
+ assert.equal(await v('document.querySelector(".civ-map-tile-popup").hidden'),true);
+ await c("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[mapPoint]});
+ await c("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await ready('!document.querySelector(".civ-map-tile-popup").hidden');
+ await click(".civ-map-tile-close");
+ await click("[data-civ-view=city]");
+ await c("Emulation.setTouchEmulationEnabled",{enabled:false});
  await c("Emulation.setDeviceMetricsOverride",{width:1152,height:900,deviceScaleFactor:1,mobile:false});
  await ready("window.innerWidth===1152");
  await click("#resources-tab");
@@ -193,6 +217,7 @@ try {
  await ready(protectedUi);
 
  await click("[data-civ-view=city]");
+ assert.equal(await v('document.querySelector("[data-civ-view=quests]").hasAttribute("data-starter-quest-cue")'),false);
  await click("[data-solo-alliance]");
  await ready('document.querySelector("#solo-alliance-dialog").open');
  await v('document.querySelector("#solo-alliance-dialog").close()');

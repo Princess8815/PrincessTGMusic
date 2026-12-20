@@ -1,6 +1,6 @@
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs";
-import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs?v=tile-popup-1";
+import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs?v=mobile-drag-1";
 import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=2";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
