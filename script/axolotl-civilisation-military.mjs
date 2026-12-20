@@ -1,7 +1,7 @@
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerSecond, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=instant-heroes-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyUpkeep, upkeepLabel, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 export {TROOPS};
 
 export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
@@ -58,7 +58,7 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
     text(dismissTitle,"Dismiss "+TROOP_BY_ID[dismissType].name);
     text(dismissAtHome,fmt(home)+" available at home");
     confirmDismiss.disabled=!valid;
-    text(dismissNote,dismissError||(valid?fmt(qty*TROOP_BY_ID[dismissType].food)+" less Food upkeep per second.":home?"Choose a quantity between 1 and "+fmt(home)+".":"No units of this type are at home."));
+    text(dismissNote,dismissError||(valid?fmt(qty*TROOP_BY_ID[dismissType].food)+" "+upkeepLabel(village)+" less upkeep.":home?"Choose a quantity between 1 and "+fmt(home)+".":"No units of this type are at home."));
   }
   dismissButton.addEventListener("click",()=>{
     if(typeof dismiss!=="function"||busy()||!(state().troops?.[chosen]>0)||dismissal.open)return;
@@ -151,13 +151,13 @@ export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
       button.setAttribute("aria-label",troop.name + ": " + count.textContent + " trained" + (missing.length ? ", locked" : ""));
       text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
         "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
-        "Upkeep "+fmt(item.food)+" food/s",(trainSeconds(village,troop)?trainSeconds(village,troop)+"s per troop":"Instant training"),item.population+" free pop"].join(" · "));
+        "Upkeep "+fmt(item.food)+" "+upkeepLabel(village),(trainSeconds(village,troop)?trainSeconds(village,troop)+"s per troop":"Instant training"),item.population+" free pop"].join(" · "));
       text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
     dismissButton.disabled=busy()||!(village.troops?.[chosen]>0);
     refreshDismiss(village);
-    if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerSecond(village))+" food/s");
+    if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyUpkeep(village))+" "+upkeepLabel(village));
     text(barracks,village.city?count+(village.economyVersion>=ACADEMY_VERSION?"":"/10")+" Barracks · Highest level "+barracksLevel(village)+"/10":"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
     const quantity = Number(input.value);

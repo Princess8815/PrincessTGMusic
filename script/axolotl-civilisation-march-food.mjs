@@ -1,6 +1,6 @@
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
 
-// Movement rations are separate from per-second army upkeep. One food
+// Movement rations are separate from ongoing army upkeep. One food
 // per upkeep point per two minutes travelled, rounded up once per order.
 export const MARCH_RATION_INTERVAL_MS=120_000;
 export function marchFoodCost(troops,outboundMs,inboundMs=outboundMs){

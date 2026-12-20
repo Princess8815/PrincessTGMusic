@@ -9,7 +9,7 @@ import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestig
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=instant-heroes-1';
+import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, armyUpkeep, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=hourly-upkeep-1';
 import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
 
 import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-supplies-1";
@@ -291,7 +291,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const state = {
     ...(plotted?{city}:{}),
     ...(classicHousing?{classicHousing:true}:{}),
-    ...(classicResources?{classicResources:true,gatesOpen:saved?.gatesOpen!==false}:{}),
+    ...(classicResources?{classicResources:true,gatesOpen:saved?.gatesOpen!==false,foodCarry:clampInt(saved?.foodCarry,35)}:{}),
     ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
     economyVersion: academy ? ACADEMY_VERSION : plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
@@ -408,12 +408,27 @@ export function serializeCivilisation(state) {
   return {...legacy,buildings:legacyBuildings,techLevels:Object.fromEntries(Object.entries(techLevels).filter(([id])=>!EXTENDED_TECH_IDS.includes(id)))};
 }
 
-function simulateSecond(state, armyUpkeep) {
+// Track classic food down to 1/3600 of a unit, alongside the existing cent-based
+// stock. A single Warrior's hourly upkeep must survive individual ticks and saves.
+function applyClassicFood(state, producedCents, hourlyUpkeep, seconds) {
+  const rate=producedCents*36-hourlyUpkeep;
+  const carry=state.foodCarry??0, current=hundredths(state.resources.food)*36+carry;
+  const ceiling=resourceCap(state,"food")*3600;
+  if(!rate||(rate>0&&current>=ceiling))return false;
+  const next=Math.max(0,Math.min(rate<0?MAX_STORAGE*3600:ceiling,current+rate*seconds));
+  if(next===current)return false;
+  state.resources.food=Math.floor(next/36)/100;
+  state.foodCarry=next%36;
+  return true;
+}
+
+function simulateSecond(state, upkeep) {
   let changed = (state.cityLoyaltyV2?advanceCityLoyalty:advanceLoyalty)(state.loyalty,state.taxRate);
   const rates = resourceRateUnits(state);
-  rates.food -= armyUpkeep * 100;
+  if(state.classicResources)changed=applyClassicFood(state,rates.food,upkeep,1)||changed;
+  else rates.food -= upkeep * 100;
   for (const id of RESOURCE_IDS) {
-    if (rates[id] === 0) continue;
+    if ((id==="food"&&state.classicResources)||rates[id] === 0) continue;
     const current = hundredths(state.resources[id]), cap=resourceCap(state,id);
     // Raid loot may sit above normal capacity. Production pauses there; costs and upkeep can still spend it.
     const next = rates[id] > 0 && current >= cap*100 ? state.resources[id]
@@ -458,7 +473,7 @@ function accrueTechPoints(state, seconds) {
 // settled loyalty, production and upkeep are constant until the next birth
 // or decline. Stop before that boundary: its final second still runs the
 // usual population and worker reassignment logic.
-function steadySeconds(state,count,armyUpkeep) {
+function steadySeconds(state,count,upkeep) {
   if (count<2 || state.economyVersion<FIELDS_VERSION) return null;
   const loyalty=state.loyalty;
   const target=state.cityLoyaltyV2?cityTargetLoyalty:targetLoyalty;
@@ -468,11 +483,12 @@ function steadySeconds(state,count,armyUpkeep) {
   const seconds=trend?Math.min(count,GROWTH_INTERVAL-state.growthSeconds-1):count;
   if (seconds<2) return null;
   const rates=resourceRateUnits(state);
-  rates.food-=armyUpkeep*100;
   let changed=accrueTechPoints(state,seconds);
+  if(state.classicResources)changed=applyClassicFood(state,rates.food,upkeep,seconds)||changed;
+  else rates.food-=upkeep*100;
   for (const id of RESOURCE_IDS) {
     const current=hundredths(state.resources[id]), rate=rates[id], cap=resourceCap(state,id);
-    if (!rate || (rate>0 && current>=cap*100)) continue;
+    if ((id==="food"&&state.classicResources)||!rate || (rate>0 && current>=cap*100)) continue;
     const next=stock(current+rate*seconds,rate<0?MAX_STORAGE:cap);
     if (next!==state.resources[id]) {state.resources[id]=next;changed=true;}
   }
@@ -481,15 +497,15 @@ function steadySeconds(state,count,armyUpkeep) {
 }
 function simulateSeconds(state, count, batchModern = false) {
   let changed = false;
-  const armyUpkeep = armyFoodPerSecond(state);
+  const upkeep = armyUpkeep(state);
   // Offline, a settled village or a repeating hunger/growth cycle can skip
   // identical ticks without changing stock, assignments or population.
   const seen = count > 120 ? new Map() : null;
   for (let i = 0; i < count; i++) {
-    const steady=batchModern?steadySeconds(state,count-i,armyUpkeep):null;
+    const steady=batchModern?steadySeconds(state,count-i,upkeep):null;
     if(steady){changed=steady.changed||changed;i+=steady.seconds-1;continue;}
     if (seen && seen.size < 10000) {
-      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed,
+      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed, state.foodCarry,
         state.loyalty?.value,state.loyalty?.grievance,state.loyalty?.seconds,
         ...RESOURCE_IDS.map(id => state.resources[id]), ...JOB_IDS.map(id => state.workers[id])].join(",");
       const previous = seen.get(key);
@@ -505,7 +521,7 @@ function simulateSeconds(state, count, batchModern = false) {
     }
     // Award this second's output before applying any deaths.
     const granted = accrueTechPoints(state, 1);
-    if (!simulateSecond(state,armyUpkeep)) {
+    if (!simulateSecond(state,upkeep)) {
       changed = accrueTechPoints(state, count - i - 1) || granted || changed;
       break;
     }

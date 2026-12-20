@@ -69,7 +69,7 @@ try {
  await v(`(async()=>{
   const {freshCampaign,SOLO_CONTINUE}=await import("/script/axolotl-civilisation-solo-campaign.mjs");
   const old=freshCampaign("normal",Date.now(),${JSON.stringify(plan)});
-  old.capital.resources.wood=712;old.capital.buildings.farm=1;old.capital.fieldLevels={farm:{0:2}};old.capital.population=45;old.capital.buildings.house=1;old.capital.city.lots[28]={id:"house",level:3};
+  old.capital.resources.wood=712;old.capital.buildings.farm=1;old.capital.fieldLevels={farm:{0:2}};old.capital.population=45;old.capital.troops.warrior=120;old.capital.buildings.house=1;old.capital.city.lots[28]={id:"house",level:3};
   localStorage.setItem(SOLO_CONTINUE,JSON.stringify(old));return true;
  })()`);
  await c("Page.navigate",{url:city});
@@ -117,7 +117,8 @@ try {
  await ready(`(()=>{const field=document.querySelector(".civ-field-grid").getBoundingClientRect(),res=document.querySelector("[data-city-resources]").getBoundingClientRect(),queue=document.querySelector("[data-city-queues]").getBoundingClientRect();return field.width>0&&res.right<field.left&&queue.left>field.right&&Math.abs(res.top-document.querySelector("#village-panel").getBoundingClientRect().top)<2&&Math.abs(queue.top-field.top)<2;})()`);
  await click('[data-field-key="farm:0"]');
  await ready('document.querySelector("[data-field-details]").textContent.includes("300/h before bonuses")');
- assert.equal(await v('document.querySelector("[data-rate=food]").textContent'),"+14/min");
+ assert.equal(await v('document.querySelector("[data-rate=food]").textContent'),"+8/min");
+ await ready('document.querySelector("[data-army-upkeep]").textContent==="Army upkeep: 360 food/h"');
  await v('document.querySelector("[data-field-dialog]").close()');
  await click("#city-grid-tab");
  await ready('!document.querySelector("#city-grid-panel").hidden');

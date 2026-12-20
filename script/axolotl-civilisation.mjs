@@ -62,8 +62,8 @@ import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
-import {armyFoodPerSecond,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=troop-dismiss-1";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=troop-dismiss-1";
+import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=hourly-upkeep-1";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-supplies-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {lootCapacity,splitLoot,marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-supplies-1";
@@ -73,8 +73,8 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=hourly-field-output-1";
-export * from "./axolotl-civilisation-core.mjs?v=hourly-field-output-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=hourly-upkeep-1";
+export * from "./axolotl-civilisation-core.mjs?v=hourly-upkeep-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
   let saved;
@@ -1868,7 +1868,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (rateField) {
         const precise = rate !== 0 && Math.abs(rate) < .01 ? rate.toFixed(5) : displayNum(rate);
         text(rateField,cityResourceRate(rate));
-        const detail="Net rate: "+(rate>0?"+":"")+precise+"/s"+(id==="food"?" (includes "+displayNum(armyFoodPerSecond(state))+" food/s in army upkeep)":"");
+        const detail="Net rate: "+(rate>0?"+":"")+precise+"/s"+(id==="food"?" (includes "+displayNum(armyUpkeep(state))+" "+upkeepLabel(state)+" in army upkeep)":"");
         if(rateField.title!==detail)rateField.title=detail;
         rateField.dataset.sign = rate > 0 ? "positive" : rate < 0 ? "negative" : "neutral";
       }
@@ -1975,7 +1975,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
     text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + countdown + "s left"
-      : !state.resources.food && armyFoodPerSecond(state)>0 ? "Out of food for troop upkeep." : "");
+      : !state.resources.food && armyUpkeep(state)>0 ? "Out of food for troop upkeep." : "");
     for (const [id, button] of builds) {
       if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
       const quote = buildingQuote(id, owned(state, id),state);

@@ -186,3 +186,36 @@ test("army upkeep adds to villager consumption without changing gross farm produ
   advanceCivilisation(state,2000);
   assert.equal(state.resources.food,93.10);
 });
+
+
+const at=1_000_000;
+
+test("Solo hourly troop upkeep keeps sub-cent food through online ticks and reloads",()=>{
+  const options={upgradeAcademy:true,classicResources:true,classicHousing:true,soloLoyalty:true};
+  const save={economyVersion:17,lastTickAt:at,buildings:{farm:1},troops:{warrior:1},resources:{food:100}};
+  let online=restoreCivilisation(save,at,options);
+  const offline=restoreCivilisation(save,at,options);
+  assert.equal(armyFoodPerSecond(online),3/3600);
+  for(let second=1;second<=3600;second++){
+    const time=at+second*1000;
+    advanceCivilisation(online,time);
+    if(second===17){
+      assert.ok(online.foodCarry>0);
+      online=restoreCivilisation(serializeCivilisation(online),time,options);
+    }
+  }
+  advanceCivilisation(offline,at+3600000,{unlimitedOffline:true});
+  assert.equal(offline.resources.food,637); // 100 + 540 baseline food - 3 for one Warrior
+  assert.deepEqual([online.resources.food,online.foodCarry],[offline.resources.food,offline.foodCarry]);
+});
+
+test("marching troops incur hourly upkeep and hunger still never kills Solo troops",()=>{
+  const s=restoreCivilisation({economyVersion:17,lastTickAt:at,troops:{warrior:300},resources:{food:1}},at,
+    {upgradeAcademy:true,classicResources:true,classicHousing:true});
+  s.expeditions.march={troops:{warrior:300},arrivesAt:at+60000};
+  assert.equal(armyFoodPerSecond(s),.5);
+  advanceCivilisation(s,at+10000,{unlimitedOffline:true});
+  assert.equal(s.resources.food,0);
+  assert.equal(s.troops.warrior,300);
+  assert.equal(s.expeditions.march.troops.warrior,300);
+});

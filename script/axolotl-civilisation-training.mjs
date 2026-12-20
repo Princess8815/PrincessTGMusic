@@ -39,7 +39,10 @@ export function dismissTroops(state,id,quantity){
   state.troops[id]=home-quantity;
   return true;
 }
-export const armyFoodPerSecond = state => TROOPS.reduce((rate,troop) => rate + ((state.troops?.[troop.id] ?? 0) + (state.expeditions?.march?.troops?.[troop.id] ?? 0)) * troop.food,0);
+export const upkeepSeconds = state => state.classicResources ? 3600 : 1;
+export const upkeepLabel = state => state.classicResources ? "food/h" : "food/s";
+export const armyUpkeep = state => TROOPS.reduce((rate,troop) => rate + ((state.troops?.[troop.id] ?? 0) + (state.expeditions?.march?.troops?.[troop.id] ?? 0)) * troop.food,0);
+export const armyFoodPerSecond = state => armyUpkeep(state) / upkeepSeconds(state);
 export const barracksCount = state => state.city?state.city.barracks.length:state.techLevels.garrisonNetwork ?? 0;
 export const barracksLevel = (state,slot=null) => state.city
   ? (slot===null?Math.max(0,...state.city.barracks):(state.city.barracks[slot-1]??0))
