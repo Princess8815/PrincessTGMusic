@@ -1,6 +1,7 @@
 import {normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 export const CITY_VERSION=16;
 export const ACADEMY_VERSION=17;
+export const HOUSE_CAPACITY=Object.freeze({base:5,perUpgrade:2});
 export const HOUSING_GROWTH=Object.freeze({mansion:25,castle:60});
 export const LEGACY_HOUSING_RESEARCH=Object.freeze(["house","homeExtensions","upperStories","bigHouse"]);
 export const CITY_PAGE_SIZE=32;
@@ -11,7 +12,7 @@ const catalog={
   townHall:["Town Hall","🏛","Government","Sets taxes and expands surveyed fields.",10,true],
   walls:["Walls","🧱","Military","Increases wall durability, defense capacity and defense tiers.",10,true],
   hut:["Hut","🛖","Housing","+1 base housing per Hut.",10,true],
-  house:["House","🏠","Housing","+5 base housing per House, plus housing research.",10,true],
+  house:["House","🏠","Housing","+5 base capacity for a new House; +2 per upgrade. Housing research can add more.",10,true],
   bigHouse:["Big House","🏘","Housing","+10 base housing per Big House.",10,true],
   mansion:["Mansion","🏡","Housing","+25 base housing. Requires Town Hall 3 and a Big House 2.",10],
   castle:["Castle","🏰","Housing","+60 base housing. Requires Town Hall 5, a Mansion 3, and Walls 3.",10],

@@ -1,5 +1,5 @@
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
-import {CITY_WALL_INDEX} from "./axolotl-civilisation-city-plots.mjs";
+import {CITY_WALL_INDEX,HOUSE_CAPACITY} from "./axolotl-civilisation-city-plots.mjs";
 const UNLISTED=new Set(["townHall","researchFacility","walls"]);
 const UTILITIES=new Set(["townHall","barracks","hospital","tavern","feastingHall","walls","rallyStation","workshop","school","storehouse"]);
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
@@ -11,7 +11,25 @@ const describeCost=q=>q?[
 ].join(" · "):"";
 const describeBlocks=q=>q?.allowed?"":q?.requirements?.length?q.requirements.join(" "):q?.reason||"Unavailable on this plot.";
 
-export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardown,speedup}){
+export function houseCapacityHelp(level,housing){
+  const base=HOUSE_CAPACITY.base,upgrade=HOUSE_CAPACITY.perUpgrade;
+  if(!housing||!Number.isFinite(housing.base)||!Number.isFinite(housing.loyalty)){
+    return (level?("Upgrade adds +"+upgrade+" base capacity. A new House on an empty tile adds +"+base+"."):("A new House adds +"+base+" base capacity. Later upgrades add +"+upgrade+" each."))+
+      " Loyalty limits how many residents move in. They arrive over time, not when construction finishes.";
+  }
+  const researched=Number.isFinite(housing.research)?Math.max(0,housing.research):0;
+  const delta=level?upgrade:base+researched;
+  const current=base+researched+upgrade*Math.max(0,level-1);
+  const limit=Math.max(0,Math.min(100,housing.loyalty));
+  const oldEffective=Math.floor(housing.base*limit/100);
+  const effective=Math.floor((housing.base+delta)*limit/100)-oldEffective;
+  return (level?"This House provides "+fmt.format(current)+" base capacity. Upgrade: +"+upgrade+" base (a new House adds +"+(base+researched)+")."
+    :"New House: +"+fmt.format(delta)+" base capacity.")+
+    " At "+fmt.format(limit)+"% loyalty, this adds "+fmt.format(effective)+" to the city’s population target. "+
+    (Number.isFinite(housing.population)?"Residents: "+fmt.format(housing.population)+" / "+fmt.format(Number.isFinite(housing.effective)?housing.effective:oldEffective)+" target. ":"")+
+    "Residents move in over time.";
+}
+export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardown,speedup,getHousing}){
   if(!root.ownerDocument||!root.querySelector("[data-city-grid]"))return {open(){},refresh(){}};
   const doc=root.ownerDocument, el=(tag,label)=>{
     const node=doc.createElement(tag);if(label)node.textContent=label;return node;
@@ -42,7 +60,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardo
       if(build(index,id))dialog.close();
     });
     row.append(copy,action);chooser.append(row);
-    return {id,row,cost,lock,action};
+    return {id,row,summary,cost,lock,action};
   });
   function refresh(){
     if(!dialog.open||index===null)return;
@@ -53,7 +71,8 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardo
     chooser.hidden=Boolean(id);
     actions.hidden=!id;details.hidden=!id;price.hidden=!id;reason.hidden=!id;
     if(!id){
-      for(const {id,row,cost,lock,action} of rows){
+      for(const {id,row,summary,cost,lock,action} of rows){
+        if(id==="house")text(summary,houseCapacityHelp(0,getHousing?.()));
         const q=quote(index,id), available=Boolean(q?.allowed), label=describeBlocks(q);
         row.dataset.available=String(available);
         text(cost,describeCost(q));cost.hidden=!cost.textContent;
@@ -62,7 +81,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardo
       }
       return;
     }
-    text(details,info?.description??"");
+    text(details,id==="house"?houseCapacityHelp(row.level??0,getHousing?.()):info?.description??"");
     manage.hidden=!UTILITIES.has(row.id);
     demolish.hidden=!teardown||!row.id||(row.id==="townHall"&&row.level<=1)||Boolean(row.pending);
     text(manage,"Open "+(info?.label??"building"));
