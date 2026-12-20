@@ -1,3 +1,4 @@
+import {verifiedCampaignService} from "./civilisation-verified.mjs";
 import {civilisationPresenceService} from "./civilisation-presence.mjs";
 
 import {accessToken,verifyFirebaseIdentity} from "./rewards.js";
@@ -129,6 +130,7 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
   fail("Purchase could not be confirmed. Reopen Shop before trying again.",409);
 }
 export async function civilisationService(env,input){
+  if(["verified-read","verified-start","verified-command"].includes(input?.action))return verifiedCampaignService(env,input);
   if(input?.action==="presence-heartbeat"||input?.action==="presence-counts")return civilisationPresenceService(env,input);
   if(env.STORE_MODE!=="live"||!env.FIREBASE_PROJECT||env.REWARD_FIREBASE_PROJECT!==env.FIREBASE_PROJECT)
     fail("Civilisation shop is not available in this environment.",503);

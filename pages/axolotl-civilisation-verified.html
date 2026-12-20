@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server-verified preview | Axolotl Civilisation</title>
+<link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
+<link rel="stylesheet" href="../styles/auth.css">
+<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/auth.js"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-verified.css?v=1">
+<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=2"></script>
+</head>
+<body>
+<div id="auth-container"></div>
+<main class="civ civ-verified" id="civilisation-verified">
+  <header class="civ-heading">
+    <a href="axolotl-civilisation.html?solo=1">Solo Menu</a>
+    <h1>Axolotl Civilisation <span class="civ-version">Server test</span></h1>
+    <p>This preview saves one starter city to your account. It does not change or import offline saves. Only starter-city gameplay and dungeon marches are enabled here. Rival cities, expansion, alliances and paid items are not available yet.</p>
+  </header>
+  <p data-status role="status">Connecting to your verified account…</p>
+  <button type="button" data-read hidden>Refresh from Firebase</button>
+  <form data-start hidden>
+    <label>Difficulty <select name="difficulty"><option value="normal">Normal</option><option value="peaceful">Peaceful</option><option value="easy">Easy</option><option value="hard">Hard</option></select></label>
+    <button type="submit">Start server-verified city</button>
+  </form>
+  <div data-campaign hidden>
+    <section class="civ-panel" aria-label="City totals">
+      <div data-resources class="civ-verified-totals"></div>
+      <p data-orders></p>
+      <button type="button" data-pause>Pause</button>
+    </section>
+    <section class="civ-panel" aria-label="Starter quest" data-starter>
+      <p data-quest></p><button type="button" data-claim>Claim reward</button>
+    </section>
+    <section data-city-grid></section>
+    <details class="civ-panel" id="verified-production">
+      <summary>Production and taxes</summary>
+      <form data-tax><label>Tax % <input name="rate" type="number" min="0" max="100" required></label><button>Set tax</button></form>
+      <form data-production><label>Resource <select name="resource"></select></label>
+        <label>Production % <input name="rate" type="number" min="0" max="100" value="100" required></label><button>Set production</button></form>
+    </details>
+    <details class="civ-panel" id="verified-fields">
+      <summary>Resource fields</summary>
+      <form data-field><label>Field <select name="id"></select></label><label>Plot <select name="index"></select></label><button>Build or upgrade</button></form>
+      <p data-field-quote></p>
+    </details>
+    <details class="civ-panel" id="verified-research">
+      <summary>Academy</summary>
+      <form data-research><label>Research <select name="id"></select></label><button>Research</button></form><p data-tech-quote></p>
+    </details>
+    <details class="civ-panel" id="verified-training">
+      <summary>Barracks</summary>
+      <form data-train><label>Troop <select name="id"></select></label>
+        <label>Quantity <input name="qty" type="number" value="1" min="1" max="6000" required></label>
+        <label>Barracks <select name="slot"></select></label><button>Train</button></form>
+      <p data-training-status></p>
+    </details>
+    <details class="civ-panel" id="verified-dungeons">
+      <summary>Dungeon expeditions</summary>
+      <form data-dungeon>
+        <label>Dungeon <select name="level"></select></label>
+        <label>Unit <select name="unit"></select></label>
+        <label>Quantity <input name="qty" type="number" min="1" max="1000000" value="1" required></label>
+        <button>Send</button>
+      </form>
+      <p data-dungeon-status></p>
+    </details>
+  </div>
+</main>
+</body>
+</html>

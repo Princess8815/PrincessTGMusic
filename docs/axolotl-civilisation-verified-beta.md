@@ -1,0 +1,17 @@
+# Axolotl Civilisation: server-verified beta gate
+
+Offline Solo and its .axociv files are unchanged. The verified API never accepts a save file or localStorage snapshot. This branch exposes a test entry at pages/axolotl-civilisation.html?verified=1. It is not a public finished mode.
+
+## Implemented
+
+- Verified Firebase Auth identity, active-account checks and separate Firestore storage per UID. Clients are denied all direct access to the verified collection.
+- Server-created starter state, resource accounting, construction/jobs, fields, research, training, pause, starter quests and food-charged dungeon expeditions. Only explicit gameplay commands go to the API. A commit verifies the account and campaign versions; request IDs and revisions prevent replays and stale tabs from spending twice.
+- Beta 1.0.0 and owner-only counts are prepared separately. The browser fixture uses the real command layer and in-memory documents, not production Firebase.
+
+## Before the public beta
+
+1. Port remaining gameplay families: rival AI and reports, map and territory, expansion and shared research across cities, alliances, heroes/mayors, commerce, and remaining progression. Any shared reward or purchase effect must be authorized and committed by the game service, not a save file.
+2. Verify the staged service using real Firebase and two isolated verified test accounts: no direct Firestore client access, genuine cross-device continuation, account isolation, replay and stale revision behavior, timed offline jobs and raids, and the existing critical campaigns. Do not use real wallet currency to test paid orders.
+3. The service is disabled unless CIVILISATION_VERIFIED=yes is explicitly configured. Do not publish the starter test as the complete game. Create a scoped release from current remote main after passing the gates; don't include unrelated RPG/audio work or new global paid SKUs. Apply only the needed Firebase and owner-count/UID presence changes (D1 migration 0006 if missing), verify the production URL, and keep offline saves non-transferable into verified gameplay.
+
+Run the command tests with node --test workers/cd-store/tests/civilisation-verified.test.mjs. Run the Windows Chrome test with node tests/axolotl-civilisation-verified.browser.mjs.

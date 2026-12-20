@@ -8,6 +8,7 @@ import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 
 const root=document.querySelector("#civ-launcher");
+if(new URLSearchParams(location.search).has("verified"))root.querySelector("[data-verified-preview]").hidden=false;
 const presence=mountCivilisationPresence(root,{isPlaying:()=>false});
 const options=[...root.querySelectorAll("[data-server]")];
 const status=root.querySelector("[data-server-status]");

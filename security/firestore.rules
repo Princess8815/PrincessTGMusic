@@ -739,6 +739,12 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
+    // Server-verified campaigns are read and written only by the game service.
+    // Firebase ID tokens go to the API, never directly to this collection.
+    match /civilisationVerified/{uid} {
+      allow read, write: if false;
+    }
+
     // One owner-only Axolotl Civilisation snapshot. No cross-account queries,
     // public leaderboard, player wallet, or RPG data is stored here.
     match /users/{uid}/civilisationSaves/{saveId} {

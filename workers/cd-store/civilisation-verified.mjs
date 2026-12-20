@@ -1,0 +1,174 @@
+import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
+import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
+import {GATHER_IDS,restoreCivilisation,serializeCivilisation,advanceCivilisation,gather,resourceCap,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
+import {CITY_WALL_INDEX,CITY_CATALOG} from "../../script/axolotl-civilisation-city-plots.mjs";
+import {isField,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
+import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
+import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX} from "../../script/axolotl-civilisation-training.mjs";
+import {STARTER_QUESTS,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
+import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
+import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
+import {dispatchDungeon,nearestDungeonSite,DUNGEONS} from "../../script/axolotl-civilisation-expeditions.mjs";
+import {worldCity} from "../../script/axolotl-civilisation-world-map.mjs";
+import {pauseSoloClock,resumeSoloClock,soloGameTime,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
+
+const fail=(message,status)=>{throw Object.assign(new Error(message),{status});};
+const options={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
+const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const difficulty=new Set(["peaceful","easy","normal","hard"]);
+const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&
+  Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+const resource=value=>GATHER_IDS.includes(value);
+const plot=value=>value===CITY_WALL_INDEX||bounded(value,0,49);
+const building=value=>typeof value==="string"&&Object.hasOwn(CITY_CATALOG,value);
+const quests=STARTER_QUESTS.filter(q=>q.id!=="second-city");
+const troops=value=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length<=Object.keys(TROOP_BY_ID).length&&
+  Object.entries(value).every(([id,n])=>Object.hasOwn(TROOP_BY_ID,id)&&bounded(n,0,TROOP_MAX))&&Object.values(value).some(n=>n>0);
+const commandShapes={
+  gather:{resource},build:{plot,id:building},downgrade:{plot,id:building},
+  field:{id:id=>typeof id==="string"&&isField(id),index:n=>n===null||bounded(n,0,39)},
+  research:{id:id=>typeof id==="string"&&Object.hasOwn(TECH,id)},
+  train:{id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,MAX_TRAIN_BATCH),slot:n=>bounded(n,1,49)},
+  claim:{id:id=>typeof id==="string"&&quests.some(q=>q.id===id)},
+  dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
+  tax:{rate:n=>bounded(n,0,100)},production:{resource,rate:n=>bounded(n,0,100)},pause:{},resume:{}
+};
+function request(input){
+  if(!input||typeof input!=="object"||Array.isArray(input))fail("Invalid campaign request.",400);
+  const keys=["action",...(Object.hasOwn(input,"idToken")?["idToken"]:[])];
+  if(input.action==="verified-read"&&exact(input,keys))return null;
+  if(input.action==="verified-start"&&exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
+  if(input.action!=="verified-command"||!exact(input,[...keys,"revision","requestId","command","args"])||
+    !bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1)||typeof input.requestId!=="string"||!uuid.test(input.requestId)||
+    typeof input.command!=="string"||!Object.hasOwn(commandShapes,input.command))fail("Invalid or unsupported campaign command.",400);
+  const shape=commandShapes[input.command], args=input.args, names=Object.keys(shape);
+  if(!exact(args,names)||!names.every(key=>shape[key](args[key])))fail("Invalid campaign command arguments.",400);
+  return JSON.stringify([input.command,Object.fromEntries(names.map(key=>[key,args[key]]))]);
+}
+function hydrated(record,now){
+  const gameNow=soloGameTime(record.clock,now);
+  const state=restoreCivilisation(record.city,gameNow,options);
+  advanceCivilisation(state,gameNow,{unlimitedOffline:true});
+  return {gameNow,state};
+}
+const nextQuest=record=>quests.find(quest=>!(record.claims??[]).includes(quest.id));
+function view(record,now,state=null){
+  if(!record)return {campaign:null,serverNow:now};
+  const shown=state??hydrated(record,now).state;
+  const quest=nextQuest(record), empire={cities:[]};
+  return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),
+    quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(shown,empire)}:null,
+    crossMedals:record.crossMedals??0,gameNow:soloGameTime(record.clock,now),city:serializeCivilisation(shown)},serverNow:now};
+}
+function parse(doc){
+  if(!doc)return null;
+  try{
+    const row=JSON.parse(doc.fields.payload.stringValue);
+    if(row.version!==1||!bounded(row.revision,1,Number.MAX_SAFE_INTEGER-1)||!difficulty.has(row.difficulty)||
+       !bounded(row.updatedAt,0,8.64e15)||!row.city||!row.clock)throw Error();
+    return row;
+  }catch{fail("The verified campaign could not be read.",503);}
+}
+function allowAccount(account){
+  if(!account?.updateTime||(account.fields?.status?.stringValue||"active")!=="active"||
+     account.fields?.role?.stringValue==="banned")fail("An active verified account is required.",403);
+}
+function command(record,state,action,args,t,now){
+  if(action==="resume"){
+    if(!soloPaused(record.clock))return false;
+    record.clock=resumeSoloClock(record.clock,now);return true;
+  }
+  if(soloPaused(record.clock))return false;
+  switch(action){
+    case "pause":record.clock=pauseSoloClock(record.clock,now);return true;
+    case "build":return startCityBuilding(state,args.plot,args.id,t,null,{recordTiming:true});
+    case "downgrade":return startBuildingDowngrade(state,args.id,args.plot,t);
+    case "field":return args.index===null?startBuilding(state,args.id,t,null,{recordTiming:true}):startFieldUpgrade(state,args.id,args.index,t,null,{recordTiming:true});
+    case "research":return startResearch(state,args.id,t,null,{pinLevel:true});
+    case "train":return startTraining(state,args.id,args.qty,args.slot,t);
+    case "tax":return setTaxRate(state,args.rate);
+    case "production":return setFieldProduction(state,args.resource,args.rate);
+    case "claim":{
+      const quest=nextQuest(record);
+      if(!quest||quest.id!==args.id||!quest.done(state,{cities:[]}))return false;
+      record.claims=[...(record.claims??[]),quest.id];
+      record.crossMedals=(record.crossMedals??0)+(quest.medals??0);
+      addPrestige(state,quest.prestige);
+      for(const [id,n] of Object.entries(quest.resources))state.resources[id]=Math.min(MAX_STORAGE,state.resources[id]+n);
+      return true;
+    }
+    case "dungeon":{
+      const home=worldCity(), target=nearestDungeonSite(state,args.level,t,home);
+      return !!target&&dispatchDungeon(state,args.level,args.troops,t,"",target,home,()=>true,{chargeFood:true});
+    }
+    case "gather":{
+      if(now-(record.gatherAt??0)<1000)fail("Gathering is limited to once per second.",429);
+      if(!gather(state.resources,args.resource,resourceCap(state,args.resource)))return false;
+      record.gatherAt=now;return true;
+    }
+  }
+}
+export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date.now}){
+  const fingerprint=request(input);
+  if(typeof uid!=="string"||!uid||uid.length>128||uid.includes("/")||/[\u0000-\u001f]/.test(uid))fail("Sign in first.",401);
+  const userPath="users/"+uid, path="civilisationVerified/"+uid;
+  for(let attempt=0;attempt<4;attempt++){
+    const [account,doc]=await Promise.all([read(userPath),read(path)]);
+    allowAccount(account);
+    const record=parse(doc), now=Math.max(record?.updatedAt??0,clock());
+    if(input.action==="verified-read"||(input.action==="verified-start"&&record))return view(record,now);
+    let next, state;
+    if(input.action==="verified-start"){
+      const capital=freshCampaign(input.difficulty,now).capital;
+      state=restoreCivilisation(capital,now,options);
+      next={version:1,difficulty:input.difficulty,revision:1,clock:{offset:0}};
+    }else{
+      if(!record)fail("Start a verified campaign first.",409);
+      const requestId=input.requestId.toLowerCase();
+      if(record.last?.id===requestId){
+        if(record.last.fingerprint!==fingerprint)fail("This command ID was already used.",409);
+        return view(record,now);
+      }
+      if(input.revision!==record.revision)fail("This campaign changed in another tab. Refresh and try again.",409);
+      const progress=hydrated(record,now);
+      state=progress.state;
+      next={...record,revision:record.revision+1,last:{id:requestId,fingerprint}};
+      if(!command(next,state,input.command,input.args,progress.gameNow,now))fail("That command is not available in the current city.",409);
+    }
+    next.updatedAt=now;
+    next.city=serializeCivilisation(state);
+    const payload=JSON.stringify(next);
+    if(new TextEncoder().encode(payload).length>180_000)fail("This campaign exceeded the allowed data size.",503);
+    if(await commit([
+      {verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},
+      {update:{name:root+"/"+path,fields:{payload:{stringValue:payload}}},currentDocument:doc?{updateTime:doc.updateTime}:{exists:false}},
+    ]))return view(next,now,state);
+  }
+  fail("The verified campaign changed. Refresh and try again.",409);
+}
+export async function verifiedCampaignService(env,input){
+  const project=env.FIREBASE_PROJECT;
+  if(env.CIVILISATION_VERIFIED!=="yes"||env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)
+    fail("Server-verified campaigns are not open yet.",503);
+  request(input);
+  const uid=await verifyFirebaseIdentity(project,input.idToken,true);
+  const token=await accessToken(env,project);
+  const root="projects/"+project+"/databases/(default)/documents";
+  const url="https://firestore.googleapis.com/v1/"+root;
+  const headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  const read=async path=>{
+    const response=await fetch(url+"/"+path.split("/").map(encodeURIComponent).join("/"),{headers});
+    if(response.status===404)return null;
+    if(!response.ok)fail("Verified campaign storage is unavailable.",503);
+    return response.json();
+  };
+  const commit=async writes=>{
+    const response=await fetch(url+":commit",{method:"POST",headers,body:JSON.stringify({writes})});
+    if(response.ok)return true;
+    const body=await response.json().catch(()=>({}));
+    if([409,412].includes(response.status)||["ABORTED","FAILED_PRECONDITION","ALREADY_EXISTS"].includes(body.error?.status))return false;
+    fail("Verified campaign storage is unavailable.",503);
+  };
+  return verifiedWithStorage({read,commit,root,uid,input});
+}

@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {verifiedWithStorage,verifiedCampaignService} from "../civilisation-verified.mjs";
+const root="projects/fixture/databases/(default)/documents", path="civilisationVerified/alice";
+const START=1700000000000, id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+function fixture(){
+ const active={fields:{status:{stringValue:"active"}},updateTime:"user"};
+ const docs=new Map([["users/alice",active],["users/bob",active]]);
+ let now=START, serial=0, conflicts=0;
+ const read=async key=>structuredClone(docs.get(key)??null);
+ const commit=async writes=>{
+  if(conflicts-->0)return false;
+  const short=key=>key.slice(root.length+1);
+  for(const write of writes){
+   const existing=docs.get(short(write.verify??write.update.name)), expected=write.currentDocument;
+   if(expected.exists===false?existing:existing?.updateTime!==expected.updateTime)return false;
+  }
+  for(const w of writes)if(w.update)docs.set(short(w.update.name),{updateTime:String(++serial),fields:structuredClone(w.update.fields)});
+  return true;
+ };
+ const call=(input,uid="alice")=>verifiedWithStorage({read,commit,root,uid,input,clock:()=>now});
+ const load=(uid)=>call({action:"verified-read"},uid);
+ const start=(uid,difficulty="normal")=>call({action:"verified-start",difficulty},uid);
+ const cmd=(revision,n,command,args={},uid)=>call({action:"verified-command",revision,requestId:id(n),command,args},uid);
+ return {docs,call,load,start,cmd,move:ms=>now+=ms,setConflict:n=>conflicts=n,now:()=>now};
+}
+test("fresh identity starts its own city once and other accounts cannot retrieve it",async()=>{
+ const f=fixture(), empty=await f.load();
+ assert.equal(empty.campaign,null);
+ const first=await f.start();
+ assert.equal(first.campaign.revision,1);assert.equal(first.campaign.city.buildings.townHall,1);
+ assert.equal(first.campaign.city.classicHousing,true);assert.ok(f.docs.has(path));
+ await f.start("alice","hard");
+ assert.equal((await f.load()).campaign.difficulty,"normal");
+ assert.equal((await f.load("bob")).campaign,null);
+ await assert.rejects(f.call({action:"verified-read",uid:"alice"},"bob"),{status:400});
+ await assert.rejects(f.load("nobody"),{status:403});
+ assert.equal(f.docs.has("civilisationVerified/nobody"),false);
+});
+test("only known commands are accepted; browser clocks, snapshots, owned items and forged grants are rejected",async()=>{
+ const f=fixture();await f.start();
+ const payload=f.docs.get(path).fields.payload.stringValue;
+ for(const args of [
+   {action:"verified-start",difficulty:"normal",snapshot:{resources:{gold:9000}}},
+   {action:"verified-command",revision:1,requestId:id(1),command:"grant",args:{resources:500}},
+   {action:"verified-command",revision:1,requestId:id(2),command:"build",args:{plot:1000,id:"house"}},
+   {action:"verified-command",revision:1,requestId:id(3),command:"build",args:{plot:12,id:"house",cost:0}},
+   {action:"verified-command",revision:1,requestId:id(4),command:"train",args:{id:"warrior",slot:1,qty:9000}},
+   {action:"verified-command",revision:1,requestId:id(5),command:"tax",args:{rate:10},now:Date.now()+1e10},
+   {action:"verified-command",revision:1,requestId:id(6),command:"__proto__",args:{}},
+ ])await assert.rejects(f.call(args),{status:400});
+ assert.equal(f.docs.get(path).fields.payload.stringValue,payload);
+});
+test("build quotes, resources and completion run on the server; duplicate retries and stale tabs cannot spend twice",async()=>{
+ const f=fixture();const start=await f.start();
+ const state=start.campaign.city;
+ const road=state.city.plan.roads[0]+1;
+ await assert.rejects(f.cmd(1,1,"build",{id:"house",plot:road}),{status:409});
+ const plot=23;f.setConflict(1);
+ const built=await f.cmd(1,2,"build",{id:"house",plot});
+ const job=built.campaign.city.construction;
+ assert.equal(job.id,"house");assert.equal(job.plot,plot);
+ assert.ok(built.campaign.city.resources.wood<state.resources.wood);assert.ok(job.finishesAt>f.now());
+ assert.equal((await f.cmd(1,2,"build",{id:"house",plot})).campaign.revision,2);
+ await assert.rejects(f.cmd(1,2,"build",{id:"house",plot:24}),{status:409});
+ await assert.rejects(f.cmd(1,3,"tax",{rate:12}),{status:409});
+ f.move(job.finishesAt-f.now()-1000);
+ assert.equal((await f.load()).campaign.city.city.lots[plot],undefined);
+ f.move(1000);
+ assert.equal((await f.load()).campaign.city.city.lots[plot].level,1);
+ const changed=await f.cmd(2,4,"tax",{rate:12});
+ assert.equal(changed.campaign.revision,3);assert.equal(changed.campaign.city.taxRate,12);
+ await assert.rejects(f.cmd(2,5,"train",{id:"warrior",slot:1,qty:1}),{status:409});
+});
+test("construction cannot progress while paused; loading a second browser continues the same Firebase campaign",async()=>{
+ const f=fixture();await f.start();
+ const ordered=await f.cmd(1,1,"field",{id:"farm",index:null});
+ const paused=await f.cmd(2,2,"pause");assert.ok(paused.campaign.paused);
+ f.move(60*60*1000);
+ const reopen=await f.load();
+ assert.equal(reopen.campaign.gameNow,paused.campaign.gameNow);
+ assert.equal(reopen.campaign.city.buildings.farm,0);
+ await assert.rejects(f.cmd(3,3,"gather",{resource:"wood"}),{status:409});
+ await f.cmd(3,4,"resume");f.move(ordered.campaign.city.construction.finishesAt-paused.campaign.gameNow+2000);
+ assert.equal((await f.load()).campaign.city.buildings.farm,1);
+});
+test("rate limits use verified service time and direct Firestore access is denied",async()=>{
+ const f=fixture();await f.start();
+ await f.cmd(1,1,"gather",{resource:"wood"});
+ await assert.rejects(f.cmd(2,2,"gather",{resource:"wood"}),{status:429});
+ f.move(1000);await f.cmd(2,2,"gather",{resource:"wood"});
+ const rules=readFileSync(new URL("../../../security/firestore.rules",import.meta.url),"utf8");
+ assert.ok(rules.split(/\s+/).join(" ").includes("match /civilisationVerified/{uid} { allow read, write: if false; }"));
+ await assert.rejects(verifiedCampaignService({STORE_MODE:"live",FIREBASE_PROJECT:"test",REWARD_FIREBASE_PROJECT:"test"},{action:"verified-read"}),{status:503});
+ await assert.rejects(verifiedCampaignService({CIVILISATION_VERIFIED:"yes",STORE_MODE:"live",FIREBASE_PROJECT:"test",REWARD_FIREBASE_PROJECT:"test"},{action:"verified-read",idToken:"invalid"}));
+});
+
+test("starter quest rewards are checked on the server and granted exactly once",async()=>{
+ const f=fixture();await f.start();
+ await assert.rejects(f.cmd(1,1,"claim",{id:"first-farm"}),{status:409});
+ await assert.rejects(f.cmd(1,2,"claim",{id:"first-home"}),{status:409});
+ const order=await f.cmd(1,3,"build",{id:"house",plot:23});
+ f.move(order.campaign.city.construction.finishesAt-f.now()+1000);
+ const before=await f.load();
+ assert.equal(before.campaign.quest.ready,true);
+ const claimed=await f.cmd(2,4,"claim",{id:"first-home"});
+ assert.equal(claimed.campaign.quest.id,"first-farm");
+ assert.equal(claimed.campaign.city.resources.wood,before.campaign.city.resources.wood+20);
+ assert.equal((await f.cmd(2,4,"claim",{id:"first-home"})).campaign.city.resources.wood,claimed.campaign.city.resources.wood);
+ await assert.rejects(f.cmd(3,5,"claim",{id:"first-home"}),{status:409});
+});
+
+test("dungeon target, march food and resolution are controlled by the command service",async()=>{
+ const f=fixture();await f.start();
+ await assert.rejects(f.cmd(1,1,"dungeon",{level:1,troops:{warrior:2}}),{status:409});
+ const row=f.docs.get(path), serverState=JSON.parse(row.fields.payload.stringValue);
+ serverState.city.buildings.rallyStation=1;
+ serverState.city.troops.warrior=120;
+ serverState.city.resources.food=50_000;
+ row.fields.payload.stringValue=JSON.stringify(serverState);
+ await assert.rejects(f.cmd(1,2,"dungeon",{level:1,troops:{warrior:121}}),{status:409});
+ const sent=await f.cmd(1,3,"dungeon",{level:1,troops:{warrior:100}});
+ const order=sent.campaign.city.expeditions.march;
+ assert.equal(order.troops.warrior,100);
+ assert.equal(sent.campaign.city.troops.warrior,20);
+ assert.ok(sent.campaign.city.resources.food<50_000);
+ assert.equal((await f.load()).campaign.city.expeditions.lastBattle,null);
+ f.move(order.arrivesAt-f.now());
+ const after=await f.load();
+ assert.equal(after.campaign.city.expeditions.lastBattle.won,true);
+});
