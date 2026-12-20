@@ -10,7 +10,6 @@ import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=b
 
 const root=document.querySelector("#civ-launcher");
 const localMode=["127.0.0.1","localhost"].includes(location.hostname);
-root.querySelector("[data-local-solo]").hidden=!localMode;
 const presence=mountCivilisationPresence(root,{isPlaying:()=>false});
 const options=[...root.querySelectorAll("[data-server]")].filter(option=>!option.closest("[hidden]"));
 const status=root.querySelector("[data-server-status]");
@@ -84,7 +83,7 @@ menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
   if(latest&&!confirm("Start a new game with your saved city layout? Continue will switch to it. The current game will be kept under Resume previous campaign."))return;
   switchTo(freshCampaign(select.value,Date.now(),savedSoloPlan(localStorage,{latest,key:legacyAccess.key})));
 });
-if(localMode&&new URLSearchParams(location.search).has("solo"))openSolo();
+if(new URLSearchParams(location.search).has("solo"))openSolo();
 cloud.addEventListener("click",async()=>{
   const token=session;
   candidates.replaceChildren();
@@ -127,7 +126,7 @@ const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
 Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")]).then(([{auth,db,app,usingLocalFirebaseEmulators},{onAuthStateChanged,onIdTokenChanged},sdk])=>{
   if(!usingLocalFirebaseEmulators)onIdTokenChanged(auth,user=>{
     presence.connect(user);
-    cloudUser=canUseSoloCloud(user)?user:null;
+    cloudUser=localMode&&canUseSoloCloud(user)?user:null;
     backup=cloudUser?firestoreSoloBackup(sdk,db):null;
     accountLoad.hidden=!cloudUser;accountLoad.disabled=false;
   });

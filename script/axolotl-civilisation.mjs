@@ -1706,7 +1706,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         });
       }).catch(()=>text(status,"Account connection unavailable."));
   }
-  if(fileMode&&accountSave){
+  if(fileMode&&accountSave&&["127.0.0.1","localhost"].includes(location.hostname)){
     accountSave.addEventListener("click",()=>void saveSoloAccount(true));
     Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
       .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{

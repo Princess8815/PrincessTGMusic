@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=beta-entry-1"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=original-beta-2"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -22,13 +22,10 @@
   </header>
   <section class="civ-launch-panel" aria-labelledby="civ-server-title">
     <h2 id="civ-server-title">Select a server</h2>
-    <p>Verified Solo starts fresh and saves progress to your Firebase account. Multiplayer and paid items are not open in this beta.</p>
+    <p>Play the original Solo campaign. Multiplayer and paid items are not open in this beta.</p>
     <ul class="civ-launch-options" data-server-options>
-      <li><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-verified.html" data-server="verified">
-        <small>Server 1 · Open Beta</small><strong>Verified Solo</strong><span>Start or continue your server-verified campaign.</span>
-      </a></li>
-      <li data-local-solo hidden><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-city.html?server=solo" data-server="solo">
-        <small>Local preview</small><strong>Original Solo</strong><span>Continue, load a game file, or start a new campaign.</span>
+      <li><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-city.html?server=solo" data-server="solo">
+        <small>Server 1 · Open Beta</small><strong>Solo</strong><span>Original city, world map, and campaign. Continue, load a game file, or start a new game.</span>
       </a></li>
       <li><button type="button" class="civ-launch-option" data-server="multiplayer" aria-disabled="true">
         <small>Server 2 · Locked</small><strong>Multiplayer</strong><span>Not open yet.</span>
@@ -37,6 +34,7 @@
         <small>Server 3 · Locked</small><strong>No Store Multiplayer</strong><span>$2 entry when open. No item shop.</span>
       </button></li>
     </ul>
+    <p><a href="axolotl-civilisation-verified.html?mode=verified">Open an existing Verified Solo campaign</a></p>
     <p class="civ-launch-status" data-server-status role="status" hidden></p>
   </section>
   <dialog class="civ-panel civ-solo-menu" data-solo-menu aria-labelledby="solo-title">
