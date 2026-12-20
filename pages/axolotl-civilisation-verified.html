@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Server-verified preview | Axolotl Civilisation</title>
+<title>Axolotl Civilisation | Beta 1.0.0</title>
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
@@ -10,16 +10,18 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-verified.css?v=1">
-<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=4"></script>
+<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=beta-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
 <main class="civ civ-verified" id="civilisation-verified">
   <header class="civ-heading">
-    <a href="axolotl-civilisation.html?solo=1">Solo Menu</a>
-    <h1>Axolotl Civilisation <span class="civ-version">Server test</span></h1>
-    <p>This preview saves one starter city to your account. It does not change or import offline saves. This test covers city building, settlements, dungeons, rival combat and alliance orders. The full map and paid items are not enabled yet.</p>
+    <a href="axolotl-civilisation.html">Server Menu</a>
+    <h1>Axolotl Civilisation <span class="civ-version">Beta 1.0.0</span></h1>
+    <aside class="civ-player-counts" data-civ-player-counts hidden aria-label="Civilisation player counts (owner only)"></aside>
+    <p>Verified Solo saves to your Firebase account. This beta starts a fresh campaign. Paid items and multiplayer are not available.</p>
   </header>
   <p data-status role="status">Connecting to your verified account…</p>
   <button type="button" data-read hidden>Refresh from Firebase</button>

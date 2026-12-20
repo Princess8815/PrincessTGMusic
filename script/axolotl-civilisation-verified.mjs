@@ -1,3 +1,4 @@
+import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
@@ -16,6 +17,8 @@ const root=document.querySelector("#civilisation-verified"), get=s=>root.querySe
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
 const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
 let user=null, campaign=null, busy=false, generation=0, viewTime=0, pending=null;
+const trackPresence=["princesstg-creations.com","www.princesstg-creations.com"].includes(location.hostname);
+const presence=mountCivilisationPresence(root,{isPlaying:()=>trackPresence&&!!campaign&&!campaign.paused&&!campaign.world?.gameOver});
 const msg=s=>status.textContent=s;
 const city=()=>campaign?.city;
 const setOptions=(select,list)=>{
@@ -176,6 +179,7 @@ async function call(data,{silent=false}={}){
     }
     pending=null;
     campaign=json.campaign;viewTime=json.serverNow;
+    if(trackPresence)presence.connect(current);
     // Only real server responses change what is displayed as saved progress.
     if(!silent)msg(campaign?"Saved to your account.":"No server-verified campaign yet.");
     return true;
@@ -225,7 +229,8 @@ Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")]).then(([{au
   onIdTokenChanged(auth,next=>{
     const verified=next?.emailVerified&&!next.isAnonymous?next:null;
     if(user&&verified?.uid===user.uid){user=verified;return;}
-    ++generation;user=verified;campaign=null;viewTime=0;busy=false;pending=null;render();
+    ++generation;user=verified;campaign=null;viewTime=0;busy=false;pending=null;
+    presence.connect(null);render();
     if(user)void load();else msg("Sign in with a verified email to open your Firebase campaign.");
   });
 }).catch(()=>msg("Firebase sign-in is unavailable."));

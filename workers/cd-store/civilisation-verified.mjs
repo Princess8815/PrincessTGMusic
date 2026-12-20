@@ -196,10 +196,11 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
 }
 export async function verifiedCampaignService(env,input){
   const project=env.FIREBASE_PROJECT;
-  if(env.CIVILISATION_VERIFIED!=="yes"||env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)
+  if(!["yes","staging"].includes(env.CIVILISATION_VERIFIED)||env.STORE_MODE!=="live"||!project||env.REWARD_FIREBASE_PROJECT!==project)
     fail("Server-verified campaigns are not open yet.",503);
   request(input);
   const uid=await verifyFirebaseIdentity(project,input.idToken,true);
+  if(env.CIVILISATION_VERIFIED==="staging"&&!(env.CIVILISATION_TEST_UIDS??"").split(",").includes(uid))fail("Verified beta is not open yet.",403);
   const token=await accessToken(env,project);
   const root="projects/"+project+"/databases/(default)/documents";
   const url="https://firestore.googleapis.com/v1/"+root;

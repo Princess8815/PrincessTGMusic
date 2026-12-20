@@ -9,9 +9,10 @@ import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud} from "./axolotl-civil
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 
 const root=document.querySelector("#civ-launcher");
-if(new URLSearchParams(location.search).has("verified"))root.querySelector("[data-verified-preview]").hidden=false;
+const localMode=["127.0.0.1","localhost"].includes(location.hostname);
+root.querySelector("[data-local-solo]").hidden=!localMode;
 const presence=mountCivilisationPresence(root,{isPlaying:()=>false});
-const options=[...root.querySelectorAll("[data-server]")];
+const options=[...root.querySelectorAll("[data-server]")].filter(option=>!option.closest("[hidden]"));
 const status=root.querySelector("[data-server-status]");
 for(const option of options){
   if(option.getAttribute("aria-disabled")!=="true")continue;
@@ -25,6 +26,7 @@ for(const option of options){
 const menu=root.querySelector("[data-solo-menu]"), message=menu.querySelector("[data-solo-title-status]");
 const select=menu.querySelector("[data-solo-difficulty]"), resume=menu.querySelector("[data-solo-continue]"), pick=menu.querySelector("[data-solo-file]");
 const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelector("[data-solo-recovery]");
+const removeLocal=menu.querySelector("[data-remove-local-solo]");
 const accountLoad=menu.querySelector("[data-solo-account-load]");
 let session=0, legacyAccess={}, cloudUser=null, backup=null;
 for(const [key,mode] of Object.entries(SOLO_DIFFICULTIES))select.append(new Option(mode.name,key));
@@ -37,6 +39,7 @@ function openSolo(){
   resume.textContent=latest?"Continue · "+SOLO_DIFFICULTIES[latest.difficulty??"normal"].name+(latest.clock?.pausedAt!=null?" (paused)":""):"Continue";
   const previous=readSoloContinue(localStorage,SOLO_PREVIOUS);
   restore.hidden=!previous;
+  removeLocal.hidden=!readSoloContinue(localStorage,SOLO_CONTINUE);
   message.textContent=latest?"Continue: "+describeSolo(latest):"No local campaign yet. Find an older city, load a file, or start a new game.";
   if(!menu.open)menu.showModal();
 }
@@ -44,6 +47,20 @@ function switchTo(snapshot){
   try{replaceCampaign(localStorage,snapshot);location.assign(SOLO_CITY);}
   catch(error){message.textContent=error.message+" Your old campaign was not replaced.";}
 }
+removeLocal.addEventListener("click",()=>{
+  const target=readSoloContinue(localStorage,SOLO_CONTINUE);
+  if(!target||!confirm("Permanently delete this browser’s current Solo save? The previous save, exported files, Firebase backups and other games stay unchanged."))return;
+  const current=readSoloContinue(localStorage,SOLO_CONTINUE);
+  if(!current||current.id!==target.id||current.savedAt!==target.savedAt){
+    message.textContent="The current save changed. It was not deleted.";return;
+  }
+  try{
+    localStorage.removeItem(SOLO_CONTINUE);
+    bindSoloCloud(sessionStorage,null,null,null);
+    if(localStorage.getItem(SOLO_CONTINUE)!==null)throw Error();
+    openSolo();message.textContent="Deleted the current local Solo save. Other saves and accounts were not touched.";
+  }catch{message.textContent="The current local save could not be deleted.";}
+});
 const restore=document.createElement("button");restore.type="button";restore.textContent="Resume previous campaign";restore.hidden=true;
 restore.addEventListener("click",()=>{const prior=readSoloContinue(localStorage,SOLO_PREVIOUS);if(prior)switchTo(prior);});
 cloud.after(restore);
@@ -67,7 +84,7 @@ menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
   if(latest&&!confirm("Start a new game with your saved city layout? Continue will switch to it. The current game will be kept under Resume previous campaign."))return;
   switchTo(freshCampaign(select.value,Date.now(),savedSoloPlan(localStorage,{latest,key:legacyAccess.key})));
 });
-if(new URLSearchParams(location.search).has("solo"))openSolo();
+if(localMode&&new URLSearchParams(location.search).has("solo"))openSolo();
 cloud.addEventListener("click",async()=>{
   const token=session;
   candidates.replaceChildren();

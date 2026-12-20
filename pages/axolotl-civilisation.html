@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=cloud-backup-1"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=beta-entry-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -22,10 +22,13 @@
   </header>
   <section class="civ-launch-panel" aria-labelledby="civ-server-title">
     <h2 id="civ-server-title">Select a server</h2>
-    <p>Keep playing your existing Solo game. Save to your Firebase account or download a backup.</p>
+    <p>Verified Solo starts fresh and saves progress to your Firebase account. Multiplayer and paid items are not open in this beta.</p>
     <ul class="civ-launch-options" data-server-options>
-      <li><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-city.html?server=solo" data-server="solo">
-        <small>Server 1 · Open</small><strong>Solo</strong><span>Continue, load a game file, or start a new campaign.</span>
+      <li><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-verified.html" data-server="verified">
+        <small>Server 1 · Open Beta</small><strong>Verified Solo</strong><span>Start or continue your server-verified campaign.</span>
+      </a></li>
+      <li data-local-solo hidden><a class="civ-launch-option civ-launch-solo" href="axolotl-civilisation-city.html?server=solo" data-server="solo">
+        <small>Local preview</small><strong>Original Solo</strong><span>Continue, load a game file, or start a new campaign.</span>
       </a></li>
       <li><button type="button" class="civ-launch-option" data-server="multiplayer" aria-disabled="true">
         <small>Server 2 · Locked</small><strong>Multiplayer</strong><span>Not open yet.</span>
@@ -34,7 +37,6 @@
         <small>Server 3 · Locked</small><strong>No Store Multiplayer</strong><span>$2 entry when open. No item shop.</span>
       </button></li>
     </ul>
-    <p data-verified-preview hidden><a href="axolotl-civilisation-verified.html">Open server-verified city test</a></p>
     <p class="civ-launch-status" data-server-status role="status" hidden></p>
   </section>
   <dialog class="civ-panel civ-solo-menu" data-solo-menu aria-labelledby="solo-title">
@@ -45,6 +47,7 @@
       <button type="button" data-solo-account-load hidden>Continue from Firebase</button>
       <button type="button" data-solo-load>Load Game</button>
       <button type="button" data-solo-cloud>Find older Solo saves</button>
+      <button type="button" data-remove-local-solo hidden>Delete current local Solo save</button>
       <input type="file" accept=".axociv,application/json" data-solo-file hidden>
     </div>
     <ul class="civ-solo-recovery" data-solo-recovery></ul>
