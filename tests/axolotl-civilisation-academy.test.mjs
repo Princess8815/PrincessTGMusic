@@ -30,6 +30,7 @@ test("Academy requires a building, spends resources, replaces Tech Points, and s
   const s=make({techPoints:4000});
   assert.equal(s.techPoints,0);
   assert.equal(canResearch(s,"agriculture"),false);
+  build(s,"townHall",0);
   build(s,"school");
   assert.ok(canResearch(s,"agriculture"));
   assert.equal(canResearch(s,"landManagement"),false);
@@ -194,4 +195,15 @@ test("available plots can hold more than ten Barracks, including active queues a
  advanceCivilisation(loaded,loaded.training[11].finishesAt);
  assert.equal(loaded.troops.warrior,1);
  assert.equal(cityBuildQuote(loaded,50,"barracks").allowed,false);
+});
+
+test("Academy and Embassy construction both unlock at Town Hall level 2",()=>{
+ const s=make(), plot=nextCityPlot(s);
+ for(const id of ["school","embassy"]){
+  assert.match(cityBuildQuote(s,plot,id).reason,/Town Hall level 2/);
+  assert.equal(startCityBuilding(s,plot,id,at),false);
+ }
+ build(s,"townHall",0);
+ assert.ok(cityBuildQuote(s,plot,"school").allowed);
+ assert.ok(cityBuildQuote(s,plot,"embassy").allowed);
 });

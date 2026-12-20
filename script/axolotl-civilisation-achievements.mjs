@@ -1,6 +1,6 @@
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {barbarianTile} from "./axolotl-civilisation-world-map.mjs";
-import {STARTER_QUESTS} from "./axolotl-civilisation-quests.mjs?v=milestones-1";
+import {STARTER_QUESTS,starterQuestCleared} from "./axolotl-civilisation-quests.mjs?v=town-hall-tutorial-1";
 
 const amount=value=>Number.isFinite(value)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(value))):0;
 const sum=values=>values.reduce((total,value)=>Math.min(Number.MAX_SAFE_INTEGER,total+amount(value)),0);
@@ -49,7 +49,7 @@ export function achievementRows({empire,capital,totals,active,roster,attacksWon,
     a("seasoned-commander","Seasoned Commander","Win 10 attacks in the Solo campaign.",attacksWon,10),
     a("valley-haul","Valley Haul","Bring a resource expedition home with cargo.",Number(gathered),1),
     a("allied-ponds","Allied Ponds","Join an alliance in the Solo campaign.",Number(Boolean(allied)),1),
-    a("first-roots","First Roots","Claim every starter quest reward.",STARTER_QUESTS.filter(quest=>claims.has(quest.id)).length,STARTER_QUESTS.length,"milestone"),
+    a("first-roots","First Roots","Claim every starter quest reward.",STARTER_QUESTS.filter(quest=>starterQuestCleared(quest,[...claims])).length,STARTER_QUESTS.length,"milestone"),
     a("two-ponds","Two Ponds","Control two cities at once.",cityRows,2,"milestone"),
     a("stone-and-banner","Stone and Banner","Upgrade one Town Hall to level 10.",hall,10,"milestone"),
     a("barbarian-banner","Barbarian Banner","Conquer a Barbarian city and retain control of it.",barbarians.length,1,"milestone"),

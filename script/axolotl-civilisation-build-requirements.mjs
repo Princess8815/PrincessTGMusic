@@ -27,6 +27,7 @@ export function classicBuildGate(state,id,level,scripts=0){
     const need=Math.min(10,level-1);
     if((state.buildings?.townHall??1)<need)missing.push("Town Hall level "+need);
   }
+  if((id==="school"||id==="embassy")&&level===1&&(state.buildings?.townHall??1)<2)missing.push("Town Hall level 2");
   if(id==="barracks"&&level===1&&!(state.buildings?.rallyStation>0))missing.push("Rally Station level 1");
   if(id==="feastingHall"&&!(state.buildings?.tavern>0))missing.push("Inn level 1");
   // Period player notes require a Stable to build or upgrade a Relief Station; no higher matching Stable tier is verified.

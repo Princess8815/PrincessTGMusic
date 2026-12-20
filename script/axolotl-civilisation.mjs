@@ -23,11 +23,11 @@ import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl
 import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=dungeon-rewards-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=dungeon-rewards-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=town-hall-tutorial-1";
 import {applyAgeTwoQuest,isDungeonQuest,recordDungeonClears} from "./axolotl-civilisation-age-two-quests.mjs?v=dungeon-rewards-1";
 import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=quest-overflow-1";
-import {achievementRows} from "./axolotl-civilisation-achievements.mjs";
-import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=manual-expansion-1";
+import {achievementRows} from "./axolotl-civilisation-achievements.mjs?v=town-hall-tutorial-1";
+import {nextStarterQuest,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=town-hall-tutorial-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
 import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navigation.mjs";
@@ -72,7 +72,7 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=hide-built-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=town-hall-tutorial-1";
 export * from "./axolotl-civilisation-core.mjs?v=territories-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
@@ -1192,7 +1192,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const time=now();
     advanceForOrder(time);
     const capital=cityState(), progress=restoreEmpire(realm);
-    const quest=daily?dailyQuests(totals().townHall).find(q=>q.id===id):STARTER_QUESTS.find(q=>!realm.claims.includes(q.id));
+    const quest=daily?dailyQuests(totals().townHall).find(q=>q.id===id):nextStarterQuest(realm.claims);
     if(!quest||quest.id!==id||
       (daily?(progress.daily.claims.includes(id)||progress.daily.counts[id]<quest.need):!quest.done(capital,progress)))return;
     if(daily)progress.daily.claims.push(id);else progress.claims.push(id);

@@ -5,7 +5,7 @@ import {CITY_WALL_INDEX,CITY_CATALOG,cityLevel} from "../../script/axolotl-civil
 import {isField,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
 import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
 import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX} from "../../script/axolotl-civilisation-training.mjs";
-import {STARTER_QUESTS,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
+import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
 import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort} from "../../script/axolotl-civilisation-expeditions.mjs";
@@ -62,7 +62,7 @@ function request(input){
   if(!exact(args,names)||!names.every(key=>shape[key](args[key])))fail("Invalid campaign command arguments.",400);
   return JSON.stringify([input.command,Object.fromEntries(names.map(key=>[key,args[key]]))]);
 }
-const nextQuest=record=>quests.find(quest=>!(record.claims??[]).includes(quest.id));
+const nextQuest=record=>nextStarterQuest(record.claims);
 function view(record,now,progress=null){
   if(!record)return {campaign:null,serverNow:now};
   const current=progress??advanceVerifiedWorld(record,now);

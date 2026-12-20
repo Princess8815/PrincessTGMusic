@@ -126,6 +126,10 @@ try {
  await v('document.querySelector("#solo-alliance-dialog").close()');
  await click('[data-plan-cell="1"]');
  await ready('!!document.querySelector("dialog.civ-building-dialog[open]")');
+ for(const id of ["school","embassy"]){
+  const choice="[data-building-choice="+id+"]";
+  assert.ok(await v("(()=>{const choice=document.querySelector("+JSON.stringify(choice)+");return choice?.textContent.includes("+JSON.stringify("Town Hall level 2")+")&&choice.querySelector("+JSON.stringify("button")+")?.disabled})()"),id);
+ }
  await v('document.querySelector("dialog.civ-building-dialog[open]").close()');
  await click(".civ-city-shortcuts .civ-back-server");
  await ready('document.querySelector("[data-solo-difficulty]")?.options.length===4');

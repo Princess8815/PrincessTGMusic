@@ -3,7 +3,7 @@ import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=b
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit} from "./axolotl-civilisation-core.mjs?v=hide-built-1";
+import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit} from "./axolotl-civilisation-core.mjs?v=town-hall-tutorial-1";
 import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs";
 import {TECH,techUnlocked,techMaxLevel} from "./axolotl-civilisation-tech.mjs";
 import {DUNGEONS,nearestDungeonSite,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";

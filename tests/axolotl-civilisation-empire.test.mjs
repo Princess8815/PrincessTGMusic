@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {restoreEmpire,cityGoal,addEmpireCity,empireTotals,dailyTaskCount,recordDaily,observeMedals,nextCitySite} from "../script/axolotl-civilisation-empire.mjs";
-import {STARTER_QUESTS,dailyQuests} from "../script/axolotl-civilisation-quests.mjs";
+import {STARTER_QUESTS,nextStarterQuest,dailyQuests} from "../script/axolotl-civilisation-quests.mjs";
 import {BARBARIAN_TILES,resourceTile,worldCity} from "../script/axolotl-civilisation-world-map.mjs";
 import {MEDAL_TIERS,grantMedal,medalDropLevels,medalDropTier} from "../script/axolotl-civilisation-medals.mjs";
 
@@ -68,7 +68,7 @@ import {addPrestige} from "../script/axolotl-civilisation-prestige.mjs";
 
 test("a brand-new city can finish the founder chain with ordinary builds, research, training and rewards",()=>{
  let now=1000;
- const s=restoreCivilisation(null,now,{upgradeAcademy:true}),empire=restoreEmpire();
+ const s=restoreCivilisation(null,now,{upgradeAcademy:true,classicResources:true}),empire=restoreEmpire();
  const build=(id,plot)=>{
    assert.ok(plot===undefined?startBuilding(s,id,now):startCityBuilding(s,plot,id,now),id);
    now=s.construction.finishesAt+1000;advanceCivilisation(s,now);
@@ -76,7 +76,7 @@ test("a brand-new city can finish the founder chain with ordinary builds, resear
  const starters=STARTER_QUESTS.slice(0,-1);
  const steps=[
   ()=>build("hut",1),()=>build("farm"),()=>{now+=61_000;advanceCivilisation(s,now);},()=>build("woodcutter"),
-  ()=>build("quarry"),()=>build("ironMine"),()=>build("storehouse",2),()=>build("school",3),
+  ()=>build("quarry"),()=>build("ironMine"),()=>build("storehouse",2),()=>build("townHall",0),()=>build("school",3),
   ()=>{assert.ok(startResearch(s,"agriculture",now));now=s.research.finishesAt+1000;advanceCivilisation(s,now);},
   ()=>build("rallyStation",4),()=>build("barracks",5),
   ()=>{for(const id of ["food","wood","stone","iron"])setFieldProduction(s,id,0);assert.ok(startTraining(s,"warrior",1,"1",now));now=s.training[1].finishesAt+1000;advanceCivilisation(s,now);},
@@ -86,7 +86,7 @@ test("a brand-new city can finish the founder chain with ordinary builds, resear
    step();
    const q=starters[i];assert.equal(Boolean(q.done(s,empire)),true,q.id);
    addPrestige(s,q.prestige);if(q.medals)grantMedal(empire,q.medalTier,q.medals);
-   for(const [id,n] of Object.entries(q.resources))s.resources[id]=Math.min(resourceCap(s),s.resources[id]+n);
+   for(const [id,n] of Object.entries(q.resources))s.resources[id]+=n;
  }
  assert.ok(addEmpireCity(empire,{buildings:{townHall:1}},empireTotals(empire,s,s)));
  assert.equal(empire.medals.cross,0);
@@ -105,4 +105,11 @@ test("classic tiers migrate existing balances, map to sites, and keep Nation cos
  assert.equal(cityGoal(10).medalTier,"nation");
  assert.ok(cityGoal(10).medals>cityGoal(9).medals);
  assert.equal(restoreEmpire({medals:{cross:3,rose:7,unknown:9}}).medals.rose,7);
+});
+
+test("existing starters past the Academy do not get sent back to the added Town Hall step",()=>{
+ const before=STARTER_QUESTS.slice(0,STARTER_QUESTS.findIndex(q=>q.id==="first-hall-upgrade")).map(q=>q.id);
+ assert.equal(nextStarterQuest(before).id,"first-hall-upgrade");
+ assert.equal(nextStarterQuest([...before,"first-academy"]).id,"first-research");
+ assert.equal(nextStarterQuest([...before,"first-hall-upgrade"]).id,"first-academy");
 });

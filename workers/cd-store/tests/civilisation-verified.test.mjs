@@ -246,3 +246,20 @@ test("public scores ignore all client saves and are projected from committed ver
  await f.rank({action:"verified-rank-remove"});
  assert.equal((await f.rank({action:"verified-rank-list"})).entries.length,0);
 });
+
+test("verified commands enforce the Town Hall gate and the new tutorial reward order",async()=>{
+ const f=fixture();const initial=await f.start();
+ for(const [i,id] of ["school","embassy"].entries())await assert.rejects(f.cmd(initial.campaign.revision,200+i,"build",{plot:20,id}),{status:409});
+ const raw=f.docs.get(path), saved=JSON.parse(raw.fields.payload.stringValue);
+ saved.claims=["first-home","first-farm","first-resident","first-wood","first-stone","first-iron","first-storage"];
+ Object.assign(saved.city.resources,{wood:700,stone:600,food:100,iron:80});
+ raw.fields.payload.stringValue=JSON.stringify(saved);
+ assert.equal((await f.load()).campaign.quest.id,"first-hall-upgrade");
+ await assert.rejects(f.cmd(1,210,"claim",{id:"first-hall-upgrade"}),{status:409});
+ const order=await f.cmd(1,211,"build",{plot:0,id:"townHall"});
+ f.move(order.campaign.city.construction.finishesAt-f.now()+1000);
+ const reward=await f.cmd(2,212,"claim",{id:"first-hall-upgrade"});
+ assert.equal(reward.campaign.city.buildings.townHall,2);
+ assert.equal(reward.campaign.quest.id,"first-academy");
+ assert.equal((await f.cmd(3,213,"build",{plot:20,id:"school"})).campaign.city.construction.id,"school");
+});

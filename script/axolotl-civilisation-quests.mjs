@@ -1,6 +1,6 @@
 import {cityBarracks,cityLevel,highestCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {fieldCapacity} from "./axolotl-civilisation-fields.mjs";
-import {FIELD_BUILDINGS,fieldsUsed} from "./axolotl-civilisation-town-hall.mjs";
+import {FIELD_BUILDINGS,fieldsUsed,hallQuote,townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=medal-tiers-1";
 
 const sum=values=>values.reduce((a,b)=>a+(Number(b)||0),0);
@@ -18,6 +18,7 @@ const shortStarterInstructions=Object.freeze({
   "first-farm":"Open Resource Fields and place a Farm.",
   "first-resident":"Keep taxes low and wait for a resident to move in.",
   "first-storage":"Build a Warehouse in the City.",
+  "first-hall-upgrade":"Open Town Hall and upgrade it to level 2.",
   "first-rally":"Build a Rally Spot in the City.",
   "first-barracks":"Build a Barracks in the City.",
   "first-training":"Train one Warrior at the Barracks.",
@@ -36,7 +37,8 @@ export const STARTER_QUESTS=[
   starter("first-wood","From pond to plank","Build a Sawmill in Resource Fields.","fields",s=>s?.buildings?.woodcutter>0,8,{wood:20,stone:10}),
   starter("first-stone","Set in stone","Build a Quarry in Resource Fields.","fields",s=>s?.buildings?.quarry>0,8,{wood:20,iron:15}),
   starter("first-iron","Under the hillside","Build an Iron Mine in Resource Fields.","fields",s=>s?.buildings?.ironMine>0,8,{wood:30,stone:15}),
-  starter("first-storage","Supplies for tomorrow","Build a Warehouse on a City plot to increase storage.","city",s=>level(s,"storehouse")>0,10,{wood:35,stone:20,gold:15}),
+  starter("first-storage","Supplies for tomorrow","Build a Warehouse. This reward also supplies the Town Hall level 2 upgrade.","city",s=>level(s,"storehouse")>0,10,{...hallQuote(1).costs,gold:15}),
+  starter("first-hall-upgrade","Room to grow","Select Town Hall and choose Upgrade to level 2. This unlocks the Academy and Embassy.","hall",s=>townHallLevel(s??{})>=2,8,{wood:35,stone:20}),
   starter("first-academy","A school of thought","Build an Academy on a City plot.","city",s=>level(s,"school")>0,10,{gold:15,food:20,wood:15}),
   starter("first-research","A better harvest","Open the Academy and finish Agriculture level 1.","academy",s=>s?.techLevels?.agriculture>0,10,{food:30,wood:65,stone:20,iron:25,gold:15},1),
   starter("first-rally","A place to rally","Build a Rally Station on a City plot. A Barracks needs it, and it lets your city send marches.","city",s=>s?.buildings?.rallyStation>0,8,{wood:30,stone:20,iron:10}),
@@ -45,6 +47,11 @@ export const STARTER_QUESTS=[
   starter("first-field-upgrade","Make the most of it","Select any built field and upgrade it to level 2.","fields",s=>FIELD_BUILDINGS.some(id=>Object.values(s?.fieldLevels?.[id]??{}).some(n=>n>=2)),12,{wood:20,stone:20},1),
   starter("second-city","Two ponds are better than one","Unlock the next city slot beside the account bar, then choose a Plains tile. Your first city stays intact.","found",(_s,empire)=>empire.cities.length>0,15,{wood:25}),
 ];
+export function starterQuestCleared(quest,claims=[]){
+  const has=id=>claims.includes(id);
+  return has(quest.id)||(quest.id==="first-hall-upgrade"&&has("first-academy"));
+}
+export const nextStarterQuest=(claims=[])=>STARTER_QUESTS.find(quest=>!starterQuestCleared(quest,claims));
 export const DAILY=Object.freeze({
   build:{title:"Build or upgrade a city building",need:1},
   fields:{title:"Build or upgrade a resource field",need:1},
