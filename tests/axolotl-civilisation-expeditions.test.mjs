@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {advanceCivilisation,restoreCivilisation,serializeCivilisation,resourceCap,gather,startBuilding,buildingQuote} from "../script/axolotl-civilisation-core.mjs";
-import {DUNGEONS,dispatchDungeon,dungeonStatus,marchCapacity,startFort,fortQuote,wallSpace,usedWallSpace} from "../script/axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,dispatchDungeon,dungeonStatus,marchCapacity,startFort,lootCapacity,lootTotal,splitLoot,fortQuote,wallSpace,usedWallSpace} from "../script/axolotl-civilisation-expeditions.mjs";
 import {armyFoodPerSecond} from "../script/axolotl-civilisation-training.mjs";
 import {techUnlocked,landLimit,startResearch,acquireLand} from "../script/axolotl-civilisation-tech.mjs";
 const at=1_000_000;
@@ -28,8 +28,16 @@ test("opening dungeon has two ordinary Warriors, and a march reserves attackers 
   assert.equal(state.expeditions.march.arrivesAt,at+60_000);
   advanceCivilisation(state,at+60_000);
   assert.equal(state.expeditions.lastBattle.won,true);
-  assert.equal(state.expeditions.march,null);
+  assert.equal(state.expeditions.march.returnsAt,at+120_000);
+  assert.equal(state.troops.warrior,8);
+  assert.equal(armyFoodPerSecond(state),33);
+  assert.equal(dispatchDungeon(state,2,{warrior:4},at+60_000),false);
   assert.equal(dungeonStatus(state,2,at+60_000).unlocked,true);
+  advanceCivilisation(state,at+119_999);
+  assert.equal(state.troops.warrior,8);
+  advanceCivilisation(state,at+120_000);
+  assert.equal(state.expeditions.march,null);
+  assert.equal(state.troops.warrior,11);
 });
 test("a loss preserves enemy survivors on reload; a win grants land and over-cap loot only once",()=>{
   let state=seed();
@@ -44,28 +52,35 @@ test("a loss preserves enemy survivors on reload; a win grants land and over-cap
   const arrival=at+120_000;
   advanceCivilisation(state,arrival);
   assert.equal(state.expeditions.lastBattle.won,true);
-  assert.equal(state.expeditions.lastBattle.land,2);
+  const report=state.expeditions.lastBattle;
+  assert.equal(report.land,2);
+  assert.equal(state.land,100);assert.equal(state.resources.wood,100);
+  assert.equal(report.capacity,lootCapacity(state,report.returned));
+  assert.equal(lootTotal(report.loot),report.capacity);
+  const wood=report.loot.wood;
+  const home=arrival+60_000;
+  state=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(state))),arrival+3000);
+  assert.equal(state.expeditions.march.returnsAt,home);
+  advanceCivilisation(state,home);
   assert.equal(state.land,102); assert.equal(landLimit(state),102);
-  assert.equal(state.resources.wood,275);
+  assert.equal(state.resources.wood,100+wood);
   assert.equal(resourceCap(state),100);
   assert.equal(gather(state.resources,"wood",resourceCap(state)),false);
-  state=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(state))),arrival);
-  assert.equal(state.resources.wood,275);
-  advanceCivilisation(state,arrival+1_000);
-  assert.equal(state.resources.wood,275);
-  assert.ok(startBuilding(state,"hut",arrival+1_000));
-  assert.equal(state.resources.wood,265);
-  assert.equal(state.acquiredLand,2);
+  state=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(state))),home);
+  advanceCivilisation(state,home+1_000);
+  assert.equal(state.resources.wood,100+wood);
+  assert.ok(startBuilding(state,"hut",home+1_000));
+  assert.equal(state.resources.wood,90+wood);
   assert.equal(dungeonStatus(state,1,arrival+3_599_999).ready,false);
   assert.equal(dispatchDungeon(state,1,{warrior:4},arrival+3_599_999),false);
   assert.equal(dungeonStatus(state,1,arrival+3_600_000).troops.warrior,2);
   advanceCivilisation(state,arrival+3_600_000);
   assert.ok(dispatchDungeon(state,1,{warrior:4},arrival+3_600_000));
-  advanceCivilisation(state,arrival+3_660_000);
+  advanceCivilisation(state,arrival+3_720_000);
   assert.equal(state.expeditions.lastBattle.won,true);
-  assert.equal(state.resources.wood,440);
-  assert.equal(state.land,103); assert.equal(landLimit(state),104);
-  assert.equal(dungeonStatus(state,1,arrival+3_660_000).clears,2);
+  assert.equal(state.resources.wood,90+wood+state.expeditions.lastBattle.loot.wood);
+  assert.equal(state.land,103);assert.equal(landLimit(state),104);
+  assert.equal(dungeonStatus(state,1,arrival+3_720_000).clears,2);
 });
 test("a march that completes offline handles loot and army losses exactly once",()=>{
   const state=seed();
@@ -77,7 +92,7 @@ test("a march that completes offline handles loot and army losses exactly once",
   assert.equal(restored.acquiredLand,2);
   advanceCivilisation(restored,at+10_800_000);
   assert.equal(restored.acquiredLand,2);
-  assert.equal(restored.resources.wood,275);
+  assert.equal(restored.resources.wood,100+restored.expeditions.lastBattle.loot.wood);
   assert.equal(restored.expeditions.march,null);
 });
 test("Rally Station levels compete for all five materials and 1 plot, never exceeding level 10",()=>{
@@ -121,4 +136,31 @@ test("land management research and gold acquisition add the same amount to curre
   assert.equal(state.land,77);assert.equal(landLimit(state),110);
   const current=state.land,max=landLimit(state);
   assert.ok(acquireLand(state));assert.equal(state.land-current,11);assert.equal(landLimit(state)-max,11);
+});
+
+test("Logistics and transports add carrying capacity; split never exceeds capacity or stock",()=>{
+  const state=seed();
+  assert.equal(lootCapacity(state,{warrior:3}),60);
+  state.techLevels.logistics=2;
+  assert.equal(lootCapacity(state,{warrior:3,transporter:1}),6072);
+  for(let cap=0;cap<=420;cap++){
+    const stock=DUNGEONS[0].loot, cargo=splitLoot(stock,cap);
+    assert.equal(lootTotal(cargo),Math.min(cap,lootTotal(stock)));
+    for(const [id,n] of Object.entries(cargo)) assert.ok(Number.isInteger(n)&&n>0&&n<=stock[id]);
+  }
+});
+test("report shows survivors, enemy losses and home time without delivering cargo at battle",()=>{
+  const state=seed();
+  assert.ok(dispatchDungeon(state,1,{warrior:6},at));
+  advanceCivilisation(state,at+60000);
+  const b=state.expeditions.lastBattle;
+  assert.deepEqual(b.enemyBefore,{warrior:2});
+  assert.deepEqual(b.enemyAfter,{});
+  assert.equal(b.homeAt,at+120000);
+  assert.equal(state.resources.wood,100);
+  assert.equal(state.expeditions.hasPlunder,false);
+  assert.equal(serializeCivilisation(state).economyVersion,8);
+  advanceCivilisation(state,at+120000);
+  assert.equal(state.resources.wood,100+b.loot.wood);
+  assert.equal(state.expeditions.hasPlunder,true);
 });

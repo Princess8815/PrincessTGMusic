@@ -2,7 +2,7 @@ import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=upkeep-per-second-1';
 import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 
-import {restoreExpeditions,finishExpedition,finishFort,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
+import {restoreExpeditions,finishExpedition,finishReturn,finishFort,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 export {RESOURCE_CAP,resourceCap,capacityForStorehouses};
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
@@ -216,7 +216,7 @@ export function restoreCivilisation(saved, now) {
   if (expeditions.march?.hero && heroes[expeditions.march.hero]?.role!=="military") delete expeditions.march.hero;
   const state = {
     expeditions, heroes,
-    economyVersion: [ECONOMY_VERSION,HERO_ECONOMY_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    economyVersion: [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
@@ -251,6 +251,7 @@ export function restoreCivilisation(saved, now) {
 }
 
 export function serializeCivilisation(state) {
+  if (state.economyVersion === 8) return state;
   // Older shop workers must reject expansion saves rather than erase their new fields.
   if (state.economyVersion === HERO_ECONOMY_VERSION || state.buildings.tavern || state.buildings.bigHouse ||
       ["tavern","bigHouse"].includes(state.construction?.id) || EXPANSION_TECH.includes(state.research?.id) ||
@@ -354,10 +355,11 @@ function simulateSeconds(state, count) {
 export function advanceCivilisation(state, now) {
   let changed = false;
   const economyUntil = Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
-  const events = [["construction",state.construction],["research",state.research],["march",state.expeditions.march && {finishesAt:state.expeditions.march.arrivesAt}],["fort",state.expeditions.fortJob],...Object.entries(state.training)]
+  const events = [["construction",state.construction],["research",state.research],[state.expeditions.march?.returnsAt ? "return":"march",state.expeditions.march && {finishesAt:state.expeditions.march.returnsAt ?? state.expeditions.march.arrivesAt}],["fort",state.expeditions.fortJob],...Object.entries(state.training)]
     .filter(([,entry])=>entry && entry.finishesAt <= now)
     .sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
-  for (const [type,entry] of events) {
+  while (events.length) {
+    const [type,entry]=events.shift();
     simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
     if (type === "research") { finishResearch(state); syncPopulationTrend(state); }
     else if (type === "construction") {
@@ -365,7 +367,14 @@ export function advanceCivilisation(state, now) {
       else state.buildings[entry.id]++;
       state.construction = null;
       syncPopulationTrend(state);
-    } else if (type === "march") finishExpedition(state);
+    } else if (type === "march") {
+      finishExpedition(state);
+      const at=state.expeditions.march?.returnsAt;
+      if(at && at<=now) {
+        events.push(["return",{finishesAt:at}]);
+        events.sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
+      }
+    } else if (type === "return") finishReturn(state);
     else if (type === "fort") finishFort(state);
     else finishTraining(state,type);
     changed = true;

@@ -1,6 +1,6 @@
 import {HEROES,HERO_IDS,heroStats} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,dungeonStatus,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,dungeonStatus,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
 
 const names = Object.fromEntries(TROOPS.map(t => [t.id,t.name]));
 const fortNames = {trap:"Traps",abatis:"Abatis",archerTower:"Archer towers",rollingLog:"Rolling logs",trebuchet:"Trebuchets"};
@@ -76,7 +76,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   heroPicker.append(heroSelect);
   let eligibleKey="";
   const total=el("p","civ-exp-order-total");
-  const tip=el("p","civ-exp-muted","Armies arrive in 60 seconds. Only troops stationed in the city can march.");
+  const projectedCargo=el("p","civ-exp-muted");
+  const tip=el("p","civ-exp-muted","60 seconds to the dungeon and 60 seconds home. Surviving troops carry the loot back.");
   const formFooter=el("div","civ-exp-actions");
   const reset=button("Clear selection");
   reset.addEventListener("click",()=>{
@@ -88,7 +89,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   formFooter.append(reset,dispatch);
   const validation=el("p","civ-exp-muted");
   validation.setAttribute("aria-live","polite");
-  form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,validation,formFooter);
+  form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,projectedCargo,validation,formFooter);
   form.addEventListener("input",()=>{error="";update();});
   form.addEventListener("submit",event=>{
     event.preventDefault();
@@ -105,8 +106,13 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const resultLand=el("p");
   const resultReturned=el("p");
   const resultLosses=el("p");
-  const heroResult=el("p");
-  results.append(resultTitle,resultLand,resultReturned,resultLosses,heroResult);
+  const heroResult=el("p"), resultTime=el("p","civ-exp-muted"), cargoSummary=el("p"), walls=el("p");
+  const own=el("div"), enemy=el("div"), enemyBefore=el("p"), enemyAfter=el("p"), playerBefore=el("p");
+  own.append(el("h3","","Your army"),playerBefore,resultReturned,resultLosses);
+  enemy.append(el("h3","","Defenders"),enemyBefore,enemyAfter,walls);
+  const armies=el("div","civ-report-armies");
+  armies.append(own,enemy);
+  results.append(el("span","civ-exp-eyebrow","Latest battle report"),resultTitle,resultTime,armies,resultLand,cargoSummary,heroResult);
   const layout=el("div","civ-exp-layout");
   layout.append(stageCard,form);
   const dungeonContent=el("div","civ-exp-content");
@@ -219,7 +225,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     txt(loot,"Victory rewards: "+format(stage.land)+" land"+(lootLine?" · "+lootLine:""));
     txt(clearCount,"Cleared "+format(current.clears)+" time"+(current.clears===1?"":"s")+". Respawns one hour after a win.");
     marchStatus.hidden=!march;
-    if(march) txt(marchStatus,"Marching to Level "+march.level+" · "+format(count(march.troops))+" troops · Arrives in "+secondsLabel(march.arrivesAt-currentTime)+(march.hero?" · Commander: "+HEROES[march.hero].name:""));
+    if(march) {
+      const route=march.returnsAt?"Returning from Level ":"Marching to Level ", due=march.returnsAt ?? march.arrivesAt;
+      const destination=march.returnsAt?" · Home in ":" · Arrives in ";
+      txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+destination+secondsLabel(due-currentTime)+
+        (march.hero?" · Commander: "+HEROES[march.hero].name:""));
+    }
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
     let bad=false;
     for(const [id,{input,available,label}] of fields){
@@ -230,7 +241,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       if((owned||input.value!=="0")&&!input.validity.valid) bad=true;
     }
     unitList.hidden=!home && [...fields.values()].every(({label})=>label.hidden);
-    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!current.ready?"This dungeon is respawning.":march?"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
+    const blocker=(!current.unlocked?"Unlock this level before sending an army.":!current.ready?"This dungeon is respawning.":march?march.returnsAt?"Wait for your army to return.":"An army is already out.":!cap?"Build a Rally Station to send troops.":!home?"Train troops in Military before sending an army.":bad?"Choose whole quantities that are available at home.":qty>cap?"Your selection exceeds the Rally Station limit.":canSend?.()===false?"Wait for the current save or shop action.":"");
+    txt(projectedCargo,qty?"Carrying capacity before battle: "+format(lootCapacity(state,troops))+" resources. Casualties reduce it.":"");
     txt(total,format(qty)+" / "+format(cap)+" troops selected");
     txt(validation,error || blocker);
     dispatch.disabled=!!blocker||!qty;
@@ -241,10 +253,29 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
       heroResult.hidden=!battle.hero;
       if(battle.hero)txt(heroResult,HEROES[battle.hero].name+": +"+format(battle.heroXp)+" XP");
       txt(resultTitle,(battle.won?"Victory":"Defeat")+" · Level "+battle.level+" · "+format(battle.rounds)+" rounds");
-      const gathered=positive(battle.loot);
-      txt(resultLand,battle.won?"Plunder: "+format(battle.land)+" land"+(gathered?" · "+gathered:""):"No reward. Surviving defenders remain for the next attempt.");
-      txt(resultReturned,"Returned: "+(positive(battle.returned,names)||"None"));
+      const modern=Number.isFinite(battle.capacity);
+      const pending=march?.returnsAt && march.returnsAt===battle.homeAt;
+      const clock=ms=>new Date(ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"});
+      txt(resultTime,"Battle: "+clock(battle.at)+(pending?" · ETA "+clock(battle.homeAt)+" ("+secondsLabel(battle.homeAt-currentTime)+")":
+        battle.homeAt?" · Returned at "+clock(battle.homeAt):modern?" · No troops returned":""));
+      const sent={};
+      for(const id of Object.keys(names)) sent[id]=(battle.returned[id]??0)+(battle.losses[id]??0);
+      txt(playerBefore,"Sent: "+(positive(sent,names)||"None"));
+      txt(resultReturned,(pending?"Returning: ":"Survived: ")+(positive(battle.returned,names)||"None"));
       txt(resultLosses,"Lost: "+(positive(battle.losses,names)||"None"));
+      enemy.hidden=!modern;
+      txt(enemyBefore,"At start: "+(positive(battle.enemyBefore,names)||"None"));
+      txt(enemyAfter,"Remaining: "+(positive(battle.enemyAfter,names)||"None"));
+      walls.hidden=!battle.wallBefore;
+      txt(walls,"Wall HP: "+format(battle.wallBefore)+" → "+format(battle.wallAfter));
+      const gathered=positive(battle.loot);
+      txt(resultLand,battle.won?(pending?"In transit: ":"Delivered: ")+format(battle.land)+" land"+(gathered?" · "+gathered:""):
+        "No loot or land. Surviving defenders remain for the next attempt.");
+      cargoSummary.hidden=!(modern&&battle.won);
+      if(!cargoSummary.hidden){
+        const stage=DUNGEONS[battle.level-1], carried=lootTotal(battle.loot);
+        txt(cargoSummary,"Cargo: "+format(carried)+" / "+format(battle.capacity)+" capacity · "+format(Math.max(0,lootTotal(stage.loot)-carried))+" resources left behind");
+      }
     }
   }
   setView("city");

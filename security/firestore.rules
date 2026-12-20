@@ -992,8 +992,10 @@ service cloud.firestore {
         return '1' in s && s['1'].clears > 0;
       }
       function validMarch(m) {
-        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero']) && m.get('hero', '') in ['', 'reed','lotus','ink']
-          && wholeIn(m.level, 1, 10) && expeditionTime(m.arrivesAt, 1) && rosterShape(m.troops) && m.troops.size() > 0);
+        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero','returnsAt']) && m.get('hero', '') in ['', 'reed','lotus','ink']
+          && wholeIn(m.level, 1, 10) && expeditionTime(m.arrivesAt, 1)
+          && (!m.keys().hasAny(['returnsAt']) || (expeditionTime(m.returnsAt, 1) && m.returnsAt == m.arrivesAt + 60000))
+          && rosterShape(m.troops) && m.troops.size() > 0);
       }
       function validBattleLoot(r) {
         return r is map && r.keys().hasOnly(['food','wood','stone','iron','gold'])
@@ -1002,11 +1004,29 @@ service cloud.firestore {
           && validStock(r.get('gold', 0), 1000000000000);
       }
       function validLastBattle(b) {
-        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp'])
+        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp','capacity','homeAt','enemyBefore','enemyAfter','wallBefore','wallAfter'])
           && (b.keys().hasAny(['hero']) ? (b.hero in heroIds() && wholeIn(b.heroXp, 0, 60025)) : !b.keys().hasAny(['heroXp']))
           && wholeIn(b.level, 1, 10) && b.won is bool && expeditionTime(b.at, 1)
           && rosterShape(b.returned) && rosterShape(b.losses) && wholeIn(b.land, 0, 1000000)
-          && validBattleLoot(b.loot) && wholeIn(b.rounds, 1, 100));
+          && validBattleLoot(b.loot) && wholeIn(b.rounds, 1, 100)
+          && (!b.keys().hasAny(['homeAt','capacity','enemyBefore','enemyAfter','wallBefore','wallAfter']) || validReturnReport(b)));
+      }
+      function validReturnReport(b) {
+        let loot = b.loot;
+        return wholeIn(b.capacity, 0, 1000000000) && expeditionTime(b.homeAt, 0)
+          && (b.returned.size() == 0 ? b.homeAt == 0 : b.homeAt == b.at + 60000)
+          && rosterShape(b.enemyBefore) && rosterShape(b.enemyAfter)
+          && wholeIn(b.wallBefore, 0, 1000000000) && wholeIn(b.wallAfter, 0, 1000000000)
+          && b.wallAfter <= b.wallBefore
+          && loot.get('food', 0) + loot.get('wood', 0) + loot.get('stone', 0) + loot.get('iron', 0) + loot.get('gold', 0) <= b.capacity
+          && (b.won || (loot.size() == 0 && b.land == 0));
+      }
+      function validExpeditionReturn(e, v8) {
+        let m = e.get('march', null);
+        let b = e.get('lastBattle', null);
+        return (!v8 ? ((m == null || !m.keys().hasAny(['returnsAt'])) && (b == null || !b.keys().hasAny(['capacity'])))
+          : (m == null || !m.keys().hasAny(['returnsAt']) || (b != null && b.get('homeAt', 0) == m.returnsAt
+            && b.level == m.level && b.at == m.arrivesAt && b.returned == m.troops && b.get('hero', '') == m.get('hero', ''))));
       }
       function validFortJob(j) {
         return j == null || (j is map && j.keys().hasOnly(['id','count','finishesAt'])
@@ -1046,7 +1066,7 @@ service cloud.firestore {
           + 10 * buildings.get('bigHouse', 0);
       }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7];
+        let v6 = s.economyVersion in [6,7,8];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1064,7 +1084,7 @@ service cloud.firestore {
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, tech.garrisonNetwork)
-            && (!s.keys().hasAny(['expeditions']) || validExpeditions(s.expeditions))
+            && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion == 8)))
             && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}))))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
           && validNewBuildings(buildings, v5, v6) && validNewWorkers(workers)
@@ -1080,7 +1100,7 @@ service cloud.firestore {
           && (s.techPoints is int && s.techPoints >= 0 && s.techPoints <= 1000000000) && validTechnology(tech, v5, v6)
           && (houses == 0 || houseTech == 1)
           && (!v6 || ((buildings.get('bigHouse', 0) == 0 && (s.construction == null || s.construction.id != 'bigHouse')) || tech.get('bigHouse', 0) == 1))
-          && (s.economyVersion == 7 || !v6 || (!s.keys().hasAny(['heroes']) && !buildings.keys().hasAny(['bigHouse','tavern'])
+          && (s.economyVersion >= 7 || !v6 || (!s.keys().hasAny(['heroes']) && !buildings.keys().hasAny(['bigHouse','tavern'])
             && !tech.keys().hasAny(villageExpansionTech()) && (s.construction == null || !(s.construction.id in ['bigHouse','tavern']))))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) == 0)
           && validResearch(s.research, tech, buildings.school, v5, v6);
@@ -1089,7 +1109,7 @@ service cloud.firestore {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)

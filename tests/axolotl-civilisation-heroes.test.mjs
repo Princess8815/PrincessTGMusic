@@ -74,6 +74,8 @@ test("an expedition locks its commander and awards XP/levels exactly once after 
   assert.equal(heroStats(s,"reed").attack,35);
   advanceCivilisation(s,NOW+MARCH_MS+5000);
   assert.equal(s.heroes.reed.xp,49);
+  assert.equal(assignHero(s,"reed","mayor"),false);
+  advanceCivilisation(s,NOW+2*MARCH_MS);
   assert.ok(assignHero(s,"reed","mayor"));
 });
 test("invalid housing and commander assignments are repaired without altering old saves",()=>{

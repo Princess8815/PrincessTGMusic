@@ -38,3 +38,9 @@
 .civ-exp-marker-city{color:#a9ecdb}.civ-exp-marker-dungeon{color:#ffc99a}
 .civ-exp-map-size{position:absolute;right:.5rem;bottom:.42rem;padding:.15rem .34rem;background:#201a35;border-radius:.27rem;font-size:.78rem}
 @media(max-width:680px){.civ-exp-layout{grid-template-columns:minmax(0,1fr)}.civ-exp-levels{grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem}.civ-exp-level{min-block-size:3rem;padding:.44rem .6rem}}
+
+.civ-report-armies{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.75rem;margin:.75rem 0}
+.civ-report-armies>div{min-width:0;border:1px solid #3d5264;border-radius:.6rem;padding:.65rem .8rem;background:#172331}
+.civ-report-armies>div[hidden]{display:none}
+.civ-report-armies h3{font-size:1rem;margin:0 0 .35rem}
+.civ-report-armies p{overflow-wrap:anywhere}
