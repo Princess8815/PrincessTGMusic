@@ -154,6 +154,7 @@ try {
  await c("Page.reload");
  await ready(protectedUi);
  await click("[data-civ-view=dungeon]");
+ await ready('document.querySelectorAll(".civ-exp-map-legend optgroup")[0].children.length===10');
  await ready('document.querySelector(".civ-exp-encounter").textContent.includes("1 hour after the last attack, or 5 minutes after being fully looted")');
  await click(".civ-exp-level:last-child");
  await ready('document.querySelector(".civ-exp-encounter").textContent.includes("Defenders: 350,000 total")');
@@ -169,6 +170,21 @@ try {
  await v('window.ts='+dungeonReturn);
  await ready('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march===null');
  assert.ok(await v(protectedUi));
+
+ await click("[data-civ-view=dungeon]");
+ await sendExpedition(10);
+ const recallDeparture=await v('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march.route.departedAt');
+ await v('window.ts='+(recallDeparture+20000));
+ await v('document.querySelector("#defenses-panel").showModal()');
+ await click("[data-rally-refresh]");
+ await ready('!document.querySelector("[data-rally-recall]").disabled');
+ await click("[data-rally-recall]");
+ await ready('document.querySelector("[data-rally-march]").textContent.startsWith("Returning")');
+ assert.equal(await v('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march.returnsAt'),recallDeparture+40000);
+ await click("[data-rally-refresh]");
+ await v('window.ts='+(recallDeparture+40000));
+ await ready('document.querySelector("[data-rally-march]").textContent==="No active march from this city."');
+ await v('document.querySelector("#defenses-panel").close()');
  await click("[data-civ-view=map]");
  await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value=Array.from(p.options).find(o=>/^b/.test(o.value)&&!o.disabled).value;p.dispatchEvent(new Event("change",{bubbles:true}));})()');
  await v('Array.from(document.querySelectorAll(".civ-map-tile-popup button")).find(b=>b.textContent==="Attack"&&!b.hidden).click()');

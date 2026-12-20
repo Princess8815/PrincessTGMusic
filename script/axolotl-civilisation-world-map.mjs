@@ -9,9 +9,11 @@ export const CITY_SECTORS=WORLD_SIZE/CITY_SECTOR_SIZE;
 export const MAX_ROUTE_MS=86400000;
 const DEFAULT_CITY={x:16,y:16};
 const points=[[86,85],[82,71],[70,82],[82,98],[101,63],[110,82],[82,115],[46,82],[82,35],[133,32]];
+export const DUNGEON_TRAVEL_MS=60_000;
 const distant=[[36,59],[122,94],[109,116],[57,116],[61,30],[135,105],[40,126],[117,129],[33,35],[24,18]];
-export const DUNGEON_TILES=Object.freeze([points,distant].flatMap((group,copy)=>group.map(([x,y],i)=>
-  Object.freeze({id:"s"+(copy*10+i+1),x,y,level:i+1}))));
+const dungeonSites=(group,offset)=>Object.freeze(group.map(([x,y],i)=>Object.freeze({id:"s"+(offset+i+1),kind:"dungeon",x,y,level:i+1})));
+export const DUNGEON_TILES=dungeonSites(points,0);
+export const RETIRED_DUNGEON_TILES=dungeonSites(distant,10);
 // Classic Age I valleys: the three wet/green habitats share Food.
 export const RESOURCE_TERRAINS=Object.freeze(Object.fromEntries([
   ["forest","Forest","wood"],["hills","Hill","iron"],["desert","Desert","stone"],
@@ -68,7 +70,7 @@ export const dungeonTile=(x,y)=>tileAt(dungeonIndex,x,y);
 const cityPoints=[[76,77],[94,83],[86,67],[58,77],[95,100],[105,64],[76,118],[121,104],[49,49],[144,130]];
 const classicBarbarians=Object.freeze(cityPoints.map(([x,y],i)=>
   Object.freeze({id:"b"+(i+1),kind:"barbarian",level:i+1,x,y})));
-const legacyBattleIndex=indexAt([...DUNGEON_TILES,...classicBarbarians]);
+const legacyBattleIndex=indexAt([...DUNGEON_TILES,...RETIRED_DUNGEON_TILES,...classicBarbarians]);
 function additionalBarbarians(){
   const result=[], occupied=new Set([...DUNGEON_TILES,...classicBarbarians,...ANCIENT_CITIES].map(site=>coordKey(site.x,site.y)));
   // Keep the original quadrant clear for old settlements and valley holdings.
@@ -94,8 +96,10 @@ function additionalBarbarians(){
 export const BARBARIAN_TILES=Object.freeze([...classicBarbarians,...additionalBarbarians()]);
 const barbarianIds=new Map(BARBARIAN_TILES.map(site=>[site.id,site]));
 const battleIndex=indexAt([...DUNGEON_TILES,...BARBARIAN_TILES]);
+const retiredDungeonIndex=indexAt(RETIRED_DUNGEON_TILES);
 export const barbarianTile=id=>barbarianIds.get(id);
 export const battleTile=(x,y)=>tileAt(battleIndex,x,y);
+export const expeditionRouteTile=(x,y)=>battleTile(x,y)??tileAt(retiredDungeonIndex,x,y);
 export function resourceLevelAt(x,y){
   if(!worldCoordinate(x)||!worldCoordinate(y))return 0;
   // Keep the same per-coordinate level used by old saves.
@@ -120,16 +124,17 @@ export const worldDistance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
 export function marchQuote(state,troops,origin,target) {
   if(!worldCoordinate(origin?.x)||!worldCoordinate(origin?.y))return null;
   const gather=target?.kind==="resource", city={worldX:origin.x,worldY:origin.y};
-  if(gather?!resourceTile(target?.x,target?.y,city)?.resource:!battleTile(target?.x,target?.y))return null;
+  const site=!gather&&battleTile(target?.x,target?.y);
+  if(gather?!resourceTile(target?.x,target?.y,city)?.resource:!site)return null;
   const moving=TROOPS.filter(t=>(troops[t.id]??0)>0).map(t=>({troop:t,speed:troopStats(state,t).speed})).sort((a,b)=>a.speed-b.speed);
   if(!moving.length)return null;
   const {troop,speed}=moving[0],distance=worldDistance(origin,target);
   // Distance / slowest troop's effective speed; scale legacy speed units so a nearby 5-tile Warrior trip takes one minute.
-  const travelMs=Math.max(gather?30_000:1000,Math.ceil(distance*2400/speed)*1000);
+  const travelMs=site?.kind==="dungeon"?DUNGEON_TRAVEL_MS:Math.max(gather?30_000:1000,Math.ceil(distance*2400/speed)*1000);
   return {distance,slowest:troop.id,speed,travelMs};
 }
 export function restoreRoute(raw,level,arrivesAt) {
-  const tile=raw&&battleTile(raw.toX,raw.toY);
+  const tile=raw&&expeditionRouteTile(raw.toX,raw.toY);
   if(!tile||tile.level!==level||
     !worldCoordinate(raw.fromX)||!worldCoordinate(raw.fromY)||!Number.isSafeInteger(raw.departedAt)||raw.departedAt<=0||
     !Number.isSafeInteger(raw.travelMs)||raw.travelMs<1000||raw.travelMs>MAX_ROUTE_MS||raw.departedAt+raw.travelMs!==arrivesAt)return null;

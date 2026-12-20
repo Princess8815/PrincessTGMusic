@@ -265,3 +265,19 @@ test("verified commands enforce the Town Hall gate and the new tutorial reward o
  assert.equal(reward.campaign.quest.id,"first-academy");
  assert.equal((await f.cmd(3,213,"build",{plot:20,id:"school"})).campaign.city.construction.id,"school");
 });
+
+test("server recall returns a dungeon march in the elapsed outbound time without resolving a battle",async()=>{
+ const f=fixture();await f.start();
+ patchServer(f,r=>{r.city.buildings.rallyStation=1;r.city.troops.warrior=12;r.city.resources.food=1000;});
+ const launched=await f.cmd(1,101,"dungeon",{level:1,troops:{warrior:4}});
+ assert.equal(launched.campaign.city.expeditions.march.arrivesAt-f.now(),60000);
+ f.move(15000);
+ const recalled=await f.cmd(2,102,"recall",{});
+ assert.equal(recalled.campaign.city.expeditions.march.returnsAt-f.now(),15000);
+ assert.equal(recalled.campaign.city.troops.warrior,8);
+ f.move(15000);
+ const home=(await f.load()).campaign;
+ assert.equal(home.city.expeditions.march,null);
+ assert.equal(home.city.expeditions.lastBattle,null);
+ assert.equal(home.city.troops.warrior,12);
+});

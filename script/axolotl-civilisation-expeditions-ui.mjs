@@ -5,10 +5,10 @@ import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./ax
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs?v=garrison-research-1";
-import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs";
+import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=garrison-research-1";
+import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
 
 const valleyIcons = {"forest":"🌲","hills":"⛰","desert":"▧","grassland":"🌾","lake":"≈","swamp":"🌿","plains":"◇"};
 const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
@@ -125,7 +125,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   const research=el("p");
   const loot=el("p");
   const clearCount=el("p","civ-exp-muted");
-  const locate=button("Show nearest site on map");
+  const locate=button("Show dungeon site on map");
   locate.addEventListener("click",()=>{
     const site=nearestDungeonSite(state,selected,currentTime,cityTile?.());
     if(!site)return;
@@ -143,7 +143,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   const total=el("p","civ-exp-order-total");
   const travel=el("p","civ-exp-muted");
   const projectedCargo=el("p","civ-exp-muted");
-  const tip=el("p","civ-exp-muted","The nearest stocked site is chosen automatically. Distance and the slowest troop determine travel time.");
+  const tip=el("p","civ-exp-muted","Each dungeon level has one site. Dungeon marches take 1 minute each way; Barbarian travel still depends on distance and troop speed.");
   const formFooter=el("div","civ-exp-actions");
   const reset=button("Clear selection");
   reset.addEventListener("click",()=>{
@@ -954,7 +954,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     heroSelect.disabled=!!march;
     txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
-    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Nearest available site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
+    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"This dungeon is fully looted. Check the map for its restock time.":raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Dungeon site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
     const hiddenGarrison=scoutingEnabled&&!!raidCity;
     txt(guards,hiddenGarrison?"Scout this city on the map to learn about its defenders.":"Defenders: "+format(count(current.troops))+" total · "+(positive(current.troops,names)||"None remaining"));
     defenses.hidden=hiddenGarrison;research.hidden=hiddenGarrison;
@@ -977,7 +977,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
     const eta=target&&marchQuote(state,troops,worldCity(cityTile?.()),target);
     const rations=eta&&chargeMarchFood?quoteMarchFood(state,troops,eta.travelMs):null;
-    txt(travel,eta?eta.distance.toFixed(1)+" tiles · "+secondsLabel(eta.travelMs)+" each way · Pace: "+names[eta.slowest]+rationLine(rations):
+    txt(travel,eta?(raidCity?eta.distance.toFixed(1)+" tiles · "+secondsLabel(eta.travelMs)+" each way · Pace: "+names[eta.slowest]:"Dungeon travel: "+secondsLabel(eta.travelMs)+" each way")+rationLine(rations):
       target?"Choose troops to calculate travel to "+coord(target)+".":"");
     let bad=false;
     for(const [id,{input,available,label}] of fields){

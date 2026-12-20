@@ -63,7 +63,7 @@ export function queueTiming(state,kind,{march=state.expeditions?.march}={}){
   }
   if(kind==="march"&&march){
     const finish=march.returnsAt??march.arrivesAt;
-    const duration=march.route?.travelMs??march.travelMs??(march.returnsAt?RETURN_MS:MARCH_MS);
+    const duration=march.recalledAt!==undefined?Math.max(1,finish-march.recalledAt):march.route?.travelMs??march.travelMs??(march.returnsAt?RETURN_MS:MARCH_MS);
     return {key:String(march.arrivesAt)+(march.returnsAt?":return":":out"),finish,duration,exactStart:finish-duration};
   }
   return null;

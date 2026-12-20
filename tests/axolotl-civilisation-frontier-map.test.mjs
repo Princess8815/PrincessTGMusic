@@ -12,7 +12,7 @@ test("world doubles in each direction without shifting existing city or dungeon 
  assert.deepEqual(worldCity({x:63,y:63}),{x:317,y:317});
  assert.deepEqual(worldCity({worldX:319,worldY:318}),{x:319,y:318});assert.ok(!worldCoordinate(320));
  assert.deepEqual(BARBARIAN_TILES.slice(0,10).map(coord),["76,77","94,83","86,67","58,77","95,100","105,64","76,118","121,104","49,49","144,130"]);
- assert.deepEqual(DUNGEON_TILES.map(coord),["86,85","82,71","70,82","82,98","101,63","110,82","82,115","46,82","82,35","133,32","36,59","122,94","109,116","57,116","61,30","135,105","40,126","117,129","33,35","24,18"]);
+ assert.deepEqual(DUNGEON_TILES.map(coord),["86,85","82,71","70,82","82,98","101,63","110,82","82,115","46,82","82,35","133,32"]);
  for(const site of DUNGEON_TILES)assert.equal(dungeonTile(site.x,site.y),site);
  assert.equal(battleTile(320,0),undefined);
 });

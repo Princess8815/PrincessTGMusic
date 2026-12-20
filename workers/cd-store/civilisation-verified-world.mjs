@@ -140,7 +140,7 @@ export function beginVerifiedSettlement(progress,active,target,at){
   if(progress.settlement)return {allowed:false,reason:"A settling party is already traveling."};
   const draft=settlementQuote({state:active.state,empire:realmOf(progress),totals:verifiedTotals(progress.cities),roster:places(progress),
     place:active,target,chargeFood:true,busy:!!progress.rivalMarch&&progress.rivalMarch.origin===active.uid});
-  if(reserveSettlement(active.state,draft))progress.settlement={origin:active.uid,target:draft.settlement,arrivesAt:at+draft.travelMs,foodSpent:draft.foodCost};
+  if(reserveSettlement(active.state,draft))progress.settlement={origin:active.uid,target:draft.settlement,arrivesAt:at+draft.travelMs,travelMs:draft.travelMs,foodSpent:draft.foodCost};
   return draft;
 }
 function settleCity(progress,at){
@@ -148,6 +148,7 @@ function settleCity(progress,at){
   progress.settlement=null;
   const origin=progress.cities.find(city=>city.uid===order.origin);
   if(!origin)return;
+  if(order.recalledAt!==undefined){refundSettlement(origin.state,order.foodSpent);return;}
   const site=settlementSite({roster:places(progress),place:origin,target:order.target});
   if(!site||!canOccupySoloSlot(realmOf(progress))){refundSettlement(origin.state,order.foodSpent);return;}
   const newState=restoreCivilisation(null,at,VERIFIED_CITY_OPTIONS);
@@ -212,7 +213,7 @@ export function advanceVerifiedWorld(record,now){
         Math.max(ai.updatedAt,state.construction.finishesAt):Infinity)):Infinity;
     const researchDue=Math.min(Infinity,...cities.map(({state})=>state.research?.finishesAt??Infinity));
     const march=progress.rivalMarch, marchDue=march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;
-    const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.arrivesAt):Infinity;
+    const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
     const next=Math.min(target,hallDue,researchDue,marchDue,settleDue);
     if(ai.updatedAt<next)step(next);
     else if(researchDue<=ai.updatedAt)settle(ai.updatedAt);

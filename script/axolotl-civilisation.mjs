@@ -1,5 +1,6 @@
 import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {migrateSharedResearch,mergeSharedResearch,applySharedResearch,sharedResearchBlock} from "./axolotl-civilisation-shared-research.mjs?v=1";
+import {recallMarch,recallWindow} from "./axolotl-civilisation-march-recall.mjs";
 import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyBattle,recordHeroLoyaltyRecruit} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
@@ -30,14 +31,14 @@ import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.m
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs?v=town-hall-tutorial-1";
 import {nextStarterQuest,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=town-hall-tutorial-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
 import {cityWorldId,worldPointForCityId,parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=saved-city-1";
-import {battleTile} from "./axolotl-civilisation-world-map.mjs";
+import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=hourly-field-output-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=march-alerts-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=march-recall-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=hourly-field-output-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
@@ -65,16 +66,16 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=hourly-upkeep-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=garrison-research-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=march-recall-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
-import {lootCapacity,splitLoot,marchCapacity,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=garrison-research-1";
+import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=garrison-research-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=march-recall-1";
 export * from "./axolotl-civilisation-core.mjs?v=hourly-upkeep-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
@@ -523,17 +524,21 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(!reserveSettlement(state,q))return false;
       const s=q.settlement;
       campaign.settlement={origin:cityId(currentPlace()),destination:s,kind:"settlement",name:"Plains settlement",level:1,
-        troops:q.troops,foodSpent:q.foodCost,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
+        troops:q.troops,foodSpent:q.foodCost,travelMs:q.travelMs,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
       empireNotice="250 Workers are marching to establish a city.";
       return true;
     });
   }
   function runSettlement(time){
     const order=campaign.settlement;
-    if(!order||!Number.isSafeInteger(order.arrivesAt)||order.arrivesAt>time)return false;
+    if(!order||!Number.isSafeInteger(order.arrivesAt)||(order.returnsAt??order.arrivesAt)>time)return false;
     campaign.settlement=null;
     const origin=roster().find(c=>cityId(c)===order.origin);
     if(!origin){empireNotice="The settling party was lost when its home city fell.";return true;}
+    if(order.recalledAt!==undefined){
+      returnSettlers(origin,order,time);
+      empireNotice="Recalled Workers and unused supplies are back home.";return true;
+    }
     const target=order.destination, at=order.arrivesAt;
     const rivalTiles=[
       ...npcCities(ai,origin.region),
@@ -557,12 +562,15 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       next.active=realm.active;realm=next;
       empireNotice=newCity.label+" founded on the Plains at "+site.worldX+", "+site.worldY+".";
     }else{
-      const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
-      refundSettlement(city,order.foodSpent);
-      if(origin.id!==realm.active){if(origin.id===1)capitalRaw=pack(city);else origin.state=pack(city);}
+      returnSettlers(origin,order,time);
       empireNotice="The city site became unavailable. Workers and unused supplies were returned.";
     }
     return true;
+  }
+  function returnSettlers(origin,order,time){
+    const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    refundSettlement(city,order.foodSpent);
+    if(origin.id!==realm.active){if(origin.id===1)capitalRaw=pack(city);else realm.cities[origin.id-2].state=pack(city);}
   }
   const ownRivalMarch=()=>campaign?.rivalMarches?.[cityId(currentPlace())];
   function rivalQuote(tile,troops){
@@ -998,7 +1006,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function runSolo(time){
     if(!ai||ai.gameOver||paused())return false;
     const researchTimes=soloResearchSites().map(({order})=>order.finishesAt).filter(Number.isSafeInteger);
-    const due=[...researchTimes,...marketDeadlines(),...campaign.reliefAid.orders.filter(o=>!o.refundPending).map(o=>o.arrivesAt),campaign.settlement?.arrivesAt,...otherCityMarches().map(row=>row.at),...Object.values(campaign.rivalMarches??{}).map(row=>row?.returnsAt??row?.arrivesAt),
+    const due=[...researchTimes,...marketDeadlines(),...campaign.reliefAid.orders.filter(o=>!o.refundPending).map(o=>o.arrivesAt),(campaign.settlement?.returnsAt??campaign.settlement?.arrivesAt),...otherCityMarches().map(row=>row.at),...Object.values(campaign.rivalMarches??{}).map(row=>row?.returnsAt??row?.arrivesAt),
       ...(campaign.mayorCaptives??[]).filter(row=>row.status==="recruiting").map(row=>row.recruitAt)]
       .filter(at=>Number.isSafeInteger(at)&&at>ai.updatedAt);
     const hallDeadline=hallProtectionDeadline();
@@ -1494,6 +1502,15 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     },
   });
   const cityQueues=mountCityQueues(root);
+  const rallyRecall=root.querySelector("[data-rally-recall]"),rallyRefresh=root.querySelector("[data-rally-refresh]"),rallyMarchText=root.querySelector("[data-rally-march]");
+  const recallableMarch=()=>state.expeditions?.march??ownRivalMarch()??ownSettlement();
+  rallyRecall?.addEventListener("click",()=>action(time=>{
+    const march=recallableMarch(), fallback=march===state.expeditions?.march?MARCH_MS:0;
+    if(!recallMarch(march,time,fallback))return false;
+    if(march===state.expeditions?.march)state.expeditions.march={...march};
+    empireNotice="March recalled. Your troops are turning back.";return true;
+  }));
+  rallyRefresh?.addEventListener("click",()=>tick());
   const marchOverview=()=>collectSoloMarches(roster().map(city=>({...city,state:city.id===realm.active?state:city.id===1?capitalRaw:city.state})),{
     rivalMarches:campaign.rivalMarches,settlement:campaign.settlement,incoming:ai.incoming,rivals:ai.rivals,at:Math.min(now(),ai.updatedAt)
   });
@@ -1830,8 +1847,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function render(time) {
     cityGrid.update(state,time);
-    cityQueues.render(state,time,{march:state.expeditions?.march??ownRivalMarch()??ownSettlement(),
+    const rallyMarch=recallableMarch();
+    cityQueues.render(state,time,{march:rallyMarch,
       incoming:ai?.incoming.length?marchOverview().incoming:[]});
+    if(rallyRecall){
+      const eta=rallyMarch&&(rallyMarch.returnsAt??rallyMarch.arrivesAt), answer=rallyMarch?.returnsAt!==undefined?"Returning":"Marching";
+      text(rallyMarchText,rallyMarch?answer+" · "+durationLabel(Math.max(0,Math.ceil((eta-time)/1000))):"No active march from this city.");
+      disable(rallyRecall,busy()||catchingUp()||!recallWindow(rallyMarch,time,rallyMarch===state.expeditions?.march?MARCH_MS:0));
+    }
     plotInspector.refresh();
     renderMarket(time);
     renderRelief(time);

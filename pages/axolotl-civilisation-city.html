@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=garrison-research-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=march-recall-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -282,6 +282,11 @@
     <dialog id="defenses-panel" class="civ-subpanel civ-defenses civ-building-dialog" aria-label="Walls & Rally Spot">
     <div class="civ-building-dialog-bar"><strong>Walls & Rally Spot</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Walls & Rally Spot">Close</button></form></div>
       <span data-rally-status></span>
+      <div class="civ-rally-march-actions">
+        <p data-rally-march aria-live="off"></p>
+        <button type="button" class="ptg-theme-exempt" data-rally-recall disabled>Recall march</button>
+        <button type="button" class="ptg-theme-exempt" data-rally-refresh>Refresh marches</button>
+      </div>
       <section class="civ-wall-yard" aria-labelledby="civ-wall-yard-title">
         <h3 id="civ-wall-yard-title">Wall fortifications</h3>
         <p data-wall-status></p>

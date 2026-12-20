@@ -16,6 +16,8 @@ import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs"
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
 
+import {recallMarch} from "../../script/axolotl-civilisation-march-recall.mjs";
+
 const fail=(message,status)=>{throw Object.assign(new Error(message),{status});};
 const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,7 +39,7 @@ const commandShapes={
   research:{id:id=>typeof id==="string"&&Object.hasOwn(TECH,id)},
   train:{id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,MAX_TRAIN_BATCH),slot:n=>bounded(n,1,49)},
   claim:{id:id=>typeof id==="string"&&quests.some(q=>q.id===id)},
-  dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
+  recall:{},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
   selectCity:{id:id=>bounded(id,1,Number.MAX_SAFE_INTEGER)},
   unlockCity:{},foundCity:{x:worldCoordinate,y:worldCoordinate},
@@ -144,6 +146,12 @@ function command(record,progress,action,args,t,now){
       addPrestige(capital,quest.prestige);
       for(const [id,n] of Object.entries(quest.resources))capital.resources[id]=Math.min(MAX_STORAGE,capital.resources[id]+n);
       return true;
+    }
+    case "recall":{
+      if(state.expeditions.march)return recallMarch(state.expeditions.march,t,60_000);
+      if(progress.rivalMarch?.origin===active.uid)return recallMarch(progress.rivalMarch,t);
+      if(progress.settlement?.origin===active.uid)return recallMarch(progress.settlement,t);
+      return false;
     }
     case "dungeon":{
       if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;

@@ -1,10 +1,11 @@
+import {recalledReturn} from "./axolotl-civilisation-march-recall.mjs";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {ACADEMY_VERSION,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian,fullNpcResearch} from "./axolotl-civilisation-barbarian-cities.mjs?v=garrison-research-1";
-import {DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {DUNGEON_TILES,DUNGEON_TRAVEL_MS,RETIRED_DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,expeditionRouteTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "./axolotl-civilisation-heroes.mjs";
 
 import {FORTS,emptyForts,attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
@@ -12,8 +13,8 @@ import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v
 import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
 import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 
-export const MARCH_MS = 60_000;
-export const RETURN_MS = 60_000;
+export const MARCH_MS = DUNGEON_TRAVEL_MS;
+export const RETURN_MS = DUNGEON_TRAVEL_MS;
 export const DUNGEON_REGEN_MS = 5 * 60_000;
 export const DUNGEON_ATTACK_RESET_MS = 60 * 60_000;
 export const RALLY_MAX_LEVEL = 10;
@@ -127,11 +128,12 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
   }
   const sites={};
   for(const tile of DUNGEON_TILES){
-    const item=saved?.sites?.[tile.id], stage=DUNGEONS[tile.level-1];
+    const retired=RETIRED_DUNGEON_TILES[tile.level-1];
+    const item=saved?.sites?.[tile.id]??saved?.sites?.[retired.id], stage=DUNGEONS[tile.level-1];
     if(!item)continue;
     sites[tile.id]={
       troops:roster(item.troops),forts:fortRoster(item.forts),wallHp:count(item.wallHp,stage.wallHp),
-      ...restoreDungeonTimers(item,now,recent?.route?.toX===tile.x&&recent?.route?.toY===tile.y?stamp(recent.at):0),
+      ...restoreDungeonTimers(item,now,recent?.route&&expeditionRouteTile(recent.route.toX,recent.route.toY)?.kind==="dungeon"&&recent.level===tile.level?stamp(recent.at):0),
       captured:item.captured===true,stock:restoreDungeonStock(item.stock,stage.loot),
     };
   }
@@ -151,6 +153,12 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
   const route=restoreRoute(m?.route,m?.level,m?.arrivesAt);
   let march=m && Number.isInteger(m.level) && DUNGEONS[m.level-1] && stamp(m.arrivesAt) && (Object.keys(marching).length || stamp(m.returnsAt)&&Object.keys(woundedReturning).length)
     ? {level:m.level,arrivesAt:Math.min(m.arrivesAt,now+(route?.travelMs??MARCH_MS)),troops:marching,...(route?{route}:{}),...(HERO_IDS.includes(m.hero)?{hero:m.hero}:{}),...(Object.keys(woundedReturning).length?{wounded:woundedReturning}:{})} : null;
+  const originallyTargeted=route&&expeditionRouteTile(route.toX,route.toY);
+  if(march&&!m.returnsAt&&march.arrivesAt>now&&originallyTargeted?.kind==="dungeon"&&route.travelMs>DUNGEON_TRAVEL_MS){
+    const arrival=Math.max(now,route.departedAt+DUNGEON_TRAVEL_MS);
+    march.arrivesAt=arrival;
+    march.route={...route,travelMs:DUNGEON_TRAVEL_MS,departedAt:arrival-DUNGEON_TRAVEL_MS};
+  }
   const fortCount=count(f?.count,FORT_SPACE_LIMIT);
   const fortJob=f && Object.hasOwn(FORTS,f.id) && fortCount && stamp(f.finishesAt)
     ? {id:f.id,count:fortCount,finishesAt:Math.min(f.finishesAt,now+FORTS[f.id].seconds*fortCount*1000)} : null;
@@ -174,7 +182,9 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
       lastBattle.buildersScript=true;
   }
   if(march && stamp(m.returnsAt)) {
-    if(lastBattle?.level===march.level && lastBattle.at===m.arrivesAt && lastBattle.homeAt===m.returnsAt &&
+    const recall=recalledReturn({...march,recalledAt:m.recalledAt,returnsAt:m.returnsAt},MARCH_MS);
+    if(recall)Object.assign(march,recall);
+    else if(lastBattle?.level===march.level && lastBattle.at===m.arrivesAt && lastBattle.homeAt===m.returnsAt &&
       m.returnsAt===m.arrivesAt+(route?.travelMs??RETURN_MS) && (Object.keys(lastBattle.returned).length||Object.keys(lastBattle.wounded??{}).length)) {
       march.troops={...lastBattle.returned};
       if(Object.keys(lastBattle.wounded??{}).length)march.wounded={...lastBattle.wounded};
@@ -202,7 +212,7 @@ function currentDungeon(stage,row,unlocked,now){
 }
 export function dungeonSiteStatus(state,tile,now){
   const unlocked=tile.level===1||!!state.expeditions?.stages?.[tile.level-1]?.clears;
-  return currentDungeon(DUNGEONS[tile.level-1],state.expeditions?.sites?.[tile.id],unlocked,now);
+  return currentDungeon(DUNGEONS[tile.level-1],state.expeditions?.sites?.[DUNGEON_TILES[tile.level-1]?.id],unlocked,now);
 }
 const refill=(current,max,steps,divisor)=>Math.min(max,(current??0)+Math.floor(max*steps/divisor));
 const recoverRoster=(old,full,steps,divisor)=>Object.fromEntries(Object.entries(full).map(([id,max])=>[id,refill(old?.[id],max,steps,divisor)]));
@@ -263,7 +273,7 @@ export function dispatchDungeon(state, level, raw, now, hero = "", target = null
 export function finishExpedition(state) {
   if(state.expeditions.march?.kind==="resource")return finishResourceOutbound(state);
   const {level,arrivesAt,troops,hero,route}=state.expeditions.march;
-  const tile=route&&battleTile(route.toX,route.toY), barbarian=isBarbarian(tile);
+  const tile=route&&expeditionRouteTile(route.toX,route.toY), barbarian=isBarbarian(tile);
   const target=barbarian?barbarianTemplate(tile):DUNGEONS[level-1];
   const defense=tile ? expeditionSiteStatus(state,tile,arrivesAt) : dungeonStatus(state,level,arrivesAt);
   const stock=defense.stock;
@@ -300,7 +310,7 @@ export function finishExpedition(state) {
       ...(tracksLoyalty?{loyalty:defense.loyalty,loyaltyAt:arrivesAt}:{})};
   }else if(tile){
     state.expeditions.sites??={};
-    state.expeditions.sites[tile.id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
+    state.expeditions.sites[DUNGEON_TILES[level-1].id]={troops:enemyAfter,wallHp,forts:fortRoster(battle.forts),stock:remaining,
       captured:battle.won||defense.captured,...dungeonTimers(remaining,arrivesAt)};
     if(battle.won&&(!defense.captured||priorClears===0))state.expeditions.stages[level]={troops:{},wallHp:0,
       forts:emptyForts(),readyAt:0,resetAt:0,stock:target.loot,clears:Math.min(1_000_000,priorClears+1)};
@@ -321,6 +331,10 @@ export function finishExpedition(state) {
 
 export function finishReturn(state) {
   const march=state.expeditions.march, report=state.expeditions.lastBattle;
+  if(march?.recalledAt!==undefined&&march.returnsAt){
+    for(const [id,n] of Object.entries(march.troops))state.troops[id]=Math.min(TROOP_MAX,state.troops[id]+n);
+    state.expeditions.march=null;return;
+  }
   if(march?.kind==="resource")return finishResourceReturn(state);
   if(!march?.returnsAt || report?.homeAt!==march.returnsAt) return;
   for(const [id,n] of Object.entries(march.troops)) state.troops[id]=Math.min(TROOP_MAX,state.troops[id]+n);
@@ -445,6 +459,8 @@ function restoreResourceMarch(raw,report,now){
  if(!quantity||raw.level!==tile.level)return null;
  const march={kind:"resource",level:tile.level,arrivesAt,troops,route,quantity};
  if(raw.returnsAt!==undefined){
+  const recall=recalledReturn(raw);
+  if(recall)return {...march,...recall};
   if(!report||report.completedAt||report.id!==resourceReportId(route)||report.homeAt!==raw.returnsAt||report.loot[tile.resource]!==quantity||
     rosterIds.some(id=>(report.returned[id]??0)!==(troops[id]??0)))return null;
   march.returnsAt=raw.returnsAt;

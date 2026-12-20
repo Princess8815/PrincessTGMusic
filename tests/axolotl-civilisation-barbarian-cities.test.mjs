@@ -10,7 +10,7 @@ const make=()=>restoreCivilisation({buildings:{rallyStation:1},troops:{warrior:3
 
 test("six distinct barbarian cities per level with the classic Age I stock and defenders",()=>{
  const coords=[...BARBARIAN_TILES,...DUNGEON_TILES].map(({x,y})=>x+","+y);
- assert.equal(new Set(coords).size,80);
+ assert.equal(new Set(coords).size,70);
  assert.deepEqual(BARBARIAN_TILES.slice(0,10).map(t=>t.level),[1,2,3,4,5,6,7,8,9,10]);
  for(let level=1;level<=10;level++)assert.equal(BARBARIAN_TILES.filter(t=>t.level===level).length,6);
  assert.equal(BARBARIAN_CITIES[9].troops.warrior,400000);

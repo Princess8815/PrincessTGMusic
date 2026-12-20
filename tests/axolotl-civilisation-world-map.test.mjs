@@ -7,23 +7,23 @@ import {setProduction} from "../script/axolotl-civilisation-town-hall.mjs";
 const at=1_000_000;
 const make=()=>restoreCivilisation({buildings:{rallyStation:1},troops:{warrior:12,transporter:2},resources:{wood:100}},at);
 const snapshot=v=>JSON.parse(JSON.stringify(serializeCivilisation(v)));
-test("each dungeon level has two distinct map tiles; unit pace, research and distance set the ETA",()=>{
-  assert.equal(new Set(DUNGEON_TILES.map(({x,y})=>x+","+y)).size,20);
-  for(let level=1;level<=10;level++)assert.equal(DUNGEON_TILES.filter(x=>x.level===level).length,2);
-  const v=make(),origin=worldCity(),near=nearestDungeonSite(v,1,at),far=DUNGEON_TILES.find(t=>t.level===1&&t!==near);
+test("each level has one dungeon with a fixed one-minute ETA",()=>{
+  assert.equal(new Set(DUNGEON_TILES.map(({x,y})=>x+","+y)).size,10);
+  for(let level=1;level<=10;level++)assert.equal(DUNGEON_TILES.filter(x=>x.level===level).length,1);
+  const v=make(),origin=worldCity(),near=nearestDungeonSite(v,1,at),far=DUNGEON_TILES.at(-1);
   const walker=marchQuote(v,{warrior:4},origin,near);
   assert.equal(walker.travelMs,60000);
   assert.equal(marchQuote(v,{warrior:4,transporter:1},origin,near).slowest,"transporter");
-  assert.ok(marchQuote(v,{warrior:4},origin,far).travelMs>walker.travelMs);
+  assert.equal(marchQuote(v,{warrior:4},origin,far).travelMs,walker.travelMs);
   v.techLevels.compass=4;
-  assert.ok(marchQuote(v,{warrior:4},origin,near).travelMs<walker.travelMs);
+  assert.equal(marchQuote(v,{warrior:4},origin,near).travelMs,walker.travelMs);
   assert.equal(dispatchDungeon(v,1,{warrior:4},at,"",{x:85,y:85}),false);
 });
 test("nearest keeps partial loot, then switches after a full clear; return survives reload",()=>{
   let v=make();
-  const first=nearestDungeonSite(v,1,at), next=DUNGEON_TILES.find(t=>t.level===1&&t!==first);
+  const first=nearestDungeonSite(v,1,at);
   const away=nearestDungeonSite(v,1,at,{x:7,y:11});
-  assert.equal(away.id,next.id);
+  assert.equal(away.id,first.id);
   assert.ok(dispatchDungeon(v,1,{warrior:4},at,"",first));
   advanceCivilisation(v,at+60000);
   assert.ok(v.expeditions.lastBattle.stockLeft>0);
@@ -42,7 +42,7 @@ test("nearest keeps partial loot, then switches after a full clear; return survi
   assert.equal(v.expeditions.lastBattle.land,0);
   assert.equal(v.expeditions.lastBattle.stockLeft,0);
   assert.ok(lootTotal(v.expeditions.lastBattle.loot)>0);
-  assert.equal(nearestDungeonSite(v,1,arriving).id,next.id);
+  assert.equal(nearestDungeonSite(v,1,arriving),null);
   assert.equal(dungeonSiteStatus(v,first,arriving).ready,false);
   const back=v.expeditions.march.returnsAt;
   v=restoreCivilisation(snapshot(v),back);

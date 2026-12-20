@@ -84,6 +84,8 @@ function descriptions(){
   formBy.train.querySelector("button").disabled=disabled||!troops.slot.value||!!train.error;
   const dungeon=formBy.dungeon.elements, expedition=s.expeditions?.march, result=s.expeditions?.lastBattle;
   const available=nearestDungeonSite(s,Number(dungeon.level.value),campaign.gameNow,worldCity());
+  const currentOrder=expedition??campaign.world?.rivalMarch??campaign.expansion?.settlement;
+  get("[data-verified-recall]").disabled=disabled||!currentOrder||!!currentOrder.returnsAt||currentOrder.arrivesAt<=campaign.gameNow;
   const home=s.troops[dungeon.unit.value]??0;
   formBy.dungeon.querySelector("button").disabled=disabled||!!expedition||!!campaign.world?.rivalMarch||!available||home<Number(dungeon.qty.value);
   get("[data-dungeon-status]").textContent=(expedition?"Expedition in progress. ":result?"Last dungeon battle: "+(result.won?"Won. ":"Lost. "):"")+"Home: "+fmt.format(home)+" "+label(dungeon.unit.value)+".";
@@ -203,6 +205,7 @@ start.addEventListener("submit",e=>{e.preventDefault();void call({action:"verifi
 get("[data-city-select]").addEventListener("change",event=>void send("selectCity",{id:Number(event.target.value)}));
 get("[data-unlock-city]").addEventListener("click",()=>{if(campaign?.expansion?.unlock?.allowed&&confirm(campaign.expansion.unlock.reason))void send("unlockCity",{});});
 get("[data-gates]").addEventListener("click",()=>{if(city())void send("gates",{open:city().gatesOpen===false});});
+get("[data-verified-recall]").addEventListener("click",()=>void send("recall",{}));
 get("[data-pause]").addEventListener("click",()=>void send(campaign.paused?"resume":"pause",{}));
 get("[data-claim]").addEventListener("click",()=>{if(campaign?.quest?.ready)void send("claim",{id:campaign.quest.id});});
 for(const [id,form] of Object.entries(formBy)){
