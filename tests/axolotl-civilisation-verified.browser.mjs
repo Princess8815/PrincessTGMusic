@@ -4,7 +4,7 @@ const pause=(ms=100)=>new Promise(r=>setTimeout(r,ms));
 const root=process.cwd(), dir=fs.mkdtempSync(path.join(os.tmpdir(),"civ-fields-test-"));
 const main='/pages/axolotl-civilisation-city.html';
 const seed={economyVersion:17,city:{plan:{hall:15,roads:[7]},base:{townHall:1,tavern:1}},resources:{wood:100,stone:100,food:100,iron:100,gold:90},buildings:{tavern:1},population:0};
-const {verifiedWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
+const {verifiedWithStorage,verifiedRankWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
 let serverClock=1_800_000_000_000, serial=0;const rootPath="projects/test/databases/(default)/documents", database=new Map();
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
@@ -13,7 +13,8 @@ const server=http.createServer(async(req,res)=>{
   try{
    const bytes=[];for await(const chunk of req)bytes.push(chunk);
    const input=JSON.parse(Buffer.concat(bytes)),uid=input.idToken;
-   const result=await verifiedWithStorage({read:async p=>database.get(p)??null,root:rootPath,uid,input,clock:()=>serverClock,
+   const handler=input.action.startsWith('verified-rank-')?verifiedRankWithStorage:verifiedWithStorage;
+   const result=await handler({read:async p=>database.get(p)??null,root:rootPath,uid,input,clock:()=>serverClock,
     commit:async writes=>{
      for(const write of writes){
       const name=(write.verify??write.update.name).slice(rootPath.length+1),old=database.get(name),expected=write.currentDocument;
@@ -38,6 +39,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   const ext=path.extname(filename);const type={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml'}[ext]||'application/octet-stream';
   let body=fs.readFileSync(filename);
+  if(filename.endsWith('axolotl-civilisation-verified-rankings.mjs'))body=body.toString().replace('https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation','/__verified');
   if(filename.endsWith('axolotl-civilisation-verified.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replace('https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation','/__verified');
   if(filename.endsWith('axolotl-civilisation.mjs')||filename.endsWith('axolotl-civilisation-launcher.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replaceAll('"princesstg-creations.com","www.princesstg-creations.com"','"127.0.0.1"');
   if(ext==='.html'&&filename.endsWith('city.html')){
@@ -92,6 +94,21 @@ try {
  await ready('document.querySelector("[data-plan-cell=\\"19\\"]").dataset.terrain==="building"');
  await c("Page.reload");
  await ready('document.querySelector("[data-plan-cell=\\"19\\"]")?.dataset.terrain==="building"');
+ await ready('!document.querySelector("[data-claim]").disabled');
+ await click("[data-claim]");
+ await ready('document.querySelector("[data-quest]").textContent.toLowerCase().includes("farm")');
+ await ready('!document.querySelector("[data-rank-difficulty]").disabled');
+ const chooseRank=mode=>v('(()=>{const select=document.querySelector("[data-rank-difficulty]");select.value='+JSON.stringify(mode)+';select.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ await chooseRank("hard");
+ await ready('document.querySelector("[data-rank-status]").textContent.includes("No verified scores")');
+ await v('document.querySelector("[data-rank-name]").value="Alice Axolotl"');
+ await click("[data-rank-publish]");
+ await ready('document.querySelector("[data-rank-difficulty]").value==="normal" && document.querySelector("[data-verified-rankings] tbody").textContent.includes("Alice Axolotl (you)")');
+ assert.ok(database.has("civilisationVerifiedPrestige/solo-board-normal"));
+ assert.ok(!database.has("civilisationVerifiedPrestige/solo-board-hard"));
+ await chooseRank("hard");
+ await ready('document.querySelector("[data-rank-status]").textContent.includes("No verified scores")');
+ assert.equal(await v('document.querySelector("[data-verified-rankings] table").hidden'),true);
  const stored=database.get("civilisationVerified/alice");
  const decoded=JSON.parse(stored.fields.payload.stringValue);
  Object.assign(decoded.ai,{protectionActive:false,protectionEndedBy:"attack",protectionEndedAt:serverClock,
