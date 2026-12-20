@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {battleReportEvent,createReportLog,normalizeReportLog,unreadReports} from "../script/axolotl-civilisation-reports.mjs";
+const event=(id,type,at)=>({id,type,at,title:id});
+const fixture=()=>{const data=new Map();return {getStorage:()=>({getItem:key=>data.get(key),setItem:(key,v)=>data.set(key,v)})};};
+test("no synthetic reports and one unread report per actual battle across reloads",()=>{
+  const options=fixture(), a=createReportLog(options);
+  assert.deepEqual(unreadReports(a.snapshot()),{trade:0,attack:0,defense:0});
+  assert.equal(a.observe(battleReportEvent(null)),false);
+  const saved={at:1000,level:1,won:true,rounds:4,route:{fromX:82,fromY:82,toX:86,toY:85}};
+  const row=battleReportEvent(saved,{name:"The Mudgate"},{x:82,y:82});
+  assert.equal(row.title,"Victory · The Mudgate");
+  assert.equal(a.observe(row),true);
+  assert.equal(a.observe(row),false);
+  const b=createReportLog(options);
+  assert.equal(b.observe(row),false);
+  assert.deepEqual(unreadReports(b.snapshot()),{trade:0,attack:1,defense:0});
+  b.markRead(row.id);
+  assert.equal(createReportLog(options).snapshot().events[0].read,true);
+});
+test("report filters persist by scope and keep hidden reports unread",()=>{
+  let scope="alice:solo";
+  const options={...fixture(),getScope:()=>scope}, a=createReportLog(options);
+  for(const [i,type] of ["trade","attack","defense"].entries())a.observe(event(type,type,i+1));
+  a.filter("defense",false);
+  a.markVisibleRead();
+  assert.deepEqual(unreadReports(a.snapshot()),{trade:0,attack:0,defense:1});
+  assert.equal(createReportLog(options).snapshot().filters.defense,false);
+  scope="bob:solo";assert.deepEqual(unreadReports(a.snapshot()),{trade:0,attack:0,defense:0});
+  assert.equal(a.snapshot().filters.defense,true);
+  scope="alice:solo";assert.equal(a.snapshot().filters.defense,false);
+});
+test("corrupt restore ignores invalid reports and retains up to 100 in newest-first order",()=>{
+  const events=Array.from({length:110},(_,i)=>event("b"+i,"attack",i+1));
+  events.push(event("unknown","poison",5000));
+  const log=normalizeReportLog({events});
+  assert.equal(log.events.length,100);
+  assert.equal(log.events[0].id,"b109");
+  assert.equal(log.events.at(-1).id,"b10");
+});

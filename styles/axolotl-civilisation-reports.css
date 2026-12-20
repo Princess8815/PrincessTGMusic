@@ -12,3 +12,28 @@
 .civ-movement-active button{margin-top:.35rem}
 @media(max-width:780px){.civ-reports-movements{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.civ-reports-movements{grid-template-columns:minmax(0,1fr)}[data-civ-world]{gap:.25rem}[data-civ-world] [data-civ-view]{padding-inline:clamp(.35rem,1.5vw,.6rem);font-size:.84rem}}
+
+[data-civ-view="reports"]{display:inline-flex;align-items:center;gap:.25rem}
+.civ-report-badge{display:inline-grid;place-items:center;min-width:1.05em;line-height:1.1;padding:.13em .265em;border:1px solid currentColor;border-radius:.3rem;font-size:.74em;font-weight:780;font-variant-numeric:tabular-nums}
+.civ-report-badge[hidden]{display:none}
+[data-report-type=trade]{--report-color:#92e4af}
+[data-report-type=attack]{--report-color:#ffe19a}
+[data-report-type=defense]{--report-color:#ffadad}
+.civ-report-badge,.civ-report-category{color:var(--report-color)}
+.civ-report-history{margin-top:1rem}
+.civ-report-history-head,.civ-report-filters{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .65rem}
+.civ-report-history-head{justify-content:space-between}
+.civ-report-history-head h2{margin:0}
+.civ-report-filters{margin:.72rem 0}
+.civ .civ-report-filters .civ-report-filter,.civ .civ-report-mark{display:inline-flex;gap:.36rem;align-items:center;min-height:2rem;padding:.37rem .57rem;font-size:.78rem}
+.civ-report-filter[aria-pressed=true]{border-color:var(--report-color)}
+.civ-report-filter[aria-pressed=false]{opacity:.65;text-decoration:line-through}
+.civ-report-mark[aria-disabled=true]{opacity:.58;cursor:default}
+.civ-report-list{display:grid;gap:.36rem;list-style:none;padding:0;margin:.46rem 0 0;max-height:25rem;overflow:auto}
+.civ-report-entry{padding:.48rem .64rem;border:1px solid #4c4566;border-inline-start:.22rem solid var(--report-color);border-radius:.38rem;background:#1b1830}
+.civ-report-entry[data-unread=true]{background:#332b48}
+.civ-report-entry p{display:flex;flex-wrap:wrap;gap:.2rem .7rem;margin:.13rem 0;font-size:.81rem;overflow-wrap:anywhere}
+.civ-report-entry>strong{overflow-wrap:anywhere}
+@media(max-width:520px){[data-civ-world]{flex-wrap:wrap}[data-civ-world] [data-civ-view]{min-height:34px}}
+
+.civ-exp-gather{padding:.65rem .7rem;margin-top:.6rem;border:1px solid #605788;border-radius:.52rem;background:#1d1931}.civ-exp-gather h2{margin:0;font-size:1rem}.civ-exp-gather .civ-exp-unit{padding:.28rem .45rem;font-size:.82rem}.civ-exp-gather .civ-exp-actions{justify-content:end}.civ-exp-world-tile[data-active-city]{outline:2px solid #d1f7bd;outline-offset:-2px}.civ-exp-world-tile[data-owned-city][aria-pressed=true]{outline:2px solid #fff0ad;outline-offset:-2px}
