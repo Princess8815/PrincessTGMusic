@@ -23,6 +23,7 @@ import {grantMedal} from "../../script/axolotl-civilisation-medals.mjs";
 import {MAX_STORAGE,creditQuestResources} from "../../script/axolotl-civilisation-storage.mjs";
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceExpedition} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {BARBARIAN_TILES,DUNGEON_TILES,battleTile,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
+import {verifiedMayorCommand} from "./civilisation-verified-mayors.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,issueVerifiedAncientMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
@@ -83,6 +84,8 @@ const commandShapes={
   research:{id:id=>typeof id==="string"&&Object.hasOwn(TECH,id)},
   train:{id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,MAX_TRAIN_BATCH),slot:n=>n==="split"||bounded(n,1,49)},
   claim:{id:id=>typeof id==="string"&&quests.some(q=>q.id===id)},
+  releaseMayor:{id:id=>typeof id==="string"&&id.length<=240&&/^[a-z0-9:_@-]+$/i.test(id)},
+  recruitMayor:{id:id=>typeof id==="string"&&id.length<=240&&/^[a-z0-9:_@-]+$/i.test(id)},
   recall:{},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
   rivalLead:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),hero:heroId,troops},
@@ -132,7 +135,7 @@ function ageQuestContext(progress){
 function heroCommandContext(progress,uid){
   const cityId=progress.active.uid;
   return {state:progress.state,accountId:uid,cityId,at:progress.gameNow,
-    loyalty:progress.heroLoyalty[cityId]??=(Object.create(null)),rivalMarch:progress.rivalMarches[cityId]};
+    campaign:progress,loyalty:progress.heroLoyalty[cityId]??=(Object.create(null)),rivalMarch:progress.rivalMarches[cityId]};
 }
 function view(record,now,progress=null,uid){
   if(!record)return {campaign:null,serverNow:now};
@@ -144,7 +147,7 @@ function view(record,now,progress=null,uid){
   return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
-    heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
+    heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
     victory:current.victory,
     territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
@@ -315,6 +318,7 @@ function command(record,progress,action,args,t,now,uid){
       for(const [id,n] of Object.entries(quest.resources))capital.resources[id]=Math.min(MAX_STORAGE,capital.resources[id]+n);
       return true;
     }
+    case "releaseMayor":case "recruitMayor":return verifiedMayorCommand(progress,action,args.id,t);
     case "recall":{
       if(state.expeditions.march)return recallMarch(state.expeditions.march,t,60_000);
       if(progress.rivalMarches[active.uid])return recallMarch(progress.rivalMarches[active.uid],t);

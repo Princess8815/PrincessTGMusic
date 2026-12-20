@@ -36,6 +36,8 @@ import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs";
 import {MARKET_ORDER_CAP} from "./axolotl-civilisation-marketplace.mjs";
 import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs";
 
+import {renderMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=2";
+
 const text=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
 const options={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
 const mounted=new WeakSet();
@@ -89,11 +91,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     void exchange(()=>session.command(command,args));
     return true;
   }
+  const prison=get("[data-mayor-prison]"), prisonBody=get("[data-mayor-prison-body]"), prisonButton=get("[data-open-mayor-prison]");
+  const prisonStatus=get("[data-mayor-prison-status]");
+  if(prisonButton&&prison){prisonButton.hidden=false;prisonButton.addEventListener("click",()=>{if(!blocked()&&!prison.open){prison.showModal();render();}});}
+  const custodyAction=(command,id)=>{if(blocked())return;void exchange(()=>session.command(command,{id})).then(ok=>text(prisonStatus,ok?(command==="recruitMayor"?"Recruitment started.":"Mayor released."):(status?.textContent??"The order could not be completed.")));};
   const candidates=()=>current?.heroRoster?.candidates??[], ownedHero=id=>current?.heroRoster?.heroes.find(row=>row.id===id);
   const tavern=mountTavern(root,{recruitChoices:()=>candidates().map(row=>row.id),candidate:id=>candidates().find(row=>row.id===id),
     hire:id=>order("hire-hero",{id}),assign:(id,role)=>order("assign-hero",{id,role}),
     invest:(id,attribute)=>order("invest-hero-point",{id,attribute}),reward:id=>order("reward-hero",{id}),
-    loyalty:id=>ownedHero(id)?.reward,away:id=>ownedHero(id)?.away});
+    displayHeroName:id=>ownedHero(id)?.name,loyalty:id=>ownedHero(id)?.reward,away:id=>ownedHero(id)?.away});
   const hospital=mountHospital(root,{heal:(id,qty)=>order("heal",{id,qty})});
   const military=mountMilitary(root,{state:()=>state,free:()=>freePopulation(state),busy:blocked,train:(id,qty,slot)=>order("train",{id,qty,slot:slot==="split"?slot:Number(slot)}),
     dismiss:(id,qty)=>order("dismiss",{id,qty})});
@@ -191,7 +197,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
       totals:current.totals,roster:current.expansion.cities,place:activePlace(),target:tile,chargeFood:true,busy:!canSend()});
   };
   const operations=mountExpeditions(root,{cityTile:activePlace,ownedCities:()=>current?.expansion?.cities??[],
-    rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>ownedHero(id)?.away,
+    rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>ownedHero(id)?.away,heroName:id=>ownedHero(id)?.name,
     send:(_level,troops,hero,site)=>canSend()&&!!site&&order("expedition",{id:site.id,hero:hero??"",troops}),
     valleyFor,valleyStamp:()=>JSON.stringify(current?.territory??null),
     gatherResource:(site,troops)=>canSend()&&valleyFor(site.x,site.y)?.controlled&&order("valleyGather",{x:site.x,y:site.y,troops}),
@@ -333,6 +339,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
 
   function render(){
     if(!state||closed)return;
+    if(prison?.open)renderMayorCaptives(prisonBody,current,{now:now(),onRelease:row=>custodyAction("releaseMayor",row.id),onRecruit:row=>custodyAction("recruitMayor",row.id)});
     const t=now(), rates=resourceRates(state), active=current.expansion?.cities.find(city=>city.uid===current.expansion.active);
     const totals=current.totals??state;
     if(active){const p=worldCity(active);text(get("[data-city]"),"World tile "+p.x+", "+p.y);}

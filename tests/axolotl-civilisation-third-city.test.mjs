@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {addEmpireCity,citySlot,restoreEmpire,empireTotals} from "../script/axolotl-civilisation-empire.mjs";
 import {conquestSlot} from "../script/axolotl-civilisation-conquest.mjs";
-import {settlementQuote} from "../script/axolotl-civilisation-settlement.mjs";
+import {settlementQuote,SETTLEMENT_COSTS} from "../script/axolotl-civilisation-settlement.mjs";
 import {resourceTile,worldCity} from "../script/axolotl-civilisation-world-map.mjs";
 import {dispatchDungeon} from "../script/axolotl-civilisation-expeditions.mjs";
 import {restoreCivilisation} from "../script/axolotl-civilisation-core.mjs";
 const place={x:16,y:16,region:1};
 function realm(townHall=4){
  const empire=restoreEmpire({active:1,cities:[{id:2,x:15,y:15,region:1,state:{prestige:400,buildings:{townHall}}}],medals:{rose:6}});
- const state={prestige:0,buildings:{townHall:1,rallyStation:1},resources:{food:100,wood:100,stone:100,iron:100,gold:100},troops:{worker:250}};
+ const state={prestige:0,buildings:{townHall:1,rallyStation:1},resources:{...SETTLEMENT_COSTS},troops:{worker:250}};
  return {empire,state,totals:empireTotals(empire,state,state)};
 }
 test("third settlement and conquest require the highest owned Town Hall to reach level five",()=>{

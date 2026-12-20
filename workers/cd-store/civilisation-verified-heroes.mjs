@@ -1,6 +1,6 @@
 import {assignHero,heroCandidate,heroHireRequirement,heroStats,hireHero,HERO_ATTRIBUTES,HERO_IDS,innRecruitChoices,investHeroPoint} from "../../script/axolotl-civilisation-heroes.mjs";
 import {heroLoyaltyRewardQuote,recordHeroLoyaltyRecruit,rewardHeroLoyalty} from "../../script/axolotl-civilisation-hero-loyalty.mjs";
-import {mayorPrisoners} from "../../script/axolotl-civilisation-mayors.mjs";
+import {mayorPrisoners,recruitedMayorName} from "../../script/axolotl-civilisation-mayors.mjs";
 
 const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const validId=id=>HERO_IDS.includes(id);
@@ -12,7 +12,7 @@ function verifiedContext(ctx){
     (row.status==="held"||row.status==="recruiting"||row.returnPending)).map(row=>row.mayor.id));
   const captured=id=>held.has(id)||(Object.hasOwn(loyalty,id)&&loyalty[id]?.captured===true);
   const away=id=>state.expeditions?.march?.hero===id||(rivalMarch?.origin===cityId&&rivalMarch.hero===id);
-  return {state,at,loyalty,scope:"verified:"+accountId+":city:"+cityId,captured,away};
+  return {state,at,loyalty,campaign,cityId,scope:"verified:"+accountId+":city:"+cityId,captured,away};
 }
 function offers(ctx){
   return innRecruitChoices(ctx.state,ctx.at,ctx.scope,ctx.captured);
@@ -28,7 +28,7 @@ export function verifiedHeroView(context){
     candidates:offers(ctx).map(id=>({id,...heroCandidate(ctx.state,id,ctx.scope),
       blocked:heroHireRequirement(ctx.state,id,{rotating:true})})),
     heroes:HERO_IDS.filter(id=>Object.hasOwn(ctx.state.heroes,id)&&!ctx.captured(id)).map(id=>({
-      id,stats:heroStats(ctx.state,id),away:ctx.away(id),
+      id,name:recruitedMayorName(ctx.campaign,ctx.cityId,id),stats:heroStats(ctx.state,id),away:ctx.away(id),
       reward:heroLoyaltyRewardQuote(ctx.state,ctx.loyalty,id,ctx.at,{away:ctx.away(id)}),
     })),
   };

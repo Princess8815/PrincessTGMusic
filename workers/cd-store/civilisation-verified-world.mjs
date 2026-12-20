@@ -1,3 +1,5 @@
+import {applyVerifiedMayorBattle,advanceVerifiedMayors} from "./civilisation-verified-mayors.mjs";
+import {restoreMayorCaptives} from "../../script/axolotl-civilisation-mayors.mjs";
 import {advanceCivilisation,restoreCivilisation,serializeCivilisation,setTownPlan} from "../../script/axolotl-civilisation-core.mjs";
 import {advanceSoloAi,createSoloAi,endSoloProtection,restoreSoloAi,soloProtectionActive,soloRivalDefense,soloRivalRelation,soloRivalAttack,loseRivalScouts,recordSoloScoutReport,soloJoinRequirement} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {attackReportHasIntel,resolveDungeonBattle} from "../../script/axolotl-civilisation-battle.mjs";
@@ -48,7 +50,8 @@ function spy(ai,state,order){
     facts:[{label:"Enemy Scouts sent",value:String(outcome.attackReport.sent)},{label:"Enemy Scouts eliminated",value:String(outcome.attackerLosses)},
       {label:"Enemy Scouts escaped",value:String(outcome.attackerSurvivors)},{label:"Your Scout losses",value:String(outcome.defenderLosses)}]};
 }
-function raid(state,order){
+function raid(city,order,progress){
+  const state=city.state;
   const own={...state.troops}, support=order.support??{}, open=state.gatesOpen!==false;
   const defenders=Object.fromEntries(Object.entries(own).map(([id,n])=>[id,open?n+(support[id]??0):0]));
   const battle=resolveDungeonBattle({attackers:order.troops,defenders,defenderTech:state.techLevels,wallHp:wallDurability(state),
@@ -67,7 +70,8 @@ function raid(state,order){
   const lootByResource=Object.fromEntries(MATERIALS.map(id=>[id,(cargo[id]??0)/100]));
   for(const id of MATERIALS)state.resources[id]=Math.max(0,(Math.round(state.resources[id]*100)-(cargo[id]??0))/100);
   if(battle.won&&state.loyalty)applyCityRaidGrievance(state.loyalty);
-  return {won:battle.won,lost,rounds:battle.rounds,lootByResource,facts:[{label:"Your losses",value:forces(lost)},
+  const captivity=applyVerifiedMayorBattle(progress,{at:order.arrivesAt,kind:"raid",attacker:{kind:"rival",id:order.attacker,name:order.attackerName},defender:{kind:"player",id:city.uid,name:city.label},defenderState:state,battle});
+  return {won:battle.won,lost,rounds:battle.rounds,lootByResource,facts:[{label:"Your losses",value:forces(lost)},...captivity,
     ...(attackReportHasIntel(order.troops,battle.attackers)?[{label:"Enemy army",value:forces(order.troops)},
       {label:"Enemy survivors",value:forces(battle.attackers)}]:[])]};
 }
@@ -202,6 +206,8 @@ function resolveRivalMarch(city,ai,order,at,progress){
     const report=ai.events.findLast(e=>e.type==="playerAttack"&&e.at===at&&e.cityId===city.uid);
     if(report)report.facts=[{label:"Your losses",value:forces(lost)},...(intel?[{label:"Defending army",value:forces(defenders)},
       {label:"Defenders remaining",value:forces(battle.defenders)}]:[{label:"Enemy intelligence",value:"Withheld: fewer than 10% of defenders were defeated."}])];
+    const captivity=applyVerifiedMayorBattle(progress,{at,kind:"attack",attacker:{kind:"player",id:city.uid,name:city.label},defender:{kind:"rival",id:order.target,name:order.targetName},battle});
+    if(report&&captivity.length)report.facts.push(...captivity);
     survivors=battle.attackers;
   }
   const troops=Object.fromEntries(Object.entries(survivors).filter(([,n])=>n>0));
@@ -266,7 +272,7 @@ export function serializeVerifiedWorld(progress){
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:null,rivalMarches:progress.rivalMarches,
-    ai:progress.ai,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,mayorCaptives:progress.mayorCaptives,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
@@ -304,6 +310,7 @@ export function advanceVerifiedWorld(record,now){
     relief:normalizeRelief(record.relief),
     questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},
     heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
+    mayorCaptives:restoreMayorCaptives(record.mayorCaptives),
     markets:restoreVerifiedMarkets(record.markets,cities),
     settlement:record.settlement?structuredClone(record.settlement):null,
     rivalMarches:Object.fromEntries(cities.map(city=>[city.uid,record.rivalMarches?.[city.uid]??(record.rivalMarch?.origin===city.uid?record.rivalMarch:null)]).filter(([,order])=>order).map(([id,order])=>[id,structuredClone(order)]))};
@@ -335,6 +342,7 @@ export function advanceVerifiedWorld(record,now){
       deliverVerifiedMarket(progress,city,when);
     }
     mergeTech(cities);
+    advanceVerifiedMayors(progress,when);
     advanceReliefAid({relief:progress.relief,ai,now:when,getCity:(id,order)=>cities.find(city=>city.uid===id&&reliefOriginMatches({...city,id},order))?.state});
   };
   // A shipment previously held at the absolute resource ceiling can settle now
@@ -345,7 +353,7 @@ export function advanceVerifiedWorld(record,now){
     advanceSoloAi(ai,horizon,{cities:cities.map(c=>({...c,id:c.uid,name:c.label})),
       stats:{...totals,embassyLevel:Math.max(...cities.map(c=>cityLevel(c.state,"embassy"))),troops:cities.reduce((n,c)=>n+total(c.state.troops),0)},
       resolveScout:(order,city)=>{settle(order.arrivesAt);return spy(ai,city.state,order);},
-      resolveRaid:(order,city)=>{settle(order.arrivesAt);return raid(city.state,order);},
+      resolveRaid:(order,city)=>{settle(order.arrivesAt);return raid(city,order,progress);},
       loseCity:id=>{
         const i=cities.findIndex(city=>city.uid===id);
         if(i<0)return false;
