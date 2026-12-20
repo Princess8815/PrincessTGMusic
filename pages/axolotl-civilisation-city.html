@@ -13,8 +13,8 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=valley-board-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=field-popup-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=queues-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=thin-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=queues-thin-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -121,12 +121,21 @@
   </dialog>
   <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
 
-  <aside class="civ-city-queues" aria-labelledby="civ-city-queue-title" data-city-queues>
-    <h2 id="civ-city-queue-title">City queues</h2>
+
+  <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
     <ul>
-      <li data-city-queue="building"><div class="civ-queue-heading"><span>Building</span><span data-queue-time hidden></span></div><strong data-queue-label>Idle</strong><p data-queue-detail></p><p data-queue-note></p></li>
-      <li data-city-queue="research"><div class="civ-queue-heading"><span>Research</span><span data-queue-time hidden></span></div><strong data-queue-label>Idle</strong><p data-queue-detail></p><p data-queue-note></p></li>
-      <li data-city-queue="march"><div class="civ-queue-heading"><span>Marching</span><span data-queue-time hidden></span></div><strong data-queue-label>Idle</strong><p data-queue-detail></p><p data-queue-note></p></li>
+      <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
+        <div class="civ-queue-heading"><span>Building</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-building-queue-details" data-queue-description></span>
+      </li>
+      <li data-city-queue="research" data-idle="true" aria-describedby="civ-research-queue-details">
+        <div class="civ-queue-heading"><span>Research</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-research-queue-details" data-queue-description></span>
+      </li>
+      <li data-city-queue="march" data-idle="true" aria-describedby="civ-march-queue-details">
+        <div class="civ-queue-heading"><span>Marching</span><span data-queue-time>Idle</span></div>
+        <span class="civ-queue-track" aria-hidden="true" hidden><span class="civ-queue-fill"></span></span><span class="civ-sr-only" id="civ-march-queue-details" data-queue-description></span>
+      </li>
     </ul>
   </aside>
   <section class="civ-resources" aria-label="Resources">

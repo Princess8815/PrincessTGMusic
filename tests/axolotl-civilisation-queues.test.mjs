@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cityQueueRows} from "../script/axolotl-civilisation-queues.mjs";
+import {cityQueueRows,queueTiming,queueFillPercent} from "../script/axolotl-civilisation-queues.mjs";
 
 test("city queue shows live work, target levels, and outbound versus return time",()=>{
  const state={construction:{id:"farm",field:0,finishesAt:3000},fieldLevels:{farm:{0:3}},buildings:{farm:1,rallyStation:2},
@@ -22,4 +22,17 @@ test("idle marching counts only troops a city's Rally Station can send",()=>{
  assert.match(march.note,/Rally Station Lv 2 · 20,000 per march · 37,000 at home/);
  state.buildings.rallyStation=0;
  assert.match(cityQueueRows(state,1)[2].detail,/Build a Rally Station/);
+});
+
+test("queue fill follows elapsed time and restarts at the beginning of the return leg",()=>{
+ const state={expeditions:{march:{arrivesAt:70000,route:{travelMs:60000}}}};
+ let job=queueTiming(state,"march");
+ assert.equal(queueFillPercent(job.exactStart,job.finish,10000),0);
+ assert.equal(queueFillPercent(job.exactStart,job.finish,40000),50);
+ assert.equal(queueFillPercent(job.exactStart,job.finish,70000),100);
+ state.expeditions.march.returnsAt=130000;
+ job=queueTiming(state,"march");
+ assert.equal(queueFillPercent(job.exactStart,job.finish,70000),0);
+ assert.equal(queueFillPercent(job.exactStart,job.finish,100000),50);
+ assert.equal(queueFillPercent(job.exactStart,job.finish,140000),100);
 });

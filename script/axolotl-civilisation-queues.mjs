@@ -1,8 +1,9 @@
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {FIELD_INFO,fieldLevel} from "./axolotl-civilisation-fields.mjs";
-import {TECH,durationLabel} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
+import {cityBuildQuote,buildingQuote,constructionMillis,owned} from "./axolotl-civilisation-core.mjs";
+import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs";
+import {TECH,durationLabel,researchQuote,researchMillis} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
 import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs";
-import {DUNGEONS,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,marchCapacity,MARCH_MS,RETURN_MS} from "./axolotl-civilisation-expeditions.mjs";
 import {battleTile,resourceTile} from "./axolotl-civilisation-world-map.mjs";
 
 const n=new Intl.NumberFormat("en-US");
@@ -35,6 +36,29 @@ export function cityQueueRows(state,now){
   return [building,research,marching];
 }
 
+
+export const queueFillPercent=(started,finishes,now)=>Math.max(0,Math.min(100,Math.floor((now-started)/Math.max(1,finishes-started)*100)));
+
+export function queueTiming(state,kind){
+  const job=state.construction, tech=state.research, march=state.expeditions?.march;
+  if(kind==="building"&&job){
+    const q=job.plot!==undefined?cityBuildQuote({...state,construction:null},job.plot,job.id):
+      Object.hasOwn(FIELD_INFO,job.id)?plotQuote(state,job.id,job.field??null):buildingQuote(job.id,owned(state,job.id),state);
+    const duration=q?constructionMillis(state,q):1000;
+    return {key:[job.id,job.plot,job.field].join(":"),finish:job.finishesAt,duration};
+  }
+  if(kind==="research"&&tech){
+    const q=researchQuote(state,tech.id);
+    return {key:tech.id,finish:tech.finishesAt,duration:q?researchMillis(state,q):1000};
+  }
+  if(kind==="march"&&march){
+    const finish=march.returnsAt??march.arrivesAt;
+    const duration=march.route?.travelMs??(march.returnsAt?RETURN_MS:MARCH_MS);
+    return {key:String(march.arrivesAt)+(march.returnsAt?":return":":out"),finish,duration,exactStart:finish-duration};
+  }
+  return null;
+}
+
 export function mountCityQueues(root){
   const panel=root.querySelector("[data-city-queues]");
   if(!panel||!root.ownerDocument)return {render(){}};
@@ -52,23 +76,32 @@ export function mountCityQueues(root){
   };
   if(view?.ResizeObserver){const observer=new view.ResizeObserver(drawPlacement);observer.observe(parent);observer.observe(doc.documentElement);}
   view?.addEventListener("resize",drawPlacement,{passive:true});
-  let prior,wasHidden;
+  const trackers=new Map();
+  let previousState,wasHidden;
   return {render(state,time){
+    if(state!==previousState){trackers.clear();previousState=state;}
     const rows=cityQueueRows(state,time);
-    // The view may have just been revealed after switching from Map or Dungeon.
     if(parent.hidden!==wasHidden){wasHidden=parent.hidden;drawPlacement();}
-    const key=JSON.stringify(rows);
-    if(key===prior)return;
-    prior=key;
     for(const row of rows){
       const node=panel.querySelector('[data-city-queue="'+row.kind+'"]');
-      const text=(selector,value)=>{const field=node.querySelector(selector);if(field&&field.textContent!==value)field.textContent=value;};
-      node.dataset.idle=String(Boolean(row.idle));
-      text("[data-queue-label]",row.label);
-      text("[data-queue-detail]",row.detail);
-      text("[data-queue-time]",row.time);
-      text("[data-queue-note]",row.note??"");
-      node.querySelector("[data-queue-time]").hidden=!row.time;
+      const timing=queueTiming(state,row.kind), tracker=trackers.get(row.kind);
+      let percent=0;
+      if(timing){
+        const start=timing.exactStart??(tracker?.key===timing.key&&tracker.finish>time?tracker.start:
+          tracker===null?time:Math.min(time,timing.finish-timing.duration));
+        percent=queueFillPercent(start,timing.finish,time);
+        trackers.set(row.kind,{key:timing.key,start,finish:timing.finish});
+      }else trackers.set(row.kind,null);
+      const idle=String(Boolean(row.idle));
+      if(node.dataset.idle!==idle)node.dataset.idle=idle;
+      const status=node.querySelector("[data-queue-time]"),display=row.time||"Idle";
+      if(status.textContent!==display)status.textContent=display;
+      const details=[row.idle?"":row.label,row.detail,row.note].filter(Boolean).join(" · ");
+      const desc=node.querySelector("[data-queue-description]");
+      if(desc.textContent!==details){desc.textContent=details;node.title=details;}
+      node.querySelector(".civ-queue-track").hidden=!timing;
+      const fill=percent+"%";
+      if(node.style.getPropertyValue("--queue-fill")!==fill)node.style.setProperty("--queue-fill",fill);
     }
   }};
 }

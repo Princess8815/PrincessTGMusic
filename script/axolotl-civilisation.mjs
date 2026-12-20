@@ -6,7 +6,7 @@ import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=auto-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=thin-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=field-popup-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
