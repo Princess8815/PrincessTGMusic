@@ -58,7 +58,7 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=house-capacity-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=empire-research-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=population-timer-1";
 export * from "./axolotl-civilisation-core.mjs?v=territories-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now) {
@@ -1424,7 +1424,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
 
     const batch = nextPopulationBatch(state);
     const trend = fields.get("growth");
-    text(trend, batch ? "Next " + (batch.count > 0 ? "+" : "−") + Math.abs(batch.count) + " in " + batch.seconds + "s" : "Stable");
+    text(trend, batch ? (batch.count > 0 ? "Arriving +" : "Leaving −") + Math.abs(batch.count) + " in " + batch.seconds + "s" : "Stable");
     if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
     military.render(time);
     fieldUI.render(state,time,saves.isLoading()||saves.isShopBusy());

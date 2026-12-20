@@ -283,7 +283,8 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved ?? (academy?{food:30,wood:50,stone:20,iron:10,gold:20}:null), saved?.economyVersion >= 3,expeditions.hasPlunder || (academy&&saved?.keptStock===true) ? MAX_STORAGE : resourceCap({buildings,city})),
     huts, buildings,
-    population: clampInt(saved?.population, populationLimit({huts, buildings, techLevels,city})),
+    // Solo residents over housing capacity leave on the timer, even after reload.
+    population: clampInt(saved?.population, soloLoyalty?1_000_000_000:populationLimit({huts, buildings, techLevels,city})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
     techLevels, acquiredLand, research,
     techPoints: academy?0:Math.min(TECH_POINT_LIMIT_UNITS,clampInt(saved?.techPoints, TECH_POINT_LIMIT_UNITS)+refunded),
