@@ -1,3 +1,4 @@
+import {bindSiteMusic} from "./site-music-tabs.mjs";
 import {loadRadioStations,radioTrackUrl} from "../rpg/script/radio-catalog.js?v=station-editorial-1";
 import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=store-radio-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=radio-year-album-1";
@@ -19,7 +20,7 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
   try {selected=localStorage.getItem("civ-radio-station")||"";volume.value=localStorage.getItem("civ-radio-volume")??volume.value;}catch{}
   const note=value=>{status.textContent=value;};
   const show=()=>{button.textContent=wanted?"Pause":"Play";button.disabled=loading||!stations.some(s=>s.id===select.value&&s.tracks?.length);};
-  const stop=()=>{wanted=false;serial++;audio.pause();slotKey="";clearInterval(loop);loop=null;show();};
+  const stop=(release=true)=>{wanted=false;serial++;audio.pause();slotKey="";clearInterval(loop);loop=null;show();if(release)tabs.release();};
   const setVolume=()=>{audio.volume=Number(volume.value)/100;try{localStorage.setItem("civ-radio-volume",volume.value);}catch{}};
   volume.addEventListener("input",setVolume);setVolume();
   function playSlot(){
@@ -39,17 +40,30 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
       const offset=Math.max(0,(clock()-slot.start)/1000);
       if(Number.isFinite(audio.duration)&&offset<audio.duration)audio.currentTime=offset;
     };
-    note("Now playing: "+(slot.track.title||station.name||station.label||station.id));
+    currentTitle=slot.track.title||station.name||station.label||station.id;
+    tabs.update(true);
+    note("Now playing: "+currentTitle);
     Promise.resolve(audio.play()).catch(error=>{
       if(version!==serial||error?.name==="AbortError")return;
       if(error?.name==="NotAllowedError"){stop();note("Select Play to resume the radio.");}
       else note("This track couldn’t load. Waiting for the next track.");
     });
   }
-  button.addEventListener("click",()=>{
-    if(wanted){stop();note("Radio paused.");return;}
-    wanted=true;show();playSlot();
+  let currentTitle="";
+  function play(){
+    if(wanted)return;
+    wanted=true;tabs.claim();show();playSlot();
     if(wanted)loop=setInterval(playSlot,300);
+  }
+  const tabs=bindSiteMusic(audio,{
+    title:()=>currentTitle||"Civilisation Radio",
+    pause:()=>{stop(false);note("Radio paused.");},
+    resume:play,
+    onYield:()=>{stop(false);note("Radio paused.");},
+  });
+  button.addEventListener("click",()=>{
+    if(wanted){stop(false);note("Radio paused.");return;}
+    play();
   });
   select.addEventListener("change",()=>{
     selected=select.value;

@@ -52,7 +52,7 @@ function updateActiveTrack(){
     row.classList.toggle("active",row.dataset.path===currentPath&&!isStopped);
   });
 }
-const preroll=musicPreroll(player,{message:setStatus});
+const preroll=musicPreroll(player,{message:setStatus,title:()=>tracks.find(track=>track.path===currentPath)?.title??"PrincessTG Music"});
 function loadTrack(path,autoplay=true){
   const track=tracks.find(item=>item.path===path);
   if(!track||disabledTracks.has(track.path))return;
@@ -66,7 +66,7 @@ function loadTrack(path,autoplay=true){
 }
 function stopPlayback(){
   if(isAppParent(window))window.parent.postMessage({type:"ptg-player-control",action:"stop"},location.origin);
-  preroll.cancel();isStopped=true;player.pause();player.currentTime=0;
+  preroll.cancel();preroll.releaseTab();isStopped=true;player.pause();player.currentTime=0;
   nowPlaying.textContent="Stopped";updateActiveTrack();
 }
 function playCurrentOrTop(){

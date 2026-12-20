@@ -155,3 +155,11 @@ html[data-ptg-contrast="high"] body.ptg-shell-ready .ptg-sidebar a.ptg-nav-link.
 .ptg-upgrade-dialog button{background:#fff8fc;color:#44213b;border:1px solid #a5558d}
 
 .ptg-nav-group[hidden]{display:none!important}
+
+.ptg-music-tab-control:not([hidden]){display:flex;align-items:center;gap:.55rem;max-width:100%;min-width:0;padding:.42rem .62rem;border:1px solid #6d617f;border-radius:.55rem;background:#252039;color:#fff;font:600 .8rem/1.25 system-ui;text-align:left;cursor:pointer}
+.ptg-music-tab-control[hidden]{display:none!important}
+.ptg-music-tab-control:focus-visible{outline:2px solid #e4ccff;outline-offset:2px}
+.ptg-sidebar .ptg-music-tab-control{margin:.35rem 0 .55rem;width:100%}
+.ptg-music-tab-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptg-music-tab-control[data-compact=true]{margin-inline-start:auto;flex:none;min-height:32px}
+.ptg-music-tab-control[data-compact=true] .ptg-music-tab-label{display:none}

@@ -127,7 +127,7 @@ async function setupAudio(song) {
       ""
     );
 
-    const preroll=musicPreroll(player,{message:showAudioNotice});
+    const preroll=musicPreroll(player,{message:showAudioNotice,title:()=>song.title});
     player.src = audioLink(cleanPath);
     registerPhoenixTrack(player.src,song.title);
 
@@ -168,6 +168,7 @@ async function setupAudio(song) {
       () => {
         if(isAppParent(window))window.parent.postMessage({type:"ptg-player-control",action:"stop"},location.origin);
         preroll.cancel();
+        preroll.releaseTab();
         player.pause();
         player.currentTime = 0;
       }

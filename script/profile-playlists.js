@@ -1,3 +1,4 @@
+import {bindSiteMusic} from "./site-music-tabs.mjs";
 import {parsePlaylist,matchPlaylist,exportPlaylist} from "./playlist-transfer.mjs";
 import {isAppParent,isAppPlaylistView} from "./mobile-core.mjs";
 import {registerPhoenixTrack} from "./phoenix-listener.js";
@@ -43,7 +44,9 @@ function showCurrent(){
   showLyrics(currentKey);
   $("profile-playlist-play").textContent=(isAppParent(window)?!appPlaying:audio.paused)?"▶ Play":"⏸ Pause";
 }
+const tabMusic=bindSiteMusic(audio,{title:()=>currentKey?songEntry(currentKey).title:"My Playlists"});
 function stopAudio(){
+  tabMusic.release();
   audio.pause();audio.removeAttribute("src");audio.load();
   currentKey="";appPlaying=false;appTrack=null;shuffleRemaining=[];showCurrent();
 }

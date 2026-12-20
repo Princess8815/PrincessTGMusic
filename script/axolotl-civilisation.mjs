@@ -301,7 +301,7 @@ if (root && new URLSearchParams(globalThis.location.search).get("server") !== "s
 } else if (root) {
   const tick = mountCivilisation(root);
   mountController(root);
-  if(root.querySelector("[data-civ-radio]"))void import("./axolotl-civilisation-radio.mjs?v=1").then(m=>m.mountCityRadio(root)).catch(console.error);
+  if(root.querySelector("[data-civ-radio]"))void import("./axolotl-civilisation-radio.mjs?v=music-tabs-1").then(m=>m.mountCityRadio(root)).catch(console.error);
   setInterval(tick, 200);
   // Returning via browser Back must rehydrate the purchase or relocated city.
   globalThis.addEventListener("pageshow", event => { if(event.persisted) globalThis.location.reload(); });

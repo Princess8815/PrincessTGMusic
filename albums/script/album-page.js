@@ -21,7 +21,7 @@ const audio=$("album-player");
 let tracks=[],official=[],currentId="",shuffling=false,repeating=false,shuffleBag=[],shuffleCycleStarted=false,history=[];
 let albumName="";
 function setMessage(text){$("album-playback-status").textContent=text;}
-const preroll=musicPreroll(audio,{message:setMessage});
+const preroll=musicPreroll(audio,{message:setMessage,title:()=>tracks.find(track=>track.id===currentId)?.title??albumName});
 function playable(){return tracks.filter(track=>track.audioKey.startsWith("audio/"));}
 function isPlaying(){return !audio.paused && !audio.ended;}
 function refreshNowPlaying(song){

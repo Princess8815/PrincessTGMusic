@@ -1,3 +1,4 @@
+import {mountMusicTabControl} from "./site-music-tabs.mjs";
 import {installControllerLauncher} from "./controller-launcher.js";
 // Public navigation renders independently of Firebase; account links attach later.
 import {publicError,errorCode} from "./site-errors.js";
@@ -263,6 +264,7 @@ function buildSidebar(){
     nav.append(section);
   }
   const feedback=document.createElement("button");feedback.type="button";feedback.className="ptg-nav-link ptg-feedback-button";feedback.textContent="Send Feedback";feedback.onclick=()=>import("./site-feedback.js").then(m=>m.openFeedback());nav.append(feedback);if(window.parent===window){const app=document.createElement("a");app.className="ptg-nav-link";app.href=siteUrl("app.html#install");app.textContent="Install App";nav.append(app);}
+  mountMusicTabControl(aside);
   aside.append(nav);
   attachUpgradeLink(nav);
   void import("./membership-ui.js").then(m=>m.attachUpgrade(nav)).catch(()=>{});
@@ -314,7 +316,7 @@ function buildMobileBar(){
   const brand=document.createElement("a");
   brand.className="ptg-mobile-title";brand.href=siteUrl("index.html");
   brand.textContent="PrincessTG Creations";
-  bar.append(button,brand);document.body.prepend(bar);
+  bar.append(button,brand);mountMusicTabControl(bar,{compact:true});document.body.prepend(bar);
   return button;
 }
 function init(){

@@ -1,10 +1,12 @@
+import {bindSiteMusic} from "./site-music-tabs.mjs";
 import {showMusicUpgrade} from "./music-upgrade-promo.js";
 const ASSET="/assets/ads/axolotl-rpg-princess.mp3";
 const HEARD="ptg-music-ad-heard-v1",LOCK="ptg-music-ad-playing-v1";
 export const AD_GRACE_MS=30*60*1000;
 export function adEligible(s){return !!s&&!s.error&&(!s.uid||s.ready&&s.active===true&&s.status==="free"&&!s.staff);}
-export function musicPreroll(audio,{message=()=>{},enabled=()=>true,watchMembership=null}={}){
+export function musicPreroll(audio,{message=()=>{},enabled=()=>true,watchMembership=null,title}={}){
  let entitlement=null,run=null;
+ const tabMusic=bindSiteMusic(audio,{title,onYield:()=>cancel()});
  // No ad while membership is unknown; playback doesn't wait for auth.
  function membership(s){entitlement=s;if(run&&!adEligible(entitlement))finish(true);}
  if(watchMembership)watchMembership(membership);
@@ -51,6 +53,7 @@ export function musicPreroll(audio,{message=()=>{},enabled=()=>true,watchMembers
   },true);
  }
  function start(){
+  tabMusic.claim();
   if(run||audio.currentTime>.15||audio.muted||audio.volume<=0||navigator.onLine===false||!adEligible(entitlement)||!enabled())return audio.play();
   const src=audio.getAttribute("src");
   if(!src||src===ASSET||src.startsWith("blob:"))return audio.play();
@@ -67,5 +70,5 @@ export function musicPreroll(audio,{message=()=>{},enabled=()=>true,watchMembers
    audio.play().catch(()=>{if(run===ad)finish(true);});
   });
  }
- return {start,cancel,get active(){return !!run;}};
+ return {start,cancel,releaseTab:tabMusic.release,get active(){return !!run;}};
 }
