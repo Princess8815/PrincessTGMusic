@@ -1,0 +1,129 @@
+// Original projection and artwork; game plot ids never change.
+export const TOWN_WIDTH=960, TOWN_HEIGHT=600;
+const ns="http://www.w3.org/2000/svg";
+const point=(u,v,z=0)=>[480+u*59-v*59,86+u*30+v*30-z];
+const fmt=(x)=>x.toFixed(1);
+function svgNode(doc,tag,attrs={}){
+  const el=doc.createElementNS(ns,tag);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+  return el;
+}
+function surface(doc,g,coords,fill,stroke="none",w=1){
+  const el=svgNode(doc,"polygon",{points:coords.map(([u,v,z])=>point(u,v,z).map(fmt).join(",")).join(" "),fill,stroke,"stroke-width":w,"stroke-linejoin":"round"});
+  g.append(el);return el;
+}
+function tile(doc,g,u,v,w,d,z,color,stroke="none"){
+  return surface(doc,g,[[u,v,z],[u+w,v,z],[u+w,v+d,z],[u,v+d,z]],color,stroke);
+}
+function solid(doc,g,u,v,w,d,h,colors,z=0){
+  surface(doc,g,[[u+w,v,z],[u+w,v+d,z],[u+w,v+d,z+h],[u+w,v,z+h]],colors[1]);
+  surface(doc,g,[[u,v+d,z],[u+w,v+d,z],[u+w,v+d,z+h],[u,v+d,z+h]],colors[2]);
+  tile(doc,g,u,v,w,d,z+h,colors[0]);
+}
+const stone=["#c1b49a","#7f7b6b","#9a9582"], pillar=["#ccbf9f","#777262","#a39c83"];
+const spots=[];
+for(let r=0;r<6;r++)for(let c=0;c<6;c++){
+  if((r===0||r===5)&&(c===0||c===5))continue;
+  const step=[1.53,2.47,3.41,4.62,5.56,6.5];
+  const x=step[c],y=step[r];
+  const [px,py]=point(x,y);
+  spots.push(Object.freeze({x,y,px,py}));
+}
+export const TOWN_SITES=Object.freeze(spots);
+export function directionalTownSite(index,key){
+  const a=TOWN_SITES[index];
+  if(!a)return -1;
+  const [dx,dy]={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[key]??[0,0];
+  if(!dx&&!dy)return -1;
+  let target=-1,best=Infinity;
+  TOWN_SITES.forEach((b,i)=>{
+    const x=b.px-a.px,y=b.py-a.py,front=x*dx+y*dy;
+    if(front<1)return;
+    const side=Math.abs(y*dx-x*dy);
+    const rank=front+side*1.6;
+    if(rank<best){target=i;best=rank;}
+  });
+  return target;
+}
+function tower(doc,g,u,v){
+  solid(doc,g,u,v,.56,.56,43,pillar);
+  solid(doc,g,u-.035,v-.035,.63,.63,5,stone,43);
+  for(const [x,y] of [[0,0],[.43,0],[0,.43],[.43,.43]])
+    solid(doc,g,u+x-.02,v+y-.02,.15,.15,7,pillar,48);
+  surface(doc,g,[[u+.27,v+.561,15],[u+.32,v+.561,15],[u+.32,v+.561,34],[u+.27,v+.561,34]],"#515044");
+}
+function wall(doc,g,u,v,w,d){
+  solid(doc,g,u,v,w,d,29,stone);
+  const along=w>d,n=Math.floor(Math.max(w,d)/.22);
+  for(let i=0;i<n;i++)solid(doc,g,u+(along?i*.22:0),v+(along?0:i*.22),
+    along?.11:w,along?d:.11,5,pillar,29);
+  for(let i=1;i<4;i++){
+    const z=i*6;
+    const a=along?point(u,v+d+.003,z):point(u+w+.003,v,z);
+    const b=along?point(u+w,v+d+.003,z):point(u+w+.003,v+d,z);
+    g.append(svgNode(doc,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#4b4835",opacity:.32,"stroke-width":.85}));
+  }
+}
+function tree(doc,g,u,v,seed){
+  const [x,y]=point(u,v);
+  g.append(svgNode(doc,"ellipse",{cx:x+3,cy:y+2,rx:10,ry:3.4,fill:"#2f4329",opacity:.35}));
+  g.append(svgNode(doc,"path",{d:"M"+(x-2)+" "+y+"L"+(x+1)+" "+(y-20)+"L"+(x+3)+" "+y+"Z",fill:"#634b35"}));
+  const colors=["#63774a","#7c8e55","#526a43"];
+  g.append(svgNode(doc,"path",{d:"M"+x+" "+(y-29)+"q7 6 8 17q-5 5 -16 0q0 -11 8 -17Z",fill:colors[seed%3]}));
+}
+export function makeTownScene(doc){
+  const svg=svgNode(doc,"svg",{viewBox:"0 0 "+TOWN_WIDTH+" "+TOWN_HEIGHT,class:"civ-town-diorama","aria-hidden":"true"});
+  const layer=()=>{const g=svgNode(doc,"g");svg.append(g);return g;};
+  const ground=layer();
+  ground.append(svgNode(doc,"rect",{x:0,y:0,width:TOWN_WIDTH,height:TOWN_HEIGHT,fill:"#83945b"}));
+  for(let i=0;i<46;i++){
+    const x=(i*79+14)%960,y=(i*113+11)%600;
+    ground.append(svgNode(doc,"ellipse",{cx:x,cy:y,rx:19+i%6*5,ry:6+i%7,fill:i%2?"#708452":"#a3ab72",opacity:.27}));
+  }
+  tile(doc,ground,-.45,-.45,8.9,8.9,-.5,"#657a49");
+  tile(doc,ground,.20,.20,7.6,7.6,0,"#b5a984","#837c5b");
+  const pavements=["#bcaf8d","#c4b795","#aa9d7b","#c9ba99","#b5a684"];
+  for(let y=0;y<34;y++)for(let x=0;x<34;x++){
+    const px=.24+x*.222,py=.24+y*.222;
+    tile(doc,ground,px,py,.215,.215,0,pavements[(x*19+y*13+x*y)%5]);
+  }
+  for(const s of TOWN_SITES){
+    tile(doc,ground,s.x-.37,s.y-.37,.74,.74,.2,"#8f9b6c","#9a926b");
+    tile(doc,ground,s.x-.28,s.y-.28,.56,.56,.4,"#afa887","#8a8864");
+  }
+  tile(doc,ground,.45,.45,1.38,1.38,1,"#cfc099","#a89c78");
+  const back=layer();
+  wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
+  tower(doc,back,.04,.04);tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
+  for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.68,.69],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
+  const front=layer();
+  wall(doc,front,7.67,.37,.20,7.36);
+  wall(doc,front,.37,7.67,2.66,.20);wall(doc,front,4.85,7.67,2.86,.20);
+  tower(doc,front,7.44,7.44);tower(doc,front,2.79,7.48);tower(doc,front,4.71,7.48);
+  for(const [i,[u,v]] of [[-.88,2.8],[-.68,4.4],[1.52,-.65],[3.7,-.86],[5.88,-.55],[8.52,6.24],[5.77,8.56],[-.45,6.7]].entries())tree(doc,front,u,v,i);
+  return svg;
+}
+const palettes={
+  Housing:["#f3ce94","#a8825b","#c8a67c","#945638","#713c2d"],
+  Military:["#b9b9aa","#626978","#9396a0","#596773","#34404c"],
+  Government:["#e3d4a9","#a48f70","#c9b181","#696d88","#454a6b"],
+  Economy:["#e0c598","#947357","#bf9b72","#687853","#434f37"]
+};
+export function makeTownBuilding(doc,id,group){
+  const svg=svgNode(doc,"svg",{viewBox:"-4 -4 106 77","aria-hidden":"true"});
+  const c=palettes[group]??palettes.Economy;
+  const wide=["barracks","bigHouse","marketplace","castle","walls","hospital"].includes(id);
+  const tall=["mansion","castle","beaconTower","walls"].includes(id);
+  const poly=(points,fill,stroke="#42392e")=>svg.append(svgNode(doc,"polygon",{points,fill,stroke,"stroke-width":1,"stroke-linejoin":"round"}));
+  poly("9,47 57,66 95,48 48,30","#433d2f66","none");
+  const w=wide?74:66,h=tall?19:25, top=h-10;
+  poly("21,"+(h+8)+" 54,"+(h+19)+" 54,57 21,45",c[2]);
+  poly("54,"+(h+19)+" "+w+","+(h+7)+" "+w+",43 54,57",c[1]);
+  poly("16,"+(h+9)+" 36,"+top+" "+(w+5)+","+(h+7)+" 54,"+(h+23),c[3]);
+  poly("36,"+top+" "+(w-12)+","+(top-3)+" "+(w+5)+","+(h+7)+" 54,"+(h+23),c[4]);
+  poly("28,"+(h+14)+" 34,"+(h+16)+" 34,48 28,46","#403e36");
+  poly("43,43 49,45 49,55 43,53","#503e31");
+  poly("58,43 63,40 63,46 58,49","#615d4d");
+  if(tall){poly("29,"+(top+2)+" 37,"+(top+5)+" 37,"+(top-9)+" 29,"+(top-12),c[2]);poly("29,"+(top-12)+" 35,"+(top-17)+" 43,"+(top-12)+" 37,"+(top-9),c[3]);}
+  return svg;
+}

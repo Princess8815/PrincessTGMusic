@@ -120,3 +120,33 @@
 .civ-city-plot-tile:not([data-building=""]) .civ-city-plot-name,.civ-city-plot-tile:not([data-building=""]) .civ-city-plot-level{z-index:1;background:#241b18db;color:#fff0d4;border-radius:.12rem;padding:.02rem .12rem}
 .civ .civ-city-plot-board .civ-city-plot-tile:not(:disabled):hover,.civ .civ-city-plot-board .civ-city-plot-tile[aria-pressed="true"]{border-color:#fff1b6!important;background:#fff0be26!important;box-shadow:none!important}
 @media(min-width:721px){.civ-city-plot-tiles[data-district="central"]>.civ-city-plot-tile:nth-child(8n+4){margin-right:.23rem}.civ-city-plot-tiles[data-district="central"]>.civ-city-plot-tile:nth-child(8n+5){margin-left:.23rem}.civ-city-plot-tiles[data-district="central"]>.civ-city-plot-tile:nth-child(n+17):nth-child(-n+24){margin-top:.2rem}}
+
+/* The main town is a single projected scene. Buttons stay native and overlap only the lot footprints. */
+.civ-town-diorama,.civ-town-building-model{display:none}
+.civ-city-plot-scene.civ-city-iso{aspect-ratio:8/5;padding:0;background:#83945b;isolation:isolate;container-type:inline-size}
+.civ-city-iso .civ-town-diorama{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.civ-city-iso .civ-town-ramparts,.civ-city-iso .civ-city-plaza-gardens{display:none}
+.civ-city-iso .civ-city-plot-plaza{position:absolute;inset:13% auto auto 50%;transform:translateX(-50%);width:clamp(3.2rem,15cqw,9.5rem);min-height:0;margin:0;border-radius:0;background:none;overflow:visible;box-shadow:none;z-index:500}
+.civ .civ-city-iso .civ-city-plot-hall{min-width:0;min-height:0;padding:0;background:transparent!important;color:#fff0cf!important}
+.civ-city-iso .civ-city-hall-art{width:clamp(3rem,13cqw,8rem);height:clamp(2.1rem,9cqw,5.25rem)}
+.civ-city-iso .civ-city-hall-caption,.civ-city-iso .civ-city-hall-level{background:#3e3427e6;color:#fff5d7;border-radius:.15rem;padding:.03rem .22rem;text-shadow:none}
+.civ-city-iso .civ-city-hall-caption{font-size:clamp(.57rem,1.7cqw,.86rem)}
+.civ-city-iso .civ-city-hall-level{display:none}
+.civ-city-iso .civ-city-plot-hall:is(:focus-visible,:hover) .civ-city-hall-level{display:block}
+.civ-city-iso .civ-city-plot-tiles[data-district="central"]{position:absolute;inset:0;display:block;padding:0;margin:0;border:0;background:transparent}
+.civ .civ-city-plot-board .civ-city-iso .civ-city-plot-tile{position:absolute;left:var(--town-x);top:var(--town-y);transform:translate(-50%,-51%);width:8%;height:8%;min-width:14px;min-height:0;margin:0;padding:0;overflow:visible;border:0!important;background:transparent!important;box-shadow:none!important;isolation:auto;border-radius:0}
+.civ-city-iso .civ-city-plot-tile .civ-city-lot-illustration{inset:19% 3% 10%;background:#e1d5a757;transform:none;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);opacity:0;box-shadow:none}
+.civ-city-iso .civ-city-plot-tile .civ-city-lot-illustration::before,.civ-city-iso .civ-city-plot-tile .civ-city-lot-illustration::after{display:none}
+.civ-city-iso .civ-city-plot-tile:is(:hover,:focus-visible,[aria-pressed="true"]) .civ-city-lot-illustration{opacity:1}
+.civ-city-iso .civ-city-plot-tile:not([data-building=""]) .civ-town-building-model{display:block;position:absolute;inset:-100% -26% -11%;pointer-events:none;filter:drop-shadow(0 1px 0 #3d422768)}
+.civ-city-iso .civ-town-building-model svg{width:100%;height:100%;overflow:visible}
+.civ-city-iso .civ-city-plot-tile .civ-city-plot-icon{display:none}
+.civ-city-iso .civ-city-plot-tile[data-building=""]:is(:hover,:focus-visible,[aria-pressed="true"]) .civ-city-plot-icon{display:grid;width:1rem;height:1rem;background:none;color:#42361d;text-shadow:0 1px #f2daad}
+.civ-city-iso .civ-city-plot-tile .civ-city-plot-name,.civ-city-iso .civ-city-plot-tile .civ-city-plot-level{display:none}
+.civ-city-iso .civ-city-plot-tile:is(:hover,:focus-visible,[aria-pressed="true"]) .civ-city-plot-name:not(:empty){display:block;position:absolute;z-index:1;top:68%;white-space:nowrap}
+.civ-city-iso .civ-city-plot-tile[data-pending="true"]::after{content:"";position:absolute;inset:17% 0 8%;pointer-events:none;background:repeating-linear-gradient(125deg,#ffe091aa 0 3px,transparent 3px 6px);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+
+.civ-village:has(#city-grid-panel:not([hidden])){width:min(100%,64rem)}
+.civ-city-plot-scene.civ-city-iso{width:100%;max-width:58rem;margin-inline:auto}
+.civ .civ-city-plot-board .civ-city-iso .civ-city-plot-hall{border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+.civ-city-iso .civ-city-plot-hall:focus-visible{outline:2px solid #fff0bf;outline-offset:2px}

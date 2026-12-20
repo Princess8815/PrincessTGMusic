@@ -1,3 +1,4 @@
+import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,directionalTownSite,makeTownScene,makeTownBuilding} from "./axolotl-civilisation-city-isometric.mjs";
 import {CITY_PAGE_SIZE} from "./axolotl-civilisation-city-plots.mjs";
 import {createCitySprite} from "./axolotl-civilisation-city-art.mjs";
 const SHAPES={
@@ -92,6 +93,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   ramparts.setAttribute("aria-hidden","true");
   for(const part of ["north","east","south","west","tower-nw","tower-ne","tower-sw","tower-se","gate"])ramparts.append(el("i","civ-town-"+part));
   const plaza=el("div","civ-city-plot-plaza");
+  const diorama=makeTownScene(doc);
   plaza.append(el("span","civ-city-plaza-gardens"));
   const hallButton=button("civ-city-plot-hall","",()=>{
     if(!hall)return;
@@ -147,7 +149,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
   });
   actions.append(submit,open);
   detail.append(detailTitle,description,picker,quoteLine,availability,actions);
-  scene.append(ramparts,plaza,tiles);board.append(scene,detail);host.append(header,board);
+  scene.append(diorama,ramparts,plaza,tiles);board.append(scene,detail);host.append(header,board);
   const tileNodes=Array.from({length:CITY_PAGE_SIZE},(_,slot)=>{
     const b=button("civ-city-plot-tile","",()=>{
       const plot=district[slot];
@@ -163,7 +165,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
       const columns=Number(doc.defaultView?.getComputedStyle(tiles).getPropertyValue("--city-columns"))||5;
       const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[event.key];
       if(step===undefined)return;
-      const next=slot+step;
+      const next=hall?directionalTownSite(slot,event.key):slot+step;
       if(next<0&&event.key==="ArrowUp"&&hall){event.preventDefault();hallButton.focus();return;}
       if(next<0||next>=tileNodes.length||tileNodes[next].b.hidden)return;
       event.preventDefault();
@@ -173,9 +175,13 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     const name=el("span","civ-city-plot-name");
     const level=el("span","civ-city-plot-level");
     const lot=el("span","civ-city-lot-illustration");
+    const model=el("span","civ-town-building-model");
+    model.setAttribute("aria-hidden","true");
+    const spot=TOWN_SITES[slot];
+    if(spot){b.style.setProperty("--town-x",spot.px/TOWN_WIDTH*100+"%");b.style.setProperty("--town-y",spot.py/TOWN_HEIGHT*100+"%");b.style.zIndex=String(Math.round(spot.py));}
     lot.setAttribute("aria-hidden","true");
-    b.append(lot,picture,name,level);tiles.append(b);
-    return {b,picture,name,level,displayed:null};
+    b.append(lot,model,picture,name,level);tiles.append(b);
+    return {b,picture,name,level,model,displayed:null};
   });
   function turnPage(delta){
     if(delta<0&&page===0||delta>0&&goNext.disabled)return;
@@ -200,6 +206,8 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     goBack.disabled=page===0;
     goNext.disabled=!rows.length||rows.some(row=>!row.id&&!row.pending);
     tiles.dataset.district=hall?"central":"outer";
+    scene.classList.toggle("civ-city-iso",Boolean(hall));
+    diorama.hidden=!hall;
     text(pageLabel,page?"Outer district":"Town center");
     for(const [slot,node] of tileNodes.entries()){
       const plot=district[slot];
@@ -209,7 +217,11 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
       const id=plot.id||pending?.id||"";
       const name=catalog[id]?.label??(id||"Empty plot");
       const level=pending?"Building · "+duration((pending.finishesAt-time)/1000):plot.id?"Level "+plot.level:"";
-      if(node.displayed!==id){node.picture.replaceChildren(icon(id));node.displayed=id;}
+      if(node.displayed!==id){
+        node.picture.replaceChildren(icon(id));
+        node.model.replaceChildren(...(id?[makeTownBuilding(doc,id,catalog[id]?.group)]:[]));
+        node.displayed=id;
+      }
       node.b.dataset.building=id;
       node.b.dataset.group=catalog[id]?.group??GROUPS[id]??"";
       node.b.dataset.pending=String(!!plot.pending);
