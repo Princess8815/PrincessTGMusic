@@ -2,13 +2,13 @@ import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
 const MINUTE=60_000;
-export const SOLO_NORMAL_TRUCE_MS=72*60*MINUTE;
+const LEGACY_NORMAL_TRUCE_MS=72*60*MINUTE;
 export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
   peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
   easy:{name:"Easy",description:"Rivals grow slowly and may raid for supplies, but never conquer your cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
-  normal:{name:"Normal",description:"Rivals grow steadily. In a new Solo game, automatic attacks and NPC wars wait 72 real hours.",growth:18,interval:26,grace:30,siege:.55,losses:3},
+  normal:{name:"Normal",description:"Rivals grow steadily. New Solo games are protected until an owned Town Hall reaches level 5 or you launch an attack.",growth:18,interval:26,grace:30,siege:.55,losses:3},
   hard:{name:"Hard",description:"Rivals grow quickly and launch frequent raids and sieges.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
@@ -65,16 +65,16 @@ const amounts=o=>Object.fromEntries(troopKeys.flatMap(key=>{
 const total=bag=>Object.values(bag??{}).reduce((sum,n)=>sum+number(n),0);
 const difficultyId=id=>Object.hasOwn(SOLO_DIFFICULTIES,id)?id:"normal";
 const rules=ai=>SOLO_DIFFICULTIES[ai.difficulty];
-const truceDeadline=ai=>ai.truceGameUntil??ai.truceUntil??0;
-const underTruce=(ai,at)=>ai.difficulty==="normal"&&at<truceDeadline(ai);
-export function retimeSoloTruce(ai,deadline){
-  if(!ai?.truceUntil)return;
-  const prior=truceDeadline(ai);
-  ai.truceGameUntil=deadline;
-  // Only pull the original truce gate forward; do not reschedule a post-truce attack or plan.
-  for(const key of ["nextAttack","nextPlan"]){
-    if(ai[key]===prior&&ai.updatedAt<prior)ai[key]=Math.max(ai.updatedAt,deadline);
-  }
+export const soloProtectionActive=ai=>ai?.difficulty==="normal"&&ai.protectionActive===true;
+export function endSoloProtection(ai,reason,at=Date.now()){
+  if(!soloProtectionActive(ai)||!["townHall","attack"].includes(reason)||!Number.isSafeInteger(at)||at<0)return false;
+  const released=Math.max(ai.startedAt,at);
+  ai.protectionActive=false;
+  ai.protectionEndedAt=released;
+  ai.protectionEndedBy=reason;
+  ai.nextAttack=released;
+  ai.nextPlan=released;
+  return true;
 }
 const eventKinds=new Set(["incoming","raid","siege","playerAttack","lost","war","plan","task","joined","gameOver","alliance"]);
 const taskKinds=new Set(["prestige","troops","attacksWon","townHall"]);
@@ -139,18 +139,25 @@ function restoreOrder(value,peaceful){
 export function createSoloAi(difficulty,now=Date.now()){
   const id=difficultyId(difficulty);
   return restoreSoloAi({startedAt:now,pacingVersion:1,
-    truceUntil:id==="normal"?now+SOLO_NORMAL_TRUCE_MS:0},id,now);
+    protectionActive:id==="normal"},id,now);
 }
 
-export function restoreSoloAi(raw,difficulty,now=Date.now(),{truceOffset=0}={}){
+export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
   const source=obj(raw),id=difficultyId(difficulty??source.difficulty),cfg=SOLO_DIFFICULTIES[id];
   const restored=Array.isArray(source.alliances)?source.alliances.map(restoreAlliance).filter(Boolean).slice(0,12):baseAlliances();
   const alliances=restored.length?[...new Map(restored.map(a=>[a.id,a])).values()]:baseAlliances();
   for(const a of alliances)a.wars=a.wars.filter(target=>target!==a.id&&alliances.some(other=>other.id===target));
   const start=timestamp(source.startedAt,now);
-  const freshPacing=source.pacingVersion===1, end=start+SOLO_NORMAL_TRUCE_MS;
-  const truceUntil=freshPacing&&id==="normal"&&Number.isSafeInteger(end)&&source.truceUntil===end?end:0;
-  const truceGameUntil=Math.max(0,truceUntil-truceOffset);
+  const freshPacing=source.pacingVersion===1, legacyDeadline=start+LEGACY_NORMAL_TRUCE_MS;
+  const oldTimed=id==="normal"&&freshPacing&&source.protectionActive===undefined
+    &&Number.isSafeInteger(legacyDeadline)&&source.truceUntil===legacyDeadline;
+  const legacyProtected=oldTimed&&realAt<legacyDeadline;
+  const legacyGate=timestamp(source.truceGameUntil,legacyDeadline);
+  // A wall-clock deadline that expired while paused must not leave an
+  // additional future game-clock gate. Preserve genuinely post-truce plans.
+  const attackClock=(value,fallback)=>oldTimed&&!legacyProtected&&(value===legacyGate||value===legacyDeadline)
+    ? Math.min(value,now):timestamp(value,fallback);
+  const protectionActive=id==="normal"&&(source.protectionActive===true||source.protectionActive===undefined&&legacyProtected);
   const savedRivals=new Map(list(source.rivals).filter(r=>rivalIds.has(r?.id)).map(r=>[r.id,r]));
   const rivals=roster.map((entry,i)=>{
     const prior=savedRivals.get(entry.id);
@@ -159,9 +166,10 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{truceOffset=0}={}){
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
   const ai={difficulty:id,startedAt:start,updatedAt:timestamp(source.updatedAt,start),
-    ...(freshPacing?{pacingVersion:1,truceUntil,...(truceOffset&&truceUntil?{truceGameUntil}:{})}:{}),
-    nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:Math.max(truceGameUntil,timestamp(source.nextAttack,start+cfg.grace*MINUTE)),
-    nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:Math.max(truceGameUntil,timestamp(source.nextPlan,start+12*MINUTE)),
+    ...(freshPacing?{pacingVersion:1}:{}),protectionActive,
+    ...(!protectionActive&&["townHall","attack"].includes(source.protectionEndedBy)&&Number.isSafeInteger(source.protectionEndedAt)?{protectionEndedBy:source.protectionEndedBy,protectionEndedAt:source.protectionEndedAt}:{}),
+    nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:attackClock(source.nextAttack,start+cfg.grace*MINUTE),
+    nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:attackClock(source.nextPlan,start+12*MINUTE),
     serial:int(source.serial,0,Number.MAX_SAFE_INTEGER-1),seed:int(source.seed,0,0xffffffff,(start^0x6e2b9c31)>>>0),
     rivals,alliances,playerAlliance:ownAlliance,
     incoming:list(source.incoming).map(o=>restoreOrder(o,id==="peaceful")).filter(Boolean).map(o=>id==="easy"?{...o,kind:"raid"}:o).slice(0,12),
@@ -205,7 +213,7 @@ function reinforcement(ai,order,at){
 }
 function scheduleAttack(ai,cities,at){
   const cfg=rules(ai);
-  if(!cfg.interval||ai.gameOver||!cities.length||underTruce(ai,at))return;
+  if(!cfg.interval||ai.gameOver||!cities.length||soloProtectionActive(ai))return;
   const own=playersAlliance(ai);
   const candidates=ai.rivals.filter(r=>r.readyAt<=at&&r.allianceId!==own?.id);
   if(!candidates.length)return;
@@ -343,7 +351,7 @@ function tickAlliance(ai,stats,at){
   if(player?.owner==="npc")offerTask(ai,stats,at);
   // NPC diplomacy does not obey the player-vs-NPC attack difficulty.
   const actors=ai.alliances.filter(a=>a.owner==="npc");
-  if(!underTruce(ai,at)&&actors.length>1&&random(ai)<.44){
+  if(!soloProtectionActive(ai)&&actors.length>1&&random(ai)<.44){
     const source=actors[Math.floor(random(ai)*actors.length)];
     const targets=actors.filter(a=>a!==source&&!source.wars.includes(a.id));
     if(targets.length)declareWar(ai,source,targets[Math.floor(random(ai)*targets.length)],at);
@@ -358,17 +366,19 @@ function stat(stats,key){
 export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),loseCity=()=>{}}={}){
   if(!ai||ai.gameOver||!Number.isSafeInteger(now)||now<=ai.updatedAt)return [];
   const before=ai.serial, cfg=rules(ai), owned=playerCities(cities);
+  if(stat(stats,"townHall")>=5||owned.some(city=>city.state?.buildings?.townHall>=5))endSoloProtection(ai,"townHall",now);
+  const protectedCampaign=soloProtectionActive(ai);
   // Replay the whole absence in bounded batches rather than dropping older time.
   const floor=ai.updatedAt;
   let processed=floor, exhausted=true;
   ai.nextTick=Math.max(ai.nextTick,floor);
-  ai.nextAttack=Math.max(ai.nextAttack,floor,truceDeadline(ai));
+  ai.nextAttack=Math.max(ai.nextAttack,floor);
   ai.nextAlliance=Math.max(ai.nextAlliance,floor);
-  ai.nextPlan=Math.max(ai.nextPlan,floor,truceDeadline(ai));
+  ai.nextPlan=Math.max(ai.nextPlan,floor);
   for(let steps=0;steps<420&&!ai.gameOver;steps++){
     const nextIncoming=ai.incoming.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextOutgoing=ai.plans.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
-    const next=Math.min(ai.nextTick,ai.nextAlliance,ai.nextPlan,cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing);
+    const next=Math.min(ai.nextTick,ai.nextAlliance,protectedCampaign?Infinity:ai.nextPlan,!protectedCampaign&&cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing);
     if(next>now){exhausted=false;break;}
     const at=Math.max(floor,next);processed=at;
     const due=ai.incoming.filter(order=>order.arrivesAt<=at);
@@ -414,9 +424,9 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       tickAlliance(ai,stats,at);
       ai.nextAlliance=at+8*MINUTE;
     }
-    if(ai.nextPlan<=at){
+    if(!protectedCampaign&&ai.nextPlan<=at){
       const actors=ai.alliances.filter(a=>a.owner==="npc"&&a.wars.length);
-      if(!underTruce(ai,at)&&actors.length){
+      if(actors.length){
         const player=playersAlliance(ai);
         const source=player?.owner==="npc"&&player.wars.length?player:actors[Math.floor(random(ai)*actors.length)];
         const target=allianceFor(ai,source.wars[Math.floor(random(ai)*source.wars.length)]);
@@ -424,7 +434,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       }
       ai.nextPlan=at+12*MINUTE;
     }
-    if(cfg.interval&&ai.nextAttack<=at){
+    if(!protectedCampaign&&cfg.interval&&ai.nextAttack<=at){
       scheduleAttack(ai,owned,at);
       ai.nextAttack=at+Math.max(3,cfg.interval+Math.floor(random(ai)*7)-3)*MINUTE;
     }

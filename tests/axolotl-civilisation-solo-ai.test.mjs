@@ -2,7 +2,7 @@ import {battleTile,terrainAt} from "../script/axolotl-civilisation-world-map.mjs
 import {ancientTile} from "../script/axolotl-civilisation-ancient.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSoloAi,SOLO_NORMAL_TRUCE_MS,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {createSoloAi,endSoloProtection,soloProtectionActive,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
 const game=id=>restoreSoloAi(null,id,started);
@@ -252,33 +252,70 @@ test("fresh rivals start at Town Hall 1 with no standing army on every difficult
    const ai=createSoloAi(mode,started);
    assert.ok(ai.rivals.every(r=>r.tier===1&&r.power===0),mode);
    assert.deepEqual(soloRivalDefense(ai,ai.rivals[0].id).troops,{});
-   assert.equal(ai.truceUntil,mode==="normal"?started+SOLO_NORMAL_TRUCE_MS:0);
+   assert.equal(soloProtectionActive(ai),mode==="normal");
  }
  const old=restoreSoloAi({startedAt:started,rivals:[{id:"rival-1",tier:6,power:3000}]},"normal",started);
  assert.equal(old.rivals[0].tier,6);assert.equal(old.rivals[0].power,3000);
- assert.equal(old.truceUntil,undefined);assert.equal(old.nextAttack,started+30*min);
+ assert.equal(soloProtectionActive(old),false);assert.equal(old.nextAttack,started+30*min);
  advanceSoloAi(old,started+30*min,{cities:[one]});
  assert.equal(old.incoming.length,1,"existing campaigns do not acquire the grace period");
 });
 
-test("fresh Normal preserves a real 72-hour truce through reload and full offline catch-up",()=>{
- const deadline=started+72*60*min, ai=createSoloAi("normal",started);
- function consume(state,until){
-   let guard=50;
-   while(state.updatedAt<until&&guard-->0)advanceSoloAi(state,until,{cities:[one],resolveRaid:()=>assert.fail("No offensive arrival during grace")});
-   assert.equal(state.updatedAt,until);
- }
- consume(ai,started+175*min);
- const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",started+200*min);
- assert.equal(copy.truceUntil,deadline);
- consume(copy,deadline-1);
- assert.ok(copy.rivals.every(r=>r.tier>=4&&r.tier<=6),"steady progress, not an instant max");
+function protectedCatchup(ai,until,context={}){
+ let guard=100;
+ while(ai.updatedAt<until&&guard-->0)advanceSoloAi(ai,until,{cities:[one],...context});
+ assert.equal(ai.updatedAt,until);
+}
+test("fresh Normal protection survives real time, save/reload and offline catch-up",()=>{
+ const ai=createSoloAi("normal",started), later=started+168*60*min;
+ protectedCatchup(ai,started+175*min);
+ const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",started+200*min,{realAt:later});
+ protectedCatchup(copy,later,{resolveRaid:()=>assert.fail("No offensive arrival during protection")});
+ assert.ok(soloProtectionActive(copy));
+ assert.ok(copy.rivals.every(r=>r.power>0&&r.tier>=5),"steady development continues");
  assert.ok(copy.alliances.length>3,"factions can form alliances while protected");
- assert.ok(copy.alliances.every(a=>a.wars.length===0),"no NPC alliances start wars during grace");
+ assert.ok(copy.alliances.every(a=>a.wars.length===0),"no automatic NPC wars during protection");
  assert.equal(copy.incoming.length,0);assert.equal(copy.plans.length,0);
  assert.ok(copy.events.every(e=>!["incoming","raid","siege","war","plan"].includes(e.type)));
- consume(copy,deadline);
- assert.equal(copy.incoming.length,1);
- assert.equal(copy.incoming[0].issuedAt,deadline);
- assert.ok(copy.incoming[0].arrivesAt>deadline);
+});
+
+test("reaching Town Hall 5 in any owned city or launching an attack permanently ends protection",()=>{
+ const ai=createSoloAi("normal",started), later=started+3*60*min;
+ protectedCatchup(ai,later,{cities:[one,{...two,state:{buildings:{townHall:4}}}]});
+ assert.equal(soloProtectionActive(ai),true);
+ const completedAt=later+min;
+ protectedCatchup(ai,completedAt,{cities:[one,{...two,state:{buildings:{townHall:5}}}]});
+ assert.equal(soloProtectionActive(ai),false);
+ assert.equal(ai.protectionEndedAt,completedAt);
+ assert.equal(ai.incoming[0].issuedAt,completedAt);
+ const saved=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",completedAt);
+ assert.equal(soloProtectionActive(saved),false);
+ assert.equal(saved.protectionEndedBy,"townHall");
+ const attacker=createSoloAi("normal",started);
+ assert.equal(endSoloProtection(attacker,"cancelled",later),false);
+ assert.equal(soloProtectionActive(attacker),true);
+ assert.equal(endSoloProtection(attacker,"attack",later),true);
+ assert.equal(endSoloProtection(attacker,"townHall",later+min),false);
+ assert.equal(restoreSoloAi(attacker,"normal",later+min).protectionEndedBy,"attack");
+});
+
+test("only unexpired legacy 72-hour protection migrates, including saves paused by the old clock",()=>{
+ const legacy=createSoloAi("normal",started);
+ delete legacy.protectionActive;
+ legacy.truceUntil=started+72*60*min;
+ legacy.truceGameUntil=legacy.truceUntil-24*60*min;
+ legacy.nextAttack=legacy.truceGameUntil;
+ legacy.rivals[0].tier=4;
+ legacy.updatedAt=started+10*min;
+ const active=restoreSoloAi(legacy,"normal",started+10*min,{realAt:legacy.truceUntil-1});
+ assert.equal(soloProtectionActive(active),true);
+ assert.equal(active.rivals[0].tier,4);
+ assert.equal(active.truceUntil,undefined);
+ const expired=restoreSoloAi(legacy,"normal",started+10*min,{realAt:legacy.truceUntil});
+ assert.equal(soloProtectionActive(expired),false);
+ assert.equal(expired.nextAttack,started+10*min);
+ assert.equal(expired.rivals[0].tier,4);
+ const postTruce={...legacy,nextAttack:legacy.nextAttack+30*min};
+ assert.equal(restoreSoloAi(postTruce,"normal",started+10*min,{realAt:legacy.truceUntil}).nextAttack,postTruce.nextAttack);
+ assert.equal(soloProtectionActive(restoreSoloAi({startedAt:started},"normal",started+min)),false);
 });
