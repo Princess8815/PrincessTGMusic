@@ -16,3 +16,14 @@ test("expanded city IDs do not collide with or renumber legacy regions",()=>{
   assert.deepEqual(worldPointForCityId(cityWorldId(place)),{x:place.worldX,y:place.worldY,region:place.region});
  }
 });
+
+test("verified Solo standings data is coordinate-free while exploration retains map markers",async()=>{
+ const {initialVerifiedWorld,verifiedPublicWorld}=await import("../workers/cd-store/civilisation-verified-world.mjs");
+ const {freshCampaign}=await import("../script/axolotl-civilisation-solo-campaign.mjs");
+ const now=1_000_000, starter=freshCampaign("easy",now);
+ const progress=initialVerifiedWorld("easy",now,starter.capital,"UTC");
+ const {rivals,npcSites}=verifiedPublicWorld(progress.active.state,progress.ai,null,progress.cities,progress.active);
+ assert.equal(rivals.length,72);
+ assert.ok(rivals.every(row=>!Object.hasOwn(row,"x")&&!Object.hasOwn(row,"y")));
+ assert.ok(npcSites.some(tile=>tile.id===rivals[0].id&&Number.isSafeInteger(tile.x)&&Number.isSafeInteger(tile.y)));
+});

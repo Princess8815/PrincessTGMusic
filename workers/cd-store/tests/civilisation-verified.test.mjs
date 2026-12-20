@@ -270,7 +270,7 @@ test("public scores ignore all client saves and are projected from committed ver
  const result=await f.rank(publish);
  assert.ok(result.prestige>0&&result.prestige<1000000);
  const {entries}=await f.rank({action:"verified-rank-list"},"bob");
- assert.deepEqual(entries,[{alias:"Alice Axolotl",prestige:result.prestige,townHall:1,mine:false,rank:1}]);
+ assert.deepEqual(entries,[{alias:"Alice Axolotl",prestige:result.prestige,mine:false,rank:1}]);
  await f.rank({action:"verified-rank-remove"},"bob");
  assert.equal((await f.rank({action:"verified-rank-list"})).entries.length,1);
  await f.rank({action:"verified-rank-remove"});
@@ -428,7 +428,7 @@ test("public verified Prestige sums committed cities, regardless of active city"
  assert.equal(before.totals.prestige,120);
  assert.equal(before.totals.townHall,2);
  const score=await f.rank({action:"verified-rank-publish",alias:"Alice Axolotl"});
- assert.equal(score.prestige,120);assert.equal(score.townHall,2);assert.equal(score.difficulty,"easy");
+ assert.equal(score.prestige,120);assert.equal(Object.hasOwn(score,"townHall"),false);assert.equal(score.difficulty,"easy");
 });
 
 test("normal city relief and recovery use the server-owned roster and balances",async()=>{
@@ -719,9 +719,9 @@ test("older Firebase cities publish to their own difficulty with saved provenanc
  await assert.rejects(f.rank(input,"bob"),{status:409});
  await assert.rejects(f.rank({action:"verified-rank-publish",alias:"Alice Axolotl"}),{status:409});
  const posted=await f.rank(input);
- assert.deepEqual(posted,{published:true,prestige:1145,townHall:4,difficulty:"easy",source:"saved"});
+ assert.deepEqual(posted,{published:true,prestige:1145,difficulty:"easy",source:"saved"});
  const ranks=(await f.rank({action:"verified-rank-list",difficulty:"easy"},"bob")).entries;
- assert.deepEqual(ranks,[{alias:"Alice Axolotl",prestige:1145,townHall:4,source:"saved",mine:false,rank:1}]);
+ assert.deepEqual(ranks,[{alias:"Alice Axolotl",prestige:1145,source:"saved",mine:false,rank:1}]);
  assert.deepEqual((await f.rank({action:"verified-rank-list",difficulty:"hard"})).entries,[]);
  assert.deepEqual(f.docs.get(part),before);
  assert.equal(f.docs.has("civilisationVerified/alice"),false);
@@ -780,4 +780,19 @@ test("fresh Easy rivals keep pace with a slow city through Academy, Barracks and
  assert.ok(final.world.rivals.every(r=>r.tier>=2&&r.tier<=3));
  assert.ok(final.world.protected);
  assert.equal(final.world.incoming.length,0);
+});
+
+test("leaderboard list allowlists public score fields from legacy rows",async()=>{
+ const f=fixture();
+ const legacy={uid:"alice",alias:"Old River",prestige:300,townHall:4,troops:10,embassyLevel:2,x:123,y:234,source:"saved"};
+ const modern={uid:"bob",alias:"New River",prestige:500};
+ const key="civilisationVerifiedPrestige/solo-board-easy";
+ const original=JSON.stringify([legacy,modern]);
+ f.docs.set(key,{updateTime:"previous",fields:{payload:{stringValue:original}}});
+ const result=await f.rank({action:"verified-rank-list",difficulty:"easy"},"bob");
+ assert.deepEqual(result.entries,[
+   {alias:"New River",prestige:500,mine:true,rank:1},
+   {alias:"Old River",prestige:300,source:"saved",mine:false,rank:2},
+ ]);
+ assert.equal(f.docs.get(key).fields.payload.stringValue,original,"reading does not rewrite existing scores");
 });

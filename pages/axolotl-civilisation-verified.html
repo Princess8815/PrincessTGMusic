@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-verified.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
-<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=classic-parity-1"></script>
+<script type="module" src="../script/axolotl-civilisation-verified.mjs?v=city-privacy-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -33,7 +33,7 @@
   </form>
   <section class="civ-panel civ-prestige" data-verified-rankings aria-labelledby="verified-rank-title">
     <h2 id="verified-rank-title">Verified high scores</h2>
-    <p>Your score goes on your campaign's difficulty board. Publishing shares your chosen nickname, verified Prestige, and Town Hall level.</p>
+    <p>Your score goes on your campaign's difficulty board. Publishing shares your chosen nickname and Prestige, not city details.</p>
     <form class="civ-prestige-actions">
       <fieldset data-rank-publication hidden>
       <label>Ranking nickname <input type="text" data-rank-name autocomplete="off" minlength="3" maxlength="24" required></label>
@@ -45,7 +45,7 @@
     </form>
     <p role="status" data-rank-status>Sign in to see verified scores.</p>
     <table hidden><caption class="civ-sr-only">Top 25 verified Prestige scores</caption>
-      <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th><th scope="col">Town Hall</th></tr></thead><tbody></tbody>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th></tr></thead><tbody></tbody>
     </table>
   </section>
   <div data-campaign hidden>
@@ -99,12 +99,7 @@
     </details>
     <details class="civ-panel" id="verified-rivals">
       <summary>Rivals</summary>
-      <form data-rival>
-        <label>City <select name="id"></select></label>
-        <label>Mission <select name="kind"><option value="scout">Scout</option><option value="attack">Attack</option></select></label>
-        <label>Unit <select name="unit"></select></label>
-        <label>Quantity <input name="qty" type="number" min="1" max="1000000" value="1" required></label><button>Send</button>
-      </form>
+      <p>Find rivals by exploring the <a href="axolotl-civilisation-city.html?server=solo">world map</a>.</p>
       <p data-rival-status></p>
       <button type="button" data-verified-recall disabled>Recall active march</button>
     </details>

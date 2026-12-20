@@ -19,7 +19,7 @@ export function mountVerifiedRankings(root,{canPublish=false,savedCity=false}={}
     table.hidden=!entries.length;
     body.replaceChildren(...entries.map(entry=>{
       const row=host.ownerDocument.createElement("tr");
-      for(const text of ["#"+entry.rank,entry.alias+(entry.mine?" (you)":"")+(entry.source==="saved"?" · Saved city":""),fmt.format(entry.prestige),"Lv "+entry.townHall]){
+      for(const text of ["#"+entry.rank,entry.alias+(entry.mine?" (you)":"")+(entry.source==="saved"?" · Saved city":""),fmt.format(entry.prestige)]){
         const cell=host.ownerDocument.createElement("td");cell.textContent=text;row.append(cell);
       }
       return row;

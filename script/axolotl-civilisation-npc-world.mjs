@@ -144,7 +144,7 @@ export function nextNpcWorldStep(ai,at,context,notify){
     if(targets.length&&(world.cursor%3!==0||owned.length>1)){
       const target=targets[0], outcome=npcSiegeVictory(ai,r.id,target,at);
       r.readyAt=at+10*MINUTE;r.power=Math.max(0,r.power-target.level*15);
-      if(outcome.captured)notify(r.name+" conquered "+target.name+" at "+target.x+", "+target.y+".",target);
+      if(outcome.captured)notify(r.name+" conquered "+target.name+".",target);
       return;
     }
     if(r.power<600||!npcCanPay(r,NPC_FOUNDING_COST))continue;
@@ -158,7 +158,7 @@ export function nextNpcWorldStep(ai,at,context,notify){
       if(transferNpcCity(ai,r.id,{...site,level:1,plainLevel,name,origin:"plains"},at)){
         spendNpcMaterials(r,NPC_FOUNDING_COST);
         r.power-=125;r.readyAt=at+15*MINUTE;
-        notify(r.name+" founded "+name+" at "+site.x+", "+site.y+".",site);return;
+        notify(r.name+" founded "+name+".",site);return;
       }
     }
   }

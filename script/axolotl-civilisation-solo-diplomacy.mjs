@@ -1,4 +1,4 @@
-import {soloAllianceCapacity,soloJoinRequirement} from "./axolotl-civilisation-solo-ai.mjs?v=npc-build-boost-1";
+import {soloJoinRequirement} from "./axolotl-civilisation-solo-ai.mjs?v=city-privacy-1";
 
 export function mountSoloAlliance(root,{state,stats,cities,action}){
   const doc=root.ownerDocument, button=doc.querySelector("[data-solo-alliance]"), dialog=root.querySelector("[data-solo-alliance-dialog]");
@@ -26,11 +26,13 @@ export function mountSoloAlliance(root,{state,stats,cities,action}){
     const next=JSON.stringify([game.alliances,game.tasks,game.incoming,game.plans,game.events.slice(-8),metrics]);
     if(next===key)return;key=next;
     const nodes=[], profile=make("section");
-    profile.append(make("h3",active?active.name:"Independent"),make("p","Prestige "+score.prestige+" · Highest Town Hall "+score.townHall+" · "+score.troops+" troops · Embassy "+score.embassyLevel));
+    profile.append(make("h3",active?active.name:"Independent"));
     if(active){
-      profile.append(make("p",(active.members.length+1)+" / "+soloAllianceCapacity(active,score)+" members · Leader’s Embassy "+soloAllianceCapacity(active,score)+" · "+(active.owner==="player"?"You lead this alliance.":"NPC leaders issue orders.")));
+      const count=active.members.length+1;
+      const leadership=active.owner==="player"?"You lead this alliance.":"NPC leaders issue orders.";
+      profile.append(make("p",count+(count===1?" member. ":" members. ")+leadership));
       const memberList=make("ul");memberList.append(make("li","You"));
-      for(const id of active.members){const rival=game.rivals.find(r=>r.id===id);if(rival)memberList.append(make("li",rival.name+" · Town Hall "+rival.tier));}
+      for(const id of active.members){const rival=game.rivals.find(r=>r.id===id);if(rival)memberList.append(make("li",rival.name));}
       profile.append(memberList,command("Leave alliance","leave",{}));
     }else{
       const form=make("form"), label=make("label","Alliance name"), input=make("input");
@@ -45,8 +47,8 @@ export function mountSoloAlliance(root,{state,stats,cities,action}){
     nodes.push(profile);
     const directory=make("section");directory.append(make("h3","Rival alliances"));
     for(const rival of game.alliances.filter(a=>a.id!==active?.id)){
-      const row=make("div"), capacity=soloAllianceCapacity(rival,score), requirement=soloJoinRequirement(game,rival,score);
-      row.append(make("strong",rival.name),make("p",rival.members.length+" / "+capacity+" members · Leader’s Embassy "+capacity));
+      const row=make("div"), requirement=soloJoinRequirement(game,rival,score);
+      row.append(make("strong",rival.name),make("p",rival.members.length+(rival.members.length===1?" member":" members")));
       if(!active){
         row.append(make("p","Joining requires your Embassy level 1, "+rival.prestige+" Prestige, and Town Hall 2 or 8 troops."));
         const apply=command("Apply to join "+rival.name,"join",{id:rival.id},!!requirement);

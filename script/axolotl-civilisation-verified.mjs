@@ -1,5 +1,5 @@
 import {verifiedSoloSession} from "./axolotl-civilisation-verified-session.mjs?v=normal-prestige-1";
-import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=normal-prestige-1";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=city-privacy-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {cityResourceTotal} from "./axolotl-civilisation-resource-display.mjs?v=1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
@@ -8,7 +8,7 @@ import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {TECH,techUnlocked,techMaxLevel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
-import {DUNGEONS,nearestDungeonSite,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {DUNGEONS,nearestDungeonSite} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {TROOPS,barracksCount,trainingQuote} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
@@ -19,7 +19,7 @@ const fmt=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
 const root=document.querySelector("#civilisation-verified"), get=s=>root.querySelector(s);
 const rankings=mountVerifiedRankings(root,{canPublish:true});
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
-const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
+const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
 let user=null, campaign=null, busy=false, generation=0, viewTime=0, session=null;
 const trackPresence=["princesstg-creations.com","www.princesstg-creations.com","princesstgcreations.pages.dev"].includes(location.hostname);
 const presence=mountCivilisationPresence(root,{isPlaying:()=>trackPresence&&!!campaign&&!campaign.paused&&!campaign.world?.gameOver});
@@ -109,13 +109,7 @@ function updateWorld(disabled){
     "Beginner truce: until Town Hall 5 or a rival attack. Dungeons are exempt.":world.incoming?.length?"Under attack. Check Defense and reports.":"";
   const gates=get("[data-gates]");gates.textContent=s.gatesOpen===false?"Open gates":"Close gates";gates.disabled=disabled;
   formBy.fort.querySelector("button").disabled=disabled||!!s.expeditions.fortJob;
-  const form=formBy.rival.elements;
-  setOptions(form.id,(world.rivals??[]).filter(r=>r.relation!=="ally").map(r=>[r.id,r.name+" · Lv "+r.tier+" ("+r.x+", "+r.y+")"]));
-  setOptions(form.unit,TROOPS.filter(unit=>form.kind.value!=="scout"||unit.id==="scout").map(unit=>[unit.id,unit.name]));
-  const has=s.troops[form.unit.value]??0, count=Number(form.qty.value), marchCap=marchCapacity(s);
-  formBy.rival.querySelector("button").disabled=disabled||!!world.rivalMarch||!!s.expeditions.march||!form.id.value||count>has||count>marchCap;
-  get("[data-rival-status]").textContent=world.rivalMarch?(world.rivalMarch.returnsAt?"Returning from ":"Marching to ")+world.rivalMarch.targetName+
-    " · "+Math.max(0,Math.ceil(((world.rivalMarch.returnsAt??world.rivalMarch.arrivesAt)-campaign.gameNow)/1000))+"s":"At home: "+fmt.format(has)+" · March capacity: "+fmt.format(marchCap);
+  get("[data-rival-status]").textContent=world.rivalMarch?(world.rivalMarch.returnsAt?"Returning from ":"Marching to ")+world.rivalMarch.targetName:"";
   const diplomacy=formBy.diplomacy.elements, verb=diplomacy.command.value, alliance=world.alliances?.find(a=>a.id===world.playerAlliance);
   get("[data-alliance-status]").textContent=alliance?"Your alliance: "+alliance.name:"Not in an alliance.";
   get("[data-diplomacy-name]").hidden=verb!=="found";
@@ -211,10 +205,6 @@ for(const [id,form] of Object.entries(formBy)){
     if(id==="diplomacy"){
       if(args.command==="attack"&&campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;
       void send(id,{command:args.command,value:args.command==="found"?args.newName??"":args.target??""});return;
-    }
-    if(id==="rival"){
-      if(args.kind==="attack"&&campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;
-      void send(id,{id:args.id,kind:args.kind,troops:{[args.unit]:Number(args.qty)}});return;
     }
     if(id==="dungeon"){
       void send(id,{level:Number(args.level),troops:{[args.unit]:Number(args.qty)}});return;}
