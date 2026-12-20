@@ -1,5 +1,5 @@
 import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=tile-public-stats-1";
-import {hallCells} from "./axolotl-civilisation-planner.mjs";
+import {hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs";
 import {readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=empire-research-1";
 import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs";
@@ -53,9 +53,49 @@ export async function findLegacySoloCopies(storage,{key,loadCloud}={}){
   }
   return {list,cloudError};
 }
-export function freshCampaign(difficulty,now){
+export const DEFAULT_SOLO_PLAN=Object.freeze({hall:2,roads:Object.freeze([0,1,7,8,14,15,16,17,18,19,20])});
+function usablePlan(raw){
+  const plan=normalizeTownPlan(raw);
+  return plan.hall===null?null:plan;
+}
+const samePlan=(a,b)=>a?.hall===b?.hall&&a.roads.join()===b.roads.join();
+const customPlan=raw=>{
+  const plan=usablePlan(raw);
+  return plan&&!samePlan(plan,DEFAULT_SOLO_PLAN)?plan:null;
+};
+const capitalPlan=snapshot=>snapshot?.capital?.city?.plan;
+function accountLocalPlan(storage,key){
+  if(!key)return null;
+  for(const name of [key+":fresh-solo",key,key+":solo-backup"]){
+    try{
+      const saved=JSON.parse(storage.getItem(name));
+      const plan=customPlan((saved?.state??saved)?.city?.plan);
+      if(plan)return plan;
+    }catch { /* This save is absent or damaged. */ }
+  }
+  return null;
+}
+export function savedSoloPlan(storage,{latest=currentCampaign(storage),key}={}){
+  return customPlan(capitalPlan(latest))??
+    customPlan(capitalPlan(readSoloContinue(storage,SOLO_PREVIOUS)))??
+    accountLocalPlan(storage,key)??
+    customPlan(capitalPlan(legacySolo(storage)))??
+    usablePlan(capitalPlan(latest))??DEFAULT_SOLO_PLAN;
+}
+export function repairFreshSoloPlan(storage,campaign){
+  const capital=campaign?.capital;
+  // Builds and their queues keep their existing tile assignments. Only the
+  // empty stock starter that used the old hard-coded plan can be repaired.
+  if(!capital?.city||!samePlan(usablePlan(capital.city.plan),DEFAULT_SOLO_PLAN)||
+      capital.construction||Object.keys(capital.city.lots??{}).length||
+      Object.entries(capital.city.base??{}).some(([id,n])=>id!=="townHall"&&n>0)||
+      (capital.buildings?.townHall??1)!==1||campaign.empire?.cities?.length)return campaign;
+  const plan=customPlan(savedSoloPlan(storage,{latest:campaign}));
+  return plan?{...campaign,capital:{...capital,city:{...capital.city,plan}}}:campaign;
+}
+export function freshCampaign(difficulty,now,layout=DEFAULT_SOLO_PLAN){
   const state=restoreCivilisation(null,now,{upgradeAcademy:true});
-  setTownPlan(state,{hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]});
+  setTownPlan(state,usablePlan(layout)??DEFAULT_SOLO_PLAN);
   return {id:globalThis.crypto?.randomUUID?.()??("solo-"+now),savedAt:now,worldVersion:2,difficulty,capital:serializeCivilisation(state),empire:{},ai:createSoloAi(difficulty,now)};
 }
 export function currentCampaign(storage){

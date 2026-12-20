@@ -9,7 +9,7 @@ import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=raid-loot-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign} from "./axolotl-civilisation-solo-campaign.mjs?v=empire-research-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=copy-solo-layout-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=empire-research-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -68,7 +68,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const fileMode=!!root.hasAttribute?.("data-solo-campaign");
   let campaign=null;
   if(fileMode){
-    try{campaign=currentCampaign(getStorage());}catch{}
+    try{const storage=getStorage();campaign=repairFreshSoloPlan(storage,currentCampaign(storage));}catch{}
     campaign??=freshCampaign("normal",realNow());
     campaign.id??=globalThis.crypto?.randomUUID?.()??("solo-"+realNow());
     migrateSharedResearch(campaign);

@@ -3,7 +3,7 @@ import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
 
 import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=tile-public-stats-1";
 import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=empire-research-1";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=empire-research-1";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=copy-solo-layout-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 
 const root=document.querySelector("#civ-launcher");
@@ -58,8 +58,9 @@ pick.addEventListener("change",async()=>{
 });
 menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
   event.preventDefault();
-  if(currentCampaign(localStorage)&&!confirm("Start a new game? Continue will switch to it. The current game will be kept under Resume previous campaign."))return;
-  switchTo(freshCampaign(select.value,Date.now()));
+  const latest=currentCampaign(localStorage);
+  if(latest&&!confirm("Start a new game with your saved city layout? Continue will switch to it. The current game will be kept under Resume previous campaign."))return;
+  switchTo(freshCampaign(select.value,Date.now(),savedSoloPlan(localStorage,{latest,key:legacyAccess.key})));
 });
 if(new URLSearchParams(location.search).has("solo"))openSolo();
 cloud.addEventListener("click",async()=>{
