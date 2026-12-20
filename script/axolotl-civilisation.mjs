@@ -63,7 +63,7 @@ import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteRelie
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
-import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=founding-10k-1";
@@ -74,7 +74,7 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-id
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=build-time-label-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=classic-times-1";
 export * from "./axolotl-civilisation-core.mjs?v=classic-times-1";
@@ -2115,7 +2115,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
       const quote = buildingQuote(id, owned(state, id),state);
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
-      text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
+      text(buildInfo.get(id), durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000),4) + " build · " + owned(state, id) + " owned");
       const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
         id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") :
         id==="hospital"&&state.buildings.hospital ? "Upgrade Hospital to "+displayNum(state.buildings.hospital+1) :
