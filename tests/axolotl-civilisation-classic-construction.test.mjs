@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {classicConstructionSeconds as seconds} from "../script/axolotl-civilisation-classic-construction.mjs";
+import {classicConstructionSeconds as seconds,classicAcademyCosts} from "../script/axolotl-civilisation-classic-construction.mjs";
 import {buildingQuote,cityBuildQuote,constructionMillis,restoreCivilisation,serializeCivilisation,startCityBuilding,startBuilding,startFieldUpgrade} from "../script/axolotl-civilisation-core.mjs";
 import {CITY_WALL_INDEX} from "../script/axolotl-civilisation-city-plots.mjs";
 import {plotQuote} from "../script/axolotl-civilisation-fields.mjs";
@@ -41,9 +41,9 @@ test("quotes use the target level in classic Solo without changing costs, legacy
   assert.equal(cityBuildQuote(city({house:1}),2,"house").seconds,150);
   assert.equal(cityBuildQuote(city({house:10}),2,"house").seconds,219.9);
   assert.equal(cityBuildQuote(solo,3,"storehouse").seconds,600);
-  assert.equal(cityBuildQuote(solo,3,"school").seconds,600);
-  assert.notEqual(cityBuildQuote(old,3,"school").seconds,600);
-  assert.deepEqual(cityBuildQuote(solo,3,"school").costs,cityBuildQuote(old,3,"school").costs);
+  assert.equal(cityBuildQuote(solo,3,"school").seconds,480);
+  assert.notEqual(cityBuildQuote(old,3,"school").seconds,480);
+  assert.notDeepEqual(cityBuildQuote(solo,3,"school").costs,cityBuildQuote(old,3,"school").costs);
   assert.equal(plotQuote(solo,"farm",0).seconds,120);
   for(const [id,base] of Object.entries({farm:30,woodcutter:45,quarry:60,ironMine:90})){
     assert.equal(plotQuote(solo,id).seconds,base);
@@ -85,14 +85,28 @@ test("construction quotes display hours, minutes and seconds rather than raw sec
   assert.equal(describeCost({costs:{},seconds:0,instant:true}),"Instant");
 });
 
-test("Academy construction uses the new curve without changing an existing Academy order",()=>{
+test("Academy construction quotes and charges the original classic Evony costs",()=>{
  const solo=city();
- assert.equal(seconds("school",1),600);
- assert.equal(seconds("school",2),1200);
- assert.equal(seconds("school",3),2400);
+ for(let level=1;level<=10;level++){
+  assert.equal(seconds("school",level),480*2**(level-1));
+  assert.deepEqual(classicAcademyCosts(level),{food:120*2**(level-1),wood:2500*2**(level-1),stone:1500*2**(level-1),iron:200*2**(level-1)});
+ }
  assert.ok(startCityBuilding(solo,3,"school",now,null,{recordTiming:true}));
- assert.equal(solo.construction.finishesAt,now+600000);
- const saved=serializeCivilisation(solo), order={...saved.construction,finishesAt:now+15000};
- assert.equal(restoreCivilisation({...saved,construction:order},now+1000,opts).construction.finishesAt,now+15000);
- assert.equal(restoreCivilisation(saved,now+1000,opts).construction.finishesAt,now+600000);
+ assert.equal(solo.construction.finishesAt,now+480000);
+ const saved=serializeCivilisation(solo);
+ const existing={...saved.construction,finishesAt:now+600000};
+ assert.equal(restoreCivilisation({...saved,construction:existing},now+1000,opts).construction.finishesAt,now+600000);
+ assert.equal(restoreCivilisation(saved,now+1000,opts).construction.finishesAt,now+480000);
+ const atFour=restoreCivilisation({...saved,construction:null,buildings:{...saved.buildings,school:1},
+  city:{...saved.city,lots:{...saved.city.lots,3:{id:"school",level:4}}}},now,opts);
+ const cost={food:1920,wood:40000,stone:24000,iron:3200};
+ assert.deepEqual(cityBuildQuote(atFour,3,"school").costs,cost);
+ assert.equal(cityBuildQuote(atFour,3,"school").seconds,7680);
+ atFour.resources={...cost,wood:cost.wood-1};
+ assert.equal(startCityBuilding(atFour,3,"school",now),false);
+ assert.equal(atFour.resources.iron,cost.iron);
+ atFour.resources.wood++;
+ assert.ok(startCityBuilding(atFour,3,"school",now));
+ assert.equal(atFour.construction.finishesAt,now+7680000);
+ for(const id of Object.keys(cost))assert.equal(atFour.resources[id],0);
 });
