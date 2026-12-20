@@ -1,17 +1,20 @@
 [data-civ-view-panel=reports]:not([hidden]){box-sizing:border-box;position:fixed;z-index:960;inset:calc(var(--civ-shell-top) + var(--civ-toolbar-height)) 0 0 var(--civ-shell-left);overflow:auto;overscroll-behavior:contain;padding:1.25rem clamp(1rem,4vw,3rem) 2rem;background:radial-gradient(ellipse at 12% 0%,#292346 0,transparent 56%),#141326;color:#f2efff;text-align:left}
-.civ-reports-movements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.civ-reports-movements{display:flex;flex-direction:column;gap:.6rem;width:100%;box-sizing:border-box}
+.civ-reports-movements h2{margin:0;font-size:1.08rem}
+.civ-march-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.38rem}
+.civ .civ-march-tabs .civ-march-tab{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.25rem;min-width:0;padding:.45rem .22rem}
+.civ-march-tab[aria-selected=true]{border-color:#dfcbfc;background:#392e53}
+.civ-march-count{padding:.12rem .39rem;border:1px solid #6b628d;border-radius:3rem;font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums}
+.civ-march-tab[data-movement-direction=incoming] .civ-march-count{color:#ffb1b1}
+.civ-march-panel[hidden],.civ-march-panel [hidden]{display:none}
+.civ-march-panel:focus-visible{outline:2px solid #e5d4ff;outline-offset:.22rem}
+.civ-march-list{display:grid;gap:.38rem;list-style:none;margin:0;padding:0 .14rem 0 0;max-block-size:min(50vh,28rem);overflow:auto;overscroll-behavior:contain}
+.civ-march-order{padding:.54rem .66rem;border:1px solid #51476d;border-radius:.4rem;background:#1c1830;overflow-wrap:anywhere}
+.civ-march-order p{margin:.15rem 0;font-size:.82rem}
+.civ-march-order .civ-movement-timer{font-weight:750;color:#f6d797;font-variant-numeric:tabular-nums}
+.civ-march-order button{margin-top:.32rem}
 .civ-reports-empty{margin-top:1rem}
-.civ-movement-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.4rem;margin-bottom:.5rem}
-.civ-movement-heading h2{margin:0;font-size:1.08rem}
-.civ-movement-badge{padding:.17rem .48rem;border-radius:10rem;color:#d9d2ee;font-size:.73rem;font-weight:700;background:#2f2949;border:1px solid #595078}
-.civ-movement-badge[data-active=true]{color:#ffe5a9;background:#41382c;border-color:#897449}
-.civ-movement-badge[data-mode=return][data-active=true]{color:#bcebd1;background:#234239;border-color:#557e69}
-.civ-movement-card .civ-movement-timer{font-weight:750;color:#f6d797;font-variant-numeric:tabular-nums}
-.civ-movement-target{color:#f0e9ff}
-.civ-movement-active p{overflow-wrap:anywhere}
-.civ-movement-active button{margin-top:.35rem}
-@media(max-width:780px){.civ-reports-movements{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.civ-reports-movements{grid-template-columns:minmax(0,1fr)}[data-civ-world]{gap:.25rem}[data-civ-world] :is([data-civ-view],[data-solo-alliance]){padding-inline:clamp(.35rem,1.5vw,.6rem);font-size:.84rem}}
+@media(max-width:520px){[data-civ-world]{gap:.25rem}[data-civ-world] :is([data-civ-view],[data-solo-alliance]){padding-inline:clamp(.35rem,1.5vw,.6rem);font-size:.84rem}.civ .civ-march-tabs .civ-march-tab{font-size:.76rem}}
 
 [data-civ-view="reports"]{display:inline-flex;align-items:center;gap:.25rem}
 .civ-report-badge{display:inline-grid;place-items:center;min-width:1.05em;line-height:1.1;padding:.13em .265em;border:1px solid currentColor;border-radius:.3rem;font-size:.74em;font-weight:780;font-variant-numeric:tabular-nums}
