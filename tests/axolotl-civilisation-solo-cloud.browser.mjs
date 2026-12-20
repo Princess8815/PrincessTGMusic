@@ -128,6 +128,7 @@ try {
  assert.equal(await v('location.search'),"");
  assert.equal(await v('document.querySelector("[data-solo-menu]").open'),false);
  assert.equal(await v('document.querySelectorAll("[data-server]").length'),3);
+ assert.equal(await v('document.querySelector("#civ-launcher a[href*=axolotl-civilisation-verified]")!==null'),false);
  await click('[data-server="solo"]');
  await ready('document.querySelector("[data-solo-menu]")?.open');
  docs.clear();
