@@ -1,3 +1,4 @@
+import {mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 import {resourceCap} from "./axolotl-civilisation-storage.mjs";
 export const TROOP_MAX = 1_000_000;
 export const MAX_TRAIN_BATCH = 6000;
@@ -33,7 +34,7 @@ export const barracksCount = state => state.techLevels.garrisonNetwork ?? 0;
 export const barracksLevel = state => state.techLevels.musterGrounds ?? 0;
 export const availableTrainingSlots = state => Array.from({length:barracksCount(state)},(_,i)=>i+1)
   .filter(slot => !state.training[slot]);
-export const trainSeconds = (state,troop) => Math.ceil(troop.seconds * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0)));
+export const trainSeconds = (state,troop) => Math.ceil(troop.seconds * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0)));
 export const troopRequirement = (state,troop) => ({
   barracks: barracksLevel(state) < troop.barracks,
   tech: Object.entries(troop.requires).filter(([id,level]) => (state.techLevels[id] ?? 0) < level),

@@ -94,6 +94,7 @@ export function mountResearchTree(root) {
 }
 
 const glyphs = {
+  homeExtensions:"🪚", upperStories:"🪜", bigHouse:"🏘️", irrigation:"💧", milling:"🪵", stoneDressing:"🪨", oreRefining:"🔥",
   stockpile:"▤", construction:"⚒", musterGrounds:"⚑", garrisonNetwork:"▥", militaryScience:"⚔",
   militaryTradition:"★", ironWorking:"⬡", archery:"➶", horsebackRiding:"♞", compass:"✥",
   medicine:"✚", machinery:"⚙", engineering:"♜", fortifications:"▥", metalCasting:"♨", informatics:"◉", privateering:"☸", logistics:"▦"
@@ -119,6 +120,16 @@ export function buildExtraTrees(root, tech, requirements) {
     info.id = "tech-info-"+id; info.dataset.techInfo = id;
     button.append(icon,level,label,info);
     return button;
+  }
+  const housing = root.querySelector("[data-housing-research]");
+  if(housing) for (const id of ["homeExtensions","upperStories","bigHouse"]) {
+    const branch = doc.createElement("div"); branch.className = "civ-housing-branch";
+    branch.append(node(id)); housing.append(branch);
+  }
+  const resources = root.querySelector("[data-resource-research]");
+  if(resources) {
+    const heading = doc.createElement("span"); heading.textContent = "Resource specializations";
+    resources.append(heading,...["irrigation","milling","stoneDressing","oreRefining"].map(node));
   }
   const economy = root.querySelector("[data-extra-economy-tree]");
   if (economy) {

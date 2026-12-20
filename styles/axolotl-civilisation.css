@@ -254,3 +254,15 @@
 .civ-wall-yard ul{padding:0;list-style:none;margin:.4rem 0 0;font-size:.73rem}
 .civ-wall-yard li{background:#172032;border-radius:.3rem;padding:.3rem .5rem}
 .civ-wall-yard [data-fort-note]{color:var(--civ-accent)}
+
+[data-housing-research]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.civ-housing-branch{grid-column:2;display:grid;justify-items:center;padding-top:1.5rem;position:relative}
+.civ-housing-branch::before{content:"";position:absolute;top:0;height:1.5rem;left:50%;border-left:2px solid #6f8790;pointer-events:none}
+.civ-housing-branch .civ-tech-node{color:#f6c38f}
+[data-resource-research]{display:flex;align-items:center;justify-content:center;gap:1rem;margin:1.5rem auto 0;padding:.75rem 1rem;width:max-content;max-width:100%;border-top:1px solid var(--civ-border);color:#c9d0e2;font-size:.83rem}
+.civ-hero-roster:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem}
+.civ-hero-roster article{border:1px solid var(--civ-border);border-radius:.7rem;padding:.65rem .8rem;background:#171f2d}
+.civ-hero-roster article p{margin:.45rem 0;color:#c9d0e2;font-size:.88rem}
+.civ-hero-roster select,.civ-exp-hero select{max-width:100%;margin:.2rem;padding:.45rem;border-radius:.4rem;color:#edf2ff;background:#202d40;border:1px solid #5d6d88}
+#tavern-panel{max-width:100%;box-sizing:border-box}
+[data-civ-heroes],[data-tavern-intro]{flex:0 0 100%;margin-block:.4rem}

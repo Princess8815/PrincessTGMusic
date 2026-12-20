@@ -60,8 +60,9 @@ function attackDamage(attacker,target) {
  * Defenders save surviving counts, wall HP and forts; injured troops recover
  * between separate expeditions. Untriggered one-use forts are preserved.
  */
-export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},wallHp=0,forts={}}={}) {
+export function resolveDungeonBattle({attackers={},defenders={},attackerTech={},defenderTech={},heroAttack=0,wallHp=0,forts={}}={}) {
   const a = TROOPS.map(t=>stack(t,attackers[t.id],attackerTech));
+  if (heroAttack) for (const stack of a) stack.stats.attack = Math.round(stack.stats.attack * (1 + heroAttack / 100));
   const b = TROOPS.map(t=>stack(t,defenders[t.id],defenderTech));
   const fortState = Object.fromEntries(Object.keys(FORTS).map(id=>[id,count(forts[id])]));
   let towerWounds = 0;

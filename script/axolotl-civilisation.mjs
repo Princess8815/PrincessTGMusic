@@ -1,18 +1,20 @@
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=1";
+import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=storage-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=dungeons-1";
-import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=military-1";
-import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=upkeep-per-second-1";
+import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=heroes-1";
+import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=heroes-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=dungeons-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=upkeep-per-second-1";
-export * from "./axolotl-civilisation-core.mjs?v=upkeep-per-second-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=heroes-1";
+export * from "./axolotl-civilisation-core.mjs?v=heroes-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -58,6 +60,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const storageSummary = root.querySelector("#storage-panel [data-storage-summary]");
   const landButton = root.querySelector?.("#civ-acquire-land");
   const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
+  const tavern = mountTavern(root,{
+    hire:id=>action(()=>hireHero(state,id)),
+    assign:(id,role)=>action(()=>assignHero(state,id,role)),
+  });
   const military = mountMilitary(root,{
     state:()=>state, free:()=>freePopulation(state), busy:()=>saves.isLoading() || saves.isShopBusy(),
     train:(id,qty,target)=>action(time=>startTraining(state,id,qty,target,time)),
@@ -93,7 +99,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   let shop;
   const hall = root.querySelector("[data-civ-world]") ? mountExpeditions(root,{
-    send:(level,troops)=>action(time=>dispatchDungeon(state,level,troops,time)),
+    send:(level,troops,hero)=>action(time=>dispatchDungeon(state,level,troops,time,hero)),
     canSend:()=>!saves.isLoading() && !saves.isShopBusy(),
     onView:view=>{ const header=root.querySelector(".civ-city-heading"); if(header)header.inert=view!=="city"; },
     cityTile:()=>shop?.meta()?.city ?? {x:16,y:16},
@@ -153,6 +159,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function render(time) {
     hall.render(state,time);
+    tavern.render(state,saves.isLoading() || saves.isShopBusy());
+    text(root.querySelector("[data-house-effect]"),"+"+(5 + state.techLevels.homeExtensions + 2*state.techLevels.upperStories)+" max pop");
     if(fortForm) {
       const quote=fortQuote(state,defenseType.value,Number(defenseQty.value));
       const pending=state.expeditions.fortJob;
@@ -204,10 +212,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const active = state.research?.id === id;
       button.dataset.inProgress = String(active);
       button.dataset.locked = String(!techUnlocked(state,id));
-      const effect = (id === "house" || info.tree || ["construction","stockpile"].includes(id)) ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
+      const effect = (info.maxLevel === 1 || info.tree || ["construction","stockpile"].includes(id)) ? info.description : info.description + " +10% per level (compounding); currently ×" + techMultiplier(level).toFixed(2);
       const status = active ? durationLabel(Math.ceil((state.research.finishesAt - time) / 1000)) + " left"
         : !techUnlocked(state,id) ? "Requires " + researchRequirementLabel(state,id)
-        : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,quote.seconds * 1000)/1000)) : id === "house" ? "Researched" : "Max level";
+        : quote ? quote.cost.toLocaleString("en-US") + " TP · " + durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,researchMillis(state,quote))/1000)) : id === "house" ? "Researched" : "Max level";
       text(techInfo.get(id), effect + " · " + status + (active?" · Select to use a speedup.":""));
       button.setAttribute("aria-disabled", String(saves.isLoading() || (!active && !canResearch(state,id))));
     }
@@ -229,7 +237,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("building"), pending ? "Building " + BUILDINGS[pending.id].label + ": " + countdown + "s left"
       : state.population && !state.resources.food ? "Out of food. Your village is starving." : "");
     for (const [id, button] of builds) {
-      if (id === "house") button.closest(".civ-build-slot").hidden = !state.techLevels.house;
+      if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
+      if (id==="tavern") button.closest(".civ-build-slot").hidden = owned(state,id)>0;
       const quote = buildingQuote(id, owned(state, id));
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
       text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");

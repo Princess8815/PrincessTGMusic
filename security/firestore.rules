@@ -766,7 +766,7 @@ service cloud.firestore {
       }
       function validBuild(b, tech, house, v6) {
         return b == null || (b is map && b.keys().hasOnly(['id','finishesAt'])
-          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation']))
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern']))
           && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
       function validLegacyVillage(s) {
@@ -788,9 +788,10 @@ service cloud.firestore {
         let base = ['farm','woodcutter','quarry','ironMine','school','researchFacility','house'];
         let storehouses = s.get('storehouse', 0);
         let rally = s.get('rallyStation', 0);
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['storehouse','rallyStation','bigHouse','tavern']) : base)
           && (!v6 || (storehouses is int && storehouses >= 0 && storehouses <= 1000
-            && rally is int && rally >= 0 && rally <= 10))
+            && rally is int && rally >= 0 && rally <= 10
+            && wholeIn(s.get('bigHouse', 0), 0, 1000) && wholeIn(s.get('tavern', 0), 0, 1)))
           && (v5 ? (s.house is int && s.house >= 0 && s.house <= 1000) : !s.keys().hasAny(['house']))
           && (s.farm is int && s.farm >= 0 && s.farm <= 1000) && (s.woodcutter is int && s.woodcutter >= 0 && s.woodcutter <= 1000)
           && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000)
@@ -812,7 +813,7 @@ service cloud.firestore {
       }
       function validTechnology(t, v5, v6) {
         let base = ['agriculture','forestry','stoneworking','metallurgy','landManagement','house'];
-        return t is map && t.keys().hasOnly(v6 ? base.concat(extraTechIds()).concat(['fortifications']) : base)
+        return t is map && t.keys().hasOnly(v6 ? base.concat(extraTechIds()).concat(['fortifications']).concat(villageExpansionTech()) : base)
           && (!v6 || (t.keys().hasAll(extraTechIds())
             && t.construction is int
             && t.stockpile is int
@@ -836,7 +837,31 @@ service cloud.firestore {
           && t.agriculture is int && t.forestry is int && t.stoneworking is int
           && t.metallurgy is int && t.landManagement is int
           && t.values().hasOnly([0,1,2,3,4,5,6,7,8,9,10])
+          && (!v6 || validExpansionTech(t))
           && (t.agriculture > 0 || t.forestry + t.stoneworking + t.metallurgy + t.landManagement == 0);
+      }
+      // Optional additions keep earlier v6 saves valid.
+      function villageExpansionTech() {
+        return ['homeExtensions','upperStories','bigHouse','irrigation','milling','stoneDressing','oreRefining'];
+      }
+      function expansionTechReady(t, id) {
+        return (id != 'homeExtensions' || t.house >= 1)
+          && (id != 'upperStories' || t.get('homeExtensions', 0) == 1)
+          && (id != 'bigHouse' || t.get('upperStories', 0) == 1)
+          && (id != 'irrigation' || t.agriculture >= 3)
+          && (id != 'milling' || t.forestry >= 3)
+          && (id != 'stoneDressing' || t.stoneworking >= 3)
+          && (id != 'oreRefining' || t.metallurgy >= 3);
+      }
+      function expansionLevel(t, id, max) {
+        let level = t.get(id, 0);
+        return wholeIn(level, 0, max) && (level == 0 || expansionTechReady(t, id));
+      }
+      function validExpansionTech(t) {
+        return expansionLevel(t, 'homeExtensions', 1) && expansionLevel(t, 'upperStories', 1)
+          && expansionLevel(t, 'bigHouse', 1)
+          && expansionLevel(t, 'irrigation', 10) && expansionLevel(t, 'milling', 10)
+          && expansionLevel(t, 'stoneDressing', 10) && expansionLevel(t, 'oreRefining', 10);
       }
       function extraResearchReady(t, id) {
         return (id != 'stockpile' || t.forestry >= 3)
@@ -869,6 +894,8 @@ service cloud.firestore {
             : (r.id in ['agriculture','forestry','stoneworking','metallurgy','landManagement']
             && (r.id == 'agriculture' || t.agriculture > 0) && t[r.id] < 10)
             || (v6 && r.id == 'fortifications' && t.stoneworking >= 1 && t.get('fortifications', 0) < 10)
+            || (v6 && r.id in villageExpansionTech() && expansionTechReady(t, r.id)
+              && t.get(r.id, 0) < (r.id in ['homeExtensions','upperStories','bigHouse'] ? 1 : 10))
             || (v6 && r.id in extraTechIds() && t[r.id] < 10 && extraResearchReady(t, r.id) && validAcademy(r.id, school)))
           && r.finishesAt is int && r.finishesAt > 0 && r.finishesAt <= 9007199254740991);
       }
@@ -965,7 +992,7 @@ service cloud.firestore {
         return '1' in s && s['1'].clears > 0;
       }
       function validMarch(m) {
-        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops'])
+        return m == null || (m is map && m.keys().hasOnly(['level','arrivesAt','troops','hero']) && m.get('hero', '') in ['', 'reed','lotus','ink']
           && wholeIn(m.level, 1, 10) && expeditionTime(m.arrivesAt, 1) && rosterShape(m.troops) && m.troops.size() > 0);
       }
       function validBattleLoot(r) {
@@ -975,7 +1002,8 @@ service cloud.firestore {
           && validStock(r.get('gold', 0), 1000000000000);
       }
       function validLastBattle(b) {
-        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds'])
+        return b == null || (b is map && b.keys().hasOnly(['level','won','at','returned','losses','land','loot','rounds','hero','heroXp'])
+          && (b.keys().hasAny(['hero']) ? (b.hero in heroIds() && wholeIn(b.heroXp, 0, 60025)) : !b.keys().hasAny(['heroXp']))
           && wholeIn(b.level, 1, 10) && b.won is bool && expeditionTime(b.at, 1)
           && rosterShape(b.returned) && rosterShape(b.losses) && wholeIn(b.land, 0, 1000000)
           && validBattleLoot(b.loot) && wholeIn(b.rounds, 1, 100));
@@ -992,8 +1020,33 @@ service cloud.firestore {
       function villageStockCapacity(s, storehouses, v6) {
         return !v6 ? 100 : (s.get('expeditions', {}).get('hasPlunder', false) ? 1000000000000 : storehouseCapacity(storehouses));
       }
+      function heroIds() {
+        return ['reed','lotus','ink'];
+      }
+      function validHero(h) {
+        return h == null || (h is map && h.keys().hasOnly(['role','xp'])
+          && h.role in ['idle','mayor','military'] && wholeIn(h.xp, 0, 60025));
+      }
+      function isMayor(h) {
+        return h != null && h.role == 'mayor' ? 1 : 0;
+      }
+      function validVillageHeroes(h, tavern, expedition) {
+        let march = expedition.get('march', null);
+        let leader = march == null ? '' : march.get('hero', '');
+        let reed = h.get('reed', null);
+        let lotus = h.get('lotus', null);
+        let ink = h.get('ink', null);
+        return h is map && h.keys().hasOnly(heroIds()) && (h.size() == 0 || tavern == 1)
+          && validHero(reed) && validHero(lotus) && validHero(ink)
+          && isMayor(reed) + isMayor(lotus) + isMayor(ink) <= 1
+          && (leader == '' || (leader in h && h[leader].role == 'military'));
+      }
+      function housingPopulation(s, buildings, tech, houses) {
+        return s.huts + houses * (5 + tech.get('homeExtensions', 0) + 2 * tech.get('upperStories', 0))
+          + 10 * buildings.get('bigHouse', 0);
+      }
       function validTechVillage(s) {
-        let v6 = s.economyVersion == 6;
+        let v6 = s.economyVersion in [6,7];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1006,17 +1059,18 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, tech.garrisonNetwork)
-            && (!s.keys().hasAny(['expeditions']) || validExpeditions(s.expeditions))))
+            && (!s.keys().hasAny(['expeditions']) || validExpeditions(s.expeditions))
+            && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}))))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
           && validNewBuildings(buildings, v5, v6) && validNewWorkers(workers)
           && validResources(s.resources, villageStockCapacity(s, buildings.get('storehouse', 0), v6))
           && (s.huts is int && s.huts >= 0 && s.huts <= 1000)
-          && (s.population is int && s.population >= 0 && s.population <= s.huts + houses * 5) && (s.acquiredLand is int && s.acquiredLand >= 0 && s.acquiredLand <= 1000000)
+          && (s.population is int && s.population >= 0 && s.population <= housingPopulation(s, buildings, tech, houses)) && (s.acquiredLand is int && s.acquiredLand >= 0 && s.acquiredLand <= 1000000)
           && (s.land is int && s.land >= 0 && s.land <= s.acquiredLand + 259)
           && workers.farm + workers.woodcutter + workers.quarry + workers.ironMine
             + workers.researchFacility <= s.population
@@ -1025,13 +1079,17 @@ service cloud.firestore {
           && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991)
           && (s.techPoints is int && s.techPoints >= 0 && s.techPoints <= 1000000000) && validTechnology(tech, v5, v6)
           && (houses == 0 || houseTech == 1)
+          && (!v6 || ((buildings.get('bigHouse', 0) == 0 && (s.construction == null || s.construction.id != 'bigHouse')) || tech.get('bigHouse', 0) == 1))
+          && (s.economyVersion == 7 || !v6 || (!s.keys().hasAny(['heroes']) && !buildings.keys().hasAny(['bigHouse','tavern'])
+            && !tech.keys().hasAny(villageExpansionTech()) && (s.construction == null || !(s.construction.id in ['bigHouse','tavern']))))
+          && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) == 0)
           && validResearch(s.research, tech, buildings.school, v5, v6);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)

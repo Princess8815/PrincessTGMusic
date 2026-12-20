@@ -9,8 +9,11 @@ export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gol
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
 
+import {restoreHeroes,mayorStat,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 const LEGACY_ECONOMY_VERSION = 5;
 const ECONOMY_VERSION = 6;
+const HERO_ECONOMY_VERSION = 7;
+const EXPANSION_TECH = ["homeExtensions","upperStories","bigHouse","irrigation","milling","stoneDressing","oreRefining"];
 const MAX_BUILDINGS = 1000;
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
 const GROWTH_INTERVAL = 60;
@@ -20,6 +23,8 @@ const common = {wood: 10, land: 1, seconds: 2, multiplier: 1.01};
 export const BUILDINGS = Object.freeze({
   hut: Object.freeze({...common, label: "Hut", population: 1}),
   house: Object.freeze({...common, label: "House", wood: 20, resource: "stone", materials: 10, population: 5, requires: "house"}),
+  bigHouse: Object.freeze({...common,label:"Big House",wood:55,resource:"stone",materials:25,seconds:30,population:10,requires:"bigHouse"}),
+  tavern: Object.freeze({...common,label:"Tavern",wood:30,supplies:{stone:15},seconds:15,max:1}),
   farm: Object.freeze({...common, label: "Farm", resource: "food", materials: 5}),
   woodcutter: Object.freeze({...common, label: "Woodcutter", resource: "wood", materials: 5}),
   quarry: Object.freeze({...common, label: "Quarry", resource: "stone", materials: 5}),
@@ -71,7 +76,9 @@ export function hutQuote(huts) {
   return {wood: costs.wood, seconds};
 }
 
-export const populationLimit = state => state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) * BUILDINGS.house.population;
+export const populationLimit = state => state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) *
+  (BUILDINGS.house.population + (state.techLevels?.homeExtensions ?? 0) + 2*(state.techLevels?.upperStories ?? 0))
+  + (state.buildings?.bigHouse ?? 0)*BUILDINGS.bigHouse.population;
 export const effectivePopulationLimit = state => Math.floor(populationLimit(state) * (100 - state.taxRate) / 100);
 export const owned = (state, id) => id === "hut" ? state.huts : state.buildings[id];
 export const workerLimit = (state, id) => JOB_IDS.includes(id)
@@ -154,7 +161,9 @@ export function setTaxRate(state, rate) {
 export function grossProductionRate(state, resource) {
   const id = PRODUCTION_IDS.find(id => BUILDINGS[id].resource === resource);
   const tech = TECH_IDS.find(id => TECH[id].resource === resource);
-  return id && tech ? Math.round(state.workers[id] * WORK_RATE * techMultiplier(state.techLevels[tech])) / 100 : 0;
+  const advanced = TECH_IDS.find(id=>TECH[id].improves===resource);
+  return id && tech ? Math.round(state.workers[id] * WORK_RATE *
+    techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(1+mayorStat(state,"politics")/100)) / 100 : 0;
 }
 function resourceRateUnits(state) {
   const rates = {food: -100 * state.population, wood: 0, stone: 0, iron: 0, gold: state.population * state.taxRate};
@@ -184,6 +193,7 @@ export function restoreCivilisation(saved, now) {
     }
   } while (unlinked);
   if (!techLevels.house) buildings.house = 0;
+  if (!techLevels.bigHouse) buildings.bigHouse = 0;
   const acquiredLand = clampInt(saved?.acquiredLand, ACQUIRED_LAND_LIMIT);
   const landCap = baseLand(techLevels.landManagement) + acquiredLand;
   const researchId = saved?.research?.id;
@@ -202,13 +212,15 @@ export function restoreCivilisation(saved, now) {
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
   const expeditions = restoreExpeditions(saved?.expeditions,now);
+  const heroes = restoreHeroes(saved?.heroes,buildings.tavern);
+  if (expeditions.march?.hero && heroes[expeditions.march.hero]?.role!=="military") delete expeditions.march.hero;
   const state = {
-    expeditions,
-    economyVersion: saved?.economyVersion === ECONOMY_VERSION ? ECONOMY_VERSION : LEGACY_ECONOMY_VERSION,
+    expeditions, heroes,
+    economyVersion: [ECONOMY_VERSION,HERO_ECONOMY_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
     resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
-    population: clampInt(saved?.population, populationLimit({huts, buildings})),
+    population: clampInt(saved?.population, populationLimit({huts, buildings, techLevels})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
     techLevels, acquiredLand, research,
     techPoints: clampInt(saved?.techPoints, TECH_POINT_LIMIT_UNITS),
@@ -239,16 +251,25 @@ export function restoreCivilisation(saved, now) {
 }
 
 export function serializeCivilisation(state) {
+  // Older shop workers must reject expansion saves rather than erase their new fields.
+  if (state.economyVersion === HERO_ECONOMY_VERSION || state.buildings.tavern || state.buildings.bigHouse ||
+      ["tavern","bigHouse"].includes(state.construction?.id) || EXPANSION_TECH.includes(state.research?.id) ||
+      EXPANSION_TECH.some(id=>state.techLevels[id])) {
+    state.economyVersion = HERO_ECONOMY_VERSION;
+    return state;
+  }
   const upgraded = state.economyVersion === ECONOMY_VERSION || state.buildings.storehouse > 0 || state.construction?.id === "storehouse"
     || state.buildings.rallyStation > 0 || state.construction?.id === "rallyStation" || expeditionsUsed(state)
     || EXTENDED_TECH_IDS.some(id => state.techLevels[id])
     || EXTENDED_TECH_IDS.includes(state.research?.id) || Object.keys(state.training).length || Object.values(state.troops).some(Boolean);
   if (upgraded) {
     state.economyVersion = ECONOMY_VERSION; // Never downgrade an upgraded cloud village.
-    return state;
+    const {heroes,buildings,techLevels,...armySave} = state;
+    const {bigHouse,tavern,...armyBuildings} = buildings;
+    return {...armySave,buildings:armyBuildings,techLevels:Object.fromEntries(Object.entries(techLevels).filter(([id])=>!EXPANSION_TECH.includes(id)))};
   }
-  const {troops,training,populationTrend,techLevels,buildings,expeditions,...legacy} = state;
-  const {storehouse,rallyStation,...legacyBuildings} = buildings;
+  const {troops,training,populationTrend,techLevels,buildings,expeditions,heroes,...legacy} = state;
+  const {storehouse,rallyStation,bigHouse,tavern,...legacyBuildings} = buildings;
   return {...legacy,buildings:legacyBuildings,techLevels:Object.fromEntries(Object.entries(techLevels).filter(([id])=>!EXTENDED_TECH_IDS.includes(id)))};
 }
 
@@ -338,7 +359,7 @@ export function advanceCivilisation(state, now) {
     .sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
   for (const [type,entry] of events) {
     simulateSeconds(state, Math.max(0, Math.floor((Math.min(entry.finishesAt, economyUntil) - state.lastTickAt) / 1000)));
-    if (type === "research") finishResearch(state);
+    if (type === "research") { finishResearch(state); syncPopulationTrend(state); }
     else if (type === "construction") {
       if (entry.id === "hut") state.huts++;
       else state.buildings[entry.id]++;
@@ -360,7 +381,7 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
   return !!quote && (!BUILDINGS[id].requires || state.techLevels[BUILDINGS[id].requires] > 0) && !state.construction && owned(state, id) < buildingMax(id)
     && state.land >= quote.land && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
-export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 / (1 + (state.techLevels.construction ?? 0) / 10));
+export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10));
 export function startBuilding(state, id, now, boost = null) {
   if (!isBuilding(id)) return false;
   const quote = buildingQuote(id, owned(state, id));

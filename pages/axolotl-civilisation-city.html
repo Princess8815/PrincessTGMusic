@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-dungeons-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-heroes-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=2">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-upkeep-per-second-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-heroes-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -122,6 +122,15 @@
       <button type="button" id="technology-tab" role="tab" aria-selected="false" aria-controls="technology-panel" tabindex="-1">Technology</button>
       <button type="button" class="ptg-theme-exempt" id="storage-tab" role="tab" aria-selected="false" aria-controls="storage-panel" tabindex="-1">Storage</button>
       <button type="button" class="ptg-theme-exempt" id="defenses-tab" role="tab" aria-selected="false" aria-controls="defenses-panel" tabindex="-1">Defenses</button>
+      <button type="button" class="ptg-theme-exempt" id="tavern-tab" role="tab" aria-selected="false" aria-controls="tavern-panel" tabindex="-1">Tavern</button>
+    </div>
+    <div id="tavern-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="tavern-tab" hidden>
+      <span class="civ-build-slot">
+      <button type="button" data-build="tavern" aria-disabled="true" aria-describedby="tavern-tooltip">Tavern</button>
+      <span class="civ-build-tooltip" id="tavern-tooltip" role="tooltip"><span data-quote="tavern"></span><span data-build-info="tavern"></span><span>Recruits heroes for gold</span></span>
+    </span>
+      <p data-tavern-intro>Build a Tavern to meet three recruitable heroes.</p>
+      <div data-civ-heroes class="civ-hero-roster" hidden></div>
     </div>
     <div id="housing-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="housing-tab">
     <span class="civ-build-slot">
@@ -130,7 +139,11 @@
     </span>
     <span class="civ-build-slot" hidden>
       <button type="button" data-build="house" aria-disabled="true" aria-describedby="house-tooltip">House</button>
-      <span class="civ-build-tooltip" id="house-tooltip" role="tooltip"><span data-quote="house">20 wood · 10 stone · 1 Land</span><span data-build-info="house">2.0s build · 0 owned</span><span>+5 max pop</span></span>
+      <span class="civ-build-tooltip" id="house-tooltip" role="tooltip"><span data-quote="house">20 wood · 10 stone · 1 Land</span><span data-build-info="house">2.0s build · 0 owned</span><span data-house-effect>+5 max pop</span></span>
+    </span>
+    <span class="civ-build-slot" hidden>
+      <button type="button" data-build="bigHouse" aria-disabled="true" aria-describedby="bigHouse-tooltip">Big House</button>
+      <span class="civ-build-tooltip" id="bigHouse-tooltip" role="tooltip"><span data-quote="bigHouse"></span><span data-build-info="bigHouse"></span><span>+10 max pop</span></span>
     </span>
     </div>
     <div id="resources-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="resources-tab" hidden>
@@ -210,6 +223,8 @@
       <svg class="civ-tech-house-links" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M50 0v32h200V0 M150 0v64"/></svg>
       <button type="button" class="civ-tech-node ptg-theme-exempt" data-tech="house" aria-disabled="true" aria-labelledby="tech-label-house" aria-describedby="tech-info-house"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7"/></svg><strong class="civ-sr-only" id="tech-label-house" data-tech-label="house">House 0/1</strong><span class="civ-sr-only" id="tech-info-house" data-tech-info="house">Unlocks House · Requires Forestry 1, Stoneworking 1 and Metallurgy 1</span></button>
     </div>
+    <div data-housing-research aria-label="Housing upgrades"></div>
+    <div data-resource-research aria-label="Resource upgrades"></div>
     <div data-extra-economy-tree aria-label="Advanced economy research"></div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import {HEROES,HERO_IDS,heroStats} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
 import {DUNGEONS,dungeonStatus,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
 
@@ -70,6 +71,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   stageCard.append(heading,description,gate,guards,defenses,research,loot,clearCount);
   const unitList=el("div","civ-exp-units");
   for (const row of fields.values()) unitList.append(row.label);
+  const heroPicker=el("label","civ-exp-hero","Commander ");
+  const heroSelect=el("select");
+  heroPicker.append(heroSelect);
+  let eligibleKey="";
   const total=el("p","civ-exp-order-total");
   const tip=el("p","civ-exp-muted","Armies arrive in 60 seconds. Only troops stationed in the city can march.");
   const formFooter=el("div","civ-exp-actions");
@@ -83,13 +88,13 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   formFooter.append(reset,dispatch);
   const validation=el("p","civ-exp-muted");
   validation.setAttribute("aria-live","polite");
-  form.append(el("h2","","Assemble your army"),tip,unitList,total,validation,formFooter);
+  form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,validation,formFooter);
   form.addEventListener("input",()=>{error="";update();});
   form.addEventListener("submit",event=>{
     event.preventDefault();
     if(dispatch.disabled) return;
     const troops=picked();
-    if(!send?.(selected,troops)) error="The army could not leave. Check your troops and try again.";
+    if(!send?.(selected,troops,heroSelect.value)) error="The army could not leave. Check your troops and try again.";
     else {error="";for(const {input} of fields.values()) input.value="0";}
     update();
   });
@@ -100,7 +105,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
   const resultLand=el("p");
   const resultReturned=el("p");
   const resultLosses=el("p");
-  results.append(resultTitle,resultLand,resultReturned,resultLosses);
+  const heroResult=el("p");
+  results.append(resultTitle,resultLand,resultReturned,resultLosses,heroResult);
   const layout=el("div","civ-exp-layout");
   layout.append(stageCard,form);
   const dungeonContent=el("div","civ-exp-content");
@@ -186,6 +192,20 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     }
     const current=dungeonStatus(state,stage.level,currentTime);
     const march=exp.march;
+    const eligible=HERO_IDS.filter(id=>state.heroes?.[id]?.role==="military");
+    const key=eligible.map(id=>id+":"+heroStats(state,id).level).join(",");
+    if(heroSelect.options.length===0 || key!==eligibleKey){
+      const prior=heroSelect.value;
+      const options=["",...eligible].map(id=>{
+        const option=el("option","",id?HEROES[id].name+" (Lv "+heroStats(state,id).level+")":"No hero");
+        option.value=id;return option;
+      });
+      heroSelect.replaceChildren(...options);
+      if(eligible.includes(prior))heroSelect.value=prior;
+      eligibleKey=key;
+    }
+    heroPicker.hidden=!eligible.length;
+    heroSelect.disabled=!!march;
     txt(heading,"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
     txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!current.ready?"Defenders return in "+secondsLabel(current.readyAt-currentTime)+".":"Ready to challenge");
@@ -199,7 +219,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     txt(loot,"Victory rewards: "+format(stage.land)+" land"+(lootLine?" · "+lootLine:""));
     txt(clearCount,"Cleared "+format(current.clears)+" time"+(current.clears===1?"":"s")+". Respawns one hour after a win.");
     marchStatus.hidden=!march;
-    if(march) txt(marchStatus,"Marching to Level "+march.level+" · "+format(count(march.troops))+" troops · Arrives in "+secondsLabel(march.arrivesAt-currentTime));
+    if(march) txt(marchStatus,"Marching to Level "+march.level+" · "+format(count(march.troops))+" troops · Arrives in "+secondsLabel(march.arrivesAt-currentTime)+(march.hero?" · Commander: "+HEROES[march.hero].name:""));
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
     let bad=false;
     for(const [id,{input,available,label}] of fields){
@@ -218,6 +238,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend}={}) {
     const battle=exp.lastBattle;
     results.hidden=!battle;
     if(battle){
+      heroResult.hidden=!battle.hero;
+      if(battle.hero)txt(heroResult,HEROES[battle.hero].name+": +"+format(battle.heroXp)+" XP");
       txt(resultTitle,(battle.won?"Victory":"Defeat")+" · Level "+battle.level+" · "+format(battle.rounds)+" rounds");
       const gathered=positive(battle.loot);
       txt(resultLand,battle.won?"Plunder: "+format(battle.land)+" land"+(gathered?" · "+gathered:""):"No reward. Surviving defenders remain for the next attempt.");

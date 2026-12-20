@@ -1,4 +1,5 @@
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs";
+import {mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 const durations = [5, 30, 180, 900, 3600, 21600, 86400, 259200, 604800, 1814400];
 const costs = [1, 5, 20, 75, 250, 800, 2500, 7500, 20000, 50000];
 export const TECH = Object.freeze({
@@ -7,6 +8,13 @@ export const TECH = Object.freeze({
   stoneworking: {label:"Stoneworking", description:"Stone output", resource:"stone", costScale:2},
   metallurgy: {label:"Metallurgy", description:"Iron output", resource:"iron", costScale:2},
   house: {label:"House", description:"Unlocks House (+5 max pop per building)", maxLevel:1, cost:5, seconds:60},
+  homeExtensions: {label:"Home Extensions", description:"+1 max population per House", maxLevel:1, cost:20, seconds:120, requires:{house:1}},
+  upperStories: {label:"Upper Stories", description:"+2 more max population per House", maxLevel:1, cost:45, seconds:300, requires:{homeExtensions:1}},
+  bigHouse: {label:"Big House", description:"Unlocks Big House (+10 max pop, 1 land, 30s base build time)", maxLevel:1, cost:90, seconds:600, requires:{upperStories:1}},
+  irrigation: {label:"Irrigation", description:"Farm output", improves:"food", costScale:8, requires:{agriculture:3}},
+  milling: {label:"Timber Milling", description:"Wood output", improves:"wood", costScale:8, requires:{forestry:3}},
+  stoneDressing: {label:"Stone Dressing", description:"Stone output", improves:"stone", costScale:8, requires:{stoneworking:3}},
+  oreRefining: {label:"Ore Refining", description:"Iron output", improves:"iron", costScale:8, requires:{metallurgy:3}},
   stockpile: {academy:6, label:"Stockpile", description:"Protects another 10% of stored resources per level when raids are enabled", costScale:2, requires:{forestry:3}},
   construction: {academy:5, label:"Construction", description:"Buildings finish faster: +10% construction speed per level", costScale:2, requires:{forestry:5,metalCasting:2}},
   musterGrounds: {label:"Muster Grounds", description:"Raises barracks level by 1 and unlocks higher-tier troops", costScale:1, tree:"military"},
@@ -71,11 +79,13 @@ export function canResearch(state, id) {
   return !!quote && techUnlocked(state, id) && !state.research && state.techPoints >= quote.cost * 100;
 }
 
+export const researchMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence"));
+
 export function startResearch(state, id, at, boost = null) {
   if (!canResearch(state, id)) return false;
   const quote = researchQuote(state, id);
   state.techPoints -= quote.cost * 100;
-  state.research = {id, finishesAt:at + timedJobDuration(boost,at,quote.seconds * 1000)};
+  state.research = {id, finishesAt:at + timedJobDuration(boost,at,researchMillis(state,quote))};
   return true;
 }
 
