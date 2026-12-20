@@ -12,24 +12,26 @@ import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=storage-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=heroes-1";
+import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-grid-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=city-loyalty-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=city-grid-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-per-second-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-loyalty-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=city-grid-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-grid-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
-import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs";
+import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
+import {CITY_CATALOG,cityPlots,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
+import {mountCityGrid} from "./axolotl-civilisation-city-grid-ui.mjs?v=city-grid-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=city-loyalty-1";
-export * from "./axolotl-civilisation-core.mjs?v=city-loyalty-1";
+import {startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=city-grid-1";
+export * from "./axolotl-civilisation-core.mjs?v=city-grid-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
   try { saved = JSON.parse(getStorage().getItem(SAVE_KEY)); } catch { /* Fresh or private session. */ }
-  let state = restoreCivilisation(saved, now(),{upgradeLoyalty:true});
+  let state = restoreCivilisation(saved, now(),{upgradeCity:true});
   let buildWake = null, buildDeadline = null;
   for (const toggle of root.querySelectorAll("[data-resource-toggle]")) {
     const panel=root.querySelector("#"+toggle.getAttribute("aria-controls"));
@@ -115,6 +117,36 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   let shop;
+  const cityGrid=mountCityGrid(root,{
+    catalog:{...CITY_CATALOG,townHall:{...CITY_CATALOG.townHall,placeable:false}},
+    plots:cityPlots,
+    quote:(village,plot,id)=>{
+      const quote=cityBuildQuote(village,plot,id);
+      if(!quote)return null;
+      const busy=saves.isLoading()||saves.isShopBusy();
+      return {...quote,costs:{...quote.costs,land:quote.land||0},
+        seconds:timedJobDuration(shop?.meta(),now(),constructionMillis(village,quote))/1000,
+        allowed:quote.allowed&&!busy,reason:busy?"Please wait for your village save.":quote.reason};
+    },
+    place:(plot,id)=>action(time=>startCityBuilding(state,plot,id,time,shop?.meta())),
+    upgrade:plot=>{
+      const row=cityPlot(state,plot),job=state.construction;
+      if(job?.plot===plot&&job.finishesAt>now()){shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);return;}
+      if(row?.id)return action(time=>startCityBuilding(state,plot,row.id,time,shop?.meta()));
+    },
+    onOpen:(id,plot)=>{
+      if(id==="townHall"||id==="researchFacility")root.querySelector("#management-tab")?.click();
+      else if(id==="barracks"||id==="hospital"){
+        root.querySelector("#military-tab")?.click();
+        if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
+        if(id==="hospital")root.querySelector("[data-hospital-summary]")?.scrollIntoView?.({block:"nearest"});
+      }else{
+        const tabs={tavern:"tavern",walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"technology",storehouse:"storage"};
+        const tab=tabs[id];
+        if(tab)root.querySelector("#"+tab+"-tab")?.click();
+      }
+    },
+  });
   const fieldUI=mountFields(root,{
     canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index),
     duration:(quote,time)=>durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000)),
@@ -152,7 +184,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const saves = createVillageSaves({
     storage:getStorage,
     apply(raw) {
-      state = restoreCivilisation(raw, now(),{upgradeLoyalty:true});
+      state = restoreCivilisation(raw, now(),{upgradeCity:true});
       render(now());
     },
     snapshot() {
@@ -187,6 +219,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
   }
   function render(time) {
+    cityGrid(state,time);
     hall.render(state,time);
     prestige.render(state);
     text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
@@ -195,7 +228,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(fortForm) {
       const quote=fortQuote(state,defenseType.value,Number(defenseQty.value));
       const pending=state.expeditions.fortJob;
-      const level=state.techLevels.fortifications ?? 0;
+      const level=wallLevel(state);
       text(root.querySelector("[data-rally-status]"), "Level "+owned(state,"rallyStation")+"/10 · "+displayNum(marchCapacity(state))+" troops per march");
       text(root.querySelector("[data-wall-status]"), "Wall level "+level+"/10 · "+displayNum(usedWallSpace(state))+" / "+displayNum(wallSpace(state))+" space · "+displayNum(wallDurability(state))+" durability");
       text(root.querySelector("[data-fort-quote]"),quote.costs ? Object.entries(quote.costs).map(([id,amount])=>displayNum(amount)+" "+id).join(" · ")+" · "+displayNum(quote.space)+" wall space · "+durationLabel(quote.seconds) : "");

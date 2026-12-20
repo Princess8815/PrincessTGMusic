@@ -9,7 +9,8 @@
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=city-loyalty-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=city-loyalty-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-grid.css?v=1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=city-grid-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -121,7 +122,8 @@
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
     <div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
-      <button type="button" id="housing-tab" role="tab" aria-selected="true" aria-controls="housing-panel">Housing</button>
+      <button type="button" id="city-grid-tab" role="tab" aria-selected="true" aria-controls="city-grid-panel">City plots</button>
+      <button type="button" id="housing-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="housing-panel">Housing</button>
       <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resources</button>
       <button type="button" id="technology-tab" role="tab" aria-selected="false" aria-controls="technology-panel" tabindex="-1">Technology</button>
       <button type="button" class="ptg-theme-exempt" id="storage-tab" role="tab" aria-selected="false" aria-controls="storage-panel" tabindex="-1">Storage</button>
@@ -136,7 +138,8 @@
       <p data-tavern-intro>Build a Tavern to recruit heroes.</p>
       <div data-civ-heroes class="civ-hero-roster" hidden></div>
     </div>
-    <div id="housing-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="housing-tab">
+    <div id="city-grid-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="city-grid-tab" data-city-grid></div>
+    <div id="housing-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="housing-tab" hidden>
     <span class="civ-build-slot">
       <button type="button" data-build="hut" aria-disabled="true" aria-describedby="hut-tooltip">Hut</button>
       <span class="civ-build-tooltip" id="hut-tooltip" role="tooltip"><span data-quote="hut">10 wood · 1 Land</span><span data-build-info="hut">2.0s build · 0 owned</span><span>+1 max pop</span></span>

@@ -1,0 +1,36 @@
+.civ-city-plot-board{--plot-border:#4c5d73;--plot-ink:#eaf1ff;--plot-sub:#bdc8dc;color:var(--plot-ink);width:100%;box-sizing:border-box;max-width:100%;padding:.65rem;border:1px solid var(--plot-border);border-radius:.75rem;background:linear-gradient(135deg,#1b2d39,#1a2434 72%)}
+.civ-city-plot-header{display:flex;justify-content:space-between;gap:.55rem;align-items:start;margin-bottom:.55rem}
+.civ-city-plot-header h2,.civ-city-plot-detail h3{margin:0;font-size:1rem;line-height:1.2}
+.civ-city-plot-header p,.civ-city-plot-detail p{margin:.24rem 0;color:var(--plot-sub);font-size:.79rem;line-height:1.35}
+.civ-city-plot-pages{display:flex;gap:.32rem;align-items:center;font-size:.76rem;white-space:nowrap;color:var(--plot-sub);font-variant-numeric:tabular-nums}
+.civ-city-plot-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(10rem,1fr);gap:.65rem;align-items:start}
+.civ-city-plot-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;min-width:0;padding:.25rem;border-radius:.54rem;background:#273442;border:1px solid #405263}
+.civ .civ-city-plot-board button.ptg-theme-exempt{background:#27384e!important;color:var(--plot-ink)!important;border:1px solid var(--plot-border)!important;border-radius:.42rem;padding:.24rem .42rem;min-height:2rem;line-height:1.15;margin:0;box-shadow:none!important}
+.civ .civ-city-plot-board button.ptg-theme-exempt:not(:disabled):hover{border-color:#aec3d8!important;background:#394c64!important}
+.civ .civ-city-plot-board button.ptg-theme-exempt:disabled{opacity:.52;cursor:default}
+.civ .civ-city-plot-board button[hidden],.civ-city-plot-board [hidden]{display:none!important}
+.civ .civ-city-plot-board .civ-city-plot-nav{font-size:1.1rem;min-width:1.9rem;padding:.1rem}
+.civ .civ-city-plot-board .civ-city-plot-tile{min-height:3.75rem;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;align-items:center;gap:.12rem;padding:.19rem .12rem;overflow-wrap:anywhere;background:linear-gradient(135deg,#2c4751,#243848)!important}
+.civ .civ-city-plot-board .civ-city-plot-tile[data-building=""]{border-style:dashed!important;background:#263749!important;color:#c5cfdb!important}
+.civ .civ-city-plot-board .civ-city-plot-tile[data-pending="true"]{background:repeating-linear-gradient(-45deg,#413b35,#413b35 6px,#3b3838 6px,#3b3838 12px)!important;border-color:#a58a5f!important}
+.civ .civ-city-plot-board .civ-city-plot-tile[aria-pressed=true]{border-color:#ffcf91!important;box-shadow:inset 0 0 0 1px #ffcf9170!important}
+.civ-city-plot-icon{height:1.25rem;width:1.25rem;display:grid;place-items:center;color:#a4d8e7;line-height:1;font-size:1.15rem}
+.civ-city-plot-icon svg{width:100%;height:100%;fill:#aed6f329;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+.civ-city-plot-tile[data-group="Housing"] .civ-city-plot-icon{color:#e7be98}
+.civ-city-plot-tile[data-group="Military"] .civ-city-plot-icon{color:#ffa9a1}
+.civ-city-plot-tile[data-group="Research"] .civ-city-plot-icon{color:#d5bbf9}
+.civ-city-plot-tile[data-group="Services"] .civ-city-plot-icon{color:#bde6b0}
+.civ-city-plot-tile[data-group="Trade & storage"] .civ-city-plot-icon{color:#ffdc9e}
+.civ-city-plot-glyph{line-height:1}
+.civ-city-plot-name{font-size:.72rem;font-weight:650}
+.civ-city-plot-level{font-size:.64rem;color:#c1cde0;font-variant-numeric:tabular-nums}
+.civ-city-plot-detail{min-width:0;padding:.58rem;border:1px solid #435367;background:#172432;border-radius:.55rem}
+.civ-city-plot-picker label{display:grid;gap:.1rem;font-size:.77rem;color:var(--plot-sub);margin:.55rem 0 .4rem}
+.civ-city-plot-picker select{max-width:100%;width:100%;min-height:2.1rem;font:inherit;color:var(--plot-ink);background:#233248;border:1px solid #65758b;border-radius:.35rem;padding:.24rem .35rem}
+.civ-city-plot-detail .civ-city-plot-quote{color:#f4d6a1;font-weight:640;font-variant-numeric:tabular-nums}
+.civ-city-plot-detail .civ-city-plot-notice{color:#ffd4b2}
+.civ-city-plot-actions{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;font-size:.77rem}
+.civ .civ-city-plot-board .civ-city-plot-build:not(:disabled){border-color:#a1cabe!important;background:#304b52!important}
+@media(max-width:560px){.civ-city-plot-layout{grid-template-columns:minmax(0,1fr)}.civ-city-plot-header p{font-size:.72rem}}
+@media(max-width:360px){.civ-city-plot-board{padding:.4rem}.civ-city-plot-tiles{gap:.18rem;padding:.18rem}.civ-city-plot-name{font-size:.64rem}}
+@media(pointer:coarse){.civ .civ-city-plot-board .civ-city-plot-nav,.civ .civ-city-plot-board .civ-city-plot-actions button,.civ-city-plot-picker select{min-height:44px}}

@@ -140,9 +140,9 @@ export function buildExtraTrees(root, tech, requirements) {
   const military = root.querySelector("[data-military-tree]");
   if (!military) return;
   const rows = [
-    ["musterGrounds","militaryScience","militaryTradition","ironWorking","metalCasting","informatics","logistics"],
-    ["garrisonNetwork","compass","archery","horsebackRiding","machinery","privateering","medicine"],
-    ["engineering","fortifications"]
+    ["engineering","militaryScience","militaryTradition","ironWorking","metalCasting","informatics","logistics"],
+    ["fortifications","compass","archery","horsebackRiding","machinery","privateering","medicine"],
+    []
   ];
   const columns = [1,2,3,4,5,6,7];
   const positions = Object.fromEntries(rows.flatMap((row,y)=>row.map((id,x)=>[id,{x:columns[x] - 0.5,y:y+0.5}])));

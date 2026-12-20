@@ -64,19 +64,22 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     event.preventDefault();
     if (!busy()) train(chosen,Number(input.value),destination.value);
   });
+  function selectQueue(slot){ if(slot) {destination.value=String(slot);render(clock);} }
   function render(now) {
     clock = now;
     const village = state();
     const count = barracksCount(village);
     const selected = destination.value;
     const slots = Array.from({length:count},(_,i)=>i+1);
-    const key = slots.map(slot => village.training[slot] ? "x" : "o").join("");
+    const currentTroop=TROOP_BY_ID[chosen];
+    const key = chosen+"|"+slots.map(slot => barracksLevel(village,slot)+(village.training[slot] ? "x" : "o")).join("");
+    const eligible=slot=>!village.training[slot]&&barracksLevel(village,slot)>=currentTroop.barracks;
     if (key !== queueOptions || !destination.options.length) {
       queueOptions = key;
       const options = slots.map(slot=>{
-        const option=el("option","Queue "+slot+(village.training[slot] ? " · busy" : ""));
+        const option=el("option",(village.city?"Barracks "+slot+" · Lv "+barracksLevel(village,slot):"Queue "+slot)+(village.training[slot] ? " · busy" : ""));
         option.value=String(slot);
-        option.disabled=!!village.training[slot];
+        option.disabled=!eligible(slot);
         return option;
       });
       const split=el("option",count ? "Split across all free queues" : "No queues unlocked");
@@ -88,7 +91,7 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     for (const {troop,cell,button,count,stats,requirements} of cards) {
       const item = troopStats(village,troop);
       const gate = troopRequirement(village,troop);
-      const missing = [gate.barracks && ("Muster Grounds "+troop.barracks),...gate.tech.map(([id,level])=>TECH[id].label+" "+level)].filter(Boolean);
+      const missing = [gate.barracks && ((village.city?"Barracks Level ":"Muster Grounds ")+troop.barracks),...gate.tech.map(([id,level])=>TECH[id].label+" "+level)].filter(Boolean);
       button.setAttribute("aria-pressed",String(troop.id === chosen));
       cell.dataset.locked = String(!!missing.length);
       text(count,fmt(village.troops[troop.id]));
@@ -100,7 +103,7 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     }
     const troop = TROOP_BY_ID[chosen];
     if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerSecond(village))+" food/s");
-    text(barracks,"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
+    text(barracks,village.city?count+"/10 Barracks · Highest level "+barracksLevel(village)+"/10":"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
     const quantity = Number(input.value);
     input.max = String(Math.max(1,Math.min(MAX_TRAIN_BATCH,Math.floor(free()/troop.population))));
@@ -120,5 +123,5 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
     if (queues.children.length !== lines.length) queues.replaceChildren(...lines.map(line=>el("div",line)));
     else lines.forEach((line,index)=>text(queues.children[index],line));
   }
-  return {render};
+  return {render,selectQueue};
 }

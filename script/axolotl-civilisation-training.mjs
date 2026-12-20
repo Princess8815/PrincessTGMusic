@@ -30,11 +30,13 @@ export const TROOPS = Object.freeze([
 
 export const TROOP_BY_ID = Object.freeze(Object.fromEntries(TROOPS.map(troop => [troop.id,troop])));
 export const armyFoodPerSecond = state => TROOPS.reduce((rate,troop) => rate + ((state.troops?.[troop.id] ?? 0) + (state.expeditions?.march?.troops?.[troop.id] ?? 0)) * troop.food,0);
-export const barracksCount = state => state.techLevels.garrisonNetwork ?? 0;
-export const barracksLevel = state => state.techLevels.musterGrounds ?? 0;
+export const barracksCount = state => state.city?state.city.barracks.length:state.techLevels.garrisonNetwork ?? 0;
+export const barracksLevel = (state,slot=null) => state.city
+  ? (slot===null?Math.max(0,...state.city.barracks):(state.city.barracks[slot-1]??0))
+  : state.techLevels.musterGrounds ?? 0;
 export const availableTrainingSlots = state => Array.from({length:barracksCount(state)},(_,i)=>i+1)
   .filter(slot => !state.training[slot]);
-export const trainSeconds = (state,troop) => Math.ceil(troop.seconds * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0)));
+export const trainSeconds = (state,troop) => Math.ceil(troop.seconds * mayorTimeFactor(state,"attack") * 0.9 ** ((state.techLevels.militaryScience ?? 0) + (["Siege"].includes(troop.role) || troop.id === "transporter" ? (state.techLevels.metalCasting ?? 0) : 0) + (troop.role==="Mounted"?((state.city?.levels?.stable??0)*.5):0) + (troop.role==="Siege"||troop.id==="transporter"?((state.city?.levels?.forge??0)*.5):0)));
 export const troopRequirement = (state,troop) => ({
   barracks: barracksLevel(state) < troop.barracks,
   tech: Object.entries(troop.requires).filter(([id,level]) => (state.techLevels[id] ?? 0) < level),
@@ -57,16 +59,17 @@ export function trainingQuote(state, id, quantity, destination, free) {
   if (!Object.hasOwn(TROOP_BY_ID,id)) return {error:"Choose a troop to train."};
   const troop = TROOP_BY_ID[id];
   const requirements = troopRequirement(state,troop);
-  if (requirements.barracks || requirements.tech.length) return {error:"This troop is locked. Check its research requirements."};
-  if (!barracksCount(state)) return {error:"Research Garrison Network to open a training queue."};
+  if (!barracksCount(state)) return {error:state.city?"Place a Barracks in your city to train troops.":"Research Garrison Network to open a training queue."};
+  if (requirements.barracks) return {error:"Requires a level "+troop.barracks+" Barracks."};
+  if (requirements.tech.length) return {error:"This troop is locked. Check its research requirements."};
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_TRAIN_BATCH) return {error:"Enter a whole troop quantity."};
   const population = quantity * troop.population;
   if (population > free) return {error:"Not enough free population. Need " + population + "; have " + free + "."};
   const existing = Object.values(state.training).filter(job => job.id === id).reduce((sum,job)=>sum+job.count,0);
   if (state.troops[id] + (state.expeditions?.march?.troops?.[id] ?? 0) + existing + quantity > TROOP_MAX) return {error:"Troop capacity reached for this unit."};
-  const available = availableTrainingSlots(state);
+  const available = availableTrainingSlots(state).filter(slot=>barracksLevel(state,slot)>=troop.barracks);
   const slots = destination === "split" ? available.slice(0,quantity) : available.filter(slot=> slot === Number(destination));
-  if (!slots.length) return {error:"Choose an available training queue."};
+  if (!slots.length) return {error:state.city?"Choose a free Barracks at level "+troop.barracks+" or higher.":"Choose an available training queue."};
   const costs = troopCosts(troop,quantity);
   const cap = resourceCap(state);
   if (Object.values(costs).some(amount=>amount>cap)) return {error:"Not enough storage for this order. Build Storehouses or train fewer troops."};

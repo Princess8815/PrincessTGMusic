@@ -765,8 +765,8 @@ service cloud.firestore {
           && (s.quarry is int && s.quarry >= 0 && s.quarry <= 1000) && (s.ironMine is int && s.ironMine >= 0 && s.ironMine <= 1000);
       }
       function validBuild(b, tech, house, v6) {
-        return b == null || (b is map && b.keys().hasOnly(['id','finishesAt','field']) && (tech || !b.keys().hasAny(['field']))
-          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern','workshop','townHall','hospital']))
+        return b == null || (b is map && b.keys().hasOnly(['id','finishesAt','field','plot']) && (tech || !b.keys().hasAny(['field']))
+          && (b.id in ['hut','farm','woodcutter','quarry','ironMine'] || (tech && b.id in ['school','researchFacility']) || (house && b.id == 'house') || (v6 && b.id in ['storehouse','rallyStation','bigHouse','tavern','workshop','townHall','hospital']) || (v6 && b.id in cityExtraIds().concat(['barracks'])))
           && b.finishesAt is int && b.finishesAt > 0 && b.finishesAt <= 9007199254740991);
       }
       function validLegacyVillage(s) {
@@ -780,7 +780,7 @@ service cloud.firestore {
           && validCounts(s.buildings) && validCounts(s.workers)
           && (s.population is int && s.population >= 0 && s.population <= s.huts) && (s.land is int && s.land >= 0 && s.land <= 100)
           && s.workers.farm + s.workers.woodcutter + s.workers.quarry + s.workers.ironMine <= s.population
-          && validBuild(s.construction, false, false, false) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
+          && (s.construction == null || !s.construction.keys().hasAny(['plot'])) && validBuild(s.construction, false, false, false) && (s.taxRate is int && s.taxRate >= 0 && s.taxRate <= 100)
           && (s.growthSeconds is int && s.growthSeconds >= 0 && s.growthSeconds <= 59) && (s.starvationCarry is int && s.starvationCarry >= 0 && s.starvationCarry <= 99)
           && (s.lossSeed is int && s.lossSeed >= 0 && s.lossSeed <= 4294967295) && (s.lastTickAt is int && s.lastTickAt >= 0 && s.lastTickAt <= 9007199254740991);
       }
@@ -1120,7 +1120,7 @@ service cloud.firestore {
           && (!e.keys().hasAny(['sites']) || validDungeonSites(e.sites)) && validMarch(e.march) && validLastBattle(e.lastBattle) && validPlayerForts(e.forts) && validFortJob(e.fortJob);
       }
       function villageStockCapacity(s, storehouses, v6) {
-        return !v6 ? 100 : (s.get('expeditions', {}).get('hasPlunder', false) ? 1000000000000 : storehouseCapacity(storehouses));
+        return !v6 ? 100 : (s.get('expeditions', {}).get('hasPlunder', false) ? 1000000000000 : storehouseCapacity(storehouses+s.get('city', {}).get('bonus', {}).get('storehouse', 0)));
       }
       function heroIds() {
         return ['reed','lotus','ink','pearl','fern','dusk','moss','rain','ember','star'];
@@ -1159,14 +1159,15 @@ service cloud.firestore {
       }
       function housingPopulation(s, buildings, tech, houses) {
         return s.huts + houses * (5 + tech.get('homeExtensions', 0) + 2 * tech.get('upperStories', 0))
-          + 10 * buildings.get('bigHouse', 0);
+          + 10 * buildings.get('bigHouse', 0) + s.get('city', {}).get('bonus', {}).get('hut', 0)
+          + 2 * s.get('city', {}).get('bonus', {}).get('house', 0) + 3 * s.get('city', {}).get('bonus', {}).get('bigHouse', 0);
       }
       // V9 tracks Town Hall level and a separate allotment for pre-existing fields.
       function townConstructionReady(s, hall) {
         let next = hall + 1;
         let fields = s.buildings;
         return next <= 10 && (next == 2 || (next < 5 && s.techLevels.get('fortifications', 0) >= next - 2)
-          || (next >= 5 && (fields.quarry >= 2 || s.get('fieldLevels', {}).get('quarry', {}).size() > 0) && fields.workshop == 1
+          || (next >= 5 && (fields.quarry >= 2 || s.get('fieldLevels', {}).get('quarry', {}).size() > 0) && fields.workshop >= 1
             && (next != 10 || s.get('expeditions', {}).get('stages', {}).get('10', {}).get('clears', 0) > 0)));
       }
       function validTownHallSave(s) {
@@ -1178,11 +1179,11 @@ service cloud.firestore {
         let p = s.get('production', {});
         return s.economyVersion < 9
           ? (!s.keys().hasAny(['production','legacyFields']) && !b.keys().hasAny(['townHall','workshop']) && !(id in ['townHall','workshop']))
-          : (wholeIn(b.townHall, 1, 10) && wholeIn(b.workshop, 0, 1)
+          : (wholeIn(b.townHall, 1, 10) && wholeIn(b.workshop, 0, s.economyVersion >= 16 ? 10 : 1)
             && wholeIn(s.legacyFields, 0, 4000) && (s.economyVersion >= 14 || used <= 10 + 3 * hall + s.legacyFields)
             && p is map && p.keys().hasOnly(['food','wood','stone','iron'])
             && wholeIn(p.food, 0, 100) && wholeIn(p.wood, 0, 100) && wholeIn(p.stone, 0, 100) && wholeIn(p.iron, 0, 100)
-            && (id != 'workshop' || b.workshop == 0) && (id != 'townHall' || townConstructionReady(s, hall)));
+            && (id != 'workshop' || b.workshop < (s.economyVersion >= 16 ? 10 : 1)) && (id != 'townHall' || townConstructionReady(s, hall)));
       }
       function validHospitalRoster(w) {
         return rosterShape(w) && validRosterCount(w.get('worker', 0)) && validRosterCount(w.get('warrior', 0)) && validRosterCount(w.get('scout', 0)) && validRosterCount(w.get('pikeman', 0)) && validRosterCount(w.get('swordsman', 0)) && validRosterCount(w.get('archer', 0)) && validRosterCount(w.get('cavalry', 0)) && validRosterCount(w.get('cataphract', 0)) && validRosterCount(w.get('transporter', 0)) && validRosterCount(w.get('ballista', 0)) && validRosterCount(w.get('batteringRam', 0)) && validRosterCount(w.get('catapult', 0));
@@ -1218,8 +1219,37 @@ service cloud.firestore {
         return l is map && l.keys().hasOnly(['value','grievance','seconds'])
           && wholeIn(l.value, 0, 100) && wholeIn(l.grievance, 0, 100) && wholeIn(l.seconds, 0, 59);
       }
+      function cityExtraIds() {
+        return ['walls','feastingHall','marketplace','forge','stable','beaconTower','embassy','reliefStation'];
+      }
+      function validCityPlotSave(s) {
+        let c = s.get('city', {});
+        let job = s.get('construction', null);
+        let plotJob = job != null && job.keys().hasAny(['plot']);
+        let bonus = c.get('bonus', {});
+        let counts = s.buildings;
+        let ids = cityExtraIds().concat(['townHall','hut','house','bigHouse','barracks','tavern','school','researchFacility','storehouse','rallyStation','workshop','hospital']);
+        return s.economyVersion < 16
+          ? (!s.keys().hasAny(['city']) && !plotJob && (job == null || !(job.id in cityExtraIds().concat(['barracks']))))
+          : (c is map && c.keys().hasOnly(['base','lots','levels','barracks','bonus'])
+            && c.base is map && c.base.keys().hasOnly(ids)
+            && c.lots is map && c.levels is map && c.levels.keys().hasOnly(cityExtraIds())
+            && wholeIn(c.levels.walls,0,10) && wholeIn(c.levels.feastingHall,0,10)
+            && wholeIn(c.levels.marketplace,0,10) && wholeIn(c.levels.forge,0,10)
+            && wholeIn(c.levels.stable,0,10) && wholeIn(c.levels.beaconTower,0,10)
+            && wholeIn(c.levels.embassy,0,10) && wholeIn(c.levels.reliefStation,0,10)
+            && c.barracks is list && c.barracks.size() <= 10 && c.barracks.hasOnly([1,2,3,4,5,6,7,8,9,10])
+            && bonus is map && bonus.keys().hasOnly(['hut','house','bigHouse','school','researchFacility','storehouse'])
+            && wholeIn(bonus.hut,0,9*s.huts) && wholeIn(bonus.house,0,9*counts.house)
+            && wholeIn(bonus.bigHouse,0,9*counts.bigHouse) && wholeIn(bonus.school,0,9*counts.school)
+            && wholeIn(bonus.researchFacility,0,9*counts.researchFacility)
+            && wholeIn(bonus.storehouse,0,9*counts.storehouse)
+            && (!plotJob || (job.id in ids && !job.keys().hasAny(['field']) && wholeIn(job.plot,0,9000000)))
+            && s.techLevels.musterGrounds == 0 && s.techLevels.garrisonNetwork == 0
+            && (s.research == null || !(s.research.id in ['musterGrounds','garrisonNetwork'])));
+      }
       function validTechVillage(s) {
-        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13,14,15];
+        let v6 = s.economyVersion in [6,7,8,9,10,11,12,13,14,15,16];
         let v5 = v6 || s.economyVersion == 5;
         let buildings = s.buildings;
         let workers = s.workers;
@@ -1232,11 +1262,11 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital','fieldLevels','loyalty']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry','expeditions','heroes','legacyFields','production','prestige','hospital','fieldLevels','loyalty','city']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
             && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
-            && validTraining(s.training, tech.garrisonNetwork)
+            && validTraining(s.training, s.economyVersion >= 16 ? s.city.barracks.size() : tech.garrisonNetwork)
             && (!s.keys().hasAny(['expeditions']) || (validExpeditions(s.expeditions) && validExpeditionReturn(s.expeditions, s.economyVersion)))
             && validVillageHeroes(s.get('heroes', {}), buildings.get('tavern', 0), s.get('expeditions', {}), s.economyVersion)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2
@@ -1257,15 +1287,15 @@ service cloud.firestore {
             && !tech.keys().hasAny(villageExpansionTech()) && (s.construction == null || !(s.construction.id in ['bigHouse','tavern']))))
           && (!v6 || (s.economyVersion >= 10 || buildings.get('tavern', 0) <= 1))
           && (!v6 || s.construction == null || s.construction.id != 'tavern' || buildings.get('tavern', 0) < (s.economyVersion >= 10 ? 10 : 1))
-          && validResearch(s.research, tech, buildings.school, v5, v6) && validTownHallSave(s)
+          && validResearch(s.research, tech, buildings.school+s.get('city', {}).get('bonus', {}).get('school', 0), v5, v6) && validTownHallSave(s)
           && (s.economyVersion >= 12 ? wholeIn(s.prestige, 0, 1000000000) : !s.keys().hasAny(['prestige'])) && validHospitalSave(s) && validResourceFields(s)
-          && (s.economyVersion >= 15 ? validCivicLoyalty(s.loyalty) : !s.keys().hasAny(['loyalty']));
+          && (s.economyVersion >= 15 ? validCivicLoyalty(s.loyalty) : !s.keys().hasAny(['loyalty'])) && validCityPlotSave(s);
       }
       function validSave(d) {
         let s = d.state;
         return d.keys().hasOnly(['revision','updatedAt','state'])
           && d.revision is int && d.revision > 0
-          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13,14,15] ? validTechVillage(s) : validLegacyVillage(s));
+          && d.updatedAt == request.time && (s.economyVersion in [4,5,6,7,8,9,10,11,12,13,14,15,16] ? validTechVillage(s) : validLegacyVillage(s));
       }
       allow get: if ownsVillage();
       allow create: if ownsVillage() && validSave(request.resource.data)
@@ -1288,7 +1318,7 @@ service cloud.firestore {
           && d.alias is string && d.alias.matches('^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$')
           && d.prestige is int && d.prestige > 0 && d.prestige <= 1000000000
           && d.townHall is int && d.townHall >= 1 && d.townHall <= 10
-          && d.updatedAt == request.time && village.economyVersion in [12,13,14,15]
+          && d.updatedAt == request.time && village.economyVersion in [12,13,14,15,16]
           && d.prestige == village.prestige && d.townHall == village.buildings.townHall;
       }
       allow get: if signedInPlayer();

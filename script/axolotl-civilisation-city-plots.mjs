@@ -1,0 +1,137 @@
+export const CITY_VERSION=16;
+export const CITY_PAGE_SIZE=16;
+export const MAX_CITY_INDEX=9_000_000;
+export const BARRACKS_CAP=10;
+const catalog={
+  townHall:["Town Hall","🏛","Government","Sets taxes and expands surveyed fields.",10,true],
+  walls:["Walls","🧱","Military","Increases wall durability, defense capacity and defense tiers.",10,true],
+  hut:["Hut","🛖","Housing","+1 base housing per Hut.",10,true],
+  house:["House","🏠","Housing","+5 base housing per House, plus housing research.",10,true],
+  bigHouse:["Big House","🏘","Housing","+10 base housing per Big House.",10,true],
+  barracks:["Barracks","⚔","Military","Each Barracks provides one queue. Its level unlocks higher-tier troops for that queue.",10,true],
+  tavern:["Inn / Tavern","🍺","Government","Recruits heroes and increases your hero roster limit.",10,true],
+  feastingHall:["Feasting Hall","🍽","Government","Improves the active mayor's construction speed.",10],
+  school:["Academy / School","📚","Economy","Generates Tech Points. Academy levels meet research requirements.",10,true],
+  researchFacility:["Research Facility","🔬","Economy","Opens slots for research workers.",10,true],
+  storehouse:["Warehouse / Storehouse","📦","Economy","Adds 10% storage per building or upgrade, compounding.",10,true],
+  marketplace:["Marketplace","⚖","Economy","Extra gold from tax collection. Player trading remains locked.",10],
+  rallyStation:["Rally Spot","🚩","Military","Adds 10,000 troops per march per level.",10,true],
+  workshop:["Workshop","🔨","Military","Speeds up wall defense construction.",10,true],
+  forge:["Forge","🔥","Military","Speeds up siege unit and Transporter training.",10],
+  stable:["Stable","🐎","Military","Speeds up mounted troop training.",10],
+  hospital:["Hospital","✚","Military","Adds 100 wounded troop beds per level.",Number.MAX_SAFE_INTEGER,true],
+  beaconTower:["Beacon Tower","🗼","Military","Lookout for future incoming-attack alerts.",10],
+  embassy:["Embassy","🏰","Government","Reserved for alliances and reinforcements in multiplayer.",10],
+  reliefStation:["Relief Station","✦","Government","Reserved for allied transport in multiplayer.",10],
+};
+export const CITY_CATALOG=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,[label,icon,group,description,cap,opens]])=>[id,{label,icon,group,description,cap,opens}])));
+export const STACKED_CITY=Object.freeze(["hut","house","bigHouse","school","researchFacility","storehouse"]);
+export const EXTRA_CITY=Object.freeze(["walls","feastingHall","marketplace","forge","stable","beaconTower","embassy","reliefStation"]);
+export const isCityBuilding=id=>Object.hasOwn(CITY_CATALOG,id);
+const count=(n,max)=>Number.isSafeInteger(n)?Math.max(0,Math.min(max,n)):0;
+export const cityLevel=(state,id)=>state.city?.levels?.[id]??0;
+export const cityBarracks=state=>state.city?.barracks??[];
+const baseAt=(base,index)=>{
+  let start=0;
+  for(const id of Object.keys(CITY_CATALOG)){
+    const n=base[id]??0;
+    if(index<start+n)return {id,level:1,...(id==="barracks"?{slot:index-start+1}:{})};
+    start+=n;
+  }
+  return null;
+};
+const rawAt=(state,index)=>state.city.lots[index]??baseAt(state.city.base,index);
+export function cityPlot(state,index){
+  if(!state.city || !Number.isSafeInteger(index)||index<0||index>MAX_CITY_INDEX)return null;
+  const row=rawAt(state,index), job=state.construction;
+  const pending=job?.plot===index?{id:job.id,finishesAt:job.finishesAt}:null;
+  if(!row)return {index,...(pending?{pending}:{})};
+  const {id,slot}=row;
+  const level=id==="barracks"?cityBarracks(state)[slot-1]:
+    STACKED_CITY.includes(id)?row.level:EXTRA_CITY.includes(id)?cityLevel(state,id):state.buildings[id];
+  return {index,id,level,slot,...(pending?{pending}:{})};
+}
+export function cityPlots(state,page){
+  return Array.from({length:CITY_PAGE_SIZE},(_,i)=>cityPlot(state,page*CITY_PAGE_SIZE+i)??{index:page*CITY_PAGE_SIZE+i});
+}
+export function nextCityPlot(state){
+  let index=Object.values(state.city.base).reduce((n,x)=>n+x,0);
+  while(Object.hasOwn(state.city.lots,index))index++;
+  return index;
+}
+export function firstCityPlot(state,id){
+  let index=0;
+  for(const key of Object.keys(CITY_CATALOG)){
+    if(id===key&&(state.city.base[key]??0))return index;
+    index+=state.city.base[key]??0;
+  }
+  const [key]=Object.entries(state.city.lots).find(([,lot])=>lot.id===id)??[];
+  return key===undefined?null:Number(key);
+}
+export function restoreCity(raw,{huts,buildings,techLevels}){
+  const legacy=!raw;
+  const queues=legacy?Math.max(count(techLevels.garrisonNetwork,10),Number(!!techLevels.musterGrounds)):0;
+  const barracks=legacy?Array(queues).fill(Math.max(1,count(techLevels.musterGrounds,10))):
+    Array.isArray(raw.barracks)?Array.from(raw.barracks.slice(0,10),n=>Math.max(1,count(n,10))):[];
+  const levels=Object.fromEntries(EXTRA_CITY.map(id=>[id,legacy?(id==="walls"?count(techLevels.fortifications,10):0):count(raw.levels?.[id],10)]));
+  const total=id=>id==="hut"?huts:id==="barracks"?barracks.length:EXTRA_CITY.includes(id)?Number(levels[id]>0):
+    STACKED_CITY.includes(id)?buildings[id]:Number(buildings[id]>0);
+  const base=Object.fromEntries(Object.keys(CITY_CATALOG).map(id=>[id,legacy?total(id):count(raw.base?.[id],total(id))]));
+  const city={base,lots:{},levels,barracks};
+  if(legacy)return city;
+  const used={...base}, usedSlots=new Set(Array.from({length:base.barracks},(_,i)=>i+1));
+  for(const [key,x] of Object.entries(raw.lots??{})){
+    const i=Number(key);
+    if(!Number.isSafeInteger(i)||i<0||i>MAX_CITY_INDEX||key!==String(i)||!isCityBuilding(x?.id))continue;
+    const prior=baseAt(base,i);
+    if(prior){
+      if(prior.id===x.id&&STACKED_CITY.includes(x.id)&&x.level>1)city.lots[i]={id:x.id,level:Math.max(1,count(x.level,10))};
+      continue;
+    }
+    if(used[x.id]>=total(x.id))continue;
+    if(x.id==="barracks"){
+      const slot=count(x.slot,barracks.length);
+      if(!slot||usedSlots.has(slot))continue;
+      usedSlots.add(slot);
+      city.lots[i]={id:x.id,level:1,slot};
+    }else city.lots[i]={id:x.id,level:STACKED_CITY.includes(x.id)?Math.max(1,count(x.level,10)):1};
+    used[x.id]++;
+  }
+  // Import older or incomplete layouts without dropping counted buildings.
+  let index=nextCityPlot({city});
+  for(const id of Object.keys(CITY_CATALOG)){
+    let missing=total(id)-used[id];
+    if(!missing)continue;
+    if(!Object.keys(city.lots).length){ base[id]+=missing; index+=missing; continue; }
+    while(missing-->0&&index<=MAX_CITY_INDEX){
+      while(Object.hasOwn(city.lots,index))index++;
+      if(id==="barracks"){
+        const slot=barracks.findIndex((_,i)=>!usedSlots.has(i+1))+1;
+        usedSlots.add(slot);city.lots[index++]={id,level:1,slot};
+      }else city.lots[index++]={id,level:1};
+    }
+  }
+  return city;
+}
+const bonusesCache=new WeakMap();
+export function cityUpgradeBonus(state,id){
+  const lots=state.city?.lots;
+  if(!lots||typeof lots!=="object")return 0;
+  let totals=bonusesCache.get(lots);
+  if(!totals){
+    totals={};
+    for(const row of Object.values(lots))if(STACKED_CITY.includes(row?.id))totals[row.id]=(totals[row.id]??0)+Math.max(0,count(row.level,10)-1);
+    bonusesCache.set(lots,totals);
+  }
+  return totals[id]??0;
+}
+export function finishCityPlot(state,id,index){
+  const before=cityPlot(state,index), city=state.city;
+  if(!before.id){
+    const slot=id==="barracks"?city.barracks.push(1):undefined;
+    city.lots={...city.lots,[index]:{id,level:1,...(slot?{slot}:{})}};
+  }else if(id==="barracks")city.barracks[before.slot-1]++;
+  else if(STACKED_CITY.includes(id))city.lots={...city.lots,[index]:{id,level:before.level+1}};
+  if(EXTRA_CITY.includes(id))city.levels[id]++;
+  return {existed:!!before.id,level:cityPlot(state,index).level};
+}

@@ -1,3 +1,4 @@
+import {CITY_VERSION,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
@@ -94,11 +95,12 @@ export function hutQuote(huts) {
 
 export const populationLimit = state => state.huts * BUILDINGS.hut.population + (state.buildings?.house ?? 0) *
   (BUILDINGS.house.population + (state.techLevels?.homeExtensions ?? 0) + 2*(state.techLevels?.upperStories ?? 0))
-  + (state.buildings?.bigHouse ?? 0)*BUILDINGS.bigHouse.population;
+  + (state.buildings?.bigHouse ?? 0)*BUILDINGS.bigHouse.population
+  + cityUpgradeBonus(state,"hut") + cityUpgradeBonus(state,"house")*2 + cityUpgradeBonus(state,"bigHouse")*3;
 export const effectivePopulationLimit = state => Math.floor(populationLimit(state) * (state.loyalty?.value ?? (100 - state.taxRate)) / 100);
 export const owned = (state, id) => id === "hut" ? state.huts : state.buildings[id];
 export const workerLimit = (state, id) => state.economyVersion>=FIELDS_VERSION && isField(id) ? fieldCapacity(state,id) : JOB_IDS.includes(id)
-  ? Math.floor(owned(state, id) * (10 + owned(state, id)) / 10) : 0;
+  ? Math.floor(owned(state, id) * (10 + owned(state, id)) / 10)+cityUpgradeBonus(state,id) : 0;
 export const freePopulation = state => state.population - JOB_IDS.reduce((sum, id) => sum + state.workers[id], 0);
 
 function trimWorkers(state) {
@@ -186,7 +188,7 @@ export function grossProductionRate(state, resource) {
     techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(1+mayorStat(state,"politics")/100)*(modern?1:productionPercent(state,resource)/100)) / 100 : 0;
 }
 function resourceRateUnits(state) {
-  const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: state.population * state.taxRate};
+  const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: Math.round(state.population * state.taxRate * (1+cityLevel(state,"marketplace")*.05))};
   for (const id of PRODUCTION_IDS) {
     const resource = BUILDINGS[id].resource;
     rates[resource] += hundredths(grossProductionRate(state,resource));
@@ -199,11 +201,12 @@ export const resourceRates = state => {
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false}={}) {
-  const loyal=upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false}={}) {
+  const plotted=upgradeCity||saved?.economyVersion===CITY_VERSION;
+  const loyal=plotted||upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
   const modern=loyal||upgradeFields||saved?.economyVersion===FIELDS_VERSION;
   const huts = clampInt(saved?.huts,buildingMax("hut",modern));
-  const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id,clampInt(saved?.buildings?.[id],buildingMax(id,modern))]));
+  const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id,clampInt(saved?.buildings?.[id],plotted&&id==="workshop"?10:buildingMax(id,modern))]));
   const fieldLevels=restoreFieldLevels(saved?.fieldLevels,buildings);
   buildings.townHall=Math.max(1,buildings.townHall);
   const techLevels = Object.fromEntries(TECH_IDS.map(id => [id, clampInt(saved?.techLevels?.[id], techMaxLevel(id))]));
@@ -211,7 +214,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   let unlinked;
   do {
     unlinked = false;
-    for (const id of TECH_IDS) if (techLevels[id] && !techUnlocked({techLevels,buildings}, id)) {
+    for (const id of TECH_IDS) if (techLevels[id] && !techUnlocked({techLevels,buildings,...(plotted&&saved?.city?{city:saved.city}: {})}, id)) {
       techLevels[id] = 0;
       unlinked = true;
     }
@@ -222,7 +225,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const landCap = baseLand(techLevels.landManagement) + acquiredLand;
   const researchId = saved?.research?.id;
   const researchTime = saved?.research?.finishesAt;
-  const research = techUnlocked({techLevels,buildings}, researchId) && researchQuote({techLevels},researchId)
+  let research = techUnlocked({techLevels,buildings,...(plotted&&saved?.city?{city:saved.city}: {})}, researchId) && researchQuote({techLevels},researchId)
     && Number.isSafeInteger(researchTime) && researchTime > 0
     ? {id:researchId, finishesAt:Math.min(researchTime, now + researchQuote({techLevels},researchId).seconds * 1000)} : null;
   const lastTickAt = Number.isSafeInteger(saved?.lastTickAt) && saved.lastTickAt >= 0
@@ -249,16 +252,26 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     row.baseLevel=heroLevel(row.xp);
     row.points={politics:0,attack:0,intelligence:0};
   }
+  const city=plotted?restoreCity(saved?.economyVersion===CITY_VERSION?saved.city:null,{huts,buildings,techLevels}):null;
+  let refunded=0;
+  if(plotted){
+    if(research && ["musterGrounds","garrisonNetwork"].includes(research.id)){
+      refunded=researchQuote({techLevels},research.id).cost*100;
+      research=null;
+    }
+    techLevels.musterGrounds=techLevels.garrisonNetwork=0;
+  }
   const state = {
+    ...(plotted?{city}:{}),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
-    economyVersion: loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
+    economyVersion: plotted ? CITY_VERSION : loyal ? LOYALTY_VERSION : modern ? FIELDS_VERSION : hired ? ([10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion)?saved.economyVersion:10) : [ECONOMY_VERSION,HERO_ECONOMY_VERSION,8,TOWN_VERSION,10,11,PRESTIGE_VERSION,HOSPITAL_VERSION].includes(saved?.economyVersion) ? saved.economyVersion : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
-    resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
+    resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings,city})),
     huts, buildings,
-    population: clampInt(saved?.population, populationLimit({huts, buildings, techLevels})),
+    population: clampInt(saved?.population, populationLimit({huts, buildings, techLevels,city})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
     techLevels, acquiredLand, research,
-    techPoints: clampInt(saved?.techPoints, TECH_POINT_LIMIT_UNITS),
+    techPoints: Math.min(TECH_POINT_LIMIT_UNITS,clampInt(saved?.techPoints, TECH_POINT_LIMIT_UNITS)+refunded),
     construction,
     workers: {},
     taxRate: clampInt(saved?.taxRate, 100),
@@ -271,6 +284,14 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     troops: Object.fromEntries(TROOPS.map(({id}) => [id,clampInt(saved?.troops?.[id],TROOP_MAX)])),
     training: {},
   };
+  if(plotted&&isCityBuilding(building)&&(Number.isSafeInteger(saved?.construction?.plot)||construction)){
+    const index=saved?.construction?.plot??defaultCityIndex(state,building);
+    const current=cityPlot(state,index);
+    if(current&&(!current.id||current.id===building)&&Number.isSafeInteger(finishesAt)&&finishesAt>0){
+      const quote=cityBuildQuote({...state,construction:null},index,building);
+      if(quote)state.construction={id:building,plot:index,finishesAt:Math.min(finishesAt,now+Math.ceil(quote.seconds)*1000)};
+    }
+  }
   for (let slot=1; slot<=barracksCount(state); slot++) {
     const job = saved?.training?.[slot];
     if (job && Object.hasOwn(TROOP_BY_ID,job.id) && Number.isSafeInteger(job.count) && job.count >= 1 &&
@@ -288,6 +309,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
 }
 
 export function serializeCivilisation(state) {
+  if(state.economyVersion>=CITY_VERSION)return {...state,city:{...state.city,bonus:Object.fromEntries(STACKED_CITY.map(id=>[id,cityUpgradeBonus(state,id)]))}};
   if(state.economyVersion>=FIELDS_VERSION)return state;
   if (state.economyVersion===HOSPITAL_VERSION||state.buildings.hospital||state.construction?.id==="hospital"||state.hospital.honor) {
     state.economyVersion=HOSPITAL_VERSION;
@@ -428,10 +450,18 @@ export function advanceCivilisation(state, now) {
       finishResearch(state); addPrestige(state,researchPrestige(state.techLevels[entry.id])); syncPopulationTrend(state);
     }
     else if (type === "construction") {
+      const plot=state.city&&isCityBuilding(entry.id)?(entry.plot??defaultCityIndex(state,entry.id)):null;
+      const civic=plot!==null;
       const upgrading=entry.field!==undefined;
-      const quote=upgrading?plotQuote(state,entry.id,entry.field):buildingQuote(entry.id,owned(state,entry.id),state);
-      awardHeroXp(state,mayorId(state),Math.min(600,4+Math.ceil(Object.values(quote.costs).reduce((a,b)=>a+b,0)/4)));
-      if(upgrading) {
+      const quote=civic?cityBuildQuote({...state,construction:null},plot,entry.id):upgrading?plotQuote(state,entry.id,entry.field):buildingQuote(entry.id,owned(state,entry.id),state);
+      awardHeroXp(state,mayorId(state),Math.min(600,4+Math.ceil(Object.values(quote?.costs??{}).reduce((a,b)=>a+b,0)/4)));
+      if(civic && quote){
+        const {existed}=finishCityPlot(state,entry.id,plot);
+        if(isBuilding(entry.id) && (!existed||!STACKED_CITY.includes(entry.id))){
+          if(entry.id==="hut")state.huts++;else state.buildings[entry.id]++;
+        }
+        addPrestige(state,buildingPrestige(entry.id,cityPlot(state,plot).level));
+      }else if(upgrading) {
         const next=fieldLevel(state,entry.id,entry.field)+1;
         state.fieldLevels[entry.id]={...state.fieldLevels[entry.id],[entry.field]:next};
         addPrestige(state,buildingPrestige(entry.id,next));
@@ -474,8 +504,9 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
     && (state.economyVersion>=FIELDS_VERSION || !FIELD_BUILDINGS.includes(id) || fieldsUsed(state.buildings)<fieldsAllowed(state))
     && state.land >= quote.land && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
-export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10));
+export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 * mayorTimeFactor(state,"politics") / (1 + (state.techLevels.construction ?? 0) / 10 + cityLevel(state,"feastingHall")*.03));
 export function startBuilding(state, id, now, boost = null) {
+  if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost);
   if (!isBuilding(id)) return false;
   const quote = buildingQuote(id, owned(state, id),state);
   if (!canBuild(state, id, quote)) return false;
@@ -486,6 +517,54 @@ export function startBuilding(state, id, now, boost = null) {
   if(id==="hospital")state.economyVersion=Math.max(state.economyVersion,HOSPITAL_VERSION);
   if(id==="tavern"&&owned(state,id)>0)state.economyVersion=Math.max(state.economyVersion,10);
   state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};
+  return true;
+}
+const extraBase={
+  walls:[35,30,5,12],barracks:[25,15,5,8],forge:[45,30,15,20],stable:[50,25,10,20],marketplace:[45,25,0,18],
+  feastingHall:[55,35,10,24],beaconTower:[45,45,10,25],embassy:[60,35,10,25],reliefStation:[55,40,10,24]
+};
+function defaultCityIndex(state,id){
+  return !STACKED_CITY.includes(id)&&id!=="barracks"?(firstCityPlot(state,id)??nextCityPlot(state)):nextCityPlot(state);
+}
+export function cityBuildQuote(state,index,id){
+  if(!state.city||!isCityBuilding(id))return null;
+  const plot=cityPlot(state,index);
+  if(!plot||(plot.id&&plot.id!==id))return null;
+  const level=plot.level??0, stacking=STACKED_CITY.includes(id), barrack=id==="barracks";
+  const singleton=!stacking&&!barrack;
+  const cap=CITY_CATALOG[id].cap;
+  if(!level && singleton&&firstCityPlot(state,id)!==null)return {costs:{},seconds:0,allowed:false,reason:"One per city. Upgrade the existing building."};
+  if(level>=cap || (!level&&barrack&&barracksCount(state)>=BARRACKS_CAP))return {costs:{},seconds:0,allowed:false,reason:level>=cap?"Maximum level reached":"10 Barracks already built."};
+  let quote;
+  if(Object.hasOwn(extraBase,id)){
+    const [wood,stone,iron,seconds]=extraBase[id], scale=1.65**level;
+    quote={costs:{wood:Math.round(wood*scale),stone:Math.round(stone*scale),...(iron?{iron:Math.round(iron*scale)}:{})},seconds:Math.round(seconds*scale),land:level?0:1};
+  }else if(stacking&&level){
+    const seed=buildingQuote(id,0,state),scale=1.6**level;
+    quote={costs:Object.fromEntries(Object.entries(seed.costs).map(([k,v])=>[k,Math.round(v*scale)])),seconds:Math.round(seed.seconds*scale*10)/10,land:0};
+  }else{
+    quote=buildingQuote(id,stacking?owned(state,id):level,state);
+    if(!quote)return null;
+    if(level)quote={...quote,land:0};
+    if(id==="workshop"&&level>0){
+      const scale=1.55**level;
+      quote={costs:{wood:Math.round(50*scale),stone:Math.round(25*scale),iron:Math.round(15*scale)},seconds:Math.round(20*scale),land:0};
+    }
+  }
+  const requirement=BUILDINGS[id]?.requires;
+  const missing=id==="townHall"?hallRequirements(state).join(", "):id==="stable"&&!cityLevel(state,"forge")?"Build a Forge first.":
+    id==="reliefStation"&&!cityLevel(state,"embassy")?"Build an Embassy first.":
+    requirement&&!(state.techLevels[requirement]>0)?"Research "+TECH[requirement].label+" first.":"";
+  const reason=state.construction?"Finish the current construction first.":missing|| (state.land<quote.land?"Not enough land.":
+    Object.entries(quote.costs).some(([key,n])=>state.resources[key]<n)?"Not enough resources.":"");
+  return {...quote,allowed:!reason,reason};
+}
+export function startCityBuilding(state,index,id,now,boost=null){
+  const quote=cityBuildQuote(state,index,id);
+  if(!quote?.allowed)return false;
+  for(const [key,n] of Object.entries(quote.costs))state.resources[key]=(hundredths(state.resources[key])-n*100)/100;
+  state.land-=quote.land;
+  state.construction={id,plot:index,finishesAt:now+timedJobDuration(boost,now,constructionMillis(state,quote))};
   return true;
 }
 export const startHut = (state, now) => startBuilding(state, "hut", now);

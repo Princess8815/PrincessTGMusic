@@ -1,0 +1,229 @@
+const SHAPES={
+  hut:"M3 13 12 5l9 8v8H3zM10 21v-6h4v6",
+  house:"M3 12 12 4l9 8v9H3zM10 21v-6h4v6M6 13h2m8 0h2",
+  bigHouse:"M2 12 12 3l10 9v9H2zM9 21v-6h6v6M5 14h2m10 0h2m-8-5h2",
+  townHall:"M2 10 12 4l10 6zM4 20h16M5 11v7m5-7v7m4-7v7m5-7v7",
+  barracks:"M3 21V9h4V5h4v4h2V5h4v4h4v12zM10 21v-6h4v6",
+  rallyStation:"M4 22V3m1 2h14l-3 4 3 4H5m5 5h8m-10 4h12",
+  academy:"M2 10 12 5l10 5-10 5zM6 12v5c4 3 8 3 12 0v-5m4-2v8",
+  school:"M3 21V10l9-6 9 6v11zM10 21v-6h4v6M12 4V2m0 0h6",
+  researchFacility:"M9 3h6m-5 1v6l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V4M8 15h8",
+  inn:"M3 19V5m0 9h18v5M3 16h18M7 14v-4h5a3 3 0 0 1 3 3v1",
+  tavern:"M5 8h12v11H5zM17 10h2a2 2 0 0 1 0 4h-2M5 8c-2-3 2-5 4-3 1-3 5-3 6 0 3-1 5 1 2 3M8 11v5m6-5v5",
+  feastingHall:"M5 22V4m0 1h14l-3 4 3 4H5m5 8h9m-7-4h5",
+  embassy:"M3 15l4-4 3 2 3-3 8 6-4 4-5-3-2 1-7-3zM3 15l-1-5 5-2 2 4m12 4 1-6-5-2-2 3",
+  beaconTower:"M4 21h16M8 21l1-12h6l1 12M7 9h10M12 1q6 5 0 7-5-1 0-7",
+  workshop:"M3 21V11l9-6 9 6v10zM9 17l6-6m-6 0 6 6m-8-4 2-2m6 0 2 2",
+  forge:"M3 12h17l-5 4H9l-2-2zM10 16v4m-3 1h10M9 9l5-6 3 3-4 4",
+  stable:"M3 21V9l9-5 9 5v12zM8 21v-5l3-5V8l4 3 2 5H9",
+  reliefStation:"M3 9h18M3 15h18m-6-9 4 3-4 3m-6 0-4 3 4 3",
+  marketplace:"M3 9l3-5h12l3 5v3H3zM5 12v8h14v-8m-9 8v-5h4v5",
+  warehouse:"M3 21V9l9-5 9 5v12zM7 21v-8h10v8m-10-4h10",
+  storehouse:"M4 9h16v11H4zM3 5h18v4H3zM9 12h6",
+  hospital:"M4 6h16v15H4zM9 6V3h6v3m-3 3v8m-4-4h8",
+  walls:"M2 20V8h4v4h4V8h4v4h4V8h4v12zM8 20v-4h8v4",
+};
+const OPENABLE=new Set(["townHall","barracks","rallyStation","academy","researchFacility","school","tavern","hospital","walls","wall","storehouse"]);
+const GROUPS={
+  townHall:"Civic",hut:"Housing",house:"Housing",bigHouse:"Housing",cottage:"Housing",
+  barracks:"Military",rallyStation:"Military",beaconTower:"Military",walls:"Military",wall:"Military",stable:"Military",hospital:"Military",
+  academy:"Research",school:"Research",researchFacility:"Research",forge:"Research",workshop:"Research",
+  inn:"Services",tavern:"Services",feastingHall:"Services",embassy:"Services",reliefStation:"Services",
+  marketplace:"Trade & storage",warehouse:"Trade & storage",storehouse:"Trade & storage",
+};
+const ORDER=["Housing","Civic","Military","Research","Services","Trade & storage"];
+const RESOURCE=["wood","stone","iron","food","gold","land"];
+const LABELS={wood:"Wood",stone:"Stone",iron:"Iron",food:"Food",gold:"Gold",land:"Land"};
+const fmt=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+const text=(node,string)=>{if(node.textContent!==string)node.textContent=string;};
+const duration=seconds=>{
+  const n=Math.max(1,Math.ceil(seconds));
+  return n<60?n+"s":n<3600?Math.floor(n/60)+"m "+n%60+"s":Math.floor(n/3600)+"h "+Math.floor(n/60)%60+"m";
+};
+function costLabel(costs={}){
+  const labels=RESOURCE.filter(key=>costs[key]>0).map(key=>fmt.format(costs[key])+" "+LABELS[key]);
+  return labels.length?labels.join(" · "):"No resource cost";
+}
+export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen}){
+  const host=root.querySelector("[data-city-grid]");
+  if(!host||!plots||!quote)return ()=>{};
+  const doc=host.ownerDocument;
+  function el(tag,className,label){
+    const node=doc.createElement(tag);
+    if(className)node.className=className;
+    if(label)node.textContent=label;
+    return node;
+  }
+  function button(className,label,onClick){
+    const node=el("button","ptg-theme-exempt "+className,label);
+    node.type="button";
+    node.addEventListener("click",onClick);
+    return node;
+  }
+  function icon(id){
+    const shape=SHAPES[id]??(id==="wall"?SHAPES.walls:id==="cottage"?SHAPES.house:undefined);
+    if(!shape)return el("span","civ-city-plot-glyph",id?(catalog[id]?.icon||"▣"):"+");
+    const svg=doc.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 24 24");
+    const path=doc.createElementNS("http://www.w3.org/2000/svg","path");
+    path.setAttribute("d",shape);
+    svg.append(path);
+    return svg;
+  }
+  let page=0,selection=null,choice=null,state,time,rows=[];
+  host.classList.add("civ-city-plot-board");
+  const header=el("header","civ-city-plot-header");
+  const head=el("div"), title=el("h2","","City plots");
+  head.append(title,el("p","","Choose a plot to build or upgrade."));
+  const pagination=el("nav","civ-city-plot-pages");
+  pagination.setAttribute("aria-label","City plot pages");
+  const goBack=button("civ-city-plot-nav","‹",()=>turnPage(-1)), goNext=button("civ-city-plot-nav","›",()=>turnPage(1));
+  goBack.setAttribute("aria-label","Previous city plots");goNext.setAttribute("aria-label","Next city plots");
+  const pageLabel=el("span");
+  pagination.append(goBack,pageLabel,goNext);header.append(head,pagination);
+  const board=el("div","civ-city-plot-layout");
+  const tiles=el("div","civ-city-plot-tiles");
+  tiles.setAttribute("role","group");tiles.setAttribute("aria-label","City plot selection");
+  const detail=el("section","civ-city-plot-detail");
+  const detailTitle=el("h3","","Select a plot");detailTitle.tabIndex=-1;
+  const description=el("p");
+  const picker=el("div","civ-city-plot-picker");
+  const pickerLabel=el("label","","Building"), select=el("select");
+  pickerLabel.append(select);picker.append(pickerLabel);
+  let options=[];
+  const entries=Object.entries(catalog).filter(([,info])=>info.placeable!==false);
+  const byGroup=new Map();
+  for(const [id,info] of entries){
+    const group=info.group??GROUPS[id]??"Civil buildings";
+    if(!byGroup.has(group))byGroup.set(group,[]);
+    byGroup.get(group).push([id,info]);
+  }
+  const placeholder=el("option","","Choose a building");placeholder.value="";select.append(placeholder);
+  for(const group of [...ORDER,...[...byGroup.keys()].filter(name=>!ORDER.includes(name))]){
+    if(!byGroup.has(group))continue;
+    const opts=el("optgroup");opts.label=group;
+    for(const [id,info] of byGroup.get(group)){
+      const option=el("option","",info.label);option.value=id;opts.append(option);options.push({id,option});
+    }
+    select.append(opts);
+  }
+  select.addEventListener("change",()=>{choice=select.value||null;render();});
+  const quoteLine=el("p","civ-city-plot-quote");
+  const availability=el("p","civ-city-plot-notice");
+  const actions=el("div","civ-city-plot-actions");
+  const submit=button("civ-city-plot-build","Build",()=>{
+    const plot=rows.find(row=>row.index===selection);
+    if(!plot)return;
+    if(plot.pending){upgrade?.(plot.index);return;}
+    const id=plot.id||choice;
+    if(!id||!quote(state,plot.index,id)?.allowed)return;
+    if(plot.id)upgrade?.(plot.index);
+    else place?.(plot.index,id);
+  });
+  const open=button("civ-city-plot-open","Open",()=>{
+    const plot=rows.find(row=>row.index===selection);
+    if(plot?.id)onOpen?.(plot.id,plot.index);
+  });
+  actions.append(submit,open);
+  detail.append(detailTitle,description,picker,quoteLine,availability,actions);
+  board.append(tiles,detail);host.append(header,board);
+  const tileNodes=Array.from({length:16},(_,slot)=>{
+    const b=button("civ-city-plot-tile","",()=>{
+      const plot=rows[slot];
+      if(!plot)return;
+      const repeated=selection===plot.index;
+      selection=plot.index;
+      if(!repeated)choice=null;
+      render();
+      if(plot.pending)upgrade?.(plot.index);
+      else if(repeated)detailTitle.focus();
+    });
+    b.addEventListener("keydown",event=>{
+      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[event.key];
+      if(step===undefined)return;
+      const next=slot+step;
+      if(next<0||next>=tileNodes.length||tileNodes[next].b.hidden)return;
+      event.preventDefault();
+      tileNodes[next].b.focus();
+    });
+    const picture=el("span","civ-city-plot-icon");picture.setAttribute("aria-hidden","true");
+    const name=el("span","civ-city-plot-name");
+    const level=el("span","civ-city-plot-level");
+    b.append(picture,name,level);tiles.append(b);
+    return {b,picture,name,level,displayed:null};
+  });
+  function turnPage(delta){
+    if(delta<0&&page===0||delta>0&&goNext.disabled)return;
+    page+=delta;selection=null;choice=null;
+    render();
+    if(doc.activeElement.disabled)tileNodes[0].b.focus();
+  }
+  function render(){
+    if(!state)return;
+    rows=plots(state,page)??[];
+    if(selection!==null&&!rows.some(row=>row.index===selection)){selection=null;choice=null;}
+    goBack.disabled=page===0;
+    goNext.disabled=rows.length!==16||rows.some(row=>!row.id&&!row.pending);
+    text(pageLabel,"Page "+(page+1));
+    for(const [slot,node] of tileNodes.entries()){
+      const plot=rows[slot];
+      node.b.hidden=!plot;
+      if(!plot)continue;
+      const pending=plot.pending===true?state.construction:plot.pending;
+      const id=plot.id||pending?.id||"";
+      const name=catalog[id]?.label??(id||"Empty plot");
+      const level=pending?"Building · "+duration((pending.finishesAt-time)/1000):plot.id?"Level "+plot.level:"Plot "+(plot.index+1);
+      if(node.displayed!==id){node.picture.replaceChildren(icon(id));node.displayed=id;}
+      node.b.dataset.building=id;
+      node.b.dataset.group=catalog[id]?.group??GROUPS[id]??"";
+      node.b.dataset.pending=String(!!plot.pending);
+      node.b.setAttribute("aria-pressed",String(selection===plot.index));
+      node.b.setAttribute("aria-label",name+", "+level);
+      text(node.name,name);text(node.level,level);
+    }
+    const selected=rows.find(row=>row.index===selection);
+    picker.hidden=!selected||!!selected.id||!!selected.pending;
+    quoteLine.hidden=true;availability.hidden=true;submit.hidden=true;open.hidden=true;
+    if(!selected){
+      text(detailTitle,"Select a plot");
+      text(description,"Pick an empty plot to place a building, or select an existing one to see its next level.");
+      return;
+    }
+    const pending=selected.pending===true?state.construction:selected.pending;
+    const id=selected.id||pending?.id||choice;
+    const info=catalog[id];
+    text(detailTitle,info?.label??"Empty plot "+(selected.index+1));
+    text(description,info?.description??"Choose what to build here.");
+    if(pending||selected.pending){
+      const remaining=Number(pending?.finishesAt)-time;
+      text(quoteLine,Number.isFinite(remaining)?"Construction in progress · "+duration(remaining/1000)+" left":"Construction in progress");
+      quoteLine.hidden=false;
+      text(submit,"Use speedup");submit.disabled=typeof upgrade!=="function";submit.hidden=false;
+      return;
+    }
+    if(!selected.id){
+      if(select.value!==(choice??""))select.value=choice??"";
+      // Keep unaffordable and locked buildings visible; selecting one explains why.
+      for(const {id:optionId,option} of options)option.title=catalog[optionId]?.description??"";
+    }
+    if(!id||!info)return;
+    const next=quote(state,selected.index,id);
+    if(selected.id&&onOpen&&(info.opens??OPENABLE.has(id))){
+      open.hidden=false;text(open,"Open "+info.label);
+    }
+    if(next){
+      text(quoteLine,costLabel(next.costs)+(next.seconds>0?" · "+duration(next.seconds):""));
+      quoteLine.hidden=false;
+      if(!next.allowed&&next.reason){text(availability,next.reason);availability.hidden=false;}
+      text(submit,selected.id?"Upgrade to Level "+((selected.level??1)+1):"Place building");
+      submit.disabled=!next.allowed||(selected.id?typeof upgrade!=="function":typeof place!=="function");
+      submit.hidden=false;
+    }else if(selected.id){
+      text(availability,Number.isInteger(info.cap)&&selected.level>=info.cap?"Maximum level reached.":"No upgrade available.");
+      availability.hidden=false;
+    }else{
+      text(availability,"This building can’t be placed on this plot right now.");availability.hidden=false;
+    }
+  }
+  return (nextState,nextTime=Date.now())=>{state=nextState;time=nextTime;render();};
+}

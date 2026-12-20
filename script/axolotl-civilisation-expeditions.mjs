@@ -1,3 +1,4 @@
+import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "./axolotl-civilisation-loyalty.mjs";
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
@@ -42,9 +43,10 @@ export const DUNGEONS = Object.freeze([
   forts:Object.freeze(fortRoster(forts)),land,loot:Object.freeze(Object.fromEntries(MATERIALS.map((id,i)=>[id,stock[i]]))),
 })));
 export const marchCapacity = state => (state.buildings?.rallyStation ?? 0) * 10_000;
-export const wallSpace = state => Math.floor(550 * (state.techLevels?.fortifications ?? 0) ** 2);
-export const wallDurability = state => Math.round(1000 * (state.techLevels?.fortifications ?? 0) ** 2
-  * (1 + (state.techLevels?.engineering ?? 0) / 10));
+export const wallLevel = state => state.city?cityLevel(state,"walls"):(state.techLevels?.fortifications??0);
+export const wallSpace = state => Math.floor(550 * wallLevel(state) ** 2);
+export const wallDurability = state => Math.round(1000 * wallLevel(state) ** 2
+  * (1 + (state.techLevels?.engineering ?? 0) / 10 + (state.city?(state.techLevels?.fortifications??0)*.05:0)));
 export function usedWallSpace(state) {
   const defenses=state.expeditions?.forts;
   const active=state.expeditions?.fortJob;
@@ -284,7 +286,7 @@ export function fortQuote(state,id,quantity) {
   const repairTech=(state.techLevels.machinery ?? 0) + (state.buildings?.workshop??0);
   const seconds=Math.max(1,Math.ceil(fort.seconds*quantity * mayorTimeFactor(state,"politics") / (1 + repairTech*.10)));
   const quote={space,costs,seconds};
-  if (state.techLevels.fortifications<fort.wallLevel) return {...quote,error:"Requires Fortification "+fort.wallLevel+"."};
+  if (wallLevel(state)<fort.wallLevel) return {...quote,error:"Requires "+(state.city?"Walls Level ":"Fortification ")+fort.wallLevel+"."};
   if (state.expeditions.fortJob) return {...quote,error:"A defense order is already under construction."};
   if (usedWallSpace(state)+space > wallSpace(state)) return {...quote,error:"Not enough free wall space."};
   if (Object.entries(costs).some(([key,v])=>state.resources[key]<v)) return {...quote,error:"Not enough resources."};
