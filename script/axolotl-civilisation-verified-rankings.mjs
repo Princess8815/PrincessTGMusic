@@ -1,6 +1,6 @@
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const fmt=new Intl.NumberFormat();
-export function mountVerifiedRankings(root,{canPublish=false}={}){
+export function mountVerifiedRankings(root,{canPublish=false,savedCity=false}={}){
   const host=root.querySelector("[data-verified-rankings]");
   if(!host)return {render(){},connect(){},setCampaign(){}};
   const get=s=>host.querySelector(s), table=get("table"), body=get("tbody"), status=get("[data-rank-status]");
@@ -19,12 +19,12 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
     table.hidden=!entries.length;
     body.replaceChildren(...entries.map(entry=>{
       const row=host.ownerDocument.createElement("tr");
-      for(const text of ["#"+entry.rank,entry.alias+(entry.mine?" (you)":""),fmt.format(entry.prestige),"Lv "+entry.townHall]){
+      for(const text of ["#"+entry.rank,entry.alias+(entry.mine?" (you)":"")+(entry.source==="saved"?" · Saved city":""),fmt.format(entry.prestige),"Lv "+entry.townHall]){
         const cell=host.ownerDocument.createElement("td");cell.textContent=text;row.append(cell);
       }
       return row;
     }));
-    if(canPublish&&name&&!name.value)name.value=entries.find(row=>row.mine)?.alias??"";
+    if((canPublish||savedCity)&&name&&!name.value)name.value=entries.find(row=>row.mine)?.alias??"";
   }
   async function request(action,args={}){
     const idToken=await user.getIdToken();
@@ -45,27 +45,28 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
       const {entries}=await request("verified-rank-list",{difficulty:mode?.value??"normal"});
       if(epoch!==generation)return;
       draw(entries);
-      say(entries.length?"Showing up to 25 server-verified scores.":"No verified scores have been published.");
+      say(entries.length?(entries.some(row=>row.source==="saved")?"Saved city entries are not server-verified.":"Showing up to 25 server-verified scores."):(savedCity?"No scores have been published.":"No verified scores have been published."));
     }catch(error){if(epoch===generation)say(error.message);}
     finally{if(epoch===generation){busy=false;controls();}}
   }
   mode?.addEventListener("change",()=>{draw([]);void load();});
   refresh.addEventListener("click",()=>void load());
   root.querySelector("#prestige-tab")?.addEventListener("click",()=>void load());
-  if(canPublish){
+  if(canPublish||savedCity){
     get("form")?.addEventListener("submit",event=>{
       event.preventDefault();
-      if((!publication||source)&&name.value.trim())void load("verified-rank-publish",{alias:name.value.trim()});
+      if((!publication||source)&&name.value.trim())void load(savedCity?"saved-rank-publish":"verified-rank-publish",{alias:name.value.trim()});
     });
     remove?.addEventListener("click",()=>{if(!publication||source)void load("verified-rank-remove",{difficulty:mode?.value??"normal"});});
   }
+  if(savedCity&&publish)publish.textContent="Publish saved score";
   controls();
   return {
     connect(next){
       const accepted=next?.emailVerified&&!next?.isAnonymous?next:null;
       const signedInPrompt=next&&!next.isAnonymous?"Confirm your email to see verified scores.":"Sign in to see verified scores.";
       if(user?.uid===accepted?.uid){user=accepted;if(!accepted)say(signedInPrompt);return;}
-      ++generation;user=accepted;busy=false;source=null;draw([]);if(name)name.value="";
+      ++generation;user=accepted;busy=false;source=savedCity?"saved":null;draw([]);if(name)name.value="";
       say(user?"Refresh to see the verified leaderboard.":signedInPrompt);controls();
     },
     setCampaign(campaign){

@@ -44,7 +44,7 @@ import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=classic-ti
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs?v=1";
-import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=normal-prestige-1";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=saved-standings-1";
 
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
@@ -1577,7 +1577,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     place:id=>{const job=state.construction;if(job?.id===id&&job.field===undefined&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label);else return action(time=>startBuilding(state,id,time,shop?.meta(),permitLimits()));},
     upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>beginFieldUpgrade(id,index,time));},
   });
-  const prestige=mountVerifiedRankings(root);
+  const prestige=mountVerifiedRankings(root,{savedCity:!!accountSession&&fileMode});
   const campaignRanks=mountCampaignStandings(root);
   const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
     reportsStorage:firebaseSession?getStorage:undefined,
@@ -2258,7 +2258,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=research-req-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=saved-standings-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
