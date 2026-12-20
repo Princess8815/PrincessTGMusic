@@ -393,3 +393,22 @@ test("regular defensive reports preserve added combat facts with raid details",(
  assert.equal(saved.events.find(event=>event.type==="raid").detail,report.detail);
  assert.deepEqual(saved.events.find(event=>event.type==="raid").facts,[{label:"Mayor",value:"Held by Marshwatch"}]);
 });
+test("defensive plunder logs real resources and preserves hundredths without inventing legacy splits",()=>{
+ const ai=game("normal"),arrival=started+min;
+ ai.incoming.push({id:"raid-breakdown",attacker:"rival-1",attackerName:"Marshwatch",cityId:one.id,kind:"raid",issuedAt:started,arrivesAt:arrival,troops:{warrior:8}});
+ advanceSoloAi(ai,arrival,{cities:[one],resolveRaid:()=>({
+   won:true,loot:100,lootByResource:{gold:0,wood:.29,food:12.35,stone:5.07,iron:1.15,other:3}
+ })});
+ const actual={food:12.35,wood:.29,stone:5.07,iron:1.15,gold:0};
+ const report=ai.events.find(e=>e.type==="raid");
+ assert.equal(report.loot,18.86);
+ assert.deepEqual(report.lootByResource,actual);
+ assert.match(report.detail,/Plundered 12\.35 food, 0\.29 wood, 5\.07 stone, 1\.15 iron/);
+ assert.doesNotMatch(report.detail,/supplies plundered/);
+ ai.events.push({id:"legacy-total",type:"siege",at:arrival,message:"Old total-only siege",loot:3.29});
+ const saved=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",arrival);
+ assert.deepEqual(saved.events.find(e=>e.id===report.id).lootByResource,actual);
+ const legacy=saved.events.find(e=>e.id==="legacy-total");
+ assert.equal(legacy.loot,3.29);
+ assert.ok(!Object.hasOwn(legacy,"lootByResource"));
+});

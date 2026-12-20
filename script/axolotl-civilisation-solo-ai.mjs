@@ -58,7 +58,26 @@ const cityKey=value=>Number.isSafeInteger(value)&&value>=1?value:recordKey(value
 const troopKeys=["warrior","swordsman","archer","cavalry","ballista"];
 const reportTroops=["worker","warrior","scout","pikeman","swordsman","archer","cavalry","cataphract","transporter","ballista","batteringRam","catapult"];
 const reportLosses=raw=>Object.fromEntries(reportTroops.flatMap(id=>int(raw?.[id],0,1_000_000_000)?[[id,int(raw[id],0,1_000_000_000)]]:[]));
-const lootAmount=value=>Math.min(1_000_000_000_000,Math.floor(number(value)*100)/100);
+const lootMaterials=["food","wood","stone","iron","gold"];
+const lootNumber=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
+const lootAmount=value=>Math.round(Math.min(1_000_000_000_000,number(value))*100)/100;
+function raidLootFields(raw){
+  const amounts=raw?.lootByResource, entries=lootMaterials.flatMap(key=>{
+    const n=amounts?.[key];
+    return Number.isFinite(n)&&n>=0?[[key,lootAmount(n)]]:[];
+  });
+  if(entries.length){
+    const cents=entries.reduce((sum,[,amount])=>sum+Math.round(amount*100),0);
+    return {loot:lootAmount(cents/100),lootByResource:Object.fromEntries(entries)};
+  }
+  return Number.isFinite(raw?.loot)&&raw.loot>=0?{loot:lootAmount(raw.loot)}:{};
+}
+function plunderDetail({loot,lootByResource}){
+  if(!loot)return "";
+  if(!lootByResource)return lootNumber.format(loot)+" supplies plundered";
+  return "Plundered "+Object.entries(lootByResource).filter(([,amount])=>amount>0)
+    .map(([key,amount])=>lootNumber.format(amount)+" "+key).join(", ");
+}
 const amounts=o=>Object.fromEntries(troopKeys.flatMap(key=>{
   const qty=int(o?.[key],0,30_000);
   return qty?[[key,qty]]:[];
@@ -212,8 +231,8 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
       message:text(e.message,250),cityId:cityKey(e.cityId),attackerName:text(e.attackerName),kind:e.kind==="siege"?"siege":e.kind==="raid"?"raid":undefined,
       ...(e.orderId?{orderId:text(e.orderId,24)}:{}),...(e.arrivesAt?{arrivesAt:timestamp(e.arrivesAt,0)}:{}),
       ...(Array.isArray(e.facts)?{facts:reportFacts(e.facts)}:{}),
-      ...(e.lost?{lost:reportLosses(e.lost)}:{}),...(e.loot?{loot:lootAmount(e.loot)}:{}),
-      ...(e.rounds?{rounds:int(e.rounds,0,1000)}:{}),...(e.detail?{detail:text(e.detail,250)}:{}),
+      ...(e.lost?{lost:reportLosses(e.lost)}:{}),...raidLootFields(e),
+      ...(e.rounds?{rounds:int(e.rounds,0,1000)}:{}),...(e.detail?{detail:text(e.detail,480)}:{}),
       ...(e.allianceId?{allianceId:recordKey(e.allianceId)}:{}),...(e.targetId?{targetId:recordKey(e.targetId)}:{}),
       won:typeof e.won==="boolean"?e.won:undefined})),
     gameOver:source.gameOver===true};
@@ -457,12 +476,12 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       if(ci<0||!cfg.interval)continue;
       const city=owned[ci];
       const result=resolveRaid(order,city)??{};
-      const won=result.won===true, lost=reportLosses(result.lost), loot=lootAmount(result.loot), rounds=int(result.rounds,0,1000);
-      const detail=[rounds?rounds+" battle rounds":"",total(lost)?total(lost)+" troop casualties":"",loot?loot+" supplies plundered":"",text(result.detail,180)].filter(Boolean).join(" · ");
+      const won=result.won===true, lost=reportLosses(result.lost), lootFields=raidLootFields(result), rounds=int(result.rounds,0,1000);
+      const detail=[rounds?rounds+" battle rounds":"",total(lost)?total(lost)+" troop casualties":"",plunderDetail(lootFields),text(result.detail,180)].filter(Boolean).join(" · ");
       const facts=reportFacts(result.facts);
       emit(ai,order.kind,at,order.attackerName+(won?" breached ":" was repelled at ")+(city.name??"your city")+".",
         {cityId:city.id,attackerName:order.attackerName,orderId:order.id,kind:order.kind,won,
-          lost,loot,rounds,detail,...(facts.length?{facts}:{})});
+          lost,loot:0,...lootFields,rounds,detail,...(facts.length?{facts}:{})});
       if(!cfg.losses||order.kind!=="siege")continue;
       let p=ai.pressure.find(p=>sameCity(p.cityId,city.id));
       if(!p){p={cityId:city.id,count:0,at};ai.pressure.push(p);}
