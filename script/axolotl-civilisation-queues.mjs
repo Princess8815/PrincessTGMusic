@@ -17,10 +17,17 @@ export function cityQueueRows(state,now){
   if(job){
     const label=CITY_CATALOG[job.id]?.label??FIELD_INFO[job.id]?.label??job.id;
     const plot=job.plot===undefined?null:cityPlot(state,job.plot);
-    const upgrade=job.field!==undefined?fieldLevel(state,job.id,job.field)+1:plot?.id?(plot.level??0)+1:null;
-    building={kind:"building",label,detail:job.downgrade?"Downgrading "+label:upgrade?"Upgrading to level "+n.format(upgrade):"Under construction",time:remaining(job.finishesAt,now)};
+    const current=job.field!==undefined?fieldLevel(state,job.id,job.field):plot?.level??0;
+    const target=job.downgrade?Math.max(0,(job.level??current)-1):current+1;
+    const direction=job.downgrade?"down":current?"up":null;
+    const detail=target===0?"Removing "+label:(direction==="down"?"Downgrading ":direction==="up"?"Upgrading ":"Building ")+label+" to Lv "+n.format(target);
+    building={kind:"building",label,detail,direction,time:remaining(job.finishesAt,now)};
   }
-  if(tech)research={kind:"research",label:TECH[tech.id]?.label??tech.id,detail:"Researching level "+((state.techLevels?.[tech.id]??0)+1),time:remaining(tech.finishesAt,now)};
+  if(tech){
+    const label=TECH[tech.id]?.label??tech.id;
+    const target=tech.targetLevel??((state.techLevels?.[tech.id]??0)+1);
+    research={kind:"research",label,detail:"Researching "+label+" to Lv "+n.format(target),direction:"up",time:remaining(tech.finishesAt,now)};
+  }
   const level=state.buildings?.rallyStation??0,cap=marchCapacity(state);
   const stationed=count(state.troops), ready=Math.min(stationed,cap);
   let marching=idle("march",cap?n.format(ready)+" troop"+(ready===1?"":"s")+" ready to march":"Build a Rally Station to send troops");
@@ -93,7 +100,19 @@ export function mountCityQueues(root){
     for(const element of [parent,doc.documentElement,...parent.querySelectorAll(".civ-resources,#city-grid-panel,#resources-panel")])observer.observe(element);
   }
   view?.addEventListener("resize",drawPlacement,{passive:true});
-  const trackers=new Map();
+  const trackers=new Map(), visibleDetails=new Map();
+  for(const kind of ["building","research"]){
+    const node=panel.querySelector('[data-city-queue="'+kind+'"]');
+    const summary=doc.createElement("div"), arrow=doc.createElement("span"), copy=doc.createElement("span");
+    summary.className="civ-queue-summary";
+    summary.hidden=true;
+    summary.setAttribute("aria-hidden","true");
+    arrow.className="civ-queue-arrow";
+    copy.className="civ-queue-copy";
+    summary.append(arrow,copy);
+    node.querySelector(".civ-queue-heading").after(summary);
+    visibleDetails.set(kind,{summary,arrow,copy});
+  }
   let previousState,wasHidden;
   return {render(state,time){
     if(state!==previousState){trackers.clear();previousState=state;}
@@ -113,7 +132,17 @@ export function mountCityQueues(root){
       if(node.dataset.idle!==idle)node.dataset.idle=idle;
       const status=node.querySelector("[data-queue-time]"),display=row.time||"Idle";
       if(status.textContent!==display)status.textContent=display;
-      const details=[row.idle?"":row.label,row.detail,row.note].filter(Boolean).join(" · ");
+      const visible=visibleDetails.get(row.kind);
+      if(visible){
+        visible.summary.hidden=Boolean(row.idle);
+        const direction=row.direction??"";
+        if(visible.summary.dataset.direction!==direction)visible.summary.dataset.direction=direction;
+        if(visible.copy.textContent!==row.detail)visible.copy.textContent=row.detail;
+        const arrow=direction==="up"?"↑":direction==="down"?"↓":"";
+        visible.arrow.hidden=!arrow;
+        if(visible.arrow.textContent!==arrow)visible.arrow.textContent=arrow;
+      }
+      const details=[row.idle||visible?"":row.label,row.detail,row.note].filter(Boolean).join(" · ");
       const desc=node.querySelector("[data-queue-description]");
       if(desc.textContent!==details){desc.textContent=details;node.title=details;}
       node.querySelector(".civ-queue-track").hidden=!timing;

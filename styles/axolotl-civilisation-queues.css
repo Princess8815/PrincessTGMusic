@@ -7,6 +7,11 @@
 .civ-city-queues [data-city-queue=march]{--queue-color:#ff9d9e}
 .civ-queue-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.22rem;white-space:nowrap}
 .civ-queue-heading [data-queue-time]{font-variant-numeric:tabular-nums}
+.civ-queue-summary{display:flex;align-items:baseline;gap:.22rem;margin-top:.14rem;color:#e8edf5;font-weight:550}
+.civ-queue-copy{min-width:0;overflow-wrap:anywhere}
+.civ-queue-arrow{flex:none;font-size:.85rem;font-weight:800;line-height:.8}
+.civ-queue-summary[data-direction=up] .civ-queue-arrow{color:#86e1aa}
+.civ-queue-summary[data-direction=down] .civ-queue-arrow{color:#ff9d9e}
 .civ-queue-track{position:absolute;inset:auto 0 0;height:3px;background:#303b50}
 .civ-queue-fill{display:block;height:100%;width:var(--queue-fill,0%);background:var(--queue-color)}
 .civ-city-queues li[data-idle=true] [data-queue-time]{color:var(--queue-color)}

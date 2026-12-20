@@ -7,8 +7,8 @@ test("city queue shows live work, target levels, and outbound versus return time
    research:{id:"agriculture",finishesAt:6000},techLevels:{agriculture:2},
    expeditions:{march:{level:1,troops:{warrior:4},wounded:{warrior:2},arrivesAt:7000}},troops:{warrior:23}};
  const [building,research,march]=cityQueueRows(state,1000);
- assert.deepEqual(building,{kind:"building",label:"Farm",detail:"Upgrading to level 4",time:"2s"});
- assert.equal(research.label,"Agriculture");assert.equal(research.detail,"Researching level 3");assert.equal(research.time,"5s");
+ assert.deepEqual(building,{kind:"building",label:"Farm",detail:"Upgrading Farm to Lv 4",direction:"up",time:"2s"});
+ assert.equal(research.label,"Agriculture");assert.equal(research.detail,"Researching Agriculture to Lv 3");assert.equal(research.direction,"up");assert.equal(research.time,"5s");
  assert.match(march.detail,/Outbound.*4 troops.*2 wounded/);
  state.expeditions.march.returnsAt=9000;
  assert.equal(cityQueueRows(state,7000)[2].time,"2s");
@@ -47,4 +47,23 @@ test("city rails use their existing gutter only when the board is visible and th
  assert.equal(values.get("--city-rail-gutter"),"207px");
  placeRail(panel,208,false);
  assert.equal(panel.dataset.placement,"strip");
+});
+
+test("city queue describes placement, special lots, and the exact teardown destination",()=>{
+ const state={construction:{id:"hut",plot:4,finishesAt:2000},city:{lots:{},levels:{},base:{}},buildings:{}};
+ const row=()=>cityQueueRows(state,0)[0];
+ assert.equal(row().detail,"Building Hut to Lv 1");
+ assert.equal(row().direction,null);
+ state.city.lots[4]={id:"hut",level:3};
+ assert.equal(row().detail,"Upgrading Hut to Lv 4");
+ state.construction={...state.construction,downgrade:true,level:3};
+ assert.equal(row().detail,"Downgrading Hut to Lv 2");
+ assert.equal(row().direction,"down");
+ state.construction={id:"farm",field:0,downgrade:true,level:1,finishesAt:2000};
+ assert.equal(row().detail,"Removing Farm");
+ assert.equal(row().direction,"down");
+});
+test("research queue respects its saved target level even if the shared level is higher",()=>{
+ const state={research:{id:"agriculture",targetLevel:3,finishesAt:3000},techLevels:{agriculture:5}};
+ assert.equal(cityQueueRows(state,1000)[1].detail,"Researching Agriculture to Lv 3");
 });
