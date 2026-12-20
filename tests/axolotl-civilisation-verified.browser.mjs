@@ -5,7 +5,7 @@ const root=process.cwd(), dir=fs.mkdtempSync(path.join(os.tmpdir(),"civ-fields-t
 const main='/pages/axolotl-civilisation-city.html';
 const seed={economyVersion:17,city:{plan:{hall:15,roads:[7]},base:{townHall:1,tavern:1}},resources:{wood:100,stone:100,food:100,iron:100,gold:90},buildings:{tavern:1},population:0};
 const {verifiedWithStorage,verifiedRankWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
-let serverClock=1_800_000_000_000, serial=0;const rootPath="projects/test/databases/(default)/documents", database=new Map();
+let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false;const rootPath="projects/test/databases/(default)/documents", database=new Map();
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
  const route=new URL(req.url,'http://localhost').pathname;
@@ -23,6 +23,7 @@ const server=http.createServer(async(req,res)=>{
      for(const write of writes)if(write.update)database.set(write.update.name.slice(rootPath.length+1),{fields:structuredClone(write.update.fields),updateTime:String(++serial)});
      return true;
     }});
+   if(dropBuildReply&&input.command==="build"){dropBuildReply=false;return res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Fixture lost the successful response"}));}
    return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(result));
   }catch(e){return res.writeHead(e.status??500,{"Content-Type":"application/json"}).end(JSON.stringify({error:e.message}));}
  }
@@ -85,7 +86,15 @@ try {
  assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
  await click('[data-plan-cell="19"]');
  await ready('document.querySelector(".civ-plot-dialog")?.open');
+ dropBuildReply=true;
  await click('[data-building-choice="house"] button');
+ await ready('document.querySelector("[data-read]").textContent==="Confirm last order"');
+ const committed=JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue);
+ await click("[data-read]");
+ await ready('document.querySelector("[data-read]").textContent==="Refresh from Firebase"');
+ const retried=JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue);
+ assert.equal(retried.revision,committed.revision);
+ assert.deepEqual(retried.city.resources,committed.city.resources);
  await ready('document.querySelector("[data-orders]").textContent.includes("House")');
  const job=JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).city.construction;
  assert.equal(job.plot,20);

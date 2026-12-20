@@ -1,3 +1,4 @@
+import {verifiedSoloSession} from "./axolotl-civilisation-verified-session.mjs?v=1";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=rank-difficulty-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {cityResourceTotal} from "./axolotl-civilisation-resource-display.mjs?v=1";
@@ -19,7 +20,7 @@ const root=document.querySelector("#civilisation-verified"), get=s=>root.querySe
 const rankings=mountVerifiedRankings(root,{canPublish:true});
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
 const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy","foundCity"].map(id=>[id,get("[data-"+id+"]")]));
-let user=null, campaign=null, busy=false, generation=0, viewTime=0, pending=null;
+let user=null, campaign=null, busy=false, generation=0, viewTime=0, session=null;
 const trackPresence=["princesstg-creations.com","www.princesstg-creations.com","princesstgcreations.pages.dev"].includes(location.hostname);
 const presence=mountCivilisationPresence(root,{isPlaying:()=>trackPresence&&!!campaign&&!campaign.paused&&!campaign.world?.gameOver});
 const msg=s=>status.textContent=s;
@@ -138,6 +139,7 @@ function updateWorld(disabled){
 }
 function render(){
   read.hidden=!user;read.disabled=busy;
+  read.textContent=session?.awaitingConfirmation?"Confirm last order":"Refresh from Firebase";
   start.hidden=!user||campaign!==null||!viewTime;start.querySelector("button").disabled=busy;
   panel.hidden=!campaign;
   if(!city())return;
@@ -165,50 +167,35 @@ function render(){
   if(document.activeElement!==formBy.tax.elements.rate)formBy.tax.elements.rate.value=s.taxRate;
   board.update(s);descriptions();updateWorld(busy||paused||campaign.catchingUp||campaign.world?.gameOver);inspector.refresh();
 }
-async function call(data,{silent=false}={}){
-  if(!user||busy)return false;
-  const current=user, version=generation;
+async function runVerified(operation,{silent=false,activity=true}={}){
+  if(!session||busy)return false;
+  const version=generation, current=session;
   busy=true;render();
-  if(!silent)msg("Waiting for Firebase…");
+  if(!silent)msg("Waiting for Firebase.");
   try{
-    const idToken=await current.getIdToken();
+    const result=await operation(current);
     if(version!==generation)return false;
-    const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
-      cache:"no-store",signal:AbortSignal.timeout(12000),body:JSON.stringify({...data,idToken})});
-    const json=await response.json();
-    if(version!==generation)return false;
-    if(!response.ok){
-      if(response.status===409&&data.action==="verified-command"&&json.error?.includes("another tab")){
-        pending=null;setTimeout(()=>void load(),0);
-      }
-      if(response.status<500)pending=null;
-      if(!silent)msg(typeof json.error==="string"?json.error:"Couldn’t reach your verified campaign.");
+    if(!result.ok){
+      if(result.code==="refresh"){campaign=null;viewTime=0;setTimeout(()=>void load(),0);}
+      if(!silent)msg(result.message);
       return false;
     }
-    if(!Number.isSafeInteger(json.serverNow)||!(json.campaign===null||Number.isSafeInteger(json.campaign?.revision)&&json.campaign?.city)){
-      if(!silent)msg("The server did not return a verified campaign.");return false;
-    }
-    pending=null;
-    campaign=json.campaign;viewTime=json.serverNow;
-    if(trackPresence){presence.connect(current);presence.activityChanged();}
-    // Only real server responses change what is displayed as saved progress.
+    campaign=result.campaign;viewTime=result.serverNow;
+    if(activity){presence.connect(user);presence.activityChanged();}
     if(!silent)msg(campaign?"Saved to your account.":"No server-verified campaign yet.");
     return true;
-  }catch{
-    if(version===generation&&!silent)msg(pending?"Connection lost. Retry the same action or refresh from Firebase.":"Couldn’t reach Firebase. Your offline saves have not changed.");
-    return false;
   }finally{if(version===generation){busy=false;render();}}
 }
-const load=async silent=>call({action:"verified-read"},{silent});
+const load=async silent=>runVerified(api=>api.read(),{silent,activity:!silent});
 function send(command,args){
   if(!campaign||busy||campaign.catchingUp||campaign.world?.gameOver)return false;
-  const signature=JSON.stringify([command,args]);
-  const requestId=pending?.signature===signature?pending.requestId:crypto.randomUUID();
-  pending={signature,requestId};
-  return call({action:"verified-command",revision:campaign.revision,requestId,command,args});
+  return runVerified(api=>api.command(command,args));
 }
-read.addEventListener("click",()=>void load());
-start.addEventListener("submit",e=>{e.preventDefault();void call({action:"verified-start",difficulty:start.elements.difficulty.value});});
+read.addEventListener("click",()=>{
+  if(session?.awaitingConfirmation)void runVerified(api=>api.retry());
+  else void load();
+});
+start.addEventListener("submit",e=>{e.preventDefault();void runVerified(api=>api.start(start.elements.difficulty.value));});
 get("[data-city-select]").addEventListener("change",event=>void send("selectCity",{id:Number(event.target.value)}));
 get("[data-unlock-city]").addEventListener("click",()=>{if(campaign?.expansion?.unlock?.allowed&&confirm(campaign.expansion.unlock.reason))void send("unlockCity",{});});
 get("[data-gates]").addEventListener("click",()=>{if(city())void send("gates",{open:city().gatesOpen===false});});
@@ -242,7 +229,8 @@ Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")]).then(([{au
     const verified=next?.emailVerified&&!next.isAnonymous?next:null;
     rankings.connect(verified);
     if(user&&verified?.uid===user.uid){user=verified;return;}
-    ++generation;user=verified;campaign=null;viewTime=0;busy=false;pending=null;
+    ++generation;session?.close();user=verified;campaign=null;viewTime=0;busy=false;
+    session=user?verifiedSoloSession({currentUser:()=>user,fetchRequest:(_url,options)=>fetch(endpoint,options)}):null;
     presence.connect(null);render();
     if(user)void load();else msg("Sign in with a verified email to open your Firebase campaign.");
   });
