@@ -9,6 +9,10 @@ let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false;const rootPath
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
  const route=new URL(req.url,'http://localhost').pathname;
+ if(route==="/__normal-rank-entry.mjs"){
+  const source='import {verifiedSoloSession} from "/script/axolotl-civilisation-verified-session.mjs";import {mountAuthoritativeCity} from "/script/axolotl-civilisation-authoritative-city.mjs";const user={uid:"bob",emailVerified:true,isAnonymous:false,getIdToken:async()=>"bob"};const api=verifiedSoloSession({currentUser:()=>user,fetchRequest:(_url,opt)=>fetch("/__verified",opt)});const found=await api.read();if(!found.ok)throw Error(found.message);if(!found.campaign){const started=await api.start("easy");if(!started.ok)throw Error(started.message);}const root=document.getElementById("civilisation");root.hidden=false;document.querySelector("[data-firebase-solo-gate]").hidden=true;window.fixtureCity=mountAuthoritativeCity(root,{session:api,user});';
+  return res.writeHead(200,{"Content-Type":"text/javascript"}).end(source);
+ }
  if(route==="/__verified"){
   try{
    const bytes=[];for await(const chunk of req)bytes.push(chunk);
@@ -44,7 +48,7 @@ const server=http.createServer(async(req,res)=>{
   if(filename.endsWith('axolotl-civilisation-verified.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replace('https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation','/__verified');
   if(filename.endsWith('axolotl-civilisation.mjs')||filename.endsWith('axolotl-civilisation-launcher.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replaceAll('"princesstg-creations.com","www.princesstg-creations.com"','"127.0.0.1"');
   if(ext==='.html'&&filename.endsWith('city.html')){
-   body=body.toString().replace('<div id="auth-container"></div>','<div id="auth-container"><div class="auth-bar"><span>Welcome, Preview!</span><div class="auth-bar-actions"><button>Log Out</button></div></div></div>').replace('<head>', '<head><script>window.ts=Math.max(Date.now(), JSON.parse(localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")||"null")?.savedAt||0);Date.now=()=>window.ts; if(!sessionStorage.seed){localStorage.setItem("ptg:axolotl-civilisation:resources:v1:fresh-solo",JSON.stringify({...'+JSON.stringify(seed)+',lastTickAt:ts}));sessionStorage.seed="1";}</script><link rel="stylesheet" href="../styles/site-theme.css">');
+   body=body.toString().replace(/\.\.\/script\/axolotl-civilisation\.mjs\?[^"]+/, "/__normal-rank-entry.mjs").replace('<div id="auth-container"></div>','<div id="auth-container"><div class="auth-bar"><span>Welcome, Preview!</span><div class="auth-bar-actions"><button>Log Out</button></div></div></div>').replace('<head>', '<head><script>window.ts=Math.max(Date.now(), JSON.parse(localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")||"null")?.savedAt||0);Date.now=()=>window.ts; if(!sessionStorage.seed){localStorage.setItem("ptg:axolotl-civilisation:resources:v1:fresh-solo",JSON.stringify({...'+JSON.stringify(seed)+',lastTickAt:ts}));sessionStorage.seed="1";}</script><link rel="stylesheet" href="../styles/site-theme.css">');
   }
   res.writeHead(200,{'Content-Type':type}).end(body);
  }catch{res.writeHead(404).end();}
@@ -139,5 +143,35 @@ try {
  await ready('document.querySelector("[data-start]")?.hidden===false');
  assert.equal(await v('document.querySelector("[data-campaign]").hidden'),true);
  assert.ok(!database.has("civilisationVerified/bob"));
+ await c("Page.navigate",{url:city});
+ await ready('window.fixtureCity && document.querySelector("[data-city-grid] [data-plan-cell]")');
+ await click('[data-plan-cell="19"]');
+ await ready('document.querySelector(".civ-plot-dialog")?.open');
+ await click('[data-building-choice="house"] button');
+ await ready('document.querySelector("[data-solo-account-status]").textContent==="Saved to Firebase."');
+ const normalBuild=JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue);
+ assert.equal(normalBuild.city.construction.id,"house");
+ assert.equal(normalBuild.city.construction.plot,20);
+ serverClock=normalBuild.city.construction.finishesAt+1000;
+ assert.equal(await v("window.fixtureCity.refresh()"),true);
+ await ready('!document.querySelector("[data-starter-quest] button").disabled');
+ await click("[data-starter-quest] button");
+ await ready('document.querySelector("[data-starter-quest]").dataset.questId!=="first-home"');
+ assert.ok(JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).claims.includes("first-home"));
+ await click("#resources-tab");
+ await click("[data-field-key=empty]");
+ await ready('document.querySelector("[data-field-dialog]").open');
+ await click('[data-place-kind="farm"]');
+ await ready('document.querySelector("[data-solo-account-status]").textContent==="Saved to Firebase."');
+ const normalField=JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue);
+ assert.equal(normalField.city.construction.id,"farm");
+ await click("#prestige-tab");
+ await ready('!document.querySelector("[data-rank-publication]").hidden&&!document.querySelector("[data-rank-publish]").disabled');
+ await v('document.querySelector("[data-rank-name]").value="Bob Axolotl"');
+ await click("[data-rank-publish]");
+ await ready('document.querySelector("[data-verified-rankings] tbody").textContent.includes("Bob Axolotl (you)")');
+ assert.ok(database.has("civilisationVerifiedPrestige/solo-board-easy"));
+ assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
+ console.log("Original Solo City, Resource Fields, and Prestige controls complete server commands and publish to the matching difficulty in an isolated fixture.");
  console.log("Chrome through actual command service with test storage: campaign starts, server charges for House, only server time completes it, reload carries it and a second account sees its own empty slot. Scout report precedes incoming combat and no strength is shown without the Observation Tower.");
 } finally {ws?.close();chrome.kill();server.close();}

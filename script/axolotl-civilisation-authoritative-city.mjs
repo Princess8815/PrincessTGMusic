@@ -1,0 +1,244 @@
+import {restoreCivilisation,cityBuildQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs";
+import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
+import {TECH,canResearch,durationLabel,techRequirements} from "./axolotl-civilisation-tech.mjs";
+import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
+import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs";
+import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
+import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
+import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
+import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs";
+import {buildExtraTrees,mountResearchTree} from "./axolotl-civilisation-tree.mjs";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs";
+import {settlementQuote} from "./axolotl-civilisation-settlement.mjs";
+import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs";
+import {MARKET_ORDER_CAP} from "./axolotl-civilisation-marketplace.mjs";
+import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs";
+
+const text=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
+const options={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
+const mounted=new WeakSet();
+
+/** Uses the original city markup, but never runs the local simulation or snapshot-save code.
+ * This entry is injected by the isolated browser fixture until menu parity is complete. */
+export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
+  if(mounted.has(root)||!session?.snapshot?.campaign)throw Error("An authoritative city must be loaded before mounting.");
+  mounted.add(root);
+  const get=selector=>root.querySelector(selector);
+  const rank=mountVerifiedRankings(root,{canPublish:true}), standings=mountCampaignStandings(root), queues=mountCityQueues(root);
+  rank.connect(user);
+  text(get("[data-verified-rankings] > p"),"Publish verified Prestige earned across your cities on your campaign's difficulty board.");
+  const status=get("[data-solo-account-status]");
+  let current=null,state=null,received=0,busy=false,closed=false;
+  const limits=()=>({scripts:current?.builderScripts??0,recordTiming:true});
+  const now=()=>current.gameNow+(current.paused||current.catchingUp?0:Math.max(0,realNow()-received));
+  function apply(response){
+    if(!response.campaign)throw Error("No verified city was returned.");
+    current=response.campaign;received=realNow();
+    state=restoreCivilisation(current.city,current.gameNow,options);
+    rank.setCampaign(current);
+  }
+  const blocked=()=>closed||busy||session.awaitingConfirmation||current.paused||current.catchingUp||current.world?.gameOver;
+  async function exchange(operation){
+    if(busy||closed)return false;
+    busy=true;render();
+    try{
+      const response=await operation();
+      if(closed)return false;
+      if(!response.ok){
+        text(status,response.message);
+        if(response.code==="refresh"){
+          const fresh=await session.read();
+          if(fresh.ok&&fresh.campaign)apply(fresh);
+          else rank.setCampaign(null);
+        }else if(response.code==="account-changed"){rank.connect(null);rank.setCampaign(null);root.hidden=true;closed=true;}
+        return false;
+      }
+      apply(response);text(status,"Saved to Firebase.");return true;
+    }catch{
+      if(!closed)text(status,"Couldn't refresh your verified city. Try again.");
+      return false;
+    }finally{busy=false;if(!closed)render();}
+  }
+  function order(command,args){
+    if(blocked())return false;
+    void exchange(()=>session.command(command,args));
+    return true;
+  }
+  const candidates=()=>current?.heroRoster?.candidates??[], ownedHero=id=>current?.heroRoster?.heroes.find(row=>row.id===id);
+  const tavern=mountTavern(root,{recruitChoices:()=>candidates().map(row=>row.id),candidate:id=>candidates().find(row=>row.id===id),
+    hire:id=>order("hire-hero",{id}),assign:(id,role)=>order("assign-hero",{id,role}),
+    invest:(id,attribute)=>order("invest-hero-point",{id,attribute}),reward:id=>order("reward-hero",{id}),
+    loyalty:id=>ownedHero(id)?.reward,away:id=>ownedHero(id)?.away});
+  const military=mountMilitary(root,{state:()=>state,free:()=>freePopulation(state),busy:blocked,train:(id,qty,slot)=>order("train",{id,qty,slot:Number(slot)})});
+  const availableMarket=()=>current?.market??{level:0,orders:[],offers:[]};
+  const market=mountMarketplace(get("#marketplace-panel"),{quote:({offerId,quantity})=>{
+    const {offers,orders,level}=availableMarket(), offer=offers.find(row=>row.id===offerId);
+    if(!offer||!Number.isSafeInteger(quantity)||quantity<1||quantity>Math.min(offer.stock,MARKET_ORDER_CAP))return {ok:false,reason:"Choose a valid amount and current offer."};
+    if(orders.length>=level)return {ok:false,reason:"All shipment slots are in use."};
+    const gold=offer.unitCents*quantity/100;
+    if(offer.side==="buy"?state.resources.gold<gold:state.resources[offer.resource]<quantity)return {ok:false,reason:"Not enough resources for this trade."};
+    return {ok:true,gold};
+  },place:args=>blocked()?false:exchange(()=>session.command("marketOrder",args))});
+  buildExtraTrees(root,TECH,techRequirements);
+  const researchTrees=[...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
+  const researchButtons=[...root.querySelectorAll("[data-tech]")];
+  for(const button of researchButtons)button.addEventListener("click",()=>order("research",{id:button.dataset.tech}));
+  function open(id){
+    const key={townHall:"management",school:"tech",walls:"defenses",workshop:"defenses",rallyStation:"defenses",barracks:"military",
+      hospital:"military",storehouse:"storage",tavern:"tavern",feastingHall:"tavern",marketplace:"marketplace"}[id];
+    const dialog=key&&get("#"+key+"-panel");
+    if(!dialog?.showModal)return false;
+    if(id==="marketplace"){market.open();render();return true;}
+    if(id==="tavern"||id==="feastingHall")tavern.setMode(id==="feastingHall"?"hall":"inn");
+    if(!dialog.open)dialog.showModal();
+    render();
+    return true;
+  }
+  const plot=mountPlotInspector(root,{catalog:CITY_CATALOG,getPlot:i=>cityPlot(state,i),
+    quote:(i,id)=>{
+      const q=cityBuildQuote(state,i,id,limits());
+      return q&&{...q,allowed:q.allowed&&!blocked(),seconds:Math.ceil(constructionMillis(state,q)/1000)};
+    },
+    build:(i,id)=>order("build",{plot:i,id}),open,
+    teardown:(id,i)=>order("downgrade",{plot:i,id})});
+  const grid=mountTownPlanner(get("[data-city-grid]"),{read:()=>state.city.plan,getPlot:cityPlot,onBuild:i=>plot.open(i),onOpen:open});
+  const fields=mountFields(root,{scripts:()=>limits().scripts,
+    canBuild:id=>!blocked()&&canBuild(state,id),canUpgrade:(id,i)=>!blocked()&&canUpgradeField(state,id,i),
+    duration:q=>durationLabel(Math.ceil(constructionMillis(state,q)/1000)),
+    place:id=>order("field",{id,index:null}),upgrade:(id,index)=>order("field",{id,index})});
+
+  const activePlace=()=>current?.expansion?.cities.find(city=>city.uid===current.expansion.active);
+  const ownRival=()=>current?.world?.rivalMarch?.origin===activePlace()?.uid?current.world.rivalMarch:null;
+  const ownSettlement=()=>current?.expansion?.settlement?.origin===activePlace()?.uid?current.expansion.settlement:null;
+  const recallable=()=>state?.expeditions?.march??ownRival()??ownSettlement();
+  const canSend=()=>!blocked()&&!recallable();
+  const rivals=()=>activePlace()?.region===1?(current?.world?.rivals??[]).map(row=>({...row,ownerId:row.id})):[];
+  const rallyQuote=(site,troops)=>{
+    const marker=rivals().find(row=>row.id===site?.id&&row.x===site.x&&row.y===site.y);
+    if(!marker||marker.relation==="ally"||!state)return null;
+    const units=Object.entries(troops).filter(([,n])=>n>0);
+    const quantity=units.reduce((sum,[,n])=>sum+n,0);
+    if(!quantity||quantity>marchCapacity(state)||units.some(([id,n])=>!TROOP_BY_ID[id]||!Number.isSafeInteger(n)||n>state.troops[id]))return null;
+    const from=worldCity(activePlace()),speed=Math.min(...units.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
+    const travelMs=Math.max(1000,Math.ceil(worldDistance(from,marker)*2400/speed)*1000);
+    return {kind:"rival",travelMs,...quoteMarchFood(state,troops,travelMs),quantity,from};
+  };
+  const reports=memorySoloStorage();
+  const incoming=()=>current.world.incoming.map(row=>({...row,attackerName:row.from,cityName:row.city,
+    troops:row.troopCounts??{},support:{},region:activePlace()?.region??1}));
+  const settlementPreview=tile=>{
+    if(!state||!activePlace()||!current.expansion.unlock)return null;
+    return settlementQuote({state,empire:{cityCapacity:current.expansion.unlock.capacity,cities:current.expansion.cities.slice(1),medals:current.medals},
+      totals:current.totals,roster:current.expansion.cities,place:activePlace(),target:tile,chargeFood:true,busy:!canSend()});
+  };
+  const operations=mountExpeditions(root,{cityTile:activePlace,ownedCities:()=>current?.expansion?.cities??[],
+    rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>ownedHero(id)?.away,
+    send:(_level,troops,hero,site)=>canSend()&&!!site&&order("expedition",{id:site.id,hero:hero??"",troops}),
+    fightRival:(site,troops,hero)=>canSend()&&!!rallyQuote(site,troops)&&(hero?order("rivalLead",{id:site.id,hero,troops}):order("rival",{id:site.id,kind:"attack",troops})),
+    quoteScout:(site,n)=>{const q=rallyQuote(site,{scout:n});return q&&{...q,allowed:q.foodAllowed,maxQty:Math.min(marchCapacity(state),state.troops.scout)};},
+    sendScout:(site,n)=>canSend()&&!!rallyQuote(site,{scout:n})&&order("rival",{id:site.id,kind:"scout",troops:{scout:n}}),
+    quoteSettlement:settlementPreview,sendSettlement:tile=>canSend()&&settlementPreview(tile)?.allowed&&order("foundCity",{x:tile.x,y:tile.y}),
+    reportsStorage:()=>reports,reportsKey:()=>String(activePlace()?.uid??1),
+    soloReports:()=>({incoming:incoming(),events:current.world.reports,cityId:activePlace()?.uid,difficulty:current.difficulty,rivalMarch:ownRival()??ownSettlement()})});
+  let tutorialState="new";
+  const empire=mountEmpireUi(root,{
+    cycle:step=>{const rows=current.expansion.cities, i=rows.findIndex(row=>row.uid===current.expansion.active);
+      const next=rows[(rows.length+i+step)%rows.length];if(next?.uid)void exchange(async()=>{
+        const response=await session.command("selectCity",{id:next.uid});if(response.ok)operations.resetCity();return response;
+      });},
+    found:()=>operations.setView("map"),unlock:()=>order("unlockCity",{}),
+    claim:(id,daily)=>!daily&&order("claim",{id}),claimAgeTwo:id=>order("ageQuest",{id}),
+    tutorial:next=>{tutorialState=next;render();},open:target=>{
+      operations.setView("city");
+      if(target==="fields")get("#resources-tab")?.click();else if(target==="hall")open("townHall");
+    }});
+  const recall=get("[data-rally-recall]");
+  recall?.addEventListener("click",()=>order("recall",{}));
+  get("[data-rally-refresh]")?.addEventListener("click",()=>void exchange(()=>session.read()));
+
+  for(const group of root.querySelectorAll("[data-civ-tabs]")){
+    const tabs=[...group.querySelectorAll('[role="tab"]')];
+    const select=(selected,focus=false)=>{
+      for(const tab of tabs){
+        tab.setAttribute("aria-selected",String(tab===selected));tab.tabIndex=tab===selected?0:-1;
+        const panel=get("#"+tab.getAttribute("aria-controls"));if(panel)panel.hidden=tab!==selected;
+      }
+      if(focus)selected.focus();render();
+    };
+    for(const [i,tab] of tabs.entries()){
+      tab.addEventListener("click",()=>select(tab));
+      tab.addEventListener("keydown",event=>{
+        const n=event.key==="Home"?0:event.key==="End"?tabs.length-1:event.key==="ArrowLeft"?(i+tabs.length-1)%tabs.length:event.key==="ArrowRight"?(i+1)%tabs.length:null;
+        if(n!==null){event.preventDefault();select(tabs[n],true);}
+      });
+    }
+  }
+  for(const button of root.querySelectorAll("[data-build=townHall]"))button.addEventListener("click",()=>order("build",{plot:0,id:"townHall"}));
+  for(const range of root.querySelectorAll("[data-production-limit]"))range.addEventListener("change",()=>order("production",{resource:range.dataset.productionLimit,rate:Number(range.value)}));
+  const tax=get("#civ-tax");
+  tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
+  const refreshButton=get("[data-solo-account-save]");
+  if(refreshButton){
+    refreshButton.hidden=false;
+    refreshButton.addEventListener("click",()=>void exchange(()=>session.awaitingConfirmation?session.retry():session.read()));
+  }
+  const noLegacy=["#civ-save","#civ-load-cloud","[data-legacy-solo-options]","[data-solo-file-save]"];
+  for(const selector of noLegacy)for(const control of root.querySelectorAll(selector))control.hidden=true;
+
+  function render(){
+    if(!state||closed)return;
+    const t=now(), rates=resourceRates(state), active=current.expansion?.cities.find(city=>city.uid===current.expansion.active);
+    const totals=current.totals??state;
+    if(active){const p=worldCity(active);text(get("[data-city]"),"World tile "+p.x+", "+p.y);}
+    for(const element of root.querySelectorAll("[data-resource]")){
+      const id=element.dataset.resource, total=cityResourceTotal(state.resources[id],resourceCap(state,id));
+      text(element,total.text);element.title=total.exact;
+      const output=get('[data-rate="'+id+'"]'), n=id==="gold"?goldTaxPerHour(state)/3600:rates[id];
+      if(output){text(output,cityResourceRate(n));output.dataset.sign=n>0?"positive":n<0?"negative":"neutral";}
+    }
+    text(get('[data-village="prestige"]'),"Prestige "+totals.prestige.toLocaleString("en-US"));
+    text(get('[data-village="population"]'),state.population+" / "+populationLimit(state));
+    text(get('[data-village="free"]'),String(freePopulation(state)));
+    if(tax){if(tax!==tax.ownerDocument.activeElement)tax.value=String(state.taxRate);tax.disabled=blocked();}
+    for(const range of root.querySelectorAll("[data-production-limit]")){
+      const id=range.dataset.productionLimit;
+      if(range!==range.ownerDocument.activeElement)range.value=String(state.production[id]);
+      range.disabled=blocked();
+    }
+    if(refreshButton){refreshButton.disabled=busy;text(refreshButton,session.awaitingConfirmation?"Confirm last order":"Refresh from Firebase");}
+    tavern.render(state,blocked(),t);military.render(t);
+    const shop=availableMarket();market.render({level:shop.level,slots:shop.level,shipments:shop.orders,offers:shop.offers,
+      now:t,stock:state.resources,cap:MARKET_ORDER_CAP,expressItems:0,blocked:blocked()});
+    for(const button of researchButtons){const id=button.dataset.tech;
+      button.disabled=blocked()||!canResearch(state,id);
+      text(get("[data-tech-rank="+id+"]"),String(state.techLevels[id]??0));
+    }
+    for(const tree of researchTrees)tree.render?.(state);
+    if(current.expansion?.cities.length){
+      const source=current.expansion, index=source.cities.findIndex(row=>row.uid===source.active)+1;
+      const projected={cities:source.cities.slice(1),active:index,cityCapacity:source.unlock.capacity,medals:current.medals,
+        claims:current.claims,builderScripts:current.builderScripts,tutorial:tutorialState,daily:{claims:[],counts:{},day:""}};
+      empire.render({empire:projected,capital:state,totals,busy:blocked(),serverStarter:current.quest,serverOnly:true,
+        expansion:{empire:projected,serverQuests:current.ageQuests,badges:current.achievements}});
+    }
+    rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);
+    grid.update(state,t);plot.refresh();fields.render(state,t,blocked());
+    const march=recallable();
+    if(recall)recall.disabled=blocked()||!march||!!march.returnsAt||march.arrivesAt<=t;
+    text(get("[data-rally-march]"),march?(march.returnsAt?"Returning":"Marching")+" · "+durationLabel(Math.max(0,Math.ceil(((march.returnsAt??march.arrivesAt)-t)/1000))):"No active march from this city.");
+    queues.render(state,t,{march,incoming:incoming()});
+    operations.render(state,t);
+  }
+  apply(session.snapshot);render();
+  const paint=setInterval(()=>{if(!root.ownerDocument.hidden)render();},500);
+  const refreshTimer=setInterval(()=>{if(!root.ownerDocument.hidden&&!session.awaitingConfirmation)void exchange(()=>session.read());},15_000);
+  return {refresh:()=>exchange(()=>session.read()),close(){closed=true;clearInterval(paint);clearInterval(refreshTimer);rank.connect(null);session.close();}};
+}

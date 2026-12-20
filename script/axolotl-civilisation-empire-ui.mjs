@@ -126,7 +126,7 @@ function mountQuestExpansion(panel,claim){
   return (context,busy)=>{
     section.hidden=!context;
     if(!context)return;
-    const quests=ageTwoQuestRows(context), badges=context.badges??[];
+    const quests=context.serverQuests??ageTwoQuestRows(context), badges=context.badges??[];
     for(const list of questLists){
       const group=list.dataset.ageTwoQuests;
       paint(list,quests.filter(q=>q.group===group).map(q=>({...q,busy})),q=>{
@@ -137,7 +137,7 @@ function mountQuestExpansion(panel,claim){
           node.setAttribute("aria-label",(donation?"Donate: ":"Claim reward: ")+q.title);
           node.addEventListener("click",()=>claim?.(q.id));
         }else node.textContent=q.status==="claimed"?"Claimed":q.status==="locked"?"Later":donation?"Not enough in this city":"In progress";
-        return entry(q.id,q.title,q.description,ageTwoRewardLabel(q),q.status,node);
+        return entry(q.id,q.title,q.description,q.reward??ageTwoRewardLabel(q),q.status,node);
       });
     }
     for(const list of achievementLists){
@@ -202,7 +202,7 @@ export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tu
     }else{const badge=doc.createElement("span");badge.textContent=state==="claimed"?"Claimed":state==="locked"?"Later":"In progress";actions.append(badge);}
     node.append(details,actions);return node;
   }
-  return {render({empire,capital,totals,busy=false,message="",expansion}){
+  return {render({empire,capital,totals,busy=false,message="",expansion,serverStarter,serverOnly=false}){
     current=empire;questCity=capital;drawGuide();
     copy(panel.querySelector("[data-quest-scripts]"),"Builder’s Scripts: "+format.format(empire.builderScripts));
     const count=empire.cities.length+1;
@@ -232,11 +232,11 @@ export function mountEmpireUi(root,{cycle,found,unlock,claim,claimAgeTwo,open,tu
     }
     copy(status,message);foundButton.disabled=busy||!available;
     const nextStarter=nextStarterQuest(empire.claims);
-    const starterReady=!!nextStarter?.done(capital,empire);
+    const starterReady=serverOnly?!!serverStarter?.ready&&serverStarter.id===nextStarter?.id:!!nextStarter?.done(capital,empire);
     drawStarterStrip(nextStarter,starterReady,busy,capital);
     drawExpansion(expansion,busy);
     const starterRows=STARTER_QUESTS.map(quest=>[quest,starterQuestCleared(quest,empire.claims)?"claimed":quest!==nextStarter?"locked":starterReady?"ready":"current"]);
-    const dailyRows=dailyQuests(totals.townHall).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
+    const dailyRows=(serverOnly?[]:dailyQuests(totals.townHall)).map(q=>[{...q,count:Math.min(q.need,empire.daily.counts[q.id]??0)},
       empire.daily.claims.includes(q.id)?"claimed":empire.daily.counts[q.id]>=q.need?"ready":"current"]);
     const key=JSON.stringify([starterHomeName(capital),starterRows.map(([q,s])=>[q.id,s]),dailyRows.map(([q,s])=>[q.id,q.count,s]),empire.daily.day]);
     if(key!==renderKey){

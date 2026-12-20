@@ -268,14 +268,14 @@ export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[]){
     playerAlliance:ai.playerAlliance,alliances:ai.alliances.map(a=>({id:a.id,name:a.name,owner:a.owner,members:a.members.length,
       needs:soloJoinRequirement(ai,a,{prestige:state.prestige,embassyLevel:cityLevel(state,"embassy"),townHall:townHallLevel(state),troops:total(state.troops)})})),
     tasks:ai.tasks.map(t=>({id:t.id,name:t.name,claimed:t.claimed})),
-    rivals:ai.rivals.map(r=>({id:r.id,name:r.name,tier:r.tier,x:r.x,y:r.y,prestige:r.prestige,relation:soloRivalRelation(ai,r)})),
+    rivals:ai.rivals.map(r=>({id:r.id,name:r.name,tier:r.tier,x:r.x,y:r.y,prestige:r.prestige,honor:r.honor??0,relation:soloRivalRelation(ai,r)})),
     incoming:ai.incoming.map(order=>{
       const city=cities.find(c=>String(c.uid)===String(order.cityId));
       const observer=city?cityLevel(city.state,"beaconTower"):0;
-      return {id:order.id,from:order.attackerName,city:city?.label??"your city",arrivesAt:order.arrivesAt,
+      return {id:order.id,from:order.attackerName,city:city?.label??"your city",cityId:city?.uid,arrivesAt:order.arrivesAt,observerLevel:observer,
         ...(observer>=5?{strength:observer>=10?String(total(order.troops)):size(total(order.troops))}:{}),
-        ...(observer>=10?{troops:forces(order.troops)}:{})};
+        ...(observer>=10?{troops:forces(order.troops),troopCounts:{...order.troops}}:{})};
     }),
     reports:ai.events.filter(row=>["raid","siege","scoutDefense","gameOver","lost","playerAttack","scoutAttack"].includes(row.type)).slice(-30)
-      .map(({id,type,at,message,detail,facts,lootByResource})=>({id,type,at,message,detail,facts,lootByResource}))};
+      .map(({id,type,at,cityId,targetId,attackerName,message,detail,facts,lootByResource,won})=>({id,type,at,cityId,targetId,attackerName,message,detail,facts,lootByResource,won}))};
 }

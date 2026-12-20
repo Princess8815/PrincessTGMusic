@@ -7,6 +7,7 @@ import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
 import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX} from "../../script/axolotl-civilisation-training.mjs";
 import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
 import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from "../../script/axolotl-civilisation-age-two-quests.mjs";
+import {achievementRows} from "../../script/axolotl-civilisation-achievements.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
 import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort} from "../../script/axolotl-civilisation-expeditions.mjs";
@@ -96,11 +97,15 @@ function view(record,now,progress=null,uid){
   const current=progress??advanceVerifiedWorld(record,now);
   const {state:shown,ai,gameNow,catchingUp,rivalMarch}=current;
   const quest=nextQuest(record), empire={cities:current.cities.slice(1)}, capital=current.cities[0].state;
+  const questData=ageQuestContext(current);
+  const claims=[...(record.claims??[]),...current.questBook.claims];
   return {campaign:{revision:record.revision,difficulty:record.difficulty,paused:soloPaused(record.clock),
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
-    builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),
+    builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),claims,medals:current.medals,
+    achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
+      attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
     ageQuests:ageTwoQuestRows(ageQuestContext(current)).map(q=>({id:q.id,title:q.title,description:q.description,group:q.group,status:q.status,reward:ageTwoRewardLabel(q)})),
     gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities),city:serializeCivilisation(shown)},serverNow:now};
 }

@@ -58,7 +58,7 @@ export function mountTavern(root,actions) {
       (!capacity&&modern&&!overflow?" Build a Feasting Hall to recruit your first hero.":" Mayors earn XP from completed buildings and research."));
     if(roster.hidden)return;
     for(const {id,card,name,headline,gift,show,stats,progress,loyalty,reward,hire,label,roles,attrs,points} of rows){
-      const hired=heroStats(state,id), h=hired??heroCandidate(state,id,actions.recruitScope?.()), marching=state.expeditions.march?.hero===id||actions.away?.(id);
+      const hired=heroStats(state,id), h=hired??actions.candidate?.(id)??heroCandidate(state,id,actions.recruitScope?.()), marching=state.expeditions.march?.hero===id||actions.away?.(id);
       card.hidden=hall?!hired:!!recruits&&!recruits.includes(id);
       card.style.order=recruits?String(recruits.indexOf(id)):"";
       if(card.hidden)continue;
@@ -81,7 +81,7 @@ export function mountTavern(root,actions) {
       stats.hidden=false;
       text(stats,"Politics "+h.politics+" · Attack "+h.attack+" · Intelligence "+h.intelligence);
       text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · "+hired.xp+" XP":"")+(marching?" · On expedition":""));
-      const requirement=heroHireRequirement(state,id,{rotating:!!recruits});
+      const requirement=actions.candidate?.(id)?.blocked??heroHireRequirement(state,id,{rotating:!!recruits});
       hire.hidden=hall||!!hired;hire.disabled=busy||!!requirement;
       hire.title=hired?"":requirement;
       label.hidden=!hired;roles.disabled=busy||marching;

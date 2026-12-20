@@ -81,10 +81,10 @@ export function mountMarketplace(dialog,{quote,place,express}={}){
       result?.reason??"Choose an offer and amount.");
   }
   form.addEventListener("input",()=>{copy(status,"");drawQuote();});
-  form.addEventListener("submit",event=>{
+  form.addEventListener("submit",async event=>{
     event.preventDefault();
     if(submit.disabled)return;
-    if(place?.(request()))copy(status,"Trade sent. The shipment arrives in 30 minutes.");
+    if(await place?.(request()))copy(status,"Trade sent. The shipment arrives in 30 minutes.");
     else copy(status,"That trade could not start. Check the latest offer and your supplies.");
     drawQuote();
   });
