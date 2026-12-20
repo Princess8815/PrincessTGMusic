@@ -129,15 +129,6 @@ export function makeTownScene(doc){
   const back=layer();
   wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
   tower(doc,back,.04,.04);tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
-  for(const [col,row] of TOWN_WALL_RESERVES){
-    if(col===hallCol&&row===hallRow)continue;
-    const x=COURTYARD_LINES[col],y=COURTYARD_LINES[row];
-    // Stone aprons connect the reserved spaces to the back wall, not to the lot grid.
-    tile(doc,back,x-.30,.34,.60,y-.06,0,"#a9a493","#928975");
-    solid(doc,back,x-.22,.34,.44,.78,12,stone);
-    solid(doc,back,x-.26,y-.22,.52,.47,12,pillar);
-    for(const off of [-.23,0,.19])solid(doc,back,x+off,y-.22,.09,.10,4,pillar,12);
-  }
   for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.68,.69],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
   const front=layer();
   wall(doc,front,7.67,.37,.20,7.36);
@@ -176,13 +167,13 @@ export function makeTownBuilding(doc,id,group){
 }
 
 // An actual half-timbered hall, drawn with the same projection as its courtyard.
-export const HALL_ART_BOX=Object.freeze({left:hallX-79,top:hallY-94,width:158,height:135});
-export function makeTownHall(doc,level){
+export const HALL_ART_BOX=Object.freeze({left:hallX-86,top:hallY-113,width:172,height:154});
+export function makeTownHall(doc,level,building=false){
   const {left,top,width,height}=HALL_ART_BOX;
   const g=svgNode(doc,"svg",{viewBox:[left,top,width,height].join(" "),class:"civ-town-hall-building","aria-hidden":"true"});
   const w=.70,d=.68,u=hallU-w/2,v=hallV-d/2;
   const z=34+Math.min(8,Math.max(0,level-1))*1.05;
-  const timber="#4c372c", plaster=["#e6d2a3","#b8a282","#dfc79c"];
+  const timber="#513424", plaster=["#cfbb95","#927b5f","#d6c39a"];
   tile(doc,g,u+.08,v+.08,w+.04,d+.04,.7,"#594b344e");
   solid(doc,g,u,v,w,d,z+6,plaster);
   // Crossbeams and windows follow each visible wall rather than floating above it.
@@ -195,20 +186,46 @@ export function makeTownHall(doc,level){
     surface(doc,g,[[x,v+d+.006,26],[x+.12,v+d+.006,26],[x+.15,v+d+.006,z+1],[x,v+d+.006,z+1]],"#584f42");
     surface(doc,g,[[x+.06,v+d+.008,27],[x+.10,v+d+.008,27],[x+.10,v+d+.008,z],[x+.06,v+d+.008,z]],"#c5a673");
   }
-  surface(doc,g,[[u+w*.39,v+d+.006,6],[u+w*.62,v+d+.006,6],[u+.58,v+d+.006,27],[u+.40,v+d+.006,27]],"#594237");
+  surface(doc,g,[[u+w*.38,v+d+.006,1],[u+w*.63,v+d+.006,1],[u+w*.63,v+d+.006,27],[u+w*.38,v+d+.006,27]],"#433325");
   for(const y of [v+d*.09,v+d*.46,v+d*.83]){
     surface(doc,g,[[u+w+.004,y,26],[u+w+.004,y+.055,26],[u+w+.004,y+.055,z+5],[u+w+.004,y,z+5]],timber);
   }
-  const eave=z+8,ridge=eave+36;
-  surface(doc,g,[[u-.10,v+d+.08,eave],[u+w+.09,v+d+.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#464a40","#37382f",1.25);
-  surface(doc,g,[[u-.10,v-.08,eave],[u+w+.09,v-.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#292f2b","#30352e",1.1);
+  const eave=z+8,ridge=eave+47;
+  surface(doc,g,[[u-.10,v+d+.08,eave],[u+w+.09,v+d+.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#31332e","#201e1a",1.25);
+  surface(doc,g,[[u-.10,v-.08,eave],[u+w+.09,v-.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#232722","#1c201d",1.1);
   surface(doc,g,[[u+w+.084,v-.07,eave],[u+w+.084,v+d+.07,eave],[u+w+.084,v+d/2,ridge]],"#8d7961","#473d33",1.05);
   for(let i=1;i<=4;i++){
     const t=i/5, y=v+d+.08+(v+d/2-v-d-.08)*t, h=eave+(ridge-eave)*t;
     const a=point(u-.095,y,h+.18),b=point(u+w+.083,y,h+.18);
     g.append(svgNode(doc,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#c0ba93",opacity:.23,"stroke-width":1.2}));
   }
-  solid(doc,g,u+.20,v+.29,.12,.17,15,["#ac7e63","#725649","#997259"],ridge-8);
-  if(level>=4)solid(doc,g,u+w*.68,v+d*.61,.17,.16,22,["#c8b799","#80745e","#ac9a7d"],eave-4);
+  const fx=u+w*.52, fv=v+d+.045, flank=.17, gableTop=eave+28;
+  // The steep front gable crosses the main ridge and frames the entry.
+  surface(doc,g,[[fx-flank,fv,eave-8],[fx+flank,fv,eave-8],[fx,fv,gableTop]],"#d0bc91","#4b3221",1.3);
+  surface(doc,g,[[fx-.20,fv+.04,eave-7],[fx,fv+.04,gableTop+3],[fx,fv-.23,gableTop+8],[fx-.20,fv-.17,eave+9]],"#343631","#24251f",1);
+  surface(doc,g,[[fx,fv+.04,gableTop+3],[fx+.20,fv+.04,eave-7],[fx+.20,fv-.17,eave+9],[fx,fv-.23,gableTop+8]],"#232722","#21201a",1);
+  surface(doc,g,[[fx-.028,fv+.004,eave-7],[fx+.027,fv+.004,eave-7],[fx+.027,fv+.004,gableTop-4],[fx-.028,fv+.004,gableTop-4]],timber);
+  solid(doc,g,u+.18,v+.27,.105,.13,13,["#a07558","#725649","#997259"],ridge-8);
+  const porchX=u+.10, porchV=v+d-.004, porchW=w-.18;
+  solid(doc,g,porchX,porchV,porchW,.13,4,["#ab8060","#74543c","#886247"]);
+  for(const x of [porchX,porchX+porchW-.043])solid(doc,g,x,porchV+.10,.045,.05,22,["#8e5f40","#4c3022","#754b32"],4);
+  for(const [step,h] of [[0,3],[1,2],[2,1]])
+    solid(doc,g,fx-.10,porchV+.10+step*.045,.20,.045,h,["#b69a74","#7e674f","#a38967"]);
+  if(building){
+    // The brown lattice in the reference is the temporary construction rig.
+    const ox=u-.065,oy=v+d+.17,span=w+.13;
+    const frame=["#9c7049","#623d28","#8a5b3c"];
+    for(const x of [ox,ox+span*.32,ox+span*.67,ox+span])solid(doc,g,x,oy,.045,.045,eave+8,frame);
+    for(const y of [v+.11,v+.38])solid(doc,g,ox+span,y,.046,.045,eave+8,frame);
+    for(const h of [11,27,eave-4]){
+      solid(doc,g,ox,oy,span+.045,.047,3.2,frame,h);
+      solid(doc,g,ox+span,v+.11,.049,oy-v-.08,3.2,frame,h);
+    }
+    for(const [x,rev] of [[ox,false],[ox+span*.67,true]]){
+      const to=x+span*.30,lo=rev?32:12,hi=rev?12:32;
+      const a=point(x,oy+.046,lo),b=point(to,oy+.046,hi);
+      g.append(svgNode(doc,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#815538","stroke-width":3.4}));
+    }
+  }
   return g;
 }

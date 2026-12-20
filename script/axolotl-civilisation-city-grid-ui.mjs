@@ -1,4 +1,4 @@
-import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=town-quadrants-1";
+import {TOWN_WIDTH,TOWN_HEIGHT,TOWN_SITES,TOWN_HALL_SITE,HALL_ART_BOX,directionalTownSite,makeTownScene,makeTownBuilding,makeTownHall,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=timber-hall-1";
 import {CITY_PAGE_SIZE} from "./axolotl-civilisation-city-plots.mjs";
 const SHAPES={
   mansion:"M2 21V11l5-4h10l5 4v10zM7 7l5-4 5 4M5 13h3m8 0h3m-9 8v-7h4v7M6 17h2m8 0h2",
@@ -74,7 +74,7 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     svg.append(path);
     return svg;
   }
-  let page=0,selection=null,choice=null,state,time,rows=[],district=[],hall=null,lastHallLevel;
+  let page=0,selection=null,choice=null,state,time,rows=[],district=[],hall=null,lastHallStyle;
   host.classList.add("civ-city-plot-board");
   const header=el("header","civ-city-plot-header");
   const head=el("div"), title=el("h2","","Your City");
@@ -204,7 +204,8 @@ export function mountCityGrid(root,{catalog={},plots,quote,place,upgrade,onOpen,
     district=rows.filter(row=>row!==hall);
     plaza.hidden=!hall;
     if(hall){
-      if(lastHallLevel!==hall.level){hallPicture.replaceChildren(makeTownHall(doc,hall.level));lastHallLevel=hall.level;}
+      const style=hall.level+":"+Boolean(hall.pending);
+      if(lastHallStyle!==style){hallPicture.replaceChildren(makeTownHall(doc,hall.level,Boolean(hall.pending)));lastHallStyle=style;}
       const level="Level "+hall.level;
       text(hallLevel,level+" · Manage city"+(hall.pending?" · Upgrading":""));
       hallButton.setAttribute("aria-label","Town Hall, "+level+", manage city");
