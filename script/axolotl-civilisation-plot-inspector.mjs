@@ -1,13 +1,14 @@
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {CITY_WALL_INDEX,HOUSE_CAPACITY} from "./axolotl-civilisation-city-plots.mjs";
 const UNLISTED=new Set(["townHall","researchFacility","walls"]);
 const UTILITIES=new Set(["marketplace","reliefStation","townHall","barracks","hospital","tavern","feastingHall","walls","rallyStation","workshop","school","storehouse"]);
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
-const describeCost=q=>q?[
+export const describeCost=q=>q?[
   ...Object.entries(q.costs).filter(([,n])=>n>0).map(([id,n])=>fmt.format(n)+" "+id),
   ...(q.scriptCost>0?[builderScriptLabel(q.scriptCost)]:[]),
   ...(q.land>0?[fmt.format(q.land)+" land"]:[]),
-  ...(q.instant?["Instant"]:q.seconds>0?[fmt.format(q.seconds)+"s"]:[]),
+  ...(q.instant?["Instant"]:q.seconds>0?[durationLabel(Math.ceil(q.seconds),4)]:[]),
 ].join(" · "):"";
 const describeBlocks=q=>q?.allowed?"":q?.requirements?.length?q.requirements.join(" "):q?.reason||"Unavailable on this plot.";
 

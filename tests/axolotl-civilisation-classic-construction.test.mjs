@@ -75,3 +75,10 @@ test("new jobs apply existing bonuses to the base and old/new active deadlines s
   assert.equal(newField.construction.finishesAt,now+90_000);
   assert.deepEqual(restoreCivilisation(serializeCivilisation(newField),now+1000,opts).construction,newField.construction);
 });
+
+test("construction quotes display hours, minutes and seconds rather than raw seconds",async()=>{
+  const {describeCost}=await import("../script/axolotl-civilisation-plot-inspector.mjs");
+  assert.equal(describeCost({costs:{wood:20},seconds:12205}),"20 wood · 3h 23m 25s");
+  assert.equal(describeCost({costs:{},seconds:461170}),"5d 8h 6m 10s");
+  assert.equal(describeCost({costs:{},seconds:0,instant:true}),"Instant");
+});

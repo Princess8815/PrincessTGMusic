@@ -117,6 +117,15 @@ try {
   assert.ok(await v('Array.from(document.querySelectorAll("[data-place-kind]")).every(el=>el.disabled)'));
   await v('document.querySelector("[data-field-dialog]").close()');
   await click("#city-grid-tab");
+  await click(".civ-wall-keyboard");
+  await ready('document.querySelector(".civ-plot-dialog").open');
+  const wallQuote=await v('document.querySelector(".civ-plot-dialog").textContent');
+  assert.match(wallQuote,/30m/);
+  assert.doesNotMatch(wallQuote,/1,800s/);
+  await v('document.querySelector(".civ-plot-dialog").close()');
+  await v('document.querySelector("#management-panel").showModal()');
+  await ready('document.querySelector("[data-town-build-time]").textContent==="Upgrade time: 30m." && !document.querySelector("[data-town-build-time]").hidden');
+  await v('document.querySelector("#management-panel").close()');
   await click("#prestige-tab");
   await ready('document.querySelector("[data-campaign-rank]").textContent.includes("of")');
   await click("[data-campaign-standings] summary");

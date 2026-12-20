@@ -63,7 +63,7 @@ import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteRelie
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
-import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=founding-10k-1";
@@ -74,7 +74,7 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-id
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=build-time-label-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=classic-times-1";
 export * from "./axolotl-civilisation-core.mjs?v=classic-times-1";
@@ -2070,6 +2070,17 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     for (const field of fieldCounts) text(field,used+" / "+capacity+" plots used"+(used>capacity?" (existing fields kept)":"")+
       (used>=capacity && hallLevel<TOWN_HALL_MAX?" | Upgrade Town Hall to unlock more plots.":""));
     text(root.querySelector("[data-builder-scripts]"),"Builder’s Scripts: "+displayNum(realm.builderScripts));
+    const hallBuildTime=root.querySelector("[data-town-build-time]");
+    if(hallBuildTime){
+      const pending=state.construction?.id==="townHall"?state.construction:null;
+      const hallQuote=hallLevel<TOWN_HALL_MAX?cityBuildQuote(state,0,"townHall",permitLimits()):null;
+      hallBuildTime.hidden=!pending&&!hallQuote;
+      if(pending)text(hallBuildTime,(pending.downgrade?"Downgrade":"Upgrade")+" finishes in "+durationLabel(Math.max(0,Math.ceil((pending.finishesAt-time)/1000)),4)+".");
+      else if(hallQuote){
+        const seconds=Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,hallQuote))/1000);
+        text(hallBuildTime,"Upgrade time: "+(seconds?durationLabel(seconds,4):"Instant")+".");
+      }
+    }
     text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
       "Next level: +3 resource plots.");
     for(const [id,input] of productionSliders) {
@@ -2110,18 +2121,18 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (pending) buildWake = setTimeout(tick, Math.max(1, buildDeadline - time));
     }
     const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
-    text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + countdown + "s left"
+    text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + durationLabel(countdown,4) + " left"
       : !state.resources.food && armyUpkeep(state)>0 ? "Out of food for troop upkeep." : "");
     for (const [id, button] of builds) {
       if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
       const quote = buildingQuote(id, owned(state, id),state);
       text(quotes.get(id), [...Object.entries(quote.costs).map(([resource, cost]) => cost + " " + resource), quote.land + " Land"].join(" · "));
-      text(buildInfo.get(id), (timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000).toFixed(2).replace(/0$/,"") + "s build · " + owned(state, id) + " owned");
+      text(buildInfo.get(id), durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000),4) + " build · " + owned(state, id) + " owned");
       const label=id==="townHall" ? (hallLevel===TOWN_HALL_MAX?"Town Hall · Max level":"Upgrade Town Hall to "+(hallLevel+1)) :
         id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") :
         id==="hospital"&&state.buildings.hospital ? "Upgrade Hospital to "+displayNum(state.buildings.hospital+1) :
         id==="tavern"&&innLevel(state) ? (innLevel(state)===10?"Inn · Max level":"Upgrade Inn to "+(innLevel(state)+1)) : BUILDINGS[id].label;
-      text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
+      text(button,label + (pending?.id === id ? " · " + durationLabel(countdown,4) : ""));
       if(id==="townHall") {
         button.dataset.buildAction=String(pending?.id!==id);
         text(buildInfo.get(id),hallLevel===TOWN_HALL_MAX?"Maximum level":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000))+" build time");

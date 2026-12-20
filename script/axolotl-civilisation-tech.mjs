@@ -132,7 +132,7 @@ export function grantLand(state,amount) {
   return gain;
 }
 
-export function durationLabel(seconds) {
+export function durationLabel(seconds, unitLimit=2) {
   const units = [[86400,"d"],[3600,"h"],[60,"m"],[1,"s"]];
   const labels = [];
   for (const [divisor,suffix] of units) {
@@ -140,5 +140,5 @@ export function durationLabel(seconds) {
     if (count) labels.push(count + suffix);
     seconds %= divisor;
   }
-  return labels.slice(0,2).join(" ") || "0s";
+  return labels.slice(0,unitLimit).join(" ") || "0s";
 }
