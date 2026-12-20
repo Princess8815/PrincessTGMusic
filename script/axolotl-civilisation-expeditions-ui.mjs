@@ -637,5 +637,5 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
   }
   setView("city");
-  return {setView,recordReport(event){const recorded=reportLog.observe(event);if(recorded)update();return recorded;},render(next,now){state=next;currentTime=now;update();}};
+  return {setView,resetCity(){center=null;selectedSite=null;directory.value="";lastMap="";error="";returnRaidLayout();},recordReport(event){const recorded=reportLog.observe(event);if(recorded)update();return recorded;},render(next,now){state=next;currentTime=now;update();}};
 }

@@ -1,0 +1,39 @@
+.civ-world-header:has([data-civ-empire]){grid-template-columns:auto minmax(12rem,1fr) auto}
+.civ-world-header:has([data-civ-empire]) .auth-bar{justify-content:flex-end}
+.civ-world-header:has([data-civ-empire]) [data-civ-world]{gap:.3rem;flex-wrap:wrap}
+.civ-empire-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.15rem .65rem;font:.77rem/1.25 system-ui,sans-serif;min-width:0}
+.civ-empire-cycle,.civ-empire-expansion{display:flex;align-items:center;gap:.3rem}
+.civ-empire-cycle strong,.civ-empire-expansion span{white-space:nowrap}
+.civ-empire-expansion span{color:#e7d9ff}
+.civ-empire-bar button.ptg-theme-exempt{font:650 .77rem/1.15 system-ui,sans-serif;min-height:30px;padding:.32rem .48rem;border:1px solid #7568a4;border-radius:.35rem;background:#3b305b;color:#fff6fd;cursor:pointer}
+.civ-empire-bar button:disabled{opacity:.55;cursor:default}
+.civ-empire-status:empty{display:none}
+.civ-empire-status{font-size:.73rem;color:#ffdc9f;flex-basis:100%;text-align:right}
+[data-civ-view-panel=quests]:not([hidden]){box-sizing:border-box;position:fixed;z-index:960;inset:calc(var(--civ-shell-top) + var(--civ-toolbar-height)) 0 0 var(--civ-shell-left);overflow:auto;overscroll-behavior:contain;padding:1.25rem clamp(1rem,4vw,3rem) 2rem;background:radial-gradient(ellipse at 12% 0%,#292346 0,transparent 56%),#141326;color:#f2efff;text-align:left}
+.civ-quests{font-family:system-ui,sans-serif}
+.civ-quest-guide{display:grid;grid-template-columns:4rem minmax(0,1fr);gap:.8rem;margin-bottom:1rem;background:#292345}
+.civ-guide-art svg{display:block;width:100%;height:auto}
+.civ-quest-guide h2,.civ-quest-layout h2{margin:0;font-size:1.14rem}
+.civ-quest-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1rem;margin-top:1rem;align-items:start}
+.civ-quest-layout :is(ol,ul){padding:0;margin:0;list-style:none;display:grid;gap:.38rem}
+.civ-quest-row{display:flex;justify-content:space-between;align-items:center;gap:.4rem .75rem;border-radius:.45rem;padding:.55rem .7rem;background:#211f3a;border:1px solid #4c456b}
+.civ-quest-row[data-status=ready]{border-color:#8abf9e}
+.civ-quest-row[data-status=locked]{opacity:.7}
+.civ-quest-row p{margin:.15rem 0;font-size:.83rem}
+.civ-quest-row small,.civ-quest-actions span{color:#c8bde6;font-size:.76rem}
+.civ-quest-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-size:.8rem}
+.civ-quest-actions button{white-space:nowrap}
+@media(max-width:1050px){
+  .civ-world-header:has([data-civ-empire]){grid-template-columns:minmax(0,1fr) auto}
+  .civ-world-header [data-civ-empire]{grid-row:2;grid-column:1/-1;justify-content:flex-start}
+  .civ-world-header [data-civ-empire] .civ-empire-status{text-align:left}
+}
+@media(max-width:650px){
+  .civ-world-header:has([data-civ-empire]){grid-template-columns:minmax(0,1fr)}
+  .civ-world-header:has([data-civ-empire]) #auth-container{grid-row:2}
+  .civ-world-header [data-civ-empire]{grid-row:3}
+  .civ-quest-layout{grid-template-columns:1fr}
+  .civ-empire-expansion span{white-space:normal}
+}
+
+.civ-city-shortcuts [hidden],[data-army-inventory-open][hidden]{display:none!important}

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createVillageSaves, SAVE_KEY, SaveConflict} from "../script/axolotl-civilisation-saves.mjs";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY, SaveConflict} from "../script/axolotl-civilisation-saves.mjs";
 import {restoreCivilisation} from "../script/axolotl-civilisation.mjs";
 const fresh = wood=>restoreCivilisation({wood}, 1000);
 const scope = "test-project";
@@ -91,4 +91,30 @@ test("a stale account load cannot replace the newly selected account's village",
   resolve({revision:1,state:fresh(80)});
   await old;
   assert.equal(d.state.resources.wood,46);
+});
+
+test("a capital gathering march stays on-device until the troops and cargo come home",async()=>{
+  const d=device(), store=backend(), account={uid:"alice",scope,store};
+  await d.saves.select(account);
+  d.state.expeditions.march={kind:"resource"};
+  await d.saves.saveNow();
+  assert.match(d.status.message,/after your gathering team returns/);
+  assert.equal(store.records.size,0);
+  let purchase=false;
+  await assert.rejects(d.saves.shopPurchase(()=>{purchase=true;}),/gathering team/);
+  assert.equal(purchase,false);
+  d.state.expeditions.march=null;
+  await d.saves.saveNow();
+  assert.equal(store.records.get("alice").revision,1);
+});
+test("the versioned Firestore payload keeps combat reports and omits device-only gathering history",async()=>{
+  let written;
+  const sdk={doc:(_,...parts)=>parts,serverTimestamp:()=>0,runTransaction:(_,fn)=>fn({
+    get:async()=>({exists:()=>false}),set:(_doc,data)=>{written=data;},
+  })};
+  const store=firestoreVillageStore(sdk,{});
+  const state={expeditions:{march:null,lastBattle:{at:5},lastResource:{completedAt:7}}};
+  await store.save("uid",state,0);
+  assert.deepEqual(written.state.expeditions,{march:null,lastBattle:{at:5}});
+  assert.deepEqual(state.expeditions.lastResource,{completedAt:7});
 });

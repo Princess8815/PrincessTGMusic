@@ -9,10 +9,11 @@
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=city-loyalty-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=counts-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=valley-board-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=valley-board-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=empire-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -21,7 +22,21 @@
     <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
       <button type="button" id="civ-view-reports" data-civ-view="reports" role="tab" aria-controls="civ-reports-view" aria-selected="false" tabindex="-1">Reports</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-quests" data-civ-view="quests" role="tab" aria-controls="civ-quests-view" aria-selected="false" tabindex="-1">Quests</button>
   </nav>
+
+  <section class="civ-empire-bar" data-civ-empire aria-label="Cities and expansion">
+    <div class="civ-empire-cycle">
+      <button type="button" class="ptg-theme-exempt" data-empire-prev aria-label="Previous city">‹</button>
+      <strong data-empire-name>City 1 / 1</strong>
+      <button type="button" class="ptg-theme-exempt" data-empire-next aria-label="Next city">›</button>
+    </div>
+    <div class="civ-empire-expansion">
+      <span data-empire-req></span>
+      <button type="button" class="ptg-theme-exempt" data-empire-found>Found City</button>
+    </div>
+    <span class="civ-empire-status" data-empire-status role="status"></span>
+  </section>
   <div id="auth-container"></div>
 </header>
 <div class="civ-world-spacer" aria-hidden="true"></div>
@@ -75,6 +90,7 @@
       <button type="button" id="civ-save">Save Game</button>
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
       <span id="civ-save-status" role="status">Saves on this device until you sign in.</span>
+      <button type="button" data-army-inventory-open>Army &amp; Hero Inventory</button>
       <output data-speedup-total class="civ-speedup-total"></output>
     </div>
     <section id="civ-radio-panel" class="civ-panel civ-radio-panel" hidden aria-label="City radio">
@@ -85,6 +101,14 @@
       <audio data-radio-audio preload="none"></audio>
     </section>
   </header>
+  <dialog data-army-inventory class="civ-panel civ-speedup-dialog" aria-labelledby="civ-army-inventory-title">
+    <h2 id="civ-army-inventory-title">Army &amp; Hero Inventory</h2>
+    <p data-army-inventory-info></p>
+    <div data-army-inventory-items class="civ-shop-grid"></div>
+    <p data-army-inventory-status role="status"></p>
+    <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
+    <button type="button" data-army-inventory-close>Close</button>
+  </dialog>
   <dialog data-speedup-dialog class="civ-panel civ-speedup-dialog" aria-labelledby="civ-speedup-title">
     <h2 id="civ-speedup-title" data-speedup-title>Speed up job</h2>
     <p data-speedup-time></p>
@@ -284,6 +308,23 @@
   <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>
   <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden></div>
   <div id="civ-reports-view" data-civ-view-panel="reports" role="tabpanel" aria-labelledby="civ-view-reports" hidden></div>
+
+  <div id="civ-quests-view" data-civ-view-panel="quests" role="tabpanel" aria-labelledby="civ-view-quests" hidden>
+    <div class="civ-exp-content civ-quests">
+      <header class="civ-exp-intro"><span class="civ-exp-eyebrow">Your next steps</span><h1>Quests</h1><p>Build a thriving first city, then found your second. Later medals are rare rewards from defeating barbarian garrisons and bringing resources home from map tiles.</p></header>
+      <section class="civ-exp-card civ-quest-guide" data-quest-guide aria-label="Brook's quick tutorial">
+        <div class="civ-guide-art" data-guide-art></div>
+        <div><p class="civ-exp-eyebrow">Brook, your axolotl guide</p><h2 data-guide-title></h2><p data-guide-copy></p>
+          <div class="civ-quest-actions"><button type="button" class="civ-exp-button ptg-theme-exempt" data-guide-go></button><button type="button" class="civ-exp-button ptg-theme-exempt" data-guide-next>Next tip</button><button type="button" class="civ-exp-button ptg-theme-exempt" data-guide-dismiss>Skip tips</button></div>
+        </div>
+      </section>
+      <button type="button" class="civ-exp-button ptg-theme-exempt" data-quest-replay hidden>Show Brook’s tips</button>
+      <div class="civ-quest-layout">
+        <section class="civ-exp-card"><h2>Starter quests</h2><p>Complete these in City 1. Claim each reward to unlock the next quest.</p><ol data-quest-starter></ol></section>
+        <section class="civ-exp-card"><h2>Daily tasks</h2><p>Resets at local midnight. Your highest Town Hall determines how many tasks you get.</p><ul data-quest-daily></ul></section>
+      </div>
+    </div>
+  </div>
   <p class="civ-controller-hint" data-controller-hint hidden>D-pad / left stick: Move · A: Select · B: Back to tabs · LB / RB: Switch tabs</p>
 </main>
 </body>

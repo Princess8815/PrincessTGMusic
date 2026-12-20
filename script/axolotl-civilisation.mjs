@@ -1,3 +1,8 @@
+import {restoreEmpire,cityRoster,cityGoal,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs";
+import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs";
+import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
+import {worldCity} from "./axolotl-civilisation-world-map.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=valley-board-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
@@ -9,24 +14,24 @@ import {investHeroPoint,heroCapacity} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=terrain-heroes-1";
 import {hireHero,assignHero} from "./axolotl-civilisation-heroes.mjs";
-import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=storage-1";
+import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=army-supplies-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=heroes-1";
-import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=city-plan-1";
+import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyFoodPerSecond} from "./axolotl-civilisation-training.mjs?v=heroes-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=city-plan-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-reports-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=empire-reports-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
-import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs";
+import {marchCapacity,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
-import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
+import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=valley-board-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=town-planner-1";
+import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=town-planner-1";
 export * from "./axolotl-civilisation-core.mjs?v=town-planner-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
@@ -118,6 +123,125 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   let shop;
+
+  let realmKey=null, realm=restoreEmpire(), capitalRaw=saved, empireNotice="";
+  const empireEnabled=!!root.querySelector('[data-civ-view-panel="quests"]');
+  const pack=s=>JSON.parse(JSON.stringify(serializeCivilisation(s)));
+  const shopHome=()=>shop?.meta()?.city??{x:16,y:16};
+  const roster=()=>cityRoster(realm,shopHome());
+  const currentPlace=()=>roster()[realm.active-1]??roster()[0];
+  const mapCities=()=>roster().filter(city=>city.region===currentPlace().region).map(city=>({...city,level:townHallLevel(city.id===realm.active?state:city.state??capitalRaw)}));
+  const isOwnCityTile=tile=>mapCities().some(city=>{const place=worldCity(city);return place.x===tile?.x&&place.y===tile?.y;});
+  const totals=()=>empireTotals(realm,state,capitalRaw);
+  const busy=()=>saves.isLoading()||saves.isShopBusy();
+  function writeRealm(value=realm){
+    if(!realmKey)return false;
+    try{getStorage().setItem(realmKey,JSON.stringify(value));return true;}
+    catch{empireNotice="This browser couldn't save the city changes.";return false;}
+  }
+  function alignRealm(rawCapital){
+    capitalRaw=rawCapital;
+    if(!empireEnabled)return;
+    const key=saves.deviceKey()+":empire";
+    if(realmKey!==key){
+      realmKey=key;empireNotice="";
+      try{realm=restoreEmpire(JSON.parse(getStorage().getItem(key)));}catch{realm=restoreEmpire();}
+    }
+  }
+  // The quest panel only needs a read-only view of inactive capital stats.
+  let priorCapital, capitalView;
+  const cityState=()=>{
+    if(realm.active===1)return state;
+    if(priorCapital!==capitalRaw||!capitalView){priorCapital=capitalRaw;capitalView=restoreCivilisation(capitalRaw,now(),{upgradeAcademy:true});}
+    return capitalView;
+  };
+  function cacheCity(played=false){
+    if(realm.active===1)return saves.cache(state,played);
+    realm.cities[realm.active-2].state=pack(state);
+    return writeRealm();
+  }
+  function advanceCity(time){
+    if(!empireEnabled)return advanceCivilisation(state,time);
+    const before=watchQuestEvents(state), advanced=advanceCivilisation(state,time);
+    if(empireEnabled){
+      // The reports are generated by actual completed game orders, including after reload.
+      const medal=observeMedals(realm,state,time);
+      if(medal.found)empireNotice="Your expedition brought home a rare medal.";
+      const dayChanged=recordDaily(realm,questEvents(before,state,time),time);
+      if(medal.changed||dayChanged)writeRealm();
+    }
+    return advanced;
+  }
+  function showCity(id,proposed=realm){
+    if(id===realm.active&&proposed===realm)return false;
+    const time=now();
+    advanceCity(time);
+    if(realm.active===1){capitalRaw=pack(state);saves.cache(capitalRaw);}
+    else{
+      const snapshot=pack(state);
+      realm.cities[realm.active-2].state=snapshot;
+      proposed.cities[realm.active-2].state=snapshot;
+    }
+    proposed.active=id;
+    if(!writeRealm(proposed)){proposed.active=realm.active;render(time);return false;}
+    realm=proposed;
+    state=restoreCivilisation(id===1?capitalRaw:realm.cities[id-2].state,time,{upgradeAcademy:true});
+    if(advanceCity(time))cacheCity();
+    hall.resetCity?.();
+    hall.setView("city",true);
+    render(time);
+    return true;
+  }
+  function cycleCity(delta){
+    if(busy()||root.querySelector("dialog[open]"))return;
+    const count=realm.cities.length+1;
+    if(count>1)showCity(((realm.active-1+delta+count)%count)+1,restoreEmpire(realm));
+  }
+  function foundCity(){
+    if(busy()||root.querySelector("dialog[open]"))return;
+    const goal=cityGoal(realm.cities.length+1), score=totals();
+    if(score.prestige<goal.prestige||realm.medals<goal.medals)return;
+    const next=restoreEmpire(realm), fresh=restoreCivilisation(null,now(),{upgradeAcademy:true});
+    const capital=cityState();
+    setTownPlan(fresh,capital.city?.plan?.hall!=null?capital.city.plan:{hall:3,roads:[]});
+    const city=addEmpireCity(next,pack(fresh),score,shopHome());
+    if(city&&showCity(city.id,next)){empireNotice="City "+city.id+" founded on this device.";render(now());}
+  }
+  function claimQuest(id,daily){
+    if(busy())return;
+    const time=now();
+    advanceCity(time);
+    const capital=cityState(), progress=restoreEmpire(realm);
+    const quest=daily?dailyQuests(totals().townHall).find(q=>q.id===id):STARTER_QUESTS.find(q=>!realm.claims.includes(q.id));
+    if(!quest||quest.id!==id||
+      (daily?(progress.daily.claims.includes(id)||progress.daily.counts[id]<quest.need):!quest.done(capital,progress)))return;
+    if(daily)progress.daily.claims.push(id);else progress.claims.push(id);
+    if(quest.medals)progress.medals=Math.min(Number.MAX_SAFE_INTEGER,progress.medals+quest.medals);
+    if(!writeRealm(progress)){render(time);return;}
+    realm=progress;
+    const rewarded=daily?state:capital;
+    addPrestige(rewarded,quest.prestige);
+    if(rewarded.resources)for(const [material,quantity] of Object.entries(quest.resources??{})){
+      const current=rewarded.resources[material];
+      rewarded.resources[material]=Math.max(current,Math.min(resourceCap(rewarded),Math.round((current+quantity)*100)/100));
+    }
+    if(rewarded!==state){capitalRaw=pack(rewarded);saves.cache(capitalRaw,true);}
+    else cacheCity(true);
+    empireNotice="Quest reward claimed.";
+    render(time);
+  }
+  function openQuest(target){
+    if(target==="found"){root.ownerDocument.querySelector("[data-empire-found]")?.focus();return;}
+    if(realm.active!==1&&!showCity(1,restoreEmpire(realm)))return;
+    hall.setView("city",true);
+    root.querySelector(target==="fields"?"#resources-tab":"#city-grid-tab")?.click();
+    if(target==="hall")openCityBuilding("townHall",0);
+    if(target==="barracks"&&freePopulation(state)===0){openCityBuilding("townHall",0);return;}
+    if(target==="academy"||target==="barracks"){
+      const id=target==="academy"?"school":"barracks", plot=firstCityPlot(state,id);
+      if(plot!==null)openCityBuilding(id,plot);
+    }
+  }
   const openCityBuilding=(id,plot)=>{
     const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",
       walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"tech",storehouse:"storage"};
@@ -172,10 +296,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     return saves.saveNow();
   }});
   const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
-    send:(level,troops,hero,target)=>action(time=>dispatchDungeon(state,level,troops,time,hero,target,shop?.meta()?.city)),
+    send:(level,troops,hero,target)=>action(time=>dispatchDungeon(state,level,troops,time,hero,target,currentPlace())),
+    gatherResource:(tile,troops)=>!isOwnCityTile(tile)&&action(time=>dispatchResourceExpedition(state,troops,time,tile,currentPlace())),
+    quoteResource:(tile,troops)=>isOwnCityTile(tile)?null:resourceExpeditionQuote(state,troops,tile,currentPlace()),
+    ownedCities:mapCities,
+    reportsKey:()=>saves.deviceKey()+":city:"+realm.active,
     canSend:()=>!saves.isLoading() && !saves.isShopBusy(),
     onView:view=>{ const header=root.querySelector(".civ-city-heading"); if(header)header.inert=view!=="city"; },
-    cityTile:()=>shop?.meta()?.city ?? {x:16,y:16},
+    cityTile:()=>currentPlace(),
   }) : {render() {}};
   const fortForm = root.querySelector("[data-fort-form]");
   const defenseType = fortForm?.querySelector("[data-fort-type]");
@@ -197,12 +325,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const saves = createVillageSaves({
     storage:getStorage,
     apply(raw) {
-      state = restoreCivilisation(raw, now(),{upgradeAcademy:true});
+      alignRealm(raw);
+      state = restoreCivilisation(realm.active===1?raw:realm.cities[realm.active-2].state, now(),{upgradeAcademy:true});
       render(now());
     },
     snapshot() {
-      advanceCivilisation(state, now());
-      return JSON.parse(JSON.stringify(serializeCivilisation(state)));
+      if(realm.active!==1)return capitalRaw??pack(restoreCivilisation(null,now(),{upgradeAcademy:true}));
+      advanceCity(now());
+      return pack(state);
     },
     notify({message, saving, loading, conflict}) {
       text(saveStatus, message);
@@ -214,8 +344,24 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       render(now());
     },
   });
-  shop = mountShop(root,{now,state:()=>state,saves,grossRate:grossProductionRate});
-  saveButton?.addEventListener("click", () => void saves.saveNow());
+  alignRealm(saved);
+  if(realm.active!==1)state=restoreCivilisation(realm.cities[realm.active-2].state,now(),{upgradeAcademy:true});
+  const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,claim:claimQuest,open:openQuest,tutorial:status=>{
+    const progress=restoreEmpire(realm);progress.tutorial=status;
+    if(writeRealm(progress))realm=progress;
+    render(now());
+  }});
+  const cityShopSaves={...saves,isLoading:()=>realm.active!==1||saves.isLoading(),shopPurchase:run=>{
+    if(realm.active!==1)throw Error("Star Coin purchases are available in City 1.");
+    return saves.shopPurchase(run);
+  }};
+  shop = mountShop(root,{now,state:()=>state,saves:cityShopSaves,canSpend:()=>realm.active===1,grossRate:grossProductionRate});
+  saveButton?.addEventListener("click", () => {
+    if(realm.active===1){void saves.saveNow();return;}
+    advanceCity(now());
+    text(saveStatus,cacheCity(true)?"Saved on this device.":"This browser blocked the device save.");
+    render(now());
+  });
   loadButton?.addEventListener("click", () => void saves.loadCloud());
   root.querySelector("[data-reset-solo]")?.addEventListener("click",()=>{
     if(globalThis.confirm("Start a fresh Solo city on this device? Your old city is backed up. Your cloud city, RPG, and Star Coins will not change."))saves.startFreshSolo();
@@ -241,6 +387,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const restoreSolo=root.querySelector("[data-restore-solo]");
     if(restoreSolo)restoreSolo.hidden=!saves.isFreshSolo();
     hall.render(state,time);
+    if(empireEnabled)empireUI.render({empire:realm,capital:cityState(),totals:totals(),busy:busy(),message:empireNotice});
     prestige.render(state);
     text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
     tavern.render(state,saves.isLoading() || saves.isShopBusy());
@@ -287,6 +434,13 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     text(fields.get("land"), state.land + " / " + landLimit(state));
     text(fields.get("tech-points"), displayNum(state.techPoints / 100));
     shop?.render();
+    if(empireEnabled){
+      const place=currentPlace(), cart=root.querySelector(".civ-cart-link");
+      if(cart)cart.hidden=realm.active!==1;
+      const inventory=root.querySelector("[data-army-inventory-open]");
+      if(inventory)inventory.hidden=realm.active!==1;
+      text(root.querySelector("[data-city]"),"City tile "+place.x+", "+place.y+(place.region>1?" · Region "+place.region:""));
+    }
     const tpRate = techPointRate(state) / 100;
     text(fields.get("tech-rate"), (tpRate > 0 ? "+" : "") + displayNum(tpRate) + "/s");
     for (const [id, button] of techButtons) {
@@ -370,15 +524,15 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function tick() {
     const time = now();
-    if (!saves.isLoading() && !saves.isShopBusy() && advanceCivilisation(state, time)) saves.cache(state);
+    if (!busy() && advanceCity(time)) cacheCity();
     render(time);
   }
   function action(fn) {
     if (saves.isLoading() || saves.isShopBusy()) return false;
     const time = now();
-    const advanced = advanceCivilisation(state, time);
+    const advanced = advanceCity(time);
     const applied = fn(time);
-    if (advanced || applied) saves.cache(state, applied);
+    if (advanced || applied) cacheCity(applied);
     render(time);
     return applied;
   }

@@ -11,6 +11,14 @@ export const localSaveKey = (server = "solo") => {
 };
 
 export class SaveConflict extends Error {}
+
+// Expedition history stays on this device until the cloud schema supports it.
+function cloudVillageState(state){
+  if(state.expeditions?.march?.kind==="resource")throw Error("The gathering team is still away.");
+  if(!state.expeditions?.lastResource)return state;
+  const {lastResource,...expeditions}=state.expeditions;
+  return {...state,expeditions};
+}
 export function firestoreVillageStore(sdk, db, server = "solo") {
   const ref = uid => sdk.doc(db, ...cloudSavePath(uid,server));
   return {
@@ -24,7 +32,7 @@ export function firestoreVillageStore(sdk, db, server = "solo") {
         const snapshot = await tx.get(document);
         const revision = snapshot.exists() ? snapshot.data().revision : 0;
         if (revision !== expectedRevision) throw new SaveConflict("The cloud village is newer.");
-        tx.set(document, {revision: revision + 1, updatedAt: sdk.serverTimestamp(), state});
+        tx.set(document, {revision: revision + 1, updatedAt: sdk.serverTimestamp(), state:cloudVillageState(state)});
         return revision + 1;
       });
     },
@@ -60,11 +68,13 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     if (played) { slot.dirty = true; slot.playCount++; }
     return write(slot.key, {state, revision:slot.revision, dirty:slot.dirty});
   }
-  function adopt(account, remote) {
+  function adopt(account, remote, gathering=null) {
     account.revision = remote?.revision ?? 0;
     account.conflict = false;
     account.dirty = false;
-    apply(remote?.state ?? null);
+    const state=remote?.state;
+    apply(state&&gathering?.completedAt&&!state.expeditions?.lastResource?
+      {...state,expeditions:{...state.expeditions,lastResource:gathering}}:state??null);
     cache(snapshot());
   }
   async function select({uid, scope, store} = {}) {
@@ -95,7 +105,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
           account.conflict = true;
           return;
         }
-        if (!local?.state || !account.dirty) adopt(account, remote);
+        if (!local?.state || !account.dirty) adopt(account,remote,local?.revision===remote.revision?local?.state?.expeditions?.lastResource:null);
       } else {
         // Start from the existing device village only if the account has no cloud save.
         if (!local?.state) apply(read(saveKey));
@@ -122,6 +132,10 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     }
     if (!account.uid) {
       signal(localOk ? "Saved on this device. Sign in for cloud saves." : "This browser blocked the device save.");
+      return;
+    }
+    if(state.expeditions?.march?.kind==="resource"){
+      signal(localOk?"Saved on this device. Cloud save is available after your gathering team returns.":"This browser blocked the device save.");
       return;
     }
     const playCount = account.playCount;
@@ -188,6 +202,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
       let revision = account.revision;
       if (revision === null) throw Error("Cloud village unavailable. Reconnect before shopping.");
       const state = snapshot();
+      if(state.expeditions?.march?.kind==="resource")throw Error("Wait for your gathering team to return before using the shop.");
       revision = await account.store.save(account.uid,state,revision);
       if (slot !== account) throw Error("Account changed before purchase.");
       account.revision=revision;
@@ -196,7 +211,7 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
       const purchased = await run(revision,account.uid);
       if (slot !== account) return null;
       if (!validRemote(purchased?.village) || purchased.village.revision <= revision) throw Error("Purchase not confirmed. Reopen the shop to check.");
-      adopt(account,purchased.village);
+      adopt(account,purchased.village,state.expeditions?.lastResource);
       return purchased;
     } catch(error) {
       if (error instanceof SaveConflict) account.conflict=true;
@@ -225,8 +240,11 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     if(!write(account.key+":solo-backup",{state:before,revision:account.revision??null,dirty:!!account.dirty})){
       signal("Reset stopped because the old city could not be backed up.");return false;
     }
+    const wasLocal=account.localRun;
+    account.localRun=true;
     apply(null);
     if(!write(account.key+":fresh-solo",snapshot())){
+      account.localRun=wasLocal;
       apply(before);signal("Reset stopped because the fresh city could not be saved.");return false;
     }
     account.localRun=true;
@@ -245,6 +263,6 @@ export function createVillageSaves({storage, apply, snapshot, notify, readDeadli
     signal("Restored your previous Solo city.");
     return true;
   }
-  return {cache, select, saveNow, loadCloud, shopPurchase, startFreshSolo,restorePreviousSolo,isFreshSolo:()=>!!slot.localRun, isLoading:() => !!slot.loading,
+  return {cache, select, saveNow, loadCloud, shopPurchase, startFreshSolo,restorePreviousSolo,isFreshSolo:()=>!!slot.localRun, deviceKey:()=>slot.key+(slot.localRun?":fresh-solo":""), isLoading:() => !!slot.loading,
     isShopBusy:() => !!slot.shopBusy};
 }
