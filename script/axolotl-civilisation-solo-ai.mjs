@@ -1,5 +1,6 @@
+import {npcConstructionRate,starterNpcGrowth} from "./axolotl-civilisation-npc-pacing.mjs";
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
-import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=1";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=npc-pacing-truce-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs";
 import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
@@ -10,7 +11,7 @@ export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
   peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
-  easy:{name:"Easy",description:"Rivals grow slowly. After beginner protection, they can raid for supplies but cannot conquer cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
+  easy:{name:"Easy",description:"Rivals grow slowly. After beginner protection, they can raid for supplies but cannot conquer cities.",growth:12,interval:46,grace:50,siege:0,losses:0},
   normal:{name:"Normal",description:"Rivals grow steadily. No attacks until an owned Town Hall reaches level 5 or you launch a qualifying attack. Dungeons and Barbarian cities do not break truce.",growth:18,interval:26,grace:30,siege:.55,losses:3},
   hard:{name:"Hard",description:"Rivals grow quickly. Once beginner protection ends, they can launch frequent attacks and conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
@@ -533,7 +534,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     const next=Math.min(world?.nextAt??Infinity,ai.nextTick,ai.nextAlliance,protectedCampaign&&!territory?Infinity:ai.nextPlan,!protectedCampaign&&cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing,nextScout);
     if(next>now){exhausted=false;break;}
     const at=Math.max(floor,next);processed=at;
-    const allowNpcWars=territory?ai.difficulty!=="normal"||(territory.wallTime?.(at)??at)>=ai.startedAt+72*60*MINUTE:!protectedCampaign;
+    const allowNpcWars=!protectedCampaign&&(!territory||ai.difficulty!=="normal"||(territory.wallTime?.(at)??at)>=ai.startedAt+72*60*MINUTE);
     if(world&&world.nextAt<=at)nextNpcWorldStep(ai,at,territory,(message)=>emit(ai,"plan",at,message));
     const due=ai.incoming.filter(order=>order.arrivesAt<=at);
     ai.incoming=ai.incoming.filter(order=>order.arrivesAt>at);
@@ -581,13 +582,13 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     }
     const plans=ai.plans.filter(plan=>plan.arrivesAt<=at);
     ai.plans=ai.plans.filter(plan=>plan.arrivesAt>at);
-    for(const plan of plans)if(!territory||allowNpcWars)finishWarPlan(ai,plan,at,territory);
+    for(const plan of plans)if(allowNpcWars)finishWarPlan(ai,plan,at,territory);
     if(ai.nextTick<=at){
       for(const r of ai.rivals){
         if(!isActiveRival(ai,r))continue;
         const minutes=Math.floor((at-ai.startedAt)/MINUTE);
-        const starterGrowth=ai.difficulty==="hard"?2:ai.difficulty==="normal"?1:Number(minutes%(ai.difficulty==="easy"?2:3)===0);
-        const growth=ai.pacingVersion===1?starterGrowth:Math.floor(cfg.growth*(1+(r.tier-1)*.08));
+        const starterGrowth=starterNpcGrowth(ai.difficulty,r.id,minutes);
+        const growth=ai.pacingVersion===1?starterGrowth:Math.floor(cfg.growth*(1+(r.tier-1)*.08)*npcConstructionRate(r.id)/10000);
         const previous=r.power;
         r.power=Math.min(240_000,r.power+growth);
         r.prestige=Math.min(1_000_000_000,(r.prestige??0)+r.power-previous);
