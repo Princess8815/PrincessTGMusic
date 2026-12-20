@@ -1,3 +1,5 @@
+import {encodeSoloFile} from "../../../script/axolotl-civilisation-solo-files.mjs";
+import {createSoloAi} from "../../../script/axolotl-civilisation-solo-ai.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -692,4 +694,26 @@ test("abandoning a founded city frees the slot and restores a Barbarian marker w
  const returned=(await f.load()).campaign;
  assert.ok(returned.world.reports.some(report=>report.type==="scoutAttack"));
  assert.equal(returned.world.protected,true);
+});
+
+test("older Firebase cities publish to their own difficulty with saved provenance, without touching city data",async()=>{
+ const f=fixture(), header="users/alice/civilisationSoloBackups/continue", part=header+"/parts/00";
+ const snapshot={id:"saved-city-test",savedAt:START,difficulty:"easy",capital:{prestige:1145,buildings:{townHall:4}},empire:{},ai:createSoloAi("easy",START)};
+ const input={action:"saved-rank-publish",alias:"Alice Axolotl"};
+ f.docs.set(header,{updateTime:"head",fields:{format:{stringValue:"axolotl-solo-cloud-1"},campaignId:{stringValue:snapshot.id},revision:{integerValue:"3"},parts:{integerValue:"1"}}});
+ f.docs.set(part,{updateTime:"part",fields:{text:{stringValue:encodeSoloFile(snapshot)},revision:{integerValue:"2"}}});
+ await assert.rejects(f.rank(input),{status:409});
+ f.docs.get(part).fields.revision.integerValue="3";
+ const before=structuredClone(f.docs.get(part));
+ await assert.rejects(f.rank({...input,prestige:9000}),{status:400});
+ await assert.rejects(f.rank({...input,difficulty:"hard"}),{status:400});
+ await assert.rejects(f.rank(input,"bob"),{status:409});
+ await assert.rejects(f.rank({action:"verified-rank-publish",alias:"Alice Axolotl"}),{status:409});
+ const posted=await f.rank(input);
+ assert.deepEqual(posted,{published:true,prestige:1145,townHall:4,difficulty:"easy",source:"saved"});
+ const ranks=(await f.rank({action:"verified-rank-list",difficulty:"easy"},"bob")).entries;
+ assert.deepEqual(ranks,[{alias:"Alice Axolotl",prestige:1145,townHall:4,source:"saved",mine:false,rank:1}]);
+ assert.deepEqual((await f.rank({action:"verified-rank-list",difficulty:"hard"})).entries,[]);
+ assert.deepEqual(f.docs.get(part),before);
+ assert.equal(f.docs.has("civilisationVerified/alice"),false);
 });

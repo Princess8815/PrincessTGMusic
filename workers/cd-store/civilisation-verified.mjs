@@ -26,7 +26,8 @@ import {BARBARIAN_TILES,DUNGEON_TILES,battleTile,worldCity,worldCoordinate} from
 import {verifiedMayorCommand} from "./civilisation-verified-mayors.mjs";
 import {moveVerifiedCity,abandonVerifiedCity,verifiedAbandonQuote,issueVerifiedAbandonedMarch,advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,issueVerifiedAncientMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
-import {DAILY_IDS} from "../../script/axolotl-civilisation-empire.mjs";
+import {decodeSoloFile} from "../../script/axolotl-civilisation-solo-files.mjs";
+import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
@@ -41,7 +42,7 @@ import {orderVerifiedMarket,finishVerifiedMarketExpress,verifiedMarketView} from
 const fail=(message,status)=>{throw Object.assign(new Error(message),{status});};
 const bounded=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const rankActions=new Set(["verified-rank-list","verified-rank-publish","verified-rank-remove"]);
+const rankActions=new Set(["verified-rank-list","verified-rank-publish","saved-rank-publish","verified-rank-remove"]);
 const rankCollection="civilisationVerifiedPrestige";
 const archiveActions=new Set(["verified-archive-read","verified-reset","verified-restore"]);
 const validAlias=name=>typeof name==="string"&&/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$/.test(name);
@@ -112,7 +113,7 @@ function request(input){
     fail("Invalid save management request.",400);
   }
   if(rankActions.has(input.action)){
-    if(input.action==="verified-rank-publish"?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys)||exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
+    if(input.action.endsWith("-rank-publish")?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys)||exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
     fail("Invalid leaderboard request.",400);
   }
   if(input.action==="verified-start"&&difficulty.has(input.difficulty)){
@@ -437,12 +438,29 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
   }
   fail("The verified campaign changed. Refresh and try again.",409);
 }
+async function readSavedRankCity(read,uid){
+  const path="users/"+uid+"/civilisationSoloBackups/continue", head=await read(path);
+  if(!head?.updateTime)fail("Save your city to Firebase before publishing its score.",409);
+  const fields=head.fields??{}, version=Number(fields.revision?.integerValue), parts=Number(fields.parts?.integerValue);
+  if(fields.format?.stringValue!=="axolotl-solo-cloud-1"||!bounded(version,1,Number.MAX_SAFE_INTEGER)||!bounded(parts,1,80))fail("That Firebase save could not be read.",409);
+  const paths=Array.from({length:parts},(_,i)=>path+"/parts/"+String(i).padStart(2,"0"));
+  const chunks=[];
+  for(let i=0;i<paths.length;i+=8)chunks.push(...await Promise.all(paths.slice(i,i+8).map(read)));
+  if(chunks.some(p=>!p?.updateTime||Number(p.fields?.revision?.integerValue)!==version||typeof p.fields?.text?.stringValue!=="string"||p.fields.text.stringValue.length>125000))
+    fail("The city is still saving. Refresh and try publishing again.",409);
+  let save;
+  try{save=decodeSoloFile(chunks.map(p=>p.fields.text.stringValue).join(""));}catch{fail("That Firebase save could not be read.",409);}
+  if(save.id!==fields.campaignId?.stringValue||!save.capital)fail("That Firebase save could not be read.",409);
+  const cities=[save.capital,...restoreEmpire(save.empire,{solo:true}).cities.map(row=>row.state)];
+  const score=verifiedTotals(cities.map(state=>({state})));
+  return {difficulty:save.difficulty,...score,checks:[{path,updateTime:head.updateTime},...chunks.map((p,i)=>({path:paths[i],updateTime:p.updateTime}))]};
+}
 function rankedRows(doc){
   if(!doc)return [];
   try{
     const rows=JSON.parse(doc.fields.payload.stringValue);
     if(!Array.isArray(rows)||rows.length>4000||rows.some(r=>typeof r.uid!=="string"||!validAlias(r.alias)||
-      !bounded(r.prestige,1,Number.MAX_SAFE_INTEGER)||!bounded(r.townHall,1,Number.MAX_SAFE_INTEGER)))throw Error();
+      !bounded(r.prestige,1,Number.MAX_SAFE_INTEGER)||!bounded(r.townHall,1,Number.MAX_SAFE_INTEGER)||(r.source!==undefined&&r.source!=="saved")))throw Error();
     return rows;
   }catch{fail("Verified rankings are unavailable.",503);}
 }
@@ -460,12 +478,13 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=
     })};
   }
   for(let attempt=0;attempt<4;attempt++){
-    const publish=input.action==="verified-rank-publish";
+    const publish=input.action==="verified-rank-publish", savedPublish=input.action==="saved-rank-publish";
     const [account,source]=await Promise.all([read(profile),publish?read(campaign):null]);
     allowAccount(account);
     const record=publish?parse(source):null;
     if(publish&&!record)fail("Only a server-verified campaign can publish Prestige.",409);
-    const mode=record?.difficulty??input.difficulty??"normal", board=boardFor(mode);
+    const saved=savedPublish?await readSavedRankCity(read,uid):null;
+    const mode=record?.difficulty??saved?.difficulty??input.difficulty??"normal", board=boardFor(mode);
     const previous=await read(board);
     const rows=rankedRows(previous), updates=rows.filter(row=>row.uid!==uid);
     const writes=[{verify:root+"/"+profile,currentDocument:{updateTime:account.updateTime}}];
@@ -482,6 +501,13 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=
       updates.push({uid,alias:input.alias,prestige:score,townHall:hall});
       writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}});
       result={published:true,prestige:score,townHall:hall,difficulty:mode};
+    }else if(savedPublish){
+      if(rows.some(row=>row.uid===uid&&row.source!=="saved"))fail("Your verified score is already on this board. The saved score was not published.",409);
+      if(!bounded(saved.prestige,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige and save your city first.",409);
+      if(updates.length>=4000)fail("The beta ranking board is full.",409);
+      updates.push({uid,alias:input.alias,prestige:saved.prestige,townHall:saved.townHall,source:"saved"});
+      writes.push(...saved.checks.map(doc=>({verify:root+"/"+doc.path,currentDocument:{updateTime:doc.updateTime}})));
+      result={published:true,prestige:saved.prestige,townHall:saved.townHall,difficulty:mode,source:"saved"};
     }else if(updates.length===rows.length)return result;
     const payload=JSON.stringify(updates);
     if(new TextEncoder().encode(payload).length>750_000)fail("The beta ranking board is full.",409);

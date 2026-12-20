@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=research-req-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=saved-standings-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -428,8 +428,8 @@
       <table><caption class="civ-sr-only">Campaign Prestige standings</caption><thead><tr><th scope="col">Rank</th><th scope="col">Ruler</th><th scope="col">Prestige</th></tr></thead><tbody></tbody></table>
     </details>
     <div data-verified-rankings>
-      <h3>Verified high scores</h3>
-      <p>You can view the rankings from this earlier Firebase city. New games started from the regular Solo menu can publish Prestige earned through server-verified play. Scores already earned in this older city do not transfer to the public board.</p>
+      <h3>Prestige high scores</h3>
+      <p>Publish your city’s saved Prestige on its difficulty board. Entries from earlier Firebase cities are marked Saved city; newer campaigns are verified by the game server.</p>
       <label>Leaderboard difficulty <select data-rank-difficulty><option value="peaceful">Peaceful</option><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
       <div data-rank-publication hidden><form class="civ-prestige-actions">
         <label>Ranking nickname <input type="text" data-rank-name autocomplete="off" minlength="3" maxlength="24" required></label>
@@ -438,7 +438,7 @@
       </form></div>
       <button type="button" data-rank-refresh>Refresh rankings</button>
       <p role="status" data-rank-status>Sign in to see verified scores.</p>
-    <table hidden><caption class="civ-sr-only">Top 25 verified Prestige scores</caption>
+    <table hidden><caption class="civ-sr-only">Top 25 Prestige scores</caption>
       <thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Prestige</th><th scope="col">Town Hall</th></tr></thead><tbody></tbody>
     </table>
     </div>

@@ -130,7 +130,7 @@ export async function civilisationWithStorage({read,commit,root,uid,input,clock=
   fail("Purchase could not be confirmed. Reopen Shop before trying again.",409);
 }
 export async function civilisationService(env,input){
-  if(["verified-read","verified-start","verified-command","verified-archive-read","verified-reset","verified-restore","verified-rank-list","verified-rank-publish","verified-rank-remove"].includes(input?.action))return verifiedCampaignService(env,input);
+  if(["verified-read","verified-start","verified-command","verified-archive-read","verified-reset","verified-restore","verified-rank-list","verified-rank-publish","saved-rank-publish","verified-rank-remove"].includes(input?.action))return verifiedCampaignService(env,input);
   if(input?.action==="presence-heartbeat"||input?.action==="presence-counts")return civilisationPresenceService(env,input);
   if(input?.action==="buy-portable"?env.CIVILISATION_SOLO_STAR_SHOP!=="yes"&&env.CIVILISATION_LEGACY_SHOP!=="yes":env.CIVILISATION_LEGACY_SHOP!=="yes")fail("Paid items are not available during this beta.",403);
   if(env.STORE_MODE!=="live"||!env.FIREBASE_PROJECT||env.REWARD_FIREBASE_PROJECT!==env.FIREBASE_PROJECT)
