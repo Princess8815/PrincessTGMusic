@@ -382,3 +382,14 @@ test("round trip restores scouting report facts and dates with bounded string fi
  assert.deepEqual(restored.events[0].facts,[valid,{label:"x".repeat(96),value:"y".repeat(240)}]);
  assert.deepEqual(restored.events[1].facts,[valid]);
 });
+
+test("regular defensive reports preserve added combat facts with raid details",()=>{
+ const ai=game("normal"), arrival=started+min;
+ ai.incoming.push({id:"raid-1",attacker:"rival-1",attackerName:"Marshwatch",cityId:one.id,kind:"raid",issuedAt:started,arrivesAt:arrival,troops:{warrior:5}});
+ advanceSoloAi(ai,arrival,{cities:[one],resolveRaid:()=>({won:true,lost:{warrior:2},loot:30,rounds:5,detail:"Mayor captured.",facts:[{label:"Mayor",value:"Held by Marshwatch"},{label:"Bad",value:1}]})});
+ const report=ai.events.find(event=>event.type==="raid");
+ assert.match(report.detail,/5 battle rounds.*2 troop casualties.*30 supplies plundered.*Mayor captured\./);
+ const saved=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",arrival);
+ assert.equal(saved.events.find(event=>event.type==="raid").detail,report.detail);
+ assert.deepEqual(saved.events.find(event=>event.type==="raid").facts,[{label:"Mayor",value:"Held by Marshwatch"}]);
+});

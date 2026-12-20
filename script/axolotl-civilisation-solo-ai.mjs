@@ -449,10 +449,11 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       const city=owned[ci];
       const result=resolveRaid(order,city)??{};
       const won=result.won===true, lost=reportLosses(result.lost), loot=lootAmount(result.loot), rounds=int(result.rounds,0,1000);
-      const detail=[rounds?rounds+" battle rounds":"",total(lost)?total(lost)+" troop casualties":"",loot?loot+" supplies plundered":""].filter(Boolean).join(" · ");
+      const detail=[rounds?rounds+" battle rounds":"",total(lost)?total(lost)+" troop casualties":"",loot?loot+" supplies plundered":"",text(result.detail,180)].filter(Boolean).join(" · ");
+      const facts=reportFacts(result.facts);
       emit(ai,order.kind,at,order.attackerName+(won?" breached ":" was repelled at ")+(city.name??"your city")+".",
         {cityId:city.id,attackerName:order.attackerName,orderId:order.id,kind:order.kind,won,
-          lost,loot,rounds,detail});
+          lost,loot,rounds,detail,...(facts.length?{facts}:{})});
       if(!cfg.losses||order.kind!=="siege")continue;
       let p=ai.pressure.find(p=>sameCity(p.cityId,city.id));
       if(!p){p={cityId:city.id,count:0,at};ai.pressure.push(p);}
