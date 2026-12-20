@@ -13,11 +13,11 @@ test("Classic crews, production and capacity scale by each field's level",()=>{
   assert.equal(fieldStats(s,"ironMine",11).capacity,660000);
   assert.deepEqual([s.workers.farm,s.workers.woodcutter,s.workers.quarry,s.workers.ironMine],[70,10,60,25]);
   assert.deepEqual(["food","wood","stone","iron"].map(id=>resourceCap(s,id)),[70000,10000,30000,10000]);
-  assert.deepEqual(["food","wood","stone","iron"].map(id=>grossProductionRate(s,id)),[700.15,100.15,300.08,100.08]);
+  assert.deepEqual(["food","wood","stone","iron"].map(id=>grossProductionRate(s,id)),[.34,.18,.16,.11]);
   assert.equal(freePopulation(s),835);
   assert.ok(setFieldProduction(s,"food",50));
   assert.equal(s.workers.farm,35);
-  assert.equal(grossProductionRate(s,"food"),350.15);
+  assert.equal(grossProductionRate(s,"food"),.25);
   assert.equal(resourceCap(s,"food"),70000);
 });
 test("production stops at each independent capacity; looted stock and gold above it survive save and reload",()=>{
@@ -42,4 +42,18 @@ test("non-Solo saves retain their original resource model",()=>{
   const s=restoreCivilisation(seed,at,{upgradeAcademy:true});
   assert.equal(resourceCap(s,"food"),100);
   assert.equal(fieldStats(s,"farm",1).workers,1);
+});
+
+test("one fully staffed level 2 farm no longer produces 18,009 food a minute",()=>{
+  const raw={...seed,buildings:{townHall:1,farm:1,house:1},fieldLevels:{farm:{0:2}},lastTickAt:at};
+  const online=restoreCivilisation(raw,at,options), offline=restoreCivilisation(raw,at,options);
+  assert.equal(grossProductionRate(online,"food"),.23);
+  for(let i=1;i<=60;i++)advanceCivilisation(online,at+i*1000);
+  advanceCivilisation(offline,at+60000,{unlimitedOffline:true});
+  assert.equal(online.resources.food,113.8);
+  assert.equal(offline.resources.food,online.resources.food);
+  assert.equal(resourceCap(offline,"food"),30000);
+  const reloaded=restoreCivilisation(serializeCivilisation(offline),at+60000,options);
+  assert.equal(reloaded.resources.food,113.8);
+  assert.equal(grossProductionRate(reloaded,"food"),.23);
 });

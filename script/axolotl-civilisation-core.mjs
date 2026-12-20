@@ -3,7 +3,7 @@ import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs?v=classic-housing-1";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,targetLoyalty,restoreCityLoyalty,advanceCityLoyalty,cityTargetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs?v=decade-scripts-1";
+import {FIELDS_VERSION,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers,fieldOutputPerWorker} from "./axolotl-civilisation-fields.mjs?v=hourly-field-output-1";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalOccupied,BEDS_PER_LEVEL,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
 import {PRESTIGE_VERSION,MAX_PRESTIGE,legacyPrestige,addPrestige,buildingPrestige,researchPrestige,troopPrestige,fortPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
@@ -12,7 +12,7 @@ import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=instant-heroes-1';
 import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=empire-research-1";
 
-import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
+import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-supplies-1";
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 export {RESOURCE_CAP,resourceCap,capacityForStorehouses};
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);

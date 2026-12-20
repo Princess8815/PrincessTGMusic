@@ -1,4 +1,4 @@
-import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs?v=decade-scripts-1";
+import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs?v=hourly-field-output-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs";
 import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs?v=level-zero-fence-1";
@@ -126,7 +126,7 @@ export function mountFields(root,actions){
       text(title,row.pending?label(id)+" under construction":label(id)+" · Level "+fmt.format(level));
       const q=row.pending?null:plotQuote(state,id,index,{scripts:actions.scripts?.()??0});
       const stats=fieldStats(state,id,level);
-      const details=row.pending?"":"Full crew: "+fmt.format(stats.workers)+" · Full output: "+fmt.format(stats.output)+"/s before bonuses."+
+      const details=row.pending?"":"Full crew: "+fmt.format(stats.workers)+" · Full output: "+fmt.format(stats.output)+(state.classicResources?"/h":"/s")+" before bonuses."+
         (stats.capacity?" · Adds "+fmt.format(stats.capacity)+" "+FIELD_INFO[id].resource+" capacity before Warehouse bonuses.":"")+" ";
       text(info,details+(pending?(row.pending?"Construction":job.downgrade?"Downgrade":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(q)));
       if(teardown){teardown.hidden=!actions.teardown||pending;teardown.disabled=busy;}

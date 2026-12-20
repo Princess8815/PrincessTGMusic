@@ -8,7 +8,7 @@ import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cit
 import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,DUNGEON_REGEN_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-supplies-1";
 
 const valleyIcons = {"forest":"🌲","hills":"⛰","desert":"▧","grassland":"🌾","lake":"≈","swamp":"🌿","plains":"◇"};
 const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
@@ -184,7 +184,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   layout.append(stageCard,form);
   const dungeonContent=el("div","civ-exp-content");
   const dungeonIntro=el("div","civ-exp-intro");
-  dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to bring home loot. Defenders you leave alive stay until you win."));
+  dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to bring home loot. Defenders you leave alive stay until you win. Mapped dungeons reset "+DUNGEON_REGEN_MS/60_000+" minutes after the last loot is taken."));
   dungeonContent.append(dungeonIntro,stageList,marchStatus,layout,results);
   panels.dungeon.append(dungeonContent);
   const mapContent=el("div","civ-exp-content");

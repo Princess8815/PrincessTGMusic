@@ -2,7 +2,7 @@
 // server 88 ELIXIR alliance (w.atwiki.jp/evony/pages/{14,21,35,36}.html).
 export const CLASSIC_FIELD_FOR = Object.freeze({food:"farm",wood:"woodcutter",stone:"quarry",iron:"ironMine"});
 export const CLASSIC_WORKERS_PER_CREW = Object.freeze({farm:10,woodcutter:10,quarry:20,ironMine:25});
-export const CLASSIC_OUTPUT_PER_CREW = 100;
+export const CLASSIC_HOURLY_OUTPUT_PER_CREW = 100;
 export const CLASSIC_CAPACITY_PER_CREW = 10_000;
 export const fieldCrew = level => Math.min(Number.MAX_SAFE_INTEGER,level*(level+1)/2);
 const fieldExtras=new WeakMap();

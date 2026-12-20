@@ -14,7 +14,7 @@ import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=d
 
 export const MARCH_MS = 60_000;
 export const RETURN_MS = 60_000;
-export const DUNGEON_REGEN_MS = 3_600_000;
+export const DUNGEON_REGEN_MS = 5 * 60_000;
 export const RALLY_MAX_LEVEL = 10;
 export const FORT_SPACE_LIMIT = 55_000;
 const MATERIALS = ["food","wood","stone","iron","gold"];
@@ -60,9 +60,9 @@ const tech = (militaryScience,militaryTradition,ironWorking,medicine,archery=0) 
   militaryScience,militaryTradition,ironWorking,medicine,archery
 });
 export const DUNGEONS = Object.freeze([
-  ["The Mudgate", "Two Warriors guard the old entrance. No tech, no walls.", {warrior:2}, {}, 0, {}, 2, [110,175,70,50,20]],
-  ["Root Cellar", "Pikemen wait under the old roots.", {warrior:8,pikeman:3},tech(0,1,0,0),0,{},3,[250,420,180,100,35]],
-  ["Lantern Cavern", "Archers cover the narrow approach.", {warrior:18,pikeman:9,archer:5},tech(1,2,1,0,1),0,{},4,[700,850,400,300,70]],
+  ["The Mudgate", "Two Warriors guard the old entrance. No tech, no walls.", {warrior:2}, {}, 0, {}, 2, [450,250,140,100,30]],
+  ["Root Cellar", "Pikemen wait under the old roots.", {warrior:8,pikeman:3},tech(0,1,0,0),0,{},3,[850,500,300,220,55]],
+  ["Lantern Cavern", "Archers cover the narrow approach.", {warrior:18,pikeman:9,archer:5},tech(1,2,1,0,1),0,{},4,[1500,950,580,450,110]],
   ["Floodgate Keep", "The first stone wall protects a mixed garrison.", {warrior:38,swordsman:15,archer:12},tech(2,2,2,1,2),3500,{trap:12,archerTower:3},6,[1300,1900,1000,800,140]],
   ["Reed Bastion", "Abatis and archers guard the causeway.", {pikeman:50,swordsman:25,archer:40,cavalry:8},tech(3,3,3,2,3),14000,{trap:28,abatis:18,archerTower:12},8,[2900,3700,2400,1800,310]],
   ["Echo Ramparts", "Cavalry screen towers and rolling logs.", {pikeman:110,swordsman:70,archer:90,cavalry:35},tech(4,4,4,3,4),36000,{trap:50,abatis:40,archerTower:35,rollingLog:20},11,[6500,7200,4800,3600,550]],

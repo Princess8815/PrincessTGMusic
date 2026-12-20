@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {restoreCivilisation,serializeCivilisation,advanceCivilisation} from "../script/axolotl-civilisation-core.mjs";
 import {DUNGEON_TILES,worldCity,marchQuote} from "../script/axolotl-civilisation-world-map.mjs";
-import {dispatchDungeon,nearestDungeonSite,dungeonSiteStatus,lootTotal,DUNGEON_REGEN_MS} from "../script/axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,dispatchDungeon,nearestDungeonSite,dungeonSiteStatus,lootTotal,DUNGEON_REGEN_MS} from "../script/axolotl-civilisation-expeditions.mjs";
 import {setProduction} from "../script/axolotl-civilisation-town-hall.mjs";
 const at=1_000_000;
 const make=()=>restoreCivilisation({buildings:{rallyStation:1},troops:{warrior:12,transporter:2},resources:{wood:100}},at);
@@ -27,6 +27,7 @@ test("nearest keeps partial loot, then switches after a full clear; return survi
   assert.ok(dispatchDungeon(v,1,{warrior:4},at,"",first));
   advanceCivilisation(v,at+60000);
   assert.ok(v.expeditions.lastBattle.stockLeft>0);
+  assert.ok(v.expeditions.lastBattle.loot.food>=20); // even a small army can bring home useful rations
   assert.equal(nearestDungeonSite(v,1,at+60000).id,first.id);
   assert.ok(nearestDungeonSite(v,2,at+60000));
   assert.ok(setProduction(v,"food",50));
@@ -48,5 +49,11 @@ test("nearest keeps partial loot, then switches after a full clear; return survi
   advanceCivilisation(v,back);
   assert.equal(v.land,land);
   assert.equal(v.expeditions.march,null);
+  assert.equal(DUNGEON_REGEN_MS,300_000);
+  assert.equal(dungeonSiteStatus(v,first,arriving+299_999).ready,false);
+  const reset=dungeonSiteStatus(v,first,arriving+300_000);
+  assert.equal(reset.ready,true);
+  assert.deepEqual(reset.stock,DUNGEONS[0].loot);
+  assert.deepEqual(reset.troops,{warrior:2});
   assert.equal(nearestDungeonSite(v,1,arriving+DUNGEON_REGEN_MS).id,first.id);
 });
