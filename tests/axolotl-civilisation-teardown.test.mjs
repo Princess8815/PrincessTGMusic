@@ -71,5 +71,7 @@ test("new Normal campaign saves beginner protection and fresh rival levels",()=>
  assert.equal(copy.empire.dynamite,4);
  assert.equal(soloProtectionActive(copy.ai),true);
  assert.ok(copy.ai.rivals.length>0&&copy.ai.rivals.every(rival=>rival.tier===1&&rival.power===0));
- assert.equal(soloProtectionActive(freshCampaign("easy",tick).ai),false);
+ assert.equal(soloProtectionActive(freshCampaign("easy",tick).ai),true);
+ assert.equal(soloProtectionActive(freshCampaign("hard",tick).ai),true);
+ assert.equal(soloProtectionActive(freshCampaign("peaceful",tick).ai),false);
 });

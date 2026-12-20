@@ -3,14 +3,13 @@ import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
 const MINUTE=60_000;
 const SCOUT_INTERVAL=4*60*MINUTE, SCOUT_TRAVEL=5*MINUTE, SCOUT_RECOVERY=20*MINUTE;
-const LEGACY_NORMAL_TRUCE_MS=72*60*MINUTE;
 export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
   peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
-  easy:{name:"Easy",description:"Rivals grow slowly and may attack for supplies, but never conquer your cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
-  normal:{name:"Normal",description:"Rivals grow steadily. New Solo games are protected until an owned Town Hall reaches level 5 or you launch an attack.",growth:18,interval:26,grace:30,siege:.55,losses:3},
-  hard:{name:"Hard",description:"Rivals grow quickly and launch frequent attacks that can conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
+  easy:{name:"Easy",description:"Rivals grow slowly. After beginner protection, they can raid for supplies but cannot conquer cities.",growth:10,interval:46,grace:50,siege:0,losses:0},
+  normal:{name:"Normal",description:"Rivals grow steadily. No attacks until an owned Town Hall reaches level 5 or you attack first.",growth:18,interval:26,grace:30,siege:.55,losses:3},
+  hard:{name:"Hard",description:"Rivals grow quickly. Once beginner protection ends, they can launch frequent attacks and conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
 const names=["Marshwatch","Moonfen","Riverwatch","Coppergill","Reedguard","Dawnpool","Stonefin","Brookward","Siltsong","Starford","Amberwake","Deepgate","Restingfen","Pondward","Springreach","Willowgate","Mistbrook","Goldfin","Silvermarsh","Lilycrest","Duskmere","Shoreward","Tidehollow","The Glasswater Court"];
@@ -85,7 +84,15 @@ const amounts=o=>Object.fromEntries(troopKeys.flatMap(key=>{
 const total=bag=>Object.values(bag??{}).reduce((sum,n)=>sum+number(n),0);
 const difficultyId=id=>Object.hasOwn(SOLO_DIFFICULTIES,id)?id:"normal";
 const rules=ai=>SOLO_DIFFICULTIES[ai.difficulty];
-export const soloProtectionActive=ai=>ai?.difficulty==="normal"&&ai.protectionActive===true;
+export const soloProtectionActive=ai=>ai?.protectionActive===true&&rules(ai)?.interval>0;
+function clearProtectedMarches(ai){
+  const cancelled=new Set(ai.incoming.map(order=>order.id));
+  ai.incoming=[];
+  ai.scouts=[];
+  ai.plans=[];
+  ai.pressure=[];
+  if(cancelled.size)ai.events=ai.events.filter(event=>event.type!=="incoming"||!cancelled.has(event.orderId));
+}
 export function endSoloProtection(ai,reason,at=Date.now()){
   if(!soloProtectionActive(ai)||!["townHall","attack"].includes(reason)||!Number.isSafeInteger(at)||at<0)return false;
   const released=Math.max(ai.startedAt,at);
@@ -183,26 +190,25 @@ function restoreScoutOrder(raw){
 }
 export function createSoloAi(difficulty,now=Date.now()){
   const id=difficultyId(difficulty);
-  return restoreSoloAi({startedAt:now,pacingVersion:1,
-    protectionActive:id==="normal"},id,now);
+  return restoreSoloAi({startedAt:now,pacingVersion:1},id,now);
 }
 
-export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
+export function restoreSoloAi(raw,difficulty,now=Date.now(),{hasLaunchedAttack=false,hasReachedTownHall=false}={}){
   const source=obj(raw),id=difficultyId(difficulty??source.difficulty),cfg=SOLO_DIFFICULTIES[id];
   const restored=Array.isArray(source.alliances)?source.alliances.map(restoreAlliance).filter(Boolean).slice(0,12):baseAlliances();
   const alliances=restored.length?[...new Map(restored.map(a=>[a.id,a])).values()]:baseAlliances();
   for(const a of alliances)a.wars=a.wars.filter(target=>target!==a.id&&alliances.some(other=>other.id===target));
   const start=timestamp(source.startedAt,now);
-  const freshPacing=source.pacingVersion===1, legacyDeadline=start+LEGACY_NORMAL_TRUCE_MS;
-  const oldTimed=id==="normal"&&freshPacing&&source.protectionActive===undefined
-    &&Number.isSafeInteger(legacyDeadline)&&source.truceUntil===legacyDeadline;
-  const legacyProtected=oldTimed&&realAt<legacyDeadline;
-  const legacyGate=timestamp(source.truceGameUntil,legacyDeadline);
-  // A wall-clock deadline that expired while paused must not leave an
-  // additional future game-clock gate. Preserve genuinely post-truce plans.
-  const attackClock=(value,fallback)=>oldTimed&&!legacyProtected&&(value===legacyGate||value===legacyDeadline)
-    ? Math.min(value,now):timestamp(value,fallback);
-  const protectionActive=id==="normal"&&(source.protectionActive===true||source.protectionActive===undefined&&legacyProtected);
+  const freshPacing=source.pacingVersion===1;
+  // Unversioned and expired timed saves are still protected unless the campaign
+  // actually met an unlock condition. An old false boolean alone is not proof.
+  const savedEnd=["townHall","attack"].includes(source.protectionEndedBy)&&
+    Number.isSafeInteger(source.protectionEndedAt)&&source.protectionEndedAt>=start;
+  const attacked=hasLaunchedAttack||list(source.events).some(event=>event?.type==="playerAttack");
+  const endReason=savedEnd?source.protectionEndedBy:attacked?"attack":hasReachedTownHall?"townHall":null;
+  const endAt=savedEnd?source.protectionEndedAt:now;
+  const protectionActive=cfg.interval>0&&!endReason;
+  const attackClock=(value,fallback)=>Math.max(timestamp(value,fallback),endReason&&!savedEnd?endAt:0);
   const savedRivals=new Map(list(source.rivals).filter(r=>rivalIds.has(r?.id)).map(r=>[r.id,r]));
   const rivals=roster.map((entry,i)=>{
     const prior=savedRivals.get(entry.id);
@@ -214,7 +220,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
   const ai={difficulty:id,startedAt:start,updatedAt:timestamp(source.updatedAt,start),
     ...(freshPacing?{pacingVersion:1}:{}),protectionActive,
-    ...(!protectionActive&&["townHall","attack"].includes(source.protectionEndedBy)&&Number.isSafeInteger(source.protectionEndedAt)?{protectionEndedBy:source.protectionEndedBy,protectionEndedAt:source.protectionEndedAt}:{}),
+    ...(endReason&&cfg.interval?{protectionEndedBy:endReason,protectionEndedAt:endAt}:{}),
     nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:attackClock(source.nextAttack,start+cfg.grace*MINUTE),
     nextScout:timestamp(source.nextScout,start+SCOUT_INTERVAL),
     nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:attackClock(source.nextPlan,start+12*MINUTE),
@@ -236,6 +242,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
       ...(e.allianceId?{allianceId:recordKey(e.allianceId)}:{}),...(e.targetId?{targetId:recordKey(e.targetId)}:{}),
       won:typeof e.won==="boolean"?e.won:undefined})),
     gameOver:source.gameOver===true};
+  if(protectionActive)clearProtectedMarches(ai);
   syncMembership(ai);
   return ai;
 }
@@ -314,6 +321,7 @@ function scheduleAttack(ai,cities,at){
   queueIncoming(ai,rival,city.id,city.name,kind,at);
 }
 function queueIncoming(ai,rival,cityId,cityName,kind,at,reaction=false){
+  if(soloProtectionActive(ai))return null;
   const warning=(ai.difficulty==="hard"?3:ai.difficulty==="easy"?8:6)*MINUTE;
   const order={id:idOf(ai),attacker:rival.id,attackerName:rival.name,cityId,kind,
     issuedAt:at,arrivesAt:at+warning,troops:marchTroops(rival,kind,ai.difficulty),support:{},...(reaction?{reaction:true}:{})};
@@ -351,6 +359,7 @@ export function soloRivalDefense(ai,rivalId,{at=Date.now(),reinforce=false}={}){
 export function soloRivalAttack(ai,rivalId,{cityId,cityName,now=Date.now(),won=false,defendersRemaining,attackersRemaining}={}){
   const attacked=rivalFor(ai??{rivals:[]},rivalId);
   if(!attacked||!cityKey(cityId)||ai.gameOver)return {ok:false,message:"That rival city is unavailable.",retaliation:null};
+  endSoloProtection(ai,"attack",now);
   const strength=total(soloRivalDefense(ai,rivalId,{at:now}).troops);
   const remaining=defendersRemaining==null?null:total(defendersRemaining);
   const attrition=remaining==null?(won ? .22 : .05):Math.min(.70,Math.max(0,(strength-remaining)/Math.max(1,strength))*.64);
@@ -453,6 +462,7 @@ function stat(stats,key){
 export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),resolveScout=()=>null,loseCity=()=>{}}={}){
   if(!ai||ai.gameOver||!Number.isSafeInteger(now)||now<=ai.updatedAt)return [];
   const before=ai.serial, cfg=rules(ai), owned=playerCities(cities);
+  if(soloProtectionActive(ai))clearProtectedMarches(ai);
   if(stat(stats,"townHall")>=5||owned.some(city=>city.state?.buildings?.townHall>=5))endSoloProtection(ai,"townHall",now);
   const protectedCampaign=soloProtectionActive(ai);
   // Replay the whole absence in bounded batches rather than dropping older time.
@@ -473,7 +483,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
     ai.incoming=ai.incoming.filter(order=>order.arrivesAt>at);
     for(const order of due){
       const ci=owned.findIndex(c=>sameCity(c.id,order.cityId));
-      if(ci<0||!cfg.interval)continue;
+      if(ci<0||protectedCampaign||!cfg.interval)continue;
       const city=owned[ci];
       const result=resolveRaid(order,city)??{};
       const won=result.won===true, lost=reportLosses(result.lost), lootFields=raidLootFields(result), rounds=int(result.rounds,0,1000);
@@ -602,7 +612,9 @@ export function soloAllianceAction(ai,action,options={},context={}){
     if(action==="war")return declareWar(ai,own,target,now)?success("War declared on "+target.name+"."):no("You are already at war with "+target.name+".");
     if(!own.wars.includes(target.id))return no("Declare war before planning an attack.");
     const plan=scheduleWarPlan(ai,own,target,now);
-    return plan?success("Allied attack dispatched."):no("No allied army is ready to march.");
+    if(!plan)return no("No allied army is ready to march.");
+    endSoloProtection(ai,"attack",now);
+    return success("Allied attack dispatched.");
   }
   return no("Unknown alliance action.");
 }

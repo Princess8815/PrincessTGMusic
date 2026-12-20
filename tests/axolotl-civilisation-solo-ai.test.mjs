@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {createSoloAi,recordSoloScoutReport,loseRivalScouts,endSoloProtection,soloProtectionActive,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
-const game=id=>restoreSoloAi(null,id,started);
+const game=id=>restoreSoloAi({startedAt:started,protectionEndedBy:"townHall",protectionEndedAt:started},id,started);
 
 test("existing Solo saves default to Normal and all modes grow civic rivals at the specified speeds",()=>{
   assert.equal(restoreSoloAi({},undefined,started).difficulty,"normal");
@@ -252,13 +252,13 @@ test("fresh rivals start at Town Hall 1 with no standing army on every difficult
    const ai=createSoloAi(mode,started);
    assert.ok(ai.rivals.every(r=>r.tier===1&&r.power===0),mode);
    assert.deepEqual(soloRivalDefense(ai,ai.rivals[0].id).troops,{});
-   assert.equal(soloProtectionActive(ai),mode==="normal");
+   assert.equal(soloProtectionActive(ai),mode!=="peaceful");
  }
  const old=restoreSoloAi({startedAt:started,rivals:[{id:"rival-1",tier:6,power:3000}]},"normal",started);
  assert.equal(old.rivals[0].tier,6);assert.equal(old.rivals[0].power,3000);
- assert.equal(soloProtectionActive(old),false);assert.equal(old.nextAttack,started+30*min);
+ assert.equal(soloProtectionActive(old),true);
  advanceSoloAi(old,started+30*min,{cities:[one]});
- assert.equal(old.incoming.length,1,"existing campaigns do not acquire the grace period");
+ assert.equal(old.incoming.length,0,"legacy campaigns without an unlock condition are protected");
 });
 
 function protectedCatchup(ai,until,context={}){
@@ -299,26 +299,36 @@ test("reaching Town Hall 5 in any owned city or launching an attack permanently 
  assert.equal(restoreSoloAi(attacker,"normal",later+min).protectionEndedBy,"attack");
 });
 
-test("only unexpired legacy 72-hour protection migrates, including saves paused by the old clock",()=>{
- const legacy=createSoloAi("normal",started);
- delete legacy.protectionActive;
- legacy.truceUntil=started+72*60*min;
- legacy.truceGameUntil=legacy.truceUntil-24*60*min;
- legacy.nextAttack=legacy.truceGameUntil;
- legacy.rivals[0].tier=4;
- legacy.updatedAt=started+10*min;
- const active=restoreSoloAi(legacy,"normal",started+10*min,{realAt:legacy.truceUntil-1});
- assert.equal(soloProtectionActive(active),true);
- assert.equal(active.rivals[0].tier,4);
- assert.equal(active.truceUntil,undefined);
- const expired=restoreSoloAi(legacy,"normal",started+10*min,{realAt:legacy.truceUntil});
- assert.equal(soloProtectionActive(expired),false);
- assert.equal(expired.nextAttack,started+10*min);
- assert.equal(expired.rivals[0].tier,4);
- const postTruce={...legacy,nextAttack:legacy.nextAttack+30*min};
- assert.equal(restoreSoloAi(postTruce,"normal",started+10*min,{realAt:legacy.truceUntil}).nextAttack,postTruce.nextAttack);
- assert.equal(soloProtectionActive(restoreSoloAi({startedAt:started},"normal",started+min)),false);
+test("legacy timers and difficulty-specific flags cannot silently end protection",()=>{
+ const later=started+100*60*min;
+ for(const mode of ["easy","normal","hard"]){
+   const legacy={startedAt:started,updatedAt:later-min,pacingVersion:1,protectionActive:false,
+     truceUntil:started+72*60*min,nextAttack:later-min};
+   const ai=restoreSoloAi(legacy,mode,later);
+   assert.ok(soloProtectionActive(ai),mode);
+   assert.ok(!soloProtectionActive(restoreSoloAi(legacy,mode,later,{hasLaunchedAttack:true})));
+   assert.ok(!soloProtectionActive(restoreSoloAi(legacy,mode,later,{hasReachedTownHall:true})));
+   assert.ok(!soloProtectionActive(restoreSoloAi({...legacy,events:[{type:"playerAttack"}]},mode,later)));
+ }
 });
+
+test("protected saves discard pending raids, spy missions and alerts without erasing completed reports",()=>{
+ const arrival=started+6*min;
+ for(const mode of ["easy","normal","hard"]){
+   const legacy={startedAt:started,protectionActive:false,
+     incoming:[{id:"queued",cityId:one.id,attacker:"rival-1",kind:"raid",issuedAt:started,arrivesAt:arrival,troops:{warrior:20}}],
+     scouts:[{id:"scout",cityId:one.id,attacker:"rival-1",issuedAt:started,arrivesAt:started+5*min,troops:{scout:5}}],
+     events:[{id:"old",type:"raid",orderId:"resolved",cityId:one.id,at:started},{id:"warn",type:"incoming",orderId:"queued",cityId:one.id,at:started}]};
+   const ai=restoreSoloAi(legacy,mode,started);
+   assert.deepEqual(ai.incoming,[]);assert.deepEqual(ai.scouts,[]);
+   assert.deepEqual(ai.events.map(e=>e.id),["old"]);
+   ai.incoming.push(...legacy.incoming);ai.scouts.push(...legacy.scouts);
+   protectedCatchup(ai,arrival+60*min,{stats:{townHall:4},resolveRaid:()=>assert.fail("attack under truce"),resolveScout:()=>assert.fail("spy under truce")});
+   assert.equal(ai.incoming.length,0);assert.equal(ai.scouts.length,0);
+   assert.ok(soloProtectionActive(ai),mode);
+ }
+});
+
 function readyCovert(ai){
  ai.seed=1972;
  ai.nextAttack=started+min;ai.nextScout=started;

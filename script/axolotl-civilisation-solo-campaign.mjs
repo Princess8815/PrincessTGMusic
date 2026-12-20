@@ -1,4 +1,4 @@
-import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=tile-public-stats-1";
+import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=beginner-truce-2";
 import {hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs";
 import {readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";

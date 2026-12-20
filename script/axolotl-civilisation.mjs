@@ -8,8 +8,8 @@ import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=classic-2";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
-import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=raid-loot-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=market-wheel-1";
+import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=beginner-truce-2";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=beginner-truce-2";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -209,17 +209,16 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const storage=getStorage();
     for(const [key,value] of Object.entries(campaign.reports))if(key.startsWith(soloReportPrefix))storage.setItem(key,JSON.stringify(value));
   }catch{}}
-  let ai=fileMode?restoreSoloAi(campaign.ai,campaign.difficulty,now(),{realAt:wallNow()}):null;
+  const priorCities=fileMode?[campaign.capital,...realm.cities.map(city=>city.state)]:[];
+  const hasLaunchedAttack=fileMode&&((campaign.attacksWon??0)>0||
+    Object.values(campaign.rivalMarches??{}).some(march=>march&&march.kind!=="scout")||priorCities.some(city=>{
+      const data=city?.expeditions,march=data?.march;
+      return !!(data?.lastBattle?.rounds||march&&march.kind!=="resource");
+    }));
+  let ai=fileMode?restoreSoloAi(campaign.ai,campaign.difficulty,now(),{
+    hasLaunchedAttack,hasReachedTownHall:priorCities.some(city=>city&&townHallLevel(city)>=5),
+  }):null;
   if(ai&&campaign.gameOver)ai.gameOver=true;
-  if(soloProtectionActive(ai)&&campaign.ai?.protectionActive===undefined){
-    const priorCities=[campaign.capital,...realm.cities.map(city=>city.state)];
-    const hadAttack=(campaign.attacksWon??0)>0||Object.keys(campaign.rivalMarches??{}).length>0||
-      ai.events.some(event=>event.type==="playerAttack")||priorCities.some(city=>{
-        const data=city?.expeditions,march=data?.march;
-        return !!(data?.lastBattle?.rounds||march&&march.kind!=="resource");
-      });
-    if(hadAttack)endSoloProtection(ai,"attack",now());
-  }
   if(fileMode){
     if(campaign.settlement&&!Number.isSafeInteger(campaign.empire?.cityCapacity))campaign.settlement.legacyExpansion=true;
     const oldMap=campaign.worldVersion!==2;
@@ -292,6 +291,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     return {...campaign,capital,empire,ai,reports,difficulty:ai.difficulty,gameOver:!!ai.gameOver,savedAt:wallNow()};
   }
   let switchingSoloTab=false;
+  const truceEndedInAnotherTab=latest=>soloProtectionActive(ai)&&
+    ["townHall","attack"].includes(latest?.ai?.protectionEndedBy)&&Number.isSafeInteger(latest?.ai?.protectionEndedAt);
   const shopReceiptIds=value=>normalizePortableCampaignReceipts(value?.portableShopReceipts??value?.builderScriptReceipts);
   const hasNewShopReceipts=(current,next)=>{
     const ids=new Set(shopReceiptIds(current));
@@ -303,8 +304,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(!force&&time-lastLocalSave<3000)return true;
     try{
       const storage=getStorage(), latest=JSON.parse(storage.getItem(SOLO_CONTINUE)??"null");
-      // Never autosave over a paid receipt delivered in another tab.
-      if(latest?.id===campaign.id&&hasNewShopReceipts(view,latest.empire)){
+      // Never autosave over a paid receipt or a truce ending in another tab.
+      if(latest?.id===campaign.id&&(hasNewShopReceipts(view,latest.empire)||truceEndedInAnotherTab(latest))){
         switchingSoloTab=true;globalThis.location.reload();return false;
       }
       if(latest?.id&&latest.id!==campaign.id){switchingSoloTab=true;globalThis.location.reload();return false;}
@@ -1602,7 +1603,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(event.key!==SOLO_CONTINUE||!event.newValue)return;
       try{
         const latest=JSON.parse(event.newValue);
-        if(latest.id===campaign.id&&!hasNewShopReceipts(realm,latest.empire)&&JSON.stringify(latest.clock??null)===JSON.stringify(campaign.clock??null))return;
+        if(latest.id===campaign.id&&!truceEndedInAnotherTab(latest)&&!hasNewShopReceipts(realm,latest.empire)&&JSON.stringify(latest.clock??null)===JSON.stringify(campaign.clock??null))return;
         switchingSoloTab=true;globalThis.location.reload();
       }catch{}
     });
