@@ -1,3 +1,4 @@
+import {PLAN_SIZE,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 // Original projection and artwork; game plot ids never change.
 export const TOWN_WIDTH=960, TOWN_HEIGHT=600;
 const ns="http://www.w3.org/2000/svg";
@@ -94,7 +95,8 @@ function tree(doc,g,u,v,seed){
   const colors=["#63774a","#7c8e55","#526a43"];
   g.append(svgNode(doc,"path",{d:"M"+x+" "+(y-29)+"q7 6 8 17q-5 5 -16 0q0 -11 8 -17Z",fill:colors[seed%3]}));
 }
-export function makeTownScene(doc){
+export function makeTownScene(doc,rawPlan){
+  const plan=rawPlan?normalizeTownPlan(rawPlan):null;
   const svg=svgNode(doc,"svg",{viewBox:"0 0 "+TOWN_WIDTH+" "+TOWN_HEIGHT,class:"civ-town-diorama","aria-hidden":"true"});
   const layer=()=>{const g=svgNode(doc,"g");svg.append(g);return g;};
   const ground=layer();
@@ -112,14 +114,27 @@ export function makeTownScene(doc){
   }
   // A north-south avenue from the gate and a crossing distinguish four building blocks.
   const avenue=3.60,avenueWidth=.72;
-  for(const [x,y,w,d] of [[avenue,.38,avenueWidth,7.29],[.38,avenue,7.29,avenueWidth]]){
+  for(const [x,y,w,d] of plan?[]:[[avenue,.38,avenueWidth,7.29],[.38,avenue,7.29,avenueWidth]]){
     tile(doc,ground,x,y,w,d,0,"#c9bb98");
     for(let n=0;n<Math.floor(w/.18);n++)for(let j=0;j<Math.floor(d/.18);j++){
       tile(doc,ground,x+n*.18,y+j*.18,.175,.175,.03,["#c5b694","#cfbf9b","#d0c2a0","#bdaf8c"][(n*5+j*3+n*j)%4]);
     }
   }
-  tile(doc,ground,hallU-.48,hallV-.48,.96,.96,.1,"#cfbd98","#ab9a7b");
-  for(const s of TOWN_SITES){
+  const hallPlan=plan?plannerHallPosition(plan.hall):null;
+  const reserved=plan?new Set(hallCells(plan.hall)):new Set();
+  const roads=plan?new Set(plan.roads):new Set();
+  if(hallPlan)tile(doc,ground,hallPlan.x-1.47,hallPlan.y-.97,2.94,1.94,.1,"#c9b895","#a89976");
+  if(!plan)tile(doc,ground,hallU-.48,hallV-.48,.96,.96,.1,"#cfbd98","#ab9a7b");
+  for(const [index,s] of (plan?PLANNER_SITES:TOWN_SITES).entries()){
+    if(reserved.has(index))continue;
+    if(roads.has(index)){
+      tile(doc,ground,s.x-.50,s.y-.50,1,1,.1,"#958674","#857562");
+      for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+        const fit=["#baac95","#aa9b85","#b1a089","#9f927f"];
+        tile(doc,ground,s.x-.47+col*.19,s.y-.47+row*.19,.18,.18,.2,fit[(row*5+col*3)%4]);
+      }
+      continue;
+    }
     tile(doc,ground,s.x-LOT_WIDTH/2,s.y-LOT_WIDTH/2,LOT_WIDTH,LOT_WIDTH,.2,"#9ba56e");
     tile(doc,ground,s.x-.34,s.y-.34,.68,.68,.35,"#a3ab73");
     for(const [dx,dy] of [[-.32,-.3],[.28,-.27],[-.29,.21],[.31,.25]])
@@ -167,11 +182,12 @@ export function makeTownBuilding(doc,id,group){
 
 // An actual half-timbered hall, drawn with the same projection as its courtyard.
 export const HALL_ART_BOX=Object.freeze({left:hallX-86,top:hallY-113,width:172,height:154});
-export function makeTownHall(doc,level,building=false){
-  const {left,top,width,height}=HALL_ART_BOX;
+export function makeTownHall(doc,level,building=false,site=null){
+  const {left,top,width,height}=site?{left:site.px-PLANNER_HALL_BOX.width/2,top:site.py-PLANNER_HALL_BOX.base,
+    width:PLANNER_HALL_BOX.width,height:PLANNER_HALL_BOX.height}:HALL_ART_BOX;
   const g=svgNode(doc,"svg",{viewBox:[left,top,width,height].join(" "),class:"civ-town-hall-building","aria-hidden":"true"});
-  const w=.70,d=.68,u=hallU-w/2,v=hallV-d/2;
-  const z=34+Math.min(8,Math.max(0,level-1))*1.05;
+  const w=site?1.38:.70,d=site?1.14:.68,u=(site?.x??hallU)-w/2,v=(site?.y??hallV)-d/2;
+  const z=(site?47:34)+Math.min(8,Math.max(0,level-1))*1.05;
   const timber="#513424", plaster=["#cfbb95","#927b5f","#d6c39a"];
   tile(doc,g,u+.08,v+.08,w+.04,d+.04,.7,"#594b344e");
   solid(doc,g,u,v,w,d,z+6,plaster);
@@ -189,7 +205,7 @@ export function makeTownHall(doc,level,building=false){
   for(const y of [v+d*.09,v+d*.46,v+d*.83]){
     surface(doc,g,[[u+w+.004,y,26],[u+w+.004,y+.055,26],[u+w+.004,y+.055,z+5],[u+w+.004,y,z+5]],timber);
   }
-  const eave=z+8,ridge=eave+47;
+  const eave=z+8,ridge=eave+(site?55:47);
   surface(doc,g,[[u-.10,v+d+.08,eave],[u+w+.09,v+d+.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#31332e","#201e1a",1.25);
   surface(doc,g,[[u-.10,v-.08,eave],[u+w+.09,v-.08,eave],[u+w+.09,v+d/2,ridge],[u-.10,v+d/2,ridge]],"#232722","#1c201d",1.1);
   surface(doc,g,[[u+w+.084,v-.07,eave],[u+w+.084,v+d+.07,eave],[u+w+.084,v+d/2,ridge]],"#8d7961","#473d33",1.05);
@@ -227,4 +243,23 @@ export function makeTownHall(doc,level,building=false){
     }
   }
   return g;
+}
+
+// The original walls and courtyard art, with a player-controlled 7 by 7 lot layer.
+export const PLANNER_HALL_BOX=Object.freeze({width:310,height:203,base:153});
+export const PLANNER_SITES=Object.freeze(Array.from({length:PLAN_SIZE**2},(_,index)=>{
+  const col=index%PLAN_SIZE,row=Math.floor(index/PLAN_SIZE),x=1+col,y=1+row;
+  const [px,py]=point(x,y);
+  return Object.freeze({col,row,x,y,px,py});
+}));
+function plannerHallPosition(anchor){
+  const cells=hallCells(anchor);
+  if(!cells.length)return null;
+  const first=PLANNER_SITES[cells[0]],last=PLANNER_SITES[cells.at(-1)];
+  return {x:(first.x+last.x)/2,y:(first.y+last.y)/2,px:(first.px+last.px)/2,py:(first.py+last.py)/2};
+}
+export const makePlannerScene=(doc,raw)=>makeTownScene(doc,normalizeTownPlan(raw));
+export function makePlannerHall(doc,anchor,level=1,pending=false){
+  const site=plannerHallPosition(anchor);
+  return site?makeTownHall(doc,level,pending,site):null;
 }

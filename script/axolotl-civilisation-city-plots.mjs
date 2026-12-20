@@ -1,3 +1,4 @@
+import {normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 export const CITY_VERSION=16;
 export const ACADEMY_VERSION=17;
 export const HOUSING_GROWTH=Object.freeze({mansion:25,castle:60});
@@ -92,7 +93,7 @@ export function restoreCity(raw,{huts,buildings,techLevels}){
   const total=id=>id==="hut"?huts:Object.hasOwn(housing,id)?housing[id]:id==="barracks"?barracks.length:EXTRA_CITY.includes(id)?Number(levels[id]>0):
     STACKED_CITY.includes(id)?buildings[id]:Number(buildings[id]>0);
   const base=Object.fromEntries(Object.keys(CITY_CATALOG).map(id=>[id,legacy?total(id):count(raw.base?.[id],total(id))]));
-  const city={base,lots:{},levels,barracks,housing};
+  const city={base,lots:{},levels,barracks,housing,...(raw?.plan?{plan:normalizeTownPlan(raw.plan)}:{})};
   if(legacy)return city;
   const used={...base}, usedSlots=new Set(Array.from({length:base.barracks},(_,i)=>i+1));
   for(const [key,x] of Object.entries(raw.lots??{})){

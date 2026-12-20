@@ -1233,6 +1233,13 @@ service cloud.firestore {
             && wholeIn(bonus.mansion,0,9*h.mansion) && wholeIn(bonus.castle,0,9*h.castle)
             && s.techPoints == 0 && s.workers.researchFacility == 0);
       }
+      function validTownPlan(p) {
+        return p is map && p.keys().hasOnly(['hall','roads'])
+          && (p.hall == null || (wholeIn(p.hall,0,39) && p.hall % 7 <= 4))
+          && p.roads is list && p.roads.size() <= 49
+          && p.roads.hasOnly([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,
+            25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48]);
+      }
       function validCityPlotSave(s) {
         let c = s.get('city', {});
         let job = s.get('construction', null);
@@ -1242,7 +1249,7 @@ service cloud.firestore {
         let ids = cityExtraIds().concat(['townHall','hut','house','bigHouse','barracks','tavern','school','researchFacility','storehouse','rallyStation','workshop','hospital','mansion','castle']);
         return s.economyVersion < 16
           ? (!s.keys().hasAny(['city']) && !plotJob && (job == null || !(job.id in cityExtraIds().concat(['barracks','mansion','castle']))))
-          : (c is map && c.keys().hasOnly(['base','lots','levels','barracks','bonus','housing'])
+          : (c is map && c.keys().hasOnly(['base','lots','levels','barracks','bonus','housing','plan'])
             && c.base is map && c.base.keys().hasOnly(ids)
             && c.lots is map && c.levels is map && c.levels.keys().hasOnly(cityExtraIds())
             && wholeIn(c.levels.walls,0,10) && wholeIn(c.levels.feastingHall,0,10)
@@ -1256,6 +1263,7 @@ service cloud.firestore {
             && wholeIn(bonus.researchFacility,0,9*counts.researchFacility)
             && wholeIn(bonus.storehouse,0,9*counts.storehouse)
             && (!plotJob || (job.id in ids && !job.keys().hasAny(['field']) && wholeIn(job.plot,0,9000000)))
+            && (!c.keys().hasAny(['plan']) || validTownPlan(c.plan))
             && validEstateHousing(s,c,bonus) && s.techLevels.musterGrounds == 0 && s.techLevels.garrisonNetwork == 0
             && (s.research == null || !(s.research.id in ['musterGrounds','garrisonNetwork'])));
       }

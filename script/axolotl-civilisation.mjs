@@ -22,11 +22,12 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {marchCapacity,dispatchDungeon,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
-import {CITY_CATALOG,cityPlots,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {mountCityGrid} from "./axolotl-civilisation-city-grid-ui.mjs?v=hall-top-center-1";
+import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=iso-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=city-plan-1";
-export * from "./axolotl-civilisation-core.mjs?v=city-plan-1";
+import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=town-planner-1";
+export * from "./axolotl-civilisation-core.mjs?v=town-planner-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -117,35 +118,49 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   let shop;
-  const cityGrid=mountCityGrid(root,{
-    catalog:{...CITY_CATALOG,townHall:{...CITY_CATALOG.townHall,placeable:false},researchFacility:{...CITY_CATALOG.researchFacility,placeable:false}},
-    plots:cityPlots,
-    quote:(village,plot,id)=>{
-      const quote=cityBuildQuote(village,plot,id);
-      if(!quote)return null;
-      const busy=saves.isLoading()||saves.isShopBusy();
-      return {...quote,costs:{...quote.costs,land:quote.land||0},
-        seconds:timedJobDuration(shop?.meta(),now(),constructionMillis(village,quote))/1000,
-        allowed:quote.allowed&&!busy,reason:busy?"Please wait for your village save.":quote.reason};
+  const openCityBuilding=(id,plot)=>{
+    const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",
+      walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"tech",storehouse:"storage"};
+    const name=names[id];
+    if(!name)return false;
+    const dialog=root.querySelector("#"+name+"-panel");
+    if(dialog&&!dialog.open)dialog.showModal?.();
+    if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
+    if(id==="hospital")root.querySelector("[data-hospital-summary]")?.scrollIntoView?.({block:"nearest"});
+    return Boolean(dialog);
+  };
+  const removeHut=plot=>{
+    if(!saves.isFreshSolo()){
+      globalThis.alert?.("Hut removal is available only in your device-only Solo preview.");
+      return false;
+    }
+    if(!globalThis.confirm?.("Remove this Hut from your Solo city? Your other buildings and cloud save won’t change."))return false;
+    return action(()=>removePlacedHut(state,plot));
+  };
+  const plotInspector=mountPlotInspector(root,{
+    catalog:CITY_CATALOG,
+    getPlot:plot=>cityPlot(state,plot),
+    quote:(plot,id)=>{
+      const q=cityBuildQuote(state,plot,id);
+      if(!q)return q;
+      return {...q,seconds:Math.ceil(timedJobDuration(shop?.meta(),now(),constructionMillis(state,q))/1000),
+        allowed:q.allowed&&!saves.isLoading()&&!saves.isShopBusy()};
     },
-    place:(plot,id)=>action(time=>startCityBuilding(state,plot,id,time,shop?.meta())),
-    upgrade:plot=>{
-      const row=cityPlot(state,plot),job=state.construction;
-      if(job?.plot===plot&&job.finishesAt>now()){shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);return;}
-      if(row?.id)return action(time=>startCityBuilding(state,plot,row.id,time,shop?.meta()));
+    build:(plot,id)=>action(time=>startCityBuilding(state,plot,id,time,shop?.meta())),
+    open:openCityBuilding,
+    remove:removeHut,
+    speedup:plot=>{
+      const job=state.construction;
+      if(job?.plot===plot&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);
     },
-
-    onOpen:(id,plot)=>{
-      const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",
-        walls:"defenses",rallyStation:"defenses",workshop:"defenses",school:"tech",storehouse:"storage"};
-      const name=names[id];
-      if(name){
-        const dialog=root.querySelector("#"+name+"-panel");
-        if(dialog&&!dialog.open)dialog.showModal?.();
-        if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
-        if(id==="hospital")root.querySelector("[data-hospital-summary]")?.scrollIntoView?.({block:"nearest"});
-      }
-    },
+  });
+  const cityGrid=mountTownPlanner(root.querySelector("[data-city-grid]"),{
+    read:()=>state.city?.plan,
+    save:plan=>action(()=>setTownPlan(state,plan)),
+    getPlot:cityPlot,
+    onBuild:plot=>plotInspector.open(plot),
+    onOpen:openCityBuilding,
+    onRemove:removeHut,
   });
   const fieldUI=mountFields(root,{
     canBuild:id=>canBuild(state,id),canUpgrade:(id,index)=>canUpgradeField(state,id,index),
@@ -223,7 +238,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }).catch(() => { text(saveStatus, "Account connection unavailable. Save Game saves on this device."); });
   }
   function render(time) {
-    cityGrid(state,time);
+    cityGrid.update(state,time);
+    plotInspector.refresh();
     const restoreSolo=root.querySelector("[data-restore-solo]");
     if(restoreSolo)restoreSolo.hidden=!saves.isFreshSolo();
     hall.render(state,time);

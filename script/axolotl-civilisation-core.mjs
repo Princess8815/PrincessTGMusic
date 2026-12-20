@@ -1,3 +1,4 @@
+import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {CITY_VERSION,ACADEMY_VERSION,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
@@ -542,6 +543,9 @@ export function cityBuildQuote(state,index,id){
   if(state.economyVersion>=ACADEMY_VERSION&&id==="researchFacility")return {costs:{},seconds:0,allowed:false,reason:"Research now takes place at the Academy."};
   const plot=cityPlot(state,index);
   if(!plot||(plot.id&&plot.id!==id))return null;
+  const plan=state.city.plan;
+  if(!plot.id && plan && (plan.roads.includes(index-1)||hallCells(plan.hall).includes(index-1)))
+    return {costs:{},seconds:0,allowed:false,reason:"This tile is reserved in your city layout."};
   const level=plot.level??0, stacking=STACKED_CITY.includes(id), barrack=id==="barracks";
   const singleton=!stacking&&!barrack;
   const cap=CITY_CATALOG[id].cap;
@@ -584,6 +588,36 @@ export function startCityBuilding(state,index,id,now,boost=null){
   for(const [key,n] of Object.entries(quote.costs))state.resources[key]=(hundredths(state.resources[key])-n*100)/100;
   state.land-=quote.land;
   state.construction={id,plot:index,finishesAt:now+timedJobDuration(boost,now,constructionMillis(state,quote))};
+  return true;
+}
+export function townPlanOccupied(state){
+  return Array.from({length:PLAN_CELLS},(_,i)=>i).filter(i=>{
+    const plot=cityPlot(state,i+1);return plot?.id||plot?.pending;
+  });
+}
+export function setTownPlan(state,raw){
+  if(!state.city)return false;
+  const plan=normalizeTownPlan(raw);
+  const occupied=new Set(townPlanOccupied(state));
+  if([...hallCells(plan.hall),...plan.roads].some(i=>occupied.has(i)))return false;
+  const current=normalizeTownPlan(state.city.plan);
+  if(current.hall===plan.hall&&current.roads.join()===plan.roads.join())return true;
+  state.city.plan=plan;
+  return true;
+}
+// Only the selected, completed, explicitly placed Hut may be removed here.
+export function removePlacedHut(state,index){
+  const tile=state.city?.lots?.[index];
+  if(!Number.isSafeInteger(index)||index<1||tile?.id!=="hut"||state.huts<1||state.construction?.plot===index)return false;
+  const baseCount=Object.values(state.city.base).reduce((sum,n)=>sum+n,0);
+  if(index<baseCount)return false;
+  const {[index]:removed,...lots}=state.city.lots;
+  state.city.lots=lots;
+  state.huts--;
+  state.population=Math.min(state.population,populationLimit(state));
+  trimWorkers(state);
+  refitFieldWorkers(state);
+  syncPopulationTrend(state);
   return true;
 }
 export const startHut = (state, now) => startBuilding(state, "hut", now);
