@@ -1,6 +1,6 @@
 import {parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs";
 import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs";
-import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=1";
+import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=2";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs";
@@ -367,7 +367,39 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   historyHead.append(el("h2","","Report history"),readButton);
   const reportEntries=el("ul","civ-report-list"), reportEmpty=el("p","civ-exp-muted");
   history.append(historyHead,filters,reportEmpty,reportEntries);
-  let listKey="";
+  const reportDialog=el("dialog","civ-report-dialog");
+  reportDialog.setAttribute("aria-labelledby","civ-report-detail-title");
+  const detailHeader=el("header"),detailHeading=el("h2");detailHeading.id="civ-report-detail-title";
+  const detailControls=el("form");detailControls.method="dialog";
+  const closeDetails=button("Close");closeDetails.type="submit";closeDetails.autofocus=true;
+  detailControls.append(closeDetails);detailHeader.append(detailHeading,detailControls);
+  const detailMeta=el("p","civ-exp-muted"),detailSummary=el("p","civ-report-detail-summary");
+  const detailFields=el("dl","civ-report-detail-fields");
+  const detailUnavailable=el("p","civ-exp-muted","No additional details were recorded for this report.");
+  reportDialog.append(detailHeader,detailMeta,detailSummary,detailFields,detailUnavailable);root.append(reportDialog);
+  let openReportId=null, focusAfterReport=true;
+  reportDialog.addEventListener("close",()=>{
+    if(focusAfterReport&&view==="reports")(rowButtons.get(openReportId)??reportTab)?.focus({preventScroll:true});
+    openReportId=null;focusAfterReport=true;
+  });
+  function openReport(id){
+    const event=reportLog.snapshot().events.find(row=>row.id===id);
+    if(!event)return;
+    openReportId=id;
+    txt(detailHeading,event.title);
+    const when=el("time","",new Date(event.at).toLocaleString());when.dateTime=new Date(event.at).toISOString();
+    detailMeta.replaceChildren(el("span","civ-report-category",REPORT_TYPES[event.type].label),when);
+    detailMeta.dataset.reportType=event.type;
+    txt(detailSummary,event.detail);detailSummary.hidden=!event.detail;
+    const facts=event.facts??[];
+    detailFields.hidden=!facts.length;detailUnavailable.hidden=!!facts.length;
+    detailFields.replaceChildren(...facts.map(({label,value})=>{
+      const row=el("div");row.append(el("dt","",label),el("dd","",value));return row;
+    }));
+    if(!reportDialog.open)reportDialog.showModal();
+    if(reportLog.markRead(id))update();
+  }
+  let listKey="",rowButtons=new Map();
   function drawReportInbox(){
     const log=reportLog.snapshot(), counts=unreadReports(log);
     const navParts=[];
@@ -388,12 +420,23 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       reportEmpty.hidden=!!visible.length;
       txt(reportEmpty,reportTypes.every(([id])=>!log.filters[id])?"All categories are turned off.":"No reports in the enabled categories.");
       reportEntries.hidden=!visible.length;
+      rowButtons=new Map();
       reportEntries.replaceChildren(...visible.map(event=>{
         const entry=el("li","civ-report-entry");entry.dataset.reportType=event.type;entry.dataset.unread=String(!event.read);
-        const title=el("strong","",event.title), meta=el("p","civ-exp-muted");
+        const open=button("","civ-report-open");
+        open.setAttribute("aria-haspopup","dialog");
+        open.addEventListener("click",()=>openReport(event.id));
+        open.addEventListener("keydown",keyEvent=>{
+          if(keyEvent.key==="Enter"){keyEvent.preventDefault();openReport(event.id);}
+        });
+        rowButtons.set(event.id,open);
+        const header=el("span","civ-report-row-heading"),title=el("strong","",event.title),meta=el("span","civ-report-row-meta civ-exp-muted");
+        const affordance=el("span","civ-report-view","View report");affordance.setAttribute("aria-hidden","true");header.append(title,affordance);
         const when=el("time","",new Date(event.at).toLocaleString());when.dateTime=new Date(event.at).toISOString();
         meta.append(el("span","civ-report-category",REPORT_TYPES[event.type].label+(event.read?"":" · Unread")),when);
-        entry.append(title,meta);if(event.detail)entry.append(el("p","",event.detail));return entry;
+        open.append(header,meta);
+        if(event.detail)open.append(el("span","civ-report-row-summary",event.detail));
+        entry.append(open);return entry;
       }));
     }
     return log;
@@ -404,7 +447,18 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const site=(isBarbarian(tile)?BARBARIAN_CITIES:DUNGEONS)[battle.level-1];
     const losses=count(battle.losses), cargo=lootTotal(battle.loot), wounded=count(battle.wounded);
     const detail=(tile?"Site "+coord(tile)+" · ":"")+format(losses)+" lost"+(wounded?" · "+format(wounded)+" wounded":"")+(cargo?" · "+format(cargo)+" resources looted":"");
-    reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail));
+    const facts=[];
+    const field=(label,value)=>{if(value!==""&&value!=null)facts.push({label,value:String(value)});};
+    if(tile)field("Battle site",coord(tile));
+    if(Number.isFinite(battle.rounds))field("Battle rounds",format(battle.rounds));
+    if(Object.hasOwn(battle,"returned"))field("Survivors",positive(battle.returned,names)||"None");
+    if(Object.hasOwn(battle,"losses"))field("Troops lost",positive(battle.losses,names)||"None");
+    if(Object.hasOwn(battle,"wounded"))field("Wounded",positive(battle.wounded,names)||"None");
+    if(Object.hasOwn(battle,"enemyBefore"))field("Defenders at start",positive(battle.enemyBefore,names)||"None");
+    if(Object.hasOwn(battle,"enemyAfter"))field("Defenders remaining",positive(battle.enemyAfter,names)||"None");
+    if(Object.hasOwn(battle,"loot"))field("Loot",positive(battle.loot,valleyOutputs)||"None");
+    if(Number.isFinite(battle.homeAt)&&battle.homeAt>0)field("Return scheduled",new Date(battle.homeAt).toLocaleString());
+    reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail,facts));
   }
   document.defaultView?.addEventListener("storage",ev=>{if(reportLog.onStorage(ev))update();});
   const gatheringReport=el("section","civ-exp-card civ-reports-empty");
@@ -416,6 +470,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(!Object.hasOwn(panels,next)) return false;
     measure();
     if(next!==view) error="";
+    if(next!=="reports"&&reportDialog.open){focusAfterReport=false;reportDialog.close();}
     if(next!=="map"&&raidCity)returnRaidLayout();
     if(next==="reports")reportsContent.append(results);
     else if(view==="reports")dungeonContent.append(results);
@@ -442,7 +497,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     });
   }
   const escape=event=>{
-    if(event.key==="Escape" && view!=="city" && !event.defaultPrevented) {event.preventDefault();setView("city",true);}
+    if(event.key==="Escape" && view!=="city" && !reportDialog.open && !event.defaultPrevented) {event.preventDefault();setView("city",true);}
   };
   root.addEventListener("keydown",escape);
   if(toolbar)nav.addEventListener("keydown",escape);
@@ -658,7 +713,19 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     observeBattle(exp.lastBattle);
     const solo=soloReports?.();
     for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??""});
-    for(const event of solo?.events??[])if(["raid","siege","lost"].includes(event.type)&&(event.cityId===solo.cityId||event.type==="lost"))reportLog.observe({id:"solo:"+event.id,type:"defense",at:event.at,title:event.message,detail:event.detail??""});
+    for(const event of solo?.events??[])if(["raid","siege","lost"].includes(event.type)&&(event.cityId===solo.cityId||event.type==="lost")){
+      const facts=[];
+      if(event.attackerName)facts.push({label:"Attacker",value:event.attackerName});
+      const cityLabel=event.cityId===solo.cityId?cityTile?.()?.label:null;
+      if(cityLabel)facts.push({label:"Defended city",value:cityLabel});
+      if(event.type==="lost")facts.push({label:"Outcome",value:"City conquered"});
+      else if(typeof event.won==="boolean")facts.push({label:"Outcome",value:event.won?"City breached":"Attack repelled"});
+      if(event.kind==="raid"||event.kind==="siege")facts.push({label:"Type",value:event.kind==="raid"?"Raid":"Siege"});
+      if(Number.isFinite(event.rounds))facts.push({label:"Battle rounds",value:format(event.rounds)});
+      if(event.lost&&typeof event.lost==="object")facts.push({label:"Troops lost",value:positive(event.lost,names)||"None"});
+      if(Number.isFinite(event.loot))facts.push({label:"Supplies plundered",value:format(event.loot)});
+      reportLog.observe({id:"solo:"+event.id,type:"defense",at:event.at,title:event.message,detail:event.detail??"",facts});
+    }
     const reportSnapshot=drawReportInbox();
     if(view==="reports"){
       const march=exp.march??solo?.rivalMarch;

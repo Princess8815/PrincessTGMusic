@@ -8,3 +8,7 @@
 [data-civ-view=reports][data-solo-alert=true]{outline:2px solid #ff687c;outline-offset:1px;animation:civ-solo-alert 1s ease-in-out infinite alternate}
 @keyframes civ-solo-alert{from{background:#3e1b30}to{background:#852037;color:white}}
 @media(prefers-reduced-motion:reduce){[data-civ-view=reports][data-solo-alert=true]{animation:none;background:#852037;color:white}}
+.civ-solo-recovery{list-style:none;padding:0;margin:.5rem 0}
+.civ-solo-recovery:empty{display:none}
+.civ-solo-recovery li{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .65rem;padding:.45rem 0;border-block-end:1px solid #63567b}
+.civ-solo-recovery li span{font-size:.85rem}

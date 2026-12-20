@@ -7,10 +7,22 @@ const KEYS=Object.keys(REPORT_TYPES);
 const PREFIX="ptg:civilisation:reports:";
 const MAX_REPORTS=100;
 const initial=()=>({filters:Object.fromEntries(KEYS.map(key=>[key,true])),events:[]});
+function cleanFacts(raw){
+  const facts=[],seen=new Set();
+  for(const row of Array.isArray(raw)?raw.slice(0,24):[]){
+    const label=typeof row?.label==="string"?row.label.trim().slice(0,55):"";
+    const value=typeof row?.value==="string"?row.value.trim().slice(0,400):"";
+    if(!label||!value||seen.has(label))continue;
+    seen.add(label);facts.push({label,value});
+  }
+  return facts;
+}
 function clean(event){
   if(!event||!Object.hasOwn(REPORT_TYPES,event.type)||typeof event.id!=="string"||!event.id||event.id.length>180||
     !Number.isSafeInteger(event.at)||event.at<=0||event.at>8.64e15||typeof event.title!=="string"||!event.title.trim())return null;
-  return {id:event.id,type:event.type,at:event.at,title:event.title.trim().slice(0,140),detail:typeof event.detail==="string"?event.detail.slice(0,360):"",read:event.read===true};
+  const facts=cleanFacts(event.facts);
+  return {id:event.id,type:event.type,at:event.at,title:event.title.trim().slice(0,140),detail:typeof event.detail==="string"?event.detail.slice(0,360):"",read:event.read===true,
+    ...(facts.length?{facts}:{})};
 }
 export function normalizeReportLog(raw){
   const log=initial();
@@ -52,7 +64,19 @@ export function createReportLog({getStorage=()=>globalThis.localStorage,getScope
     observe(event){
       snapshot();
       const item=clean(event);
-      if(!item||log.events.some(row=>row.id===item.id)||(log.events.length>=MAX_REPORTS&&log.events.at(-1).at>=item.at))return false;
+      if(!item)return false;
+      const existing=log.events.find(row=>row.id===item.id);
+      if(existing){
+        if(existing.type!==item.type||existing.at!==item.at)return false;
+        const facts=cleanFacts([...(existing.facts??[]),...(item.facts??[])]);
+        const gainedFacts=facts.length>(existing.facts?.length??0);
+        const gainedDetail=!!item.detail&&!existing.detail;
+        if(!gainedFacts&&!gainedDetail)return false;
+        if(gainedFacts)existing.facts=facts;
+        if(gainedDetail)existing.detail=item.detail;
+        write();return true;
+      }
+      if(log.events.length>=MAX_REPORTS&&log.events.at(-1).at>=item.at)return false;
       log.events=normalizeReportLog({events:[{...item,read:false},...log.events]}).events;
       write();return true;
     },
@@ -80,11 +104,11 @@ export function createReportLog({getStorage=()=>globalThis.localStorage,getScope
     },
   };
 }
-export function battleReportEvent(battle,site,origin,outcomeDetail=""){
+export function battleReportEvent(battle,site,origin,outcomeDetail="",facts=[]){
   if(!battle||!Number.isSafeInteger(battle.at)||battle.at<=0||!Number.isSafeInteger(battle.level))return null;
   const route=battle.route, from=route?route.fromX+","+route.fromY:origin?.x+","+origin?.y;
   const to=route?route.toX+","+route.toY:"level-"+battle.level;
   const result=battle.won?(battle.rounds?"Victory":"Loot run"):"Defeat";
   const where=site?.name??"Dungeon Level "+battle.level;
-  return {id:"battle:"+battle.at+":"+from+":"+to,type:"attack",at:battle.at,title:result+" · "+where,detail:outcomeDetail};
+  return {id:"battle:"+battle.at+":"+from+":"+to,type:"attack",at:battle.at,title:result+" · "+where,detail:outcomeDetail,facts};
 }

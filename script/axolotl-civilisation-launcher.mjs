@@ -3,7 +3,7 @@ import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
 
 import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs";
 import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs";
-import {currentCampaign,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=save-recovery-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs";
 
 const root=document.querySelector("#civ-launcher");
@@ -20,8 +20,8 @@ for(const option of options){
 }
 const menu=root.querySelector("[data-solo-menu]"), message=menu.querySelector("[data-solo-title-status]");
 const select=menu.querySelector("[data-solo-difficulty]"), resume=menu.querySelector("[data-solo-continue]"), pick=menu.querySelector("[data-solo-file]");
-const cloud=menu.querySelector("[data-solo-cloud]");
-let session=0;
+const cloud=menu.querySelector("[data-solo-cloud]"), candidates=menu.querySelector("[data-solo-recovery]");
+let session=0, legacyAccess={};
 for(const [key,mode] of Object.entries(SOLO_DIFFICULTIES))select.append(new Option(mode.name,key));
 select.value="normal";
 const describe=()=>{root.querySelector("#solo-mode-description").textContent=SOLO_DIFFICULTIES[select.value].description;};
@@ -32,7 +32,7 @@ function openSolo(){
   resume.textContent=latest?"Continue · "+SOLO_DIFFICULTIES[latest.difficulty??"normal"].name:"Continue";
   const previous=readSoloContinue(localStorage,SOLO_PREVIOUS);
   restore.hidden=!previous;
-  if(!latest)message.textContent="No local campaign yet. Load a file or start a new game.";
+  message.textContent=latest?"Continue: "+describeSolo(latest):"No local campaign yet. Find an older city, load a file, or start a new game.";
   if(!menu.open)menu.showModal();
 }
 function switchTo(snapshot){
@@ -56,32 +56,40 @@ pick.addEventListener("change",async()=>{
   try{const latest=await loadSoloFile(file);switchTo(latest);}
   catch(error){message.textContent=error.message;}
 });
-menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{event.preventDefault();switchTo(freshCampaign(select.value,Date.now()));});
+menu.querySelector("[data-solo-new]").addEventListener("submit",event=>{
+  event.preventDefault();
+  if(currentCampaign(localStorage)&&!confirm("Start a new game? Continue will switch to it. The current game will be kept under Resume previous campaign."))return;
+  switchTo(freshCampaign(select.value,Date.now()));
+});
 if(new URLSearchParams(location.search).has("solo"))openSolo();
+cloud.addEventListener("click",async()=>{
+  const token=session;
+  candidates.replaceChildren();
+  message.textContent="Checking for earlier cities without changing your current campaign.";
+  cloud.disabled=true;
+  try{
+    const {list,cloudError}=await findLegacySoloCopies(localStorage,legacyAccess);
+    if(token!==session||!menu.open)return;
+    for(const {label,snapshot} of list){
+      const row=document.createElement("li"), labelText=document.createElement("strong"), details=document.createElement("span"), use=document.createElement("button");
+      labelText.textContent=label;details.textContent=describeSolo(snapshot);
+      use.type="button";use.textContent="Open a copy";
+      use.addEventListener("click",()=>{
+        if(token===session&&confirm("Open this older city as a separate Solo campaign? The current campaign will be kept under Resume previous campaign."))switchTo(snapshot);
+      });
+      row.append(labelText,details,use);candidates.append(row);
+    }
+    message.textContent=list.length?"Found earlier saves. Nothing has been changed.":cloudError?"The older cloud save could not be reached. Nothing was changed.":legacyAccess.loadCloud?"No older Solo save found. You can still load a game file.":"No older browser save found. Sign in to check your earlier account city, or load a game file.";
+  }finally{cloud.disabled=false;}
+});
 const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
 Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")]).then(([{auth,db,app,usingLocalFirebaseEmulators},{onAuthStateChanged},sdk])=>{
   const store=firestoreVillageStore(sdk,db);
   onAuthStateChanged(auth,user=>{
-    ++session;
-    cloud.hidden=!user||user.isAnonymous||usingLocalFirebaseEmulators;
-    cloud.onclick=async()=>{
-      const token=session;
-      if(!user||cloud.hidden)return;
-      cloud.disabled=true;
-      try{
-        const key=SAVE_KEY+":"+app.options.projectId+":"+encodeURIComponent(user.uid);
-        const read=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
-        const device=read(key+":fresh-solo");
-        const accountCopy=read(key);
-        const old=device??(accountCopy?.dirty?accountCopy.state:null)??(await store.load(user.uid))?.state??accountCopy?.state;
-        if(token!==session||!menu.open)return;
-        if(!old){message.textContent="No older Solo save was found for this account.";return;}
-        if(!confirm("Import your existing Solo city as a local Normal campaign? Your current Continue save will be kept under Resume previous campaign."))return;
-        const empire=read(key+(device?":fresh-solo":"")+":empire")??{};
-        switchTo({capital:old,empire,ai:{},difficulty:"normal",savedAt:Date.now()});
-      }catch{message.textContent="Couldn't read the older cloud city. Your current game is unchanged.";}
-      finally{cloud.disabled=false;}
-    };
+    ++session;candidates.replaceChildren();cloud.disabled=false;
+    const scope=app.options.projectId+(usingLocalFirebaseEmulators?"-preview":"");
+    legacyAccess=user&&!user.isAnonymous?{key:SAVE_KEY+":"+scope+":"+encodeURIComponent(user.uid),
+      ...(!usingLocalFirebaseEmulators?{loadCloud:()=>store.load(user.uid)}:{})}:{};
   });
 }).catch(()=>{});
 if(navigator.getGamepads){

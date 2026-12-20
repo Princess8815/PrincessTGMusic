@@ -6,10 +6,10 @@
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-title-art-2">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=save-recovery-1">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=solo-campaign-1"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=save-recovery-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -41,9 +41,10 @@
     <div class="civ-solo-actions">
       <button type="button" data-solo-continue>Continue</button>
       <button type="button" data-solo-load>Load Game</button>
-      <button type="button" data-solo-cloud hidden>Import old cloud city</button>
+      <button type="button" data-solo-cloud>Find older Solo saves</button>
       <input type="file" accept=".axociv,application/json" data-solo-file hidden>
     </div>
+    <ul class="civ-solo-recovery" data-solo-recovery></ul>
     <form data-solo-new>
       <label>New game difficulty <select data-solo-difficulty aria-describedby="solo-mode-description"></select></label>
       <p id="solo-mode-description"></p>

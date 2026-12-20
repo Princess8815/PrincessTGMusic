@@ -38,3 +38,16 @@ test("corrupt restore ignores invalid reports and retains up to 100 in newest-fi
   assert.equal(log.events[0].id,"b109");
   assert.equal(log.events.at(-1).id,"b10");
 });
+
+test("old opened reports can gain real details without becoming unread again",()=>{
+  const options=fixture(),log=createReportLog(options);
+  const old={id:"historic",type:"defense",at:1200,title:"Willowgate breached City 1."};
+  assert.equal(log.observe(old),true);assert.equal(log.markRead(old.id),true);
+  assert.equal(log.snapshot().events[0].facts,undefined);
+  const enriched={...old,detail:"5 battle rounds",facts:[{label:"Attacker",value:"Willowgate"},{label:"Troops lost",value:"3 Axolotl Warriors"},{label:"Troops lost",value:"untrusted duplicate"},{label:"Invalid",value:4}]};
+  assert.equal(log.observe(enriched),true);assert.equal(log.observe(enriched),false);
+  const reopened=createReportLog(options).snapshot();
+  assert.equal(reopened.events[0].detail,"5 battle rounds");
+  assert.deepEqual(reopened.events[0].facts,[{label:"Attacker",value:"Willowgate"},{label:"Troops lost",value:"3 Axolotl Warriors"}]);
+  assert.equal(unreadReports(reopened).defense,0);
+});

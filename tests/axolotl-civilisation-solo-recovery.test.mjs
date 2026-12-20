@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {SAVE_KEY} from "../script/axolotl-civilisation-saves.mjs";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,replaceCampaign,SOLO_CONTINUE,SOLO_PREVIOUS} from "../script/axolotl-civilisation-solo-campaign.mjs";
+import {readSoloContinue} from "../script/axolotl-civilisation-solo-files.mjs";
+const store=()=>{const bag=new Map();return {bag,getItem:k=>bag.get(k)??null,setItem:(k,v)=>bag.set(k,v)};};
+test("detecting an existing account city is read-only and preserves the older layout despite cloud failure",async()=>{
+ const s=store(),key=SAVE_KEY+":project:account";
+ const active=freshCampaign("easy",1200), past=freshCampaign("normal",1100);
+ past.capital.prestige=468;
+ past.capital.city.plan={hall:10,roads:[0,1,2]};
+ s.setItem(key+":fresh-solo",JSON.stringify(past.capital));
+ s.setItem(key+":fresh-solo:empire",JSON.stringify({}));
+ replaceCampaign(s,active);
+ const unchanged=[...s.bag];
+ const result=await findLegacySoloCopies(s,{key,loadCloud:async()=>{throw Error("offline");}});
+ assert.equal(result.cloudError,true);
+ assert.equal(result.list.length,1);
+ assert.deepEqual(result.list[0].snapshot.capital.city.plan,past.capital.city.plan);
+ assert.match(describeSolo(result.list[0].snapshot),/468 Prestige.*Saved layout/);
+ assert.deepEqual([...s.bag],unchanged);
+ assert.equal(currentCampaign(s).id,active.id);
+ replaceCampaign(s,result.list[0].snapshot);
+ assert.equal(readSoloContinue(s,SOLO_CONTINUE).capital.prestige,468);
+ assert.equal(readSoloContinue(s,SOLO_PREVIOUS).id,active.id);
+ assert.equal(JSON.parse(s.getItem(key+":fresh-solo")).prestige,468);
+});
+test("new games contain a placed Town Hall; discovering saves never creates a starter campaign",async()=>{
+ const s=store(), result=await findLegacySoloCopies(s);
+ assert.deepEqual(result,{list:[],cloudError:false});
+ assert.equal(currentCampaign(s),null);
+ assert.ok(Number.isInteger(freshCampaign("peaceful",1000).capital.city.plan.hall));
+ assert.equal(s.bag.size,0);
+});

@@ -37,3 +37,21 @@
 @media(max-width:520px){[data-civ-world]{flex-wrap:wrap}[data-civ-world] :is([data-civ-view],[data-solo-alliance]){min-height:34px}}
 
 .civ-exp-gather{padding:.65rem .7rem;margin-top:.6rem;border:1px solid #605788;border-radius:.52rem;background:#1d1931}.civ-exp-gather h2{margin:0;font-size:1rem}.civ-exp-gather .civ-exp-unit{padding:.28rem .45rem;font-size:.82rem}.civ-exp-gather .civ-exp-actions{justify-content:end}.civ-exp-world-tile[data-active-city]{outline:2px solid #d1f7bd;outline-offset:-2px}.civ-exp-world-tile[data-owned-city][aria-pressed=true]{outline:2px solid #fff0ad;outline-offset:-2px}
+
+/* Each archived report is a keyboard-operable control with a full details view. */
+.civ-report-entry:has(.civ-report-open){padding:0}
+.civ button.civ-report-open.ptg-theme-exempt{box-sizing:border-box;display:grid;gap:.18rem;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-radius:.32rem;padding:.52rem .67rem;min-height:44px;white-space:normal}
+.civ button.civ-report-open.ptg-theme-exempt:is(:hover,:focus-visible){background:#ffffff17}
+.civ-report-row-heading,.civ-report-row-meta,.civ-report-dialog>p[data-report-type]{display:flex;flex-wrap:wrap;align-items:baseline;gap:.14rem .66rem}
+.civ-report-row-heading{justify-content:space-between}.civ-report-row-heading strong{overflow-wrap:anywhere;min-width:0}
+.civ-report-row-meta,.civ-report-row-summary,.civ-report-view{font-size:.81rem;overflow-wrap:anywhere}.civ-report-view{color:#d8c9ff;text-decoration:underline}
+.civ-report-dialog{box-sizing:border-box;width:min(100% - 1.4rem,36rem);max-height:calc(100dvh - 1.4rem);overflow:auto;margin:auto;padding:1rem;background:#25213b;color:#f3efff;border:1px solid #6b6096;border-radius:.72rem}
+.civ-report-dialog:not([open]),.civ-report-dialog [hidden]{display:none!important}
+.civ-report-dialog::backdrop{background:#0b091aca}
+.civ-report-dialog header{display:flex;justify-content:space-between;align-items:start;gap:.58rem;border-bottom:1px solid #554b78;padding-bottom:.66rem}
+.civ-report-dialog header h2{font-size:clamp(1rem,4vw,1.35rem);margin:0;overflow-wrap:anywhere}.civ-report-dialog header form{margin:0}
+.civ-report-dialog>p{overflow-wrap:anywhere;margin:.67rem 0}
+.civ-report-detail-fields{display:grid;gap:.28rem;margin:.78rem 0 0}
+.civ-report-detail-fields>div{display:grid;grid-template-columns:minmax(6.5rem,1fr) minmax(0,2fr);gap:.38rem .64rem;border-radius:.38rem;background:#1b1830;padding:.45rem .56rem;overflow-wrap:anywhere}
+.civ-report-detail-fields dt{color:#d1c7e5;font-weight:650}.civ-report-detail-fields dd{margin:0}
+ @media(max-width:380px){.civ-report-detail-fields>div{grid-template-columns:minmax(0,1fr)}.civ-report-dialog{padding:.75rem}}
