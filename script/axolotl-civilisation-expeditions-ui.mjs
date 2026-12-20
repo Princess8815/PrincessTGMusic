@@ -886,7 +886,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     observeBattle(exp.lastBattle);
     const solo=soloReports?.();
     for(const event of solo?.events??[]){const report=scoutReportEvent(event,solo.cityId);if(report)reportLog.observe({...report,facts:[{label:"Type",value:"Spy"},...report.facts.filter(row=>row.label!=="Type")]});}
-    for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??""});
+    for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??"",facts:[{label:"Type",value:"Attack"},...(event.facts??[]).filter(row=>row.label!=="Type")]});
     for(const event of solo?.events??[])if(["raid","siege","lost"].includes(event.type)&&(event.cityId===solo.cityId||event.type==="lost")){
       const facts=[];
       if(event.attackerName)facts.push({label:"Attacker",value:event.attackerName});
@@ -899,7 +899,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       if(event.lost&&typeof event.lost==="object")facts.push({label:"Troops lost",value:positive(event.lost,names)||"None"});
       const loot=raidLootFact(event);
       if(loot)facts.push(loot);
-      reportLog.observe({id:"solo:"+event.id,type:"defense",at:event.at,title:event.message,detail:event.detail??"",facts});
+      if(Array.isArray(event.facts))facts.push(...event.facts.filter(row=>!facts.some(fact=>fact.label===row.label)));
+      const detail=event.lootByResource?(event.detail??"").split(" · ").filter(part=>!part.startsWith("Plundered ")).join(" · "):event.detail??"";
+      reportLog.observe({id:"solo:"+event.id,type:"defense",at:event.at,title:event.message,detail,facts});
     }
     const reportSnapshot=drawReportInbox();
     if(view==="reports"){

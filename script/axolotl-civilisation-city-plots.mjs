@@ -27,7 +27,7 @@ const catalog={
   forge:["Forge","🔥","Military","Speeds up siege unit and Transporter training.",10],
   stable:["Stable","🐎","Military","Speeds up mounted troop training.",10],
   hospital:["Hospital","✚","Military","Adds 100 wounded troop beds per level.",Number.MAX_SAFE_INTEGER,true],
-  beaconTower:["Beacon Tower","🗼","Military","Lookout for future incoming-attack alerts.",10],
+  beaconTower:["Observation Tower","🗼","Military","Level 5 reveals an incoming army estimate. Level 10 reveals the exact total and troop types.",10],
   embassy:["Embassy","🏰","Government","In Solo, level 1 lets you apply to alliances. Level 2 lets you found one. The leader’s Embassy level sets the size.",10],
   reliefStation:["Relief Station","✦","Government","Reserved for allied transport in multiplayer.",10],
 };
