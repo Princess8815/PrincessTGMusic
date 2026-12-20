@@ -2,6 +2,7 @@ import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
 const MINUTE=60_000;
+const SCOUT_INTERVAL=4*60*MINUTE, SCOUT_TRAVEL=5*MINUTE, SCOUT_RECOVERY=20*MINUTE;
 const LEGACY_NORMAL_TRUCE_MS=72*60*MINUTE;
 export const SOLO_ALLIANCE_CAP=10;
 
@@ -76,7 +77,11 @@ export function endSoloProtection(ai,reason,at=Date.now()){
   ai.nextPlan=released;
   return true;
 }
-const eventKinds=new Set(["incoming","raid","siege","playerAttack","lost","war","plan","task","joined","gameOver","alliance"]);
+const eventKinds=new Set(["incoming","raid","siege","playerAttack","scoutAttack","scoutDefense","lost","war","plan","task","joined","gameOver","alliance"]);
+const reportFacts=raw=>list(raw).slice(0,96).flatMap(fact=>{
+  const label=text(fact?.label,96),value=text(fact?.value,240);
+  return label&&value?[{label,value}]:[];
+}).slice(0,48);
 const taskKinds=new Set(["prestige","troops","attacksWon","townHall"]);
 const idOf=ai=>String(++ai.serial);
 function random(ai){
@@ -88,6 +93,13 @@ function emit(ai,type,at,message,details={}){
   ai.events.push(event);
   if(ai.events.length>72)ai.events.splice(0,ai.events.length-72);
   return event;
+}
+export function recordSoloScoutReport(ai,type,{at,cityId,message,facts,won,targetId,attackerName}={}){
+  const source=cityKey(cityId),content=text(message,250);
+  if(!ai||!["scoutAttack","scoutDefense"].includes(type)||!source||!content||!Number.isSafeInteger(at)||at<0)return null;
+  const rival=recordKey(targetId),name=text(attackerName);
+  return emit(ai,type,at,content,{cityId:source,facts:reportFacts(facts),
+    ...(typeof won==="boolean"?{won}:{}),...(rival?{targetId:rival}:{}),...(name?{attackerName:name}:{})});
 }
 function allianceFor(ai,id){return ai.alliances.find(a=>a.id===id)??null;}
 function rivalFor(ai,id){return ai.rivals.find(r=>r.id===id)??null;}
@@ -136,6 +148,13 @@ function restoreOrder(value,peaceful){
     troops:amounts(value.troops),support:amounts(value.support),...(value.reaction?{reaction:true}:{})};
 }
 
+function restoreScoutOrder(raw){
+  const cityId=cityKey(raw?.cityId),attacker=rivalIds.has(raw?.attacker)?raw.attacker:null;
+  const issuedAt=timestamp(raw?.issuedAt,-1),arrivesAt=timestamp(raw?.arrivesAt,-1),scout=int(raw?.troops?.scout,0,30);
+  const id=text(raw?.id,24);
+  if(!cityId||!attacker||!id||issuedAt<0||arrivesAt!==issuedAt+SCOUT_TRAVEL||!scout)return null;
+  return {id,kind:"scout",cityId,attacker,attackerName:roster.find(r=>r.id===attacker).name,issuedAt,arrivesAt,troops:{scout}};
+}
 export function createSoloAi(difficulty,now=Date.now()){
   const id=difficultyId(difficulty);
   return restoreSoloAi({startedAt:now,pacingVersion:1,
@@ -162,17 +181,19 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
   const rivals=roster.map((entry,i)=>{
     const prior=savedRivals.get(entry.id);
     return {...entry,allianceId:null,tier:int(prior?.tier,1,40,1),power:int(prior?.power,0,240_000,freshPacing?0:24+(i%names.length)*4),
-      readyAt:timestamp(prior?.readyAt,start),region:0};
+      readyAt:timestamp(prior?.readyAt,start),scoutDamage:int(prior?.scoutDamage,0,5_000),scoutRecoverAt:timestamp(prior?.scoutRecoverAt,0),region:0};
   });
   const ownAlliance=alliances.some(a=>a.id===source.playerAlliance)?source.playerAlliance:null;
   const ai={difficulty:id,startedAt:start,updatedAt:timestamp(source.updatedAt,start),
     ...(freshPacing?{pacingVersion:1}:{}),protectionActive,
     ...(!protectionActive&&["townHall","attack"].includes(source.protectionEndedBy)&&Number.isSafeInteger(source.protectionEndedAt)?{protectionEndedBy:source.protectionEndedBy,protectionEndedAt:source.protectionEndedAt}:{}),
     nextTick:timestamp(source.nextTick,start+MINUTE),nextAttack:attackClock(source.nextAttack,start+cfg.grace*MINUTE),
+    nextScout:timestamp(source.nextScout,start+SCOUT_INTERVAL),
     nextAlliance:timestamp(source.nextAlliance,start+7*MINUTE),nextPlan:attackClock(source.nextPlan,start+12*MINUTE),
     serial:int(source.serial,0,Number.MAX_SAFE_INTEGER-1),seed:int(source.seed,0,0xffffffff,(start^0x6e2b9c31)>>>0),
     rivals,alliances,playerAlliance:ownAlliance,
     incoming:list(source.incoming).map(o=>restoreOrder(o,id==="peaceful")).filter(Boolean).map(o=>id==="easy"?{...o,kind:"raid"}:o).slice(0,12),
+    scouts:id==="peaceful"||protectionActive?[]:list(source.scouts).slice(0,8).map(restoreScoutOrder).filter(Boolean).slice(0,1),
     plans:list(source.plans).filter(p=>recordKey(p?.source)&&recordKey(p?.target)&&rivalIds.has(p?.rival)&&p?.arrivesAt&&p?.id).slice(0,20)
       .map(p=>({id:text(p.id,24),source:p.source,target:p.target,rival:p.rival,arrivesAt:timestamp(p.arrivesAt,0),power:int(p.power,1,240_000)})),
     pressure:list(source.pressure).filter(p=>cityKey(p?.cityId)).slice(0,100).map(p=>({cityId:cityKey(p.cityId),count:int(p.count,0,3),at:timestamp(p.at,0)})),
@@ -181,6 +202,7 @@ export function restoreSoloAi(raw,difficulty,now=Date.now(),{realAt=now}={}){
     events:list(source.events).filter(e=>eventKinds.has(e?.type)).slice(-72).map(e=>({id:text(e.id,24),type:e.type,at:timestamp(e.at,start),
       message:text(e.message,250),cityId:cityKey(e.cityId),attackerName:text(e.attackerName),kind:e.kind==="siege"?"siege":e.kind==="raid"?"raid":undefined,
       ...(e.orderId?{orderId:text(e.orderId,24)}:{}),...(e.arrivesAt?{arrivesAt:timestamp(e.arrivesAt,0)}:{}),
+      ...(Array.isArray(e.facts)?{facts:reportFacts(e.facts)}:{}),
       ...(e.lost?{lost:reportLosses(e.lost)}:{}),...(e.loot?{loot:lootAmount(e.loot)}:{}),
       ...(e.rounds?{rounds:int(e.rounds,0,1000)}:{}),...(e.detail?{detail:text(e.detail,250)}:{}),
       ...(e.allianceId?{allianceId:recordKey(e.allianceId)}:{}),...(e.targetId?{targetId:recordKey(e.targetId)}:{}),
@@ -210,6 +232,42 @@ function reinforcement(ai,order,at){
   ally.readyAt=at+16*MINUTE;
   emit(ai,"plan",at,ally.name+" sent reinforcements to defend against "+order.attackerName+".",{cityId:order.cityId});
   return ally;
+}
+function scoutWounds(rival,at){
+  const due=rival.scoutRecoverAt??0;
+  const periods=due>0&&at>=due?Math.floor((at-due)/SCOUT_RECOVERY)+1:0;
+  const debt=Math.max(0,(rival.scoutDamage??0)-periods);
+  return {debt,next:debt?due+periods*SCOUT_RECOVERY:0};
+}
+function rivalScoutCount(ai,rival,at){
+  const potential=rival.tier>=2?Math.min(5_000,2+Math.floor(rival.power/75)+Math.ceil(rival.tier/2)):0;
+  const away=(ai.scouts??[]).reduce((sum,order)=>order.attacker===rival.id?sum+order.troops.scout:sum,0);
+  return Math.max(0,potential-scoutWounds(rival,at).debt-away);
+}
+export function loseRivalScouts(ai,id,count,at=Date.now()){
+  const rival=ai&&rivalFor(ai,id);
+  if(!rival||!Number.isSafeInteger(count)||count<1||!Number.isSafeInteger(at)||at<0)return 0;
+  const damage=Math.min(count,rivalScoutCount(ai,rival,at));
+  if(!damage)return 0;
+  const wounds=scoutWounds(rival,at);
+  rival.scoutDamage=wounds.debt+damage;
+  rival.scoutRecoverAt=wounds.next||at+SCOUT_RECOVERY;
+  return damage;
+}
+function scheduleScout(ai,cities,at){
+  if(!rules(ai).interval||soloProtectionActive(ai)||ai.nextScout>at||!cities.length||ai.scouts.length)return false;
+  const own=playersAlliance(ai);
+  const available=ai.rivals.filter(r=>r.readyAt<=at&&r.allianceId!==own?.id&&r.tier>=2&&r.power>=140&&rivalScoutCount(ai,r,at)>=3);
+  if(!available.length||random(ai)>=({easy:.09,normal:.16,hard:.22}[ai.difficulty]??0))return false;
+  const targets=cities.filter(c=>!ai.incoming.some(order=>sameCity(order.cityId,c.id)));
+  if(!targets.length)return false;
+  const enemy=available[Math.floor(random(ai)*available.length)],city=targets[Math.floor(random(ai)*targets.length)];
+  const troops={scout:Math.min(30,rivalScoutCount(ai,enemy,at),3+Math.floor(enemy.tier*.45+enemy.power/500))};
+  ai.scouts.push({id:idOf(ai),kind:"scout",cityId:city.id,attacker:enemy.id,attackerName:enemy.name,
+    issuedAt:at,arrivesAt:at+SCOUT_TRAVEL,troops});
+  enemy.readyAt=at+SCOUT_TRAVEL+5*MINUTE;
+  ai.nextScout=at+SCOUT_INTERVAL;
+  return true;
 }
 function scheduleAttack(ai,cities,at){
   const cfg=rules(ai);
@@ -248,6 +306,7 @@ export function soloRivalDefense(ai,rivalId,{at=Date.now(),reinforce=false}={}){
   const result={troops:marchTroops(rival,"siege","normal"),wallHp:Math.max(0,Math.min(10,tier-2))*650,
     tech:{militaryTradition:Math.min(10,Math.floor(tier/3)),ironWorking:Math.min(10,Math.floor(tier/4)),
       archery:Math.min(10,Math.floor(tier/4)),medicine:Math.min(10,Math.floor(tier/6))}};
+  const scout=rivalScoutCount(ai,rival,at);if(scout)result.troops.scout=scout;
   if(reinforce&&rival.allianceId){
     const alliance=allianceFor(ai,rival.allianceId);
     if(alliance?.members.includes(rivalId)){
@@ -264,7 +323,7 @@ export function soloRivalDefense(ai,rivalId,{at=Date.now(),reinforce=false}={}){
 export function soloRivalAttack(ai,rivalId,{cityId,cityName,now=Date.now(),won=false,defendersRemaining,attackersRemaining}={}){
   const attacked=rivalFor(ai??{rivals:[]},rivalId);
   if(!attacked||!cityKey(cityId)||ai.gameOver)return {ok:false,message:"That rival city is unavailable.",retaliation:null};
-  const strength=total(soloRivalDefense(ai,rivalId).troops);
+  const strength=total(soloRivalDefense(ai,rivalId,{at:now}).troops);
   const remaining=defendersRemaining==null?null:total(defendersRemaining);
   const attrition=remaining==null?(won ? .22 : .05):Math.min(.70,Math.max(0,(strength-remaining)/Math.max(1,strength))*.64);
   attacked.power=Math.max(0,Math.floor(attacked.power*(1-attrition)));
@@ -363,7 +422,7 @@ function stat(stats,key){
   return typeof current==="object"?total(current):number(current);
 }
 
-export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),loseCity=()=>{}}={}){
+export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:false}),resolveScout=()=>null,loseCity=()=>{}}={}){
   if(!ai||ai.gameOver||!Number.isSafeInteger(now)||now<=ai.updatedAt)return [];
   const before=ai.serial, cfg=rules(ai), owned=playerCities(cities);
   if(stat(stats,"townHall")>=5||owned.some(city=>city.state?.buildings?.townHall>=5))endSoloProtection(ai,"townHall",now);
@@ -377,8 +436,9 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
   ai.nextPlan=Math.max(ai.nextPlan,floor);
   for(let steps=0;steps<420&&!ai.gameOver;steps++){
     const nextIncoming=ai.incoming.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
+    const nextScout=ai.scouts.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
     const nextOutgoing=ai.plans.reduce((n,order)=>Math.min(n,order.arrivesAt),Infinity);
-    const next=Math.min(ai.nextTick,ai.nextAlliance,protectedCampaign?Infinity:ai.nextPlan,!protectedCampaign&&cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing);
+    const next=Math.min(ai.nextTick,ai.nextAlliance,protectedCampaign?Infinity:ai.nextPlan,!protectedCampaign&&cfg.interval?ai.nextAttack:Infinity,nextIncoming,nextOutgoing,nextScout);
     if(next>now){exhausted=false;break;}
     const at=Math.max(floor,next);processed=at;
     const due=ai.incoming.filter(order=>order.arrivesAt<=at);
@@ -401,11 +461,25 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       if(p.count>=cfg.losses&&loseCity(city.id,order)!==false){
         owned.splice(ci,1);ai.pressure=ai.pressure.filter(p=>!sameCity(p.cityId,city.id));
         ai.incoming=ai.incoming.filter(p=>!sameCity(p.cityId,city.id));
+        ai.scouts=ai.scouts.filter(p=>!sameCity(p.cityId,city.id));
         emit(ai,"lost",at,order.attackerName+" conquered "+(city.name??"your city")+".",{cityId:city.id,attackerName:order.attackerName});
-        if(owned.length===0){ai.gameOver=true;ai.incoming=[];emit(ai,"gameOver",at,"You lost your last city. Game over.");break;}
+        if(owned.length===0){ai.gameOver=true;ai.incoming=[];ai.scouts=[];emit(ai,"gameOver",at,"You lost your last city. Game over.");break;}
       }
     }
     if(ai.gameOver)break;
+    const scouting=ai.scouts.filter(order=>order.arrivesAt<=at);
+    ai.scouts=ai.scouts.filter(order=>order.arrivesAt>at);
+    for(const order of scouting){
+      const city=owned.find(c=>sameCity(c.id,order.cityId));
+      if(!city||protectedCampaign||!cfg.interval)continue;
+      const outcome=resolveScout(order,city);
+      const losses=int(outcome?.enemyLosses,0,order.troops.scout);
+      loseRivalScouts(ai,order.attacker,outcome?.enemyWiped===true?order.troops.scout:losses,order.arrivesAt);
+      if(outcome?.enemyWiped===true)recordSoloScoutReport(ai,"scoutDefense",{
+        at:order.arrivesAt,cityId:city.id,attackerName:order.attackerName,won:true,
+        targetId:order.attacker,message:"Stopped a scouting mission from "+order.attackerName+".",facts:outcome.facts,
+      });
+    }
     const plans=ai.plans.filter(plan=>plan.arrivesAt<=at);
     ai.plans=ai.plans.filter(plan=>plan.arrivesAt>at);
     for(const plan of plans)finishWarPlan(ai,plan,at);
@@ -435,7 +509,7 @@ export function advanceSoloAi(ai,now,{cities=[],stats={},resolveRaid=()=>({won:f
       ai.nextPlan=at+12*MINUTE;
     }
     if(!protectedCampaign&&cfg.interval&&ai.nextAttack<=at){
-      scheduleAttack(ai,owned,at);
+      if(!scheduleScout(ai,owned,at))scheduleAttack(ai,owned,at);
       ai.nextAttack=at+Math.max(3,cfg.interval+Math.floor(random(ai)*7)-3)*MINUTE;
     }
   }

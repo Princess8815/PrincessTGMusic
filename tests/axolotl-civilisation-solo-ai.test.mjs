@@ -2,7 +2,7 @@ import {battleTile,terrainAt} from "../script/axolotl-civilisation-world-map.mjs
 import {ancientTile} from "../script/axolotl-civilisation-ancient.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSoloAi,endSoloProtection,soloProtectionActive,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {createSoloAi,recordSoloScoutReport,loseRivalScouts,endSoloProtection,soloProtectionActive,restoreSoloAi,advanceSoloAi,soloAllianceAction,soloRivalAttack,soloRivalDefense,soloRivalRelation,soloAllianceCapacity,SOLO_ALLIANCE_CAP,SOLO_DIFFICULTIES} from "../script/axolotl-civilisation-solo-ai.mjs";
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
 const game=id=>restoreSoloAi(null,id,started);
@@ -318,4 +318,67 @@ test("only unexpired legacy 72-hour protection migrates, including saves paused 
  const postTruce={...legacy,nextAttack:legacy.nextAttack+30*min};
  assert.equal(restoreSoloAi(postTruce,"normal",started+10*min,{realAt:legacy.truceUntil}).nextAttack,postTruce.nextAttack);
  assert.equal(soloProtectionActive(restoreSoloAi({startedAt:started},"normal",started+min)),false);
+});
+function readyCovert(ai){
+ ai.seed=1972;
+ ai.nextAttack=started+min;ai.nextScout=started;
+ ai.nextTick=ai.nextAlliance=ai.nextPlan=started+30*min;
+ const rival=ai.rivals[0];rival.power=900;rival.tier=3;
+ return ai;
+}
+test("covert Scout-only missions replace a regular march, replay at exact arrival, and report only full interception",()=>{
+ const source=readyCovert(game("normal")), time=started+min;
+ advanceSoloAi(source,time,{cities:[one]});
+ assert.equal(source.incoming.length,0);assert.equal(source.events.length,0);
+ assert.equal(source.scouts.length,1);
+ const order=source.scouts[0];
+ assert.equal(order.kind,"scout");assert.deepEqual(Object.keys(order.troops),["scout"]);
+ assert.ok(order.arrivesAt>time);assert.ok(source.nextScout-time>=4*60*min);
+ const facts=[{label:"Scouts stopped",value:String(order.troops.scout)}];
+ for(const enemyWiped of [false,true]){
+   const copy=restoreSoloAi(JSON.parse(JSON.stringify(source)),"normal",time);
+   assert.deepEqual(copy.scouts,[order]);
+   let calls=0;
+   advanceSoloAi(copy,order.arrivesAt-1,{cities:[one],resolveScout:()=>assert.fail("Scout arrival not due")});
+   advanceSoloAi(copy,order.arrivesAt,{cities:[one],resolveScout:(mission,city)=>{
+     calls++;assert.deepEqual(mission,order);assert.equal(city,one);return {enemyWiped,facts};
+   }});
+   assert.equal(calls,1);assert.equal(copy.scouts.length,0);assert.equal(copy.incoming.length,0);
+   advanceSoloAi(copy,order.arrivesAt+1,{cities:[one],resolveScout:()=>assert.fail("Already replayed")});
+   assert.equal(copy.events.length,Number(enemyWiped));
+   if(enemyWiped){
+     const report=copy.events[0];assert.equal(report.type,"scoutDefense");assert.equal(report.at,order.arrivesAt);
+     assert.deepEqual(report.facts,facts);
+     assert.equal(copy.rivals[0].scoutDamage,order.troops.scout);
+   }
+ }
+});
+test("protected Normal and Peaceful never schedule hostile scouting",()=>{
+ for(const ai of [readyCovert(createSoloAi("normal",started)),readyCovert(game("peaceful"))]){
+   advanceSoloAi(ai,started+5*min,{cities:[one],resolveScout:()=>assert.fail("No hostile scouting in protected modes")});
+   assert.equal(ai.scouts.length,0);
+   assert.ok(!ai.events.some(e=>e.type==="scoutDefense"));
+ }
+});
+test("mature rival Scout garrisons persist actual losses and regrow over time",()=>{
+ const ai=readyCovert(game("normal")),id="rival-1",at=started+min;
+ const before=soloRivalDefense(ai,id,{at}).troops.scout;
+ assert.ok(before>=3);
+ assert.equal(loseRivalScouts(ai,id,3,at),3);
+ assert.equal(soloRivalDefense(ai,id,{at}).troops.scout,before-3);
+ const saved=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",at+min);
+ assert.equal(soloRivalDefense(saved,id,{at:at+min}).troops.scout,before-3);
+ assert.equal(soloRivalDefense(saved,id,{at:at+20*min}).troops.scout,before-2);
+ assert.equal(soloRivalDefense(saved,id,{at:at+60*min}).troops.scout,before);
+});
+test("round trip restores scouting report facts and dates with bounded string fields",()=>{
+ const ai=game("normal");
+ const at=1_800_000_000_000,valid={label:"Town Hall",value:"5"};
+ recordSoloScoutReport(ai,"scoutAttack",{cityId:one.id,at,message:"Scouted Marshwatch.",facts:[valid,null,"text",{label:"bad",value:5},{label:"x".repeat(200),value:"y".repeat(300)}]});
+ recordSoloScoutReport(ai,"scoutDefense",{cityId:one.id,at:at+1,message:"Stopped the scouts.",facts:[valid]});
+ const restored=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",at+1);
+ assert.deepEqual(restored.events.map(e=>e.type),["scoutAttack","scoutDefense"]);
+ assert.deepEqual(restored.events.map(e=>e.at),[at,at+1]);
+ assert.deepEqual(restored.events[0].facts,[valid,{label:"x".repeat(96),value:"y".repeat(240)}]);
+ assert.deepEqual(restored.events[1].facts,[valid]);
 });
