@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {restoreCivilisation,serializeCivilisation,nextPopulationBatch,advanceCivilisation,startTraining,setTaxRate,freePopulation,startBuilding,resourceCap,capacityForStorehouses,gather,resourceRates} from "../script/axolotl-civilisation-core.mjs";
+import {troopTrainingRequirementText} from "../script/axolotl-civilisation-military.mjs";
 import {TROOP_BY_ID,trainingQuote,trainSeconds,troopCosts,armyFoodPerSecond} from "../script/axolotl-civilisation-training.mjs";
 import {techUnlocked, startResearch, researchQuote} from "../script/axolotl-civilisation-tech.mjs";
 
@@ -237,4 +238,10 @@ test("each classic troop rejects an order if any required research level is miss
      assert.ok(startTraining(village,unit,1,"split",1000),unit+" should train at its full requirements");
    }
  }
+});
+
+test("the selected training panel puts all technology beside the Barracks level",()=>{
+ assert.equal(troopTrainingRequirementText(TROOP_BY_ID.archer),"Requires Barracks Lv 4 · Archery Lv 1");
+ assert.equal(troopTrainingRequirementText(TROOP_BY_ID.ballista),"Requires Barracks Lv 9 · Archery Lv 6 · Metal Casting Lv 5");
+ assert.equal(troopTrainingRequirementText(TROOP_BY_ID.worker),"Requires Barracks Lv 1");
 });

@@ -5,6 +5,7 @@ const root=process.cwd(), dir=fs.mkdtempSync(path.join(os.tmpdir(),"civ-fields-t
 const main='/pages/axolotl-civilisation-city.html';
 const seed={economyVersion:17,city:{plan:{hall:15,roads:[7]},base:{townHall:1,tavern:1}},resources:{wood:100,stone:100,food:100,iron:100,gold:90},buildings:{tavern:1},population:0};
 const {verifiedWithStorage,verifiedRankWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
+const {civilisationWithStorage}=await import(pathToFileURL(path.join(root,'workers/cd-store/civilisation.mjs')));
 let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false;const rootPath="projects/test/databases/(default)/documents", database=new Map();
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
@@ -13,7 +14,7 @@ const server=http.createServer(async(req,res)=>{
   try{
    const bytes=[];for await(const chunk of req)bytes.push(chunk);
    const input=JSON.parse(Buffer.concat(bytes)),uid=input.idToken;
-   const handler=input.action.startsWith('verified-rank-')?verifiedRankWithStorage:verifiedWithStorage;
+   const handler=input.action==='buy-portable'?civilisationWithStorage:input.action.startsWith('verified-rank-')?verifiedRankWithStorage:verifiedWithStorage;
    const result=await handler({read:async p=>database.get(p)??null,root:rootPath,uid,input,clock:()=>serverClock,
     commit:async writes=>{
      for(const write of writes){
@@ -43,6 +44,7 @@ const server=http.createServer(async(req,res)=>{
   if(filename.endsWith("axolotl-civilisation-rank-cutover.mjs"))body=body.toString().replace("NORMAL_SOLO_AUTHORITY=false","NORMAL_SOLO_AUTHORITY=true");
   if(filename.endsWith("axolotl-civilisation-firebase-session.mjs"))body=body.toString().replace("hostname=>[","hostname=>[\"127.0.0.1\",");
   if(filename.endsWith("axolotl-civilisation-verified-session.mjs"))body=body.toString().replace("https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation","/__verified");
+  if(filename.endsWith('axolotl-civilisation-portable-shop.mjs'))body=body.toString().replace('https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation','/__verified');
   if(filename.endsWith('axolotl-civilisation-verified-rankings.mjs'))body=body.toString().replace('https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation','/__verified');
   if(filename.endsWith('axolotl-civilisation-verified.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replace('https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation','/__verified');
   if(filename.endsWith('axolotl-civilisation.mjs')||filename.endsWith('axolotl-civilisation-launcher.mjs'))body=body.toString().replaceAll('https://www.gstatic.com/firebasejs/13.2.0/','/__mock/').replaceAll('"princesstg-creations.com","www.princesstg-creations.com"','"127.0.0.1"');
@@ -182,7 +184,17 @@ try {
  await click("[data-solo-resume]");
  await ready('!document.querySelector("[data-solo-pause-dialog]").open');
  assert.equal(await v('localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")'),null);
+ database.set("users/bob/wallets/starCoins",{updateTime:"mock-wallet",fields:{balance:{integerValue:"1000"}}});
+ await v("window.confirm=()=>true");
+ await click(".civ-cart-link");
+ await ready('document.querySelector("[data-solo-shop]")?.open');
+ const purchasedBefore=JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue).empire.builderScripts;
+ await v('Array.from(document.querySelectorAll("[data-portable-shop-items] button")).find(b=>b.textContent.includes("Script")).click()');
+ try{ await ready('document.querySelector("[data-portable-shop-status]").textContent.includes("added to this campaign")');}catch(error){throw Error(error.message+" | "+await v('JSON.stringify({shop:document.querySelector("[data-portable-shop-status]").textContent,save:document.querySelector("[data-solo-account-status]").textContent,first:[...document.querySelectorAll("[data-portable-shop-items] button")].slice(0,3).map(e=>[e.textContent,e.disabled]),wallet:document.querySelector("[data-portable-balance]").textContent})'));}
  const oldBob=JSON.parse(database.get("civilisationVerified/bob").fields.payload.stringValue);
+ assert.equal(oldBob.empire.builderScripts,purchasedBefore+1);
+ assert.equal(oldBob.shopStock.portableShopReceipts.length,1);
+ assert.ok(Number(database.get("users/bob/wallets/starCoins").fields.balance.integerValue)<1000);
  await c("Page.addScriptToEvaluateOnNewDocument",{source:"window.confirm=()=>true;"});
  await c("Page.navigate",{url:title});
  await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("Continue: Easy")');

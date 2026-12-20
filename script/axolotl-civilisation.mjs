@@ -17,7 +17,7 @@ import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault
 import {npcCities,npcCityAt,forgetNpcSite} from "./axolotl-civilisation-npc-world.mjs?v=1";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs?v=garrison-research-1";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs";
-import {settlementQuote,settlementSite,reserveSettlement,refundSettlement} from "./axolotl-civilisation-settlement.mjs?v=manual-expansion-1";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=manual-expansion-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=embassy-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
@@ -552,7 +552,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(!reserveSettlement(state,q))return false;
       const s=q.settlement;
       campaign.settlement={origin:cityId(currentPlace()),destination:s,kind:"settlement",name:"Plains settlement",level:1,
-        troops:q.troops,foodSpent:q.foodCost,travelMs:q.travelMs,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
+        troops:q.troops,foodSpent:q.foodCost,suppliesVersion:q.suppliesVersion,travelMs:q.travelMs,route:{fromX:q.from.x,fromY:q.from.y,toX:s.worldX,toY:s.worldY},arrivesAt:time+q.travelMs};
       empireNotice="250 Workers are marching to establish a city.";
       return true;
     });
@@ -579,6 +579,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const site=settlementSite({roster:[...roster(),...rivalTiles],place:origin,target});
     if(site)site.plainLevel=target.legacyTerrain?(target.plainLevel??legacyResourceTile(site.worldX,site.worldY,origin)?.level??1):(valleyFor(site.worldX,site.worldY,origin,at)?.level??1);
     const fresh=restoreCivilisation(null,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode}), existing=cityState();
+    stockFoundedCity(fresh,order.suppliesVersion);
     setTownPlan(fresh,existing.city?.plan?.hall!=null?existing.city.plan:{hall:3,roads:[]});
     const next=restoreEmpire(realm);
     // Complete a pre-update in-flight order under its original medal rules.
@@ -597,7 +598,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function returnSettlers(origin,order,time){
     const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
-    refundSettlement(city,order.foodSpent);
+    refundSettlement(city,order.foodSpent,order.suppliesVersion);
     if(origin.id!==realm.active){if(origin.id===1)capitalRaw=pack(city);else realm.cities[origin.id-2].state=pack(city);}
   }
   const ownRivalMarch=()=>campaign?.rivalMarches?.[cityId(currentPlace())];
@@ -1197,7 +1198,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function foundCity(){
     if(busy()||ai?.gameOver||root.querySelector("dialog[open]"))return;
-    if(fileMode){if(!citySlot(realm,totals()).available)return;hall.setView("map",true);empireNotice="Choose a vacant Plains tile, then send 250 Workers and 100 of each resource.";render(now());return;}
+    if(fileMode){if(!citySlot(realm,totals()).available)return;hall.setView("map",true);empireNotice="Choose a vacant Plains tile, then send 250 Workers and 10,000 of each resource. The new city keeps 5,000 of each.";render(now());return;}
     if(advanceCity(now()))cacheCity();
     const score=totals();
     if(!citySlot(realm,score).available)return;

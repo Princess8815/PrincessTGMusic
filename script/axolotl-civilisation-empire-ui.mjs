@@ -8,7 +8,7 @@ const guide=[
   ["Give your first axolotl a home",state=>"I’m Brook. Start with a "+starterHomeName(state)+" on any open city plot. That gives your first resident somewhere to live.","city","Go to City"],
   ["Get resources flowing","Open Resource Fields and pick the + plot. A Farm makes food once a villager can work it.","fields","Open Resource Fields"],
   ["Upgrade Town Hall","Select your Town Hall and upgrade it to level 2. That opens the Academy for research and the Embassy for alliances.","hall","Open Town Hall"],
-  ["Make room for city two","Claim your starter rewards here. They include two Cross Medals. When you have enough Prestige and both medals, choose a vacant Plains tile on the map. Bring 250 trained Workers and 100 of each resource.","",""],
+  ["Make room for city two","Claim your starter rewards here. They include two Cross Medals. When you have enough Prestige and both medals, choose a vacant Plains tile on the map. Bring 250 trained Workers and 10,000 of each resource. The city keeps 5,000 of each.","",""],
 ];
 const guideArt='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="39" fill="#52426e"/><path fill="#bf79b8" stroke="#e9a8d6" stroke-width="2" d="M20 36Q4 16 10 17L24 25Q10 9 17 9L29 27M60 36Q76 16 70 17L56 25Q70 9 63 9L51 27M20 42Q4 33 8 42L21 49M60 42Q76 33 72 42L59 49"/><path fill="#efb6d8" d="M18 38Q18 24 40 25Q62 24 62 38V51Q61 63 40 64Q19 63 18 51Z"/><circle cx="29" cy="44" r="3" fill="#322345"/><circle cx="51" cy="44" r="3" fill="#322345"/><path d="M34 48Q40 54 46 48" fill="none" stroke="#694762" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="25" cy="50" rx="4" ry="2" fill="#e78fb5"/><ellipse cx="55" cy="50" rx="4" ry="2" fill="#e78fb5"/></svg>';
 function button(doc,label){

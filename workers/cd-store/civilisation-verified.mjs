@@ -1,7 +1,7 @@
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
 import {PLAN_CELLS,hallCells,normalizeTownPlan} from "../../script/axolotl-civilisation-planner.mjs";
 import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
-import {GATHER_IDS,serializeCivilisation,gather,resourceCap,populationLimit,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
+import {GATHER_IDS,serializeCivilisation,gather,resourceCap,populationLimit,grossProductionRate,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
 import {CITY_WALL_INDEX,CITY_CATALOG,cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
 import {isField,plotQuote,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
 import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
@@ -11,6 +11,9 @@ import {applyCityLoyaltyAction} from "../../script/axolotl-civilisation-loyalty.
 import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX,dismissTroops} from "../../script/axolotl-civilisation-training.mjs";
 import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription,dailyQuests} from "../../script/axolotl-civilisation-quests.mjs";
 import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from "../../script/axolotl-civilisation-age-two-quests.mjs";
+import {ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
+import {applySoloInventoryItem,soloInventoryOptions} from "../../script/axolotl-civilisation-solo-inventory.mjs";
+import {grantVerifiedPurchase,verifiedCampaignKey} from "./civilisation-verified-inventory.mjs";
 import {verifiedTimeZone} from "./civilisation-verified-day.mjs";
 import {achievementRows} from "../../script/axolotl-civilisation-achievements.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
@@ -57,6 +60,8 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  inventoryUse:{id:id=>typeof id==="string"&&Object.hasOwn(ITEMS,id),selection:value=>typeof value==="string"&&value.length<=128},
+  grantReceipt:{id:id=>typeof id==="string"&&uuid.test(id)},
   wheelSpin:{},
   rivalTile:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
   dailyClaim:{id:id=>DAILY_IDS.includes(id)},
@@ -140,7 +145,8 @@ function view(record,now,progress=null,uid){
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
       orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
       history:current.relief.history.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row))},
-    daily:current.daily,timeZone:current.timeZone,prizeWheel:current.prizeWheel,shopStock:current.shopStock,
+    daily:current.daily,timeZone:current.timeZone,campaignId:verifiedCampaignKey(record),prizeWheel:current.prizeWheel,
+    shopStock:{soloItems:current.shopStock.soloItems,dynamite:current.shopStock.dynamite,tradeExpress:current.shopStock.tradeExpress},
     builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),claims,medals:current.medals,
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
@@ -168,18 +174,19 @@ function command(record,progress,action,args,t,now,uid){
   }
   if(soloPaused(record.clock)||record.ai?.gameOver)return false;
   const limits={recordTiming:true,scripts:progress.questBook.builderScripts};
+  const boost={boostUntil:progress.shopStock.soloBoostUntil??0};
   const withScript=(cost,apply)=>{
     if((cost??0)>progress.questBook.builderScripts||!apply())return false;
     progress.questBook.builderScripts-=cost??0;return true;
   };
   switch(action){
     case "pause":record.clock=pauseSoloClock(record.clock,now);return true;
-    case "build":return withScript(cityBuildQuote(state,args.plot,args.id,limits)?.scriptCost,()=>startCityBuilding(state,args.plot,args.id,t,null,limits));
+    case "build":return withScript(cityBuildQuote(state,args.plot,args.id,limits)?.scriptCost,()=>startCityBuilding(state,args.plot,args.id,t,boost,limits));
     case "downgrade":return startBuildingDowngrade(state,args.id,args.plot,t);
-    case "field":return args.index===null?startBuilding(state,args.id,t,null,limits):withScript(plotQuote(state,args.id,args.index,limits)?.scriptCost,()=>startFieldUpgrade(state,args.id,args.index,t,null,limits));
+    case "field":return args.index===null?startBuilding(state,args.id,t,boost,limits):withScript(plotQuote(state,args.id,args.index,limits)?.scriptCost,()=>startFieldUpgrade(state,args.id,args.index,t,boost,limits));
     case "research":{
       if(progress.cities.some(c=>c.state.research?.id===args.id))return false;
-      return startResearch(state,args.id,t,null,{pinLevel:true});
+      return startResearch(state,args.id,t,boost,{pinLevel:true});
     }
     case "train":return startTraining(state,args.id,args.qty,args.slot,t);
     case "selectCity":return selectVerifiedCity(progress,args.id);
@@ -246,6 +253,13 @@ function command(record,progress,action,args,t,now,uid){
       if(!result.ok)fail(result.reason,409);
       return true;
     }
+    case "inventoryUse":{
+      const options=soloInventoryOptions(state,args.id,t);
+      if(options&&!options.some(option=>String(option.key)===args.selection))fail("Choose an eligible target for that item.",409);
+      const result=applySoloInventoryItem(state,progress.shopStock,args.id,args.selection,t,grossProductionRate);
+      if(result.error)fail(result.error,409);
+      return true;
+    }
     case "wheelSpin":{
       const inventory={...progress.shopStock,builderScripts:progress.questBook.builderScripts,medals:progress.medals};
       const wheel={...progress.prizeWheel};
@@ -257,7 +271,7 @@ function command(record,progress,action,args,t,now,uid){
       else if(prize.type==="medal"){if(!grantMedal(inventory,prize.item,prize.quantity))return false;}
       else if(!awardSoloStoreItem(inventory,prize.type==="builderScript"?"builderScript":prize.item))return false;
       progress.prizeWheel=result.wheel;progress.questBook.builderScripts=inventory.builderScripts;progress.medals=inventory.medals;
-      progress.shopStock={soloItems:inventory.soloItems,dynamite:inventory.dynamite,tradeExpress:inventory.tradeExpress};return true;
+      progress.shopStock={...progress.shopStock,soloItems:inventory.soloItems,dynamite:inventory.dynamite,tradeExpress:inventory.tradeExpress};return true;
     }
     case "dailyClaim":{
       const hall=verifiedTotals(progress.cities).townHall, tasks=dailyQuests(hall), q=tasks.find(row=>row.id===args.id);
@@ -318,8 +332,9 @@ async function manageVerifiedSaves({read,commit,root,uid,input,clock}){
   delete previousSave.last;
   let next,progress;
   if(input.action==="verified-reset"){
-    progress=initialVerifiedWorld(input.difficulty,now,freshCampaign(input.difficulty,now,active.city.city?.plan).capital,active.timeZone);
-    next={version:1,difficulty:input.difficulty,timeZone:progress.timeZone,revision:active.revision+1,clock:{offset:0},updatedAt:now,...serializeVerifiedWorld(progress)};
+    const fresh=freshCampaign(input.difficulty,now,active.city.city?.plan);
+    progress=initialVerifiedWorld(input.difficulty,now,fresh.capital,active.timeZone);
+    next={version:1,campaignId:fresh.id,difficulty:input.difficulty,timeZone:progress.timeZone,revision:active.revision+1,clock:{offset:0},updatedAt:now,...serializeVerifiedWorld(progress)};
   }else{
     next={...archived,revision:active.revision+1,updatedAt:now};
     delete next.last;
@@ -344,15 +359,16 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
     allowAccount(account);
     const record=parse(doc), now=Math.max(record?.updatedAt??0,clock());
     let next, progress;
+    const verifies=[];
     if(input.action==="verified-read"||(input.action==="verified-start"&&record)){
       if(!record)return view(null,now);
       progress=advanceVerifiedWorld(record,now);
       if(!progress.catchingUp&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
       next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch};
     }else if(input.action==="verified-start"){
-      const capital=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined).capital;
-      progress=initialVerifiedWorld(input.difficulty,now,capital,input.timeZone);
-      next={version:1,difficulty:input.difficulty,timeZone:progress.timeZone,revision:1,clock:{offset:0},ai:progress.ai};
+      const fresh=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined);
+      progress=initialVerifiedWorld(input.difficulty,now,fresh.capital,input.timeZone);
+      next={version:1,campaignId:fresh.id,difficulty:input.difficulty,timeZone:progress.timeZone,revision:1,clock:{offset:0},ai:progress.ai};
     }else{
       if(!record)fail("Start a verified campaign first.",409);
       const requestId=input.requestId.toLowerCase();
@@ -364,14 +380,18 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       progress=advanceVerifiedWorld(record,now);
       if(progress.catchingUp)fail("Reopen the campaign to finish offline activity before issuing an order.",409);
       next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch,last:{id:requestId,fingerprint}};
-      if(!command(next,progress,input.command,input.args,progress.gameNow,now,uid))fail("That command is not available in the current city.",409);
+      if(input.command==="grantReceipt"){
+        const receiptId=input.args.id.toLowerCase(),receiptPath=userPath+"/civilisationShopReceipts/"+receiptId,receipt=await read(receiptPath);
+        if(!receipt?.updateTime||!grantVerifiedPurchase(progress,record,receiptId,receipt))fail("No matching purchase receipt for this city.",409);
+        verifies.push({verify:root+"/"+receiptPath,currentDocument:{updateTime:receipt.updateTime}});
+      }else if(!command(next,progress,input.command,input.args,progress.gameNow,now,uid))fail("That command is not available in the current city.",409);
     }
     next.updatedAt=now;
     Object.assign(next,serializeVerifiedWorld(progress));
     const payload=JSON.stringify(next);
     if(new TextEncoder().encode(payload).length>750_000)fail("This campaign exceeded the allowed data size.",503);
     if(await commit([
-      {verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},
+      {verify:root+"/"+userPath,currentDocument:{updateTime:account.updateTime}},...verifies,
       {update:{name:root+"/"+path,fields:{payload:{stringValue:payload}}},currentDocument:doc?{updateTime:doc.updateTime}:{exists:false}},
     ]))return view(next,now,progress,uid);
   }

@@ -380,7 +380,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const settleBox=el("section","civ-exp-gather");
   const settleDetails=el("p","civ-exp-muted");
   const settleButton=button("Send settlers","civ-exp-button civ-exp-primary");
-  settleBox.append(el("h2","","Found a city"),el("p","","250 trained Workers, 100 each of Food, Wood, Stone, Iron, and Gold, and an open city slot."),settleDetails,settleButton);
+  settleBox.append(el("h2","","Found a city"),el("p","","250 Workers and 10,000 of each resource, including Gold. The new city keeps 5,000 of each. Requires an open city slot."),settleDetails,settleButton);
   settleButton.addEventListener("click",()=>{
     if(!settleButton.disabled&&selectedSite?.type==="plains"){if(sendSettlement?.(selectedSite))closeTilePopup(true);updateMap();}
   });

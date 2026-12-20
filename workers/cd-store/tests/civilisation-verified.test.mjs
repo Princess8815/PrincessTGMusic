@@ -202,7 +202,7 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  await assert.rejects(f.cmd(1,1,"unlockCity"),{status:409});
  patchServer(f,r=>{
   r.empire.medals.cross=2;r.city.prestige=120;r.city.troops.worker=260;r.city.buildings.rallyStation=1;
-  Object.assign(r.city.resources,{wood:8000,stone:8000,food:8000,iron:8000,gold:8000});
+  Object.assign(r.city.resources,{wood:12000,stone:12000,food:12000,iron:12000,gold:12000});
   r.city.techLevels.agriculture=2;
  });
  const unlock=await f.cmd(1,2,"unlockCity");
@@ -223,7 +223,8 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  const child=await f.cmd(3,5,"selectCity",{id:uid});
  assert.equal(child.campaign.expansion.active,uid);
  assert.equal(child.campaign.city.techLevels.agriculture,2);
- assert.equal(child.campaign.city.troops.worker,0);
+ assert.equal(child.campaign.city.troops.worker,250);
+ assert.equal(child.campaign.city.resources.gold,5000);
  await f.cmd(4,6,"tax",{rate:20});
  const parent=await f.cmd(5,7,"selectCity",{id:1});
  assert.equal(parent.campaign.city.taxRate,0);
@@ -553,4 +554,23 @@ test("the daily wheel chooses and grants a server-owned prize exactly once",asyn
  const retry=(await f.cmd(1,500,"wheelSpin")).campaign;
  assert.deepEqual(retry.prizeWheel,first.prizeWheel);assert.deepEqual(retry.shopStock,first.shopStock);
  await assert.rejects(f.cmd(first.revision,501,"wheelSpin"),{status:409});
+});
+
+test("verified item grants require an account-owned receipt for that campaign and grant once",async()=>{
+ const f=fixture(), initial=await f.start("alice","easy");
+ const receiptId=id(610), args={id:receiptId}, path="users/alice/civilisationShopReceipts/"+receiptId;
+ await assert.rejects(f.cmd(1,611,"inventoryUse",{id:"builderScript",selection:""}),{status:409});
+ await assert.rejects(f.cmd(1,612,"grantReceipt",args),{status:409});
+ const receipt={updateTime:"fixture-receipt",fields:{action:{stringValue:"buy-portable"},server:{stringValue:"solo"},
+   item:{stringValue:"builderScript"},quantity:{integerValue:"1"},campaignId:{stringValue:initial.campaign.campaignId},
+   contents:{mapValue:{fields:{builderScripts:{integerValue:"1"}}}}}};
+ f.docs.set(path,receipt);
+ const granted=(await f.cmd(1,613,"grantReceipt",args)).campaign;
+ assert.equal(granted.builderScripts,1);
+ assert.equal((await f.cmd(granted.revision,614,"grantReceipt",args)).campaign.builderScripts,1);
+ const latest=(await f.load()).campaign;
+ const reset=(await f.call({action:"verified-reset",difficulty:"easy",revision:latest.revision})).campaign;
+ assert.notEqual(reset.campaignId,initial.campaign.campaignId);
+ await assert.rejects(f.cmd(reset.revision,615,"grantReceipt",args),{status:409});
+ assert.equal((await f.load()).campaign.builderScripts,0);
 });

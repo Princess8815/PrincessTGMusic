@@ -22,7 +22,9 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {fortQuote} from "./axolotl-civilisation-expeditions.mjs";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
 import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs";
-import {ITEMS} from "./axolotl-civilisation-shop-core.mjs";
+import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs";
+import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mjs";
+import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
@@ -265,13 +267,29 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   comfort?.addEventListener("click",()=>order("comfort",{}));
   const tax=get("#civ-tax");
   tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
+  const shop=get("[data-solo-shop]"), shopIcon=get(".civ-cart-link"), shopRows=get("[data-portable-shop-items]"),shopStatus=get("[data-portable-shop-status]");
+  const inventory=mountSoloInventory(root,{options:id=>soloInventoryOptions(state,id,now()),use:async(id,selection)=>{
+    if(blocked())return {error:"Confirm your last order first."};
+    const ok=await exchange(()=>session.command("inventoryUse",{id,selection}));
+    return ok?{message:"Item applied."}:{error:status?.textContent??"Could not use the item."};
+  }});
+  const purchases=shopRows?SOLO_STORE_ITEMS.map(item=>{
+    const button=root.ownerDocument.createElement("button");button.type="button";button.className="ptg-theme-exempt";shopRows.append(button);
+    const control=mountPortableCampaignItem(button,{item,campaignId:()=>current?.campaignId,
+      grant:receipt=>exchange(()=>session.command("grantReceipt",{id:receipt.id})),status:shopStatus,
+      onBalance:balance=>text(get("[data-portable-balance]"),"Star Coins: "+balance.toLocaleString("en-US")),
+      canBuy:()=>Boolean(current?.campaignId&&!blocked())});
+    if(user?.emailVerified)control.connect(user);return control;
+  }):[];
+  shopIcon?.addEventListener("click",event=>{if(shop){event.preventDefault();if(!shop.open)shop.showModal();render();}});
+  get("[data-open-solo-items]")?.addEventListener("click",()=>{shop?.close();inventory.open();render();});
   const wheelDialog=get("[data-prize-wheel]");
   const wheel=wheelDialog?mountPrizeWheel(wheelDialog,{spin:async()=>{
     if(blocked())return false;
     const ok=await exchange(()=>session.command("wheelSpin",{}));
     const prize=ok&&WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize);
     return prize?{prizeId:prize.id,label:prize.label}:false;
-  },openShop:()=>get("[data-solo-shop]")?.showModal()}):null;
+  },openShop:()=>{wheelDialog.close();if(!shop?.open)shop?.showModal();}}):null;
   get("[data-open-prize-wheel]")?.addEventListener("click",()=>{if(!blocked()){wheel?.open();render();}});
   const pause=get("[data-solo-pause]"), resume=get("[data-solo-resume]"), pauseDialog=get("[data-solo-pause-dialog]");
   pause?.addEventListener("click",()=>order("pause",{}));
@@ -323,7 +341,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     for(const [button,kind] of [[levy,"levy"],[comfort,"comfort"]])if(button){
       const q=cityLoyaltyQuote(state,kind,t,loyaltyOptions());button.disabled=blocked()||!q.allowed;button.title=q.reason;
     }
-    const shop=availableMarket();market.render({level:shop.level,slots:shop.level,shipments:shop.orders,offers:shop.offers,
+    const marketState=availableMarket();market.render({level:marketState.level,slots:marketState.level,shipments:marketState.orders,offers:marketState.offers,
       now:t,stock:state.resources,cap:MARKET_ORDER_CAP,expressItems:0,blocked:blocked()});
     for(const button of researchButtons){const id=button.dataset.tech;
       button.disabled=blocked()||!canResearch(state,id);
@@ -344,6 +362,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     text(get("[data-rally-march]"),march?(march.returnsAt?"Returning":"Marching")+" · "+durationLabel(Math.max(0,Math.ceil(((march.returnsAt??march.arrivesAt)-t)/1000))):"No active march from this city.");
     queues.render(state,t,{march,incoming:incoming()});
     operations.render(state,t);alliance.render();renderRelief(t);
+    inventory.render(current.shopStock.soloItems,blocked());
+    if(shop?.open)for(const control of purchases)control.refresh();
     wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,
       price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize)?.label,blocked:blocked()});
   }

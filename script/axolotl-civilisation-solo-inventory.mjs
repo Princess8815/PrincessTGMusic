@@ -57,8 +57,8 @@ export function mountSoloInventory(root,{use,options}={}){
         pick.setAttribute("aria-label",id==="advancedTp"?"Destination coordinates":"Target for "+item.name);
         if(id==="advancedTp"){pick.type="text";pick.placeholder="X, Y";}
         card.append(title,desc,pick,btn);host.append(card);row={card,title,btn,pick,key:""};controls.set(id,row);
-        btn.addEventListener("click",()=>{
-          try{const result=use(id,pick.value);status.textContent=result?.message??result?.error??"That item could not be used.";}
+        btn.addEventListener("click",async()=>{
+          try{const result=await use(id,pick.value);status.textContent=result?.message??result?.error??"That item could not be used.";}
           catch{status.textContent="That item could not be used.";}
         });
       }
