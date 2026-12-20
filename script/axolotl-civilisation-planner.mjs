@@ -2,6 +2,9 @@ export const PLAN_SIZE=7;
 export const PLAN_CELLS=PLAN_SIZE**2;
 export const HALL_WIDTH=3;
 export const HALL_HEIGHT=2;
+// Exact layout saved in the original playable city: 3-by-2 hall and cross streets.
+export const DEFAULT_SOLO_PLAN=Object.freeze({hall:2,roads:Object.freeze([17,21,22,23,24,25,26,27,31,38,45])});
+export const OLD_SOLO_PLAN=Object.freeze({hall:2,roads:Object.freeze([0,1,7,8,14,15,16,17,18,19,20])});
 const validCell=i=>Number.isSafeInteger(i)&&i>=0&&i<PLAN_CELLS;
 export function hallCells(anchor){
   if(!validCell(anchor)||anchor%PLAN_SIZE+HALL_WIDTH>PLAN_SIZE||Math.floor(anchor/PLAN_SIZE)+HALL_HEIGHT>PLAN_SIZE)return [];

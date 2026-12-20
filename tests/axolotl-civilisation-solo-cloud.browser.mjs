@@ -88,5 +88,33 @@ try {
  assert.deepEqual(restored.city.plan,plan);
  assert.equal(restored.city.lots[28].level,3);
  assert.equal(await v('document.querySelector(".civ-heading h1").textContent.includes("Beta 1.0.0")'),true);
+ // Exercise the original tabs and dialogs, and keep both rails within the viewport.
+ await v('document.body.classList.add("ptg-shell-ready"); if(!document.querySelector(".ptg-sidebar")){const nav=document.createElement("aside");nav.className="ptg-sidebar";document.body.append(nav)}');
+ for(const width of [1920,1280,900,390]){
+  await c('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  await ready('window.innerWidth==='+width);
+  await pause(200);
+  const geometry=await v("(()=>{const bound=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right,r.top]};return {client:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,city:bound(\".civ-planner-board\"),res:bound(\"[data-city-resources]\"),queue:bound(\"[data-city-queues]\"),shop:bound(\".civ-cart-link\"),radio:bound(\".civ-radio-link\")}})()");
+  assert.ok(geometry.body<=geometry.client+1,JSON.stringify({width,geometry}));
+  for(const r of [geometry.city,geometry.res,geometry.queue,geometry.shop,geometry.radio])assert.ok(r[0]>=-1&&r[1]<=geometry.client+1,JSON.stringify({width,geometry}));
+ }
+ for(const page of ["map","dungeon","reports","quests","city"]){
+  await click("[data-civ-view="+page+"]");
+  await ready('!document.querySelector("[data-civ-view-panel='+page+']").hidden');
+ }
+ await click("[data-solo-alliance]");
+ await ready('document.querySelector("#solo-alliance-dialog").open');
+ await v('document.querySelector("#solo-alliance-dialog").close()');
+ await click('[data-plan-cell="1"]');
+ await ready('!!document.querySelector("dialog.civ-building-dialog[open]")');
+ await c("Page.navigate",{url:title});
+ await ready('document.querySelector("[data-solo-menu]")?.open');
+ docs.clear();
+ await v("localStorage.clear(); window.confirm=()=>true;");
+ await click("[data-solo-new] button");
+ await ready('document.querySelector("[data-solo-account-status]")?.textContent.includes("Saved to Firebase")');
+ assert.equal(await v('[...document.querySelectorAll("[data-terrain=road]")].map(b=>b.dataset.planCell).join(",")'),"17,21,22,23,24,25,26,27,31,38,45");
+ assert.equal(await v('document.querySelectorAll("[data-terrain=hall]").length'),6);
+ assert.equal(docs.get("users/fixture/civilisationSoloBackups/continue").revision,1);
  console.log("Original Solo: raw old save opens, account save uploads, and a browser with no local copy recovers the same roads, Town Hall location, House, and resources.");
 } finally {ws?.close();chrome.kill();server.close();}

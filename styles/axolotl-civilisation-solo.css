@@ -18,3 +18,22 @@
 }
 [data-civ-player-counts] span{padding:.25rem .55rem;border:1px solid #67708e;border-radius:.45rem;background:#20283b}
 [data-civ-player-counts] strong{color:#fbefef;font-variant-numeric:tabular-nums}
+
+/* Solo launcher only: keep the original in-game dialogs untouched. */
+.civ [data-solo-menu]{box-sizing:border-box;width:min(36rem,calc(100% - 1.25rem));max-width:none;max-height:calc(100dvh - 1.25rem);padding:clamp(.8rem,4vw,1.35rem);border-color:#746897;background:linear-gradient(155deg,#2c2448,#1b2037 70%);box-shadow:0 1.4rem 4rem #080715b5;text-align:left}
+[data-solo-menu] .civ-solo-title-bar{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.85rem}
+[data-solo-menu] .civ-solo-title-bar small{color:#d7b9ef;font-size:.68rem;letter-spacing:.11em;font-weight:750}
+[data-solo-menu] .civ-solo-title-bar :is(h2,form){margin:0}
+[data-solo-menu] .civ-solo-menu-section{margin:.6rem 0;min-width:0;padding:.7rem .8rem;background:#131c30a0;border:1px solid #53496e;border-radius:.65rem}
+[data-solo-menu] .civ-solo-menu-section h3{margin:0 0 .4rem;font-size:1rem}
+[data-solo-menu] p{margin:.45rem 0 0;font-size:.83rem;color:#ddd2eb;overflow-wrap:anywhere}
+[data-solo-menu] .civ-solo-actions{margin:0}
+[data-solo-menu] :is(button,select){box-sizing:border-box;margin:0;min-height:2.25rem;max-width:100%;color:#f5efff;background:#302746;border:1px solid #766696;padding:.38rem .65rem}
+[data-solo-menu] [data-solo-new] button,[data-solo-menu] [data-solo-continue]:not(:disabled){background:#5a4492;border-color:#aa92e5}
+[data-solo-menu] button:disabled{opacity:.52;cursor:default}
+[data-solo-menu] :is(button,select):focus-visible{outline-offset:2px}
+[data-solo-menu] [hidden]{display:none!important}
+.civ-solo-new-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem .7rem;flex-wrap:wrap}
+.civ-solo-new-row label{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.85rem}
+.civ-solo-save-options summary{cursor:pointer;font-size:.83rem;color:#dfc9f7;margin:.7rem 0 .35rem}
+@media(pointer:coarse){[data-solo-menu] :is(button,select){min-height:44px}}

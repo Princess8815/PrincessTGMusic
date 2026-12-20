@@ -3,6 +3,8 @@ import {encodeSoloFile,decodeSoloFile} from "./axolotl-civilisation-solo-files.m
 const LENGTH=125_000, MAX_PARTS=80, SLOT="continue";
 const format="axolotl-solo-cloud-1";
 const marker="ptg:civ:solo-cloud-binding";
+export const SOLO_NEW_BACKUP="ptg:civ:solo-new-backup";
+export const soloCloudHost=hostname=>["localhost","127.0.0.1","princesstg-creations.com","www.princesstg-creations.com"].includes(hostname);
 const idOk=id=>typeof id==="string"&&/^[A-Za-z0-9-]{1,80}$/.test(id);
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 export const canUseSoloCloud=user=>!!user?.uid&&user.emailVerified===true&&!user.isAnonymous;

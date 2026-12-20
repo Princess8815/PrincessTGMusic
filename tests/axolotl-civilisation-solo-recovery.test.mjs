@@ -49,14 +49,14 @@ test("the launcher copies the exact saved plan, with fresh progress and no share
 test("a starter that lost the custom plan recovers it from the earlier campaign",()=>{
  const s=store(), old=freshCampaign("easy",1100,{hall:8,roads:[0,4,12,13,17]});
  replaceCampaign(s,old);
- const starter=freshCampaign("normal",1200);
+ const starter=freshCampaign("normal",1200,{hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]});
  replaceCampaign(s,starter);
  const repaired=repairFreshSoloPlan(s,currentCampaign(s));
  assert.deepEqual(repaired.capital.city.plan,old.capital.city.plan);
  assert.deepEqual({...repaired.capital,city:null},{...starter.capital,city:null});
  assert.deepEqual(currentCampaign(s).capital.city.plan,starter.capital.city.plan);
  const latest=structuredClone(starter);
- latest.capital.city.lots[38]={id:"house",level:1};
+ latest.capital.city.lots[5]={id:"house",level:1};
  assert.equal(repairFreshSoloPlan(s,latest),latest);
  assert.deepEqual(savedSoloPlan(s),old.capital.city.plan);
 });
@@ -66,4 +66,14 @@ test("an account's older local plan is reused without importing progress or touc
  s.setItem(name+":fresh-solo",JSON.stringify({state:old.capital}));
  assert.deepEqual(savedSoloPlan(s,{key:name}),old.capital.city.plan);
  assert.notDeepEqual(savedSoloPlan(s,{key:name+"-different"}),old.capital.city.plan);
+});
+
+test("the packaged plan matches the saved cross on all six hall tiles and eleven road tiles",()=>{
+ const fresh=freshCampaign("normal",1200);
+ assert.deepEqual(fresh.capital.city.plan,{hall:2,roads:[17,21,22,23,24,25,26,27,31,38,45]});
+ const launch=freshCampaign("normal",1201,{hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]});
+ const s=store();
+ assert.deepEqual(repairFreshSoloPlan(s,launch).capital.city.plan,fresh.capital.city.plan);
+ launch.capital.city.lots[22]={id:"house",level:3};
+ assert.equal(repairFreshSoloPlan(s,launch),launch);
 });

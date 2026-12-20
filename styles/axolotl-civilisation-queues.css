@@ -37,3 +37,21 @@
 .civ-city-resources:not([data-placement=side]) .civ-counts{grid-template-columns:repeat(7,minmax(0,1fr))}
 .civ-city-resources:not([data-placement=side]) .civ-counts dd{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:36rem){.civ-city-resources:not([data-placement=side]) .civ-counts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Keep the existing board dimensions, including at browser zoom. */
+#civ-city-view .civ-village{box-sizing:border-box;min-width:0}
+.civ-world-page #civilisation{max-width:100%;min-width:0}
+.civ-world-page .civ-city-shortcuts{display:flex;flex-wrap:wrap;gap:.4rem .65rem}
+.civ-world-page .civ-city-shortcuts :is(.civ-radio-link,.civ-cart-link){position:static;width:3.9rem;height:3.9rem}
+
+/* The fixed site sidebar consumes part of the viewport. Keep the rails in flow
+   when the centered board plus both rails cannot fit, including during zoom. */
+@media(max-width:92rem){
+  #civ-city-view :is(.civ-city-queues,.civ-city-resources)[data-placement=side]{position:static;width:auto;margin:.4rem 0 .6rem}
+  #civ-city-view .civ-city-queues[data-placement=side] ul{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #civ-city-view .civ-city-resources[data-placement=side] .civ-counts:not([hidden]){grid-template-columns:repeat(7,minmax(0,1fr))}
+  #civ-city-view .civ-city-resources[data-placement=side] .civ-counts div{display:block;text-align:center}
+  #civ-city-view .civ-city-resources[data-placement=side] .civ-counts dd{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:36rem){#civ-city-view .civ-city-resources[data-placement=side] .civ-counts:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:26rem){#civ-city-view .civ-city-queues[data-placement=side] ul{grid-template-columns:1fr}}

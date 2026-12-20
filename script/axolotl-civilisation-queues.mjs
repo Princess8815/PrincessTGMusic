@@ -94,8 +94,10 @@ export function mountCityQueues(root){
       setLayoutValue(parent,"--city-rail-top",Math.max(0,boardBox.top-box.top)+"px");
     }
     // Only occupy existing gutters; keep the board's dimensions and stack panels on small screens.
+    const sidebar=doc.querySelector(".ptg-sidebar");
+    const sidebarRight=sidebar&&view.matchMedia("(min-width:851px)").matches?sidebar.getBoundingClientRect().right:0;
     placeRail(panel,doc.documentElement.clientWidth-box.right,hasBoard);
-    if(resources)placeRail(resources,box.left,hasBoard);
+    if(resources)placeRail(resources,box.left-Math.max(0,sidebarRight),hasBoard);
   };
   if(view?.ResizeObserver){
     const observer=new view.ResizeObserver(drawPlacement);

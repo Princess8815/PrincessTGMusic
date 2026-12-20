@@ -6,11 +6,11 @@ import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyB
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=2";
 import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
-import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud} from "./axolotl-civilisation-solo-cloud.mjs?v=1";
+import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=live-backup-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=beta-1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=cloud-backup-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=saved-city-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=cloud-backup-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -31,11 +31,11 @@ import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
 import {cityWorldId,worldPointForCityId} from "./axolotl-civilisation-world-navigation.mjs";
-import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=manual-expansion-1";
+import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=saved-city-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=queue-level-2";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=city-viewport-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=decade-scripts-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
@@ -295,17 +295,21 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const accountSave=root.querySelector("[data-solo-account-save]");
   const accountStatus=root.querySelector("[data-solo-account-status]");
   let cloudSavedAt=0, cloudBlocked=false;
-  async function saveSoloAccount(interactive=false){
+  async function saveSoloAccount(interactive=false,initialize=false){
     const owner=soloCloudOwner, store=soloCloudStore;
     if(!owner||!store||soloCloudBusy||switchingSoloTab||!campaign?.id)return false;
     let rev=soloCloudBinding(globalThis.sessionStorage,owner.uid,campaign.id);
-    if(!interactive&&(rev===null||cloudBlocked||wallNow()-cloudSavedAt<60_000||lastLocalSave<=cloudSavedAt))return false;
+    if(!interactive&&!initialize&&(rev===null||cloudBlocked||wallNow()-cloudSavedAt<60_000||lastLocalSave<=cloudSavedAt))return false;
     soloCloudBusy=true;accountSave.disabled=true;
     if(interactive)text(accountStatus,"Saving to Firebase…");
     try{
-      if(interactive){
+      if(interactive||initialize){
         const current=await store.head(owner.uid);
         if(owner!==soloCloudOwner||switchingSoloTab)return false;
+        if(current&&initialize){
+          text(accountStatus,"An account save already exists. Use Save to Firebase to replace it, or continue it from Solo Menu.");
+          return false;
+        }
         if(current&&current.revision!==rev&&!globalThis.confirm("Replace the Firebase backup with this browser’s current city? You can continue the existing Firebase backup from Solo Menu instead.")){
           text(accountStatus,"Firebase backup unchanged.");return false;
         }
@@ -1706,7 +1710,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         });
       }).catch(()=>text(status,"Account connection unavailable."));
   }
-  if(fileMode&&accountSave&&["127.0.0.1","localhost"].includes(location.hostname)){
+  if(fileMode&&accountSave&&soloCloudHost(location.hostname)){
     accountSave.addEventListener("click",()=>void saveSoloAccount(true));
     Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js"),import(cdn+"firebase-firestore.js")])
       .then(([{auth,db,usingLocalFirebaseEmulators},{onIdTokenChanged},sdk])=>{
@@ -1718,6 +1722,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
           accountSave.hidden=!next;accountSave.disabled=soloCloudBusy||!next;cloudBlocked=false;
           cloudSavedAt=wallNow();
           text(accountStatus,next&&soloCloudBinding(globalThis.sessionStorage,next.uid,campaign.id)?"Firebase autosave on for this game.":"");
+          if(next)try{
+            if(globalThis.sessionStorage.getItem(SOLO_NEW_BACKUP)===campaign.id){
+              globalThis.sessionStorage.removeItem(SOLO_NEW_BACKUP);
+              void saveSoloAccount(false,true);
+            }
+          }catch{}
         });
       }).catch(()=>{});
     globalThis.setInterval(()=>void saveSoloAccount(),15_000);

@@ -1,4 +1,4 @@
-.civ-world-header:has([data-civ-empire]){grid-template-columns:auto minmax(12rem,1fr) auto}
+.civ-world-header:has([data-civ-empire]){grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,auto)}
 .civ-world-header:has([data-civ-empire]) .auth-bar{justify-content:flex-end}
 .civ-world-header:has([data-civ-empire]) [data-civ-world]{gap:.3rem;flex-wrap:wrap}
 .civ-empire-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.15rem .65rem;font:.77rem/1.25 system-ui,sans-serif;min-width:0}
@@ -76,3 +76,9 @@
 .civ-portable-shop{margin-top:.8rem;border-top:1px solid #566684;padding-top:.65rem}.civ-portable-shop h3{margin:0}.civ-portable-shop p{margin:.25rem 0;font-size:.8rem}.civ-portable-shop [data-portable-shop-items]{display:grid;gap:.45rem;margin:.4rem 0}.civ-portable-shop article{padding:.45rem .55rem;border:1px solid #566684;border-radius:.38rem}.civ-portable-shop [data-portable-shop-status]:empty{display:none}
 
 .civ-marketplace form:not([method=dialog]){display:grid;gap:.5rem}.civ-marketplace form label{display:grid;gap:.16rem}.civ-marketplace :is(select,input){width:100%;min-width:0;box-sizing:border-box}.civ-marketplace :is(p,ul){font-size:.84rem}.civ-marketplace ul{padding:0;list-style:none}.civ-marketplace li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem;margin:.3rem 0;padding:.35rem;background:#172033}.civ-marketplace :is([data-market-status],[data-relief-status]):empty{display:none}
+
+.civ-world-header :is(#auth-container,.auth-bar){min-width:0;overflow-wrap:anywhere}
+.civ-world-header .auth-bar{flex-wrap:wrap}
+.civ-empire-cycle,.civ-empire-expansion{max-width:100%;flex-wrap:wrap}
+.civ-quest-row{flex-wrap:wrap;overflow-wrap:anywhere}
+.civ-world-page dialog.civ-solo-menu{box-sizing:border-box;overscroll-behavior:contain}

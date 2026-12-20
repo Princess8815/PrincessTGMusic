@@ -6,10 +6,10 @@
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=village-title-art-2">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=solo-menu-2">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=original-beta-2"></script>
+<script type="module" src="../script/axolotl-civilisation-launcher.mjs?v=saved-city-1"></script>
 </head>
 <body class="civ-title-screen">
 <div id="auth-container"></div>
@@ -38,24 +38,36 @@
     <p class="civ-launch-status" data-server-status role="status" hidden></p>
   </section>
   <dialog class="civ-panel civ-solo-menu" data-solo-menu aria-labelledby="solo-title">
-    <h2 id="solo-title">Solo campaign</h2>
-    <p>You can continue an account save, use this browser’s copy, or load an older save file.</p>
-    <div class="civ-solo-actions">
-      <button type="button" data-solo-continue>Continue</button>
-      <button type="button" data-solo-account-load hidden>Continue from Firebase</button>
-      <button type="button" data-solo-load>Load Game</button>
-      <button type="button" data-solo-cloud>Find older Solo saves</button>
-      <button type="button" data-remove-local-solo hidden>Delete current local Solo save</button>
-      <input type="file" accept=".axociv,application/json" data-solo-file hidden>
-    </div>
-    <ul class="civ-solo-recovery" data-solo-recovery></ul>
-    <form data-solo-new>
-      <label>New game difficulty <select data-solo-difficulty aria-describedby="solo-mode-description"></select></label>
+    <header class="civ-solo-title-bar">
+      <div><small>SERVER 1 · SOLO</small><h2 id="solo-title">Solo campaign</h2></div>
+      <form method="dialog"><button type="submit" aria-label="Back to servers">Back to servers</button></form>
+    </header>
+    <section class="civ-solo-menu-section" aria-labelledby="solo-resume">
+      <h3 id="solo-resume">Resume a game</h3>
+      <div class="civ-solo-actions">
+        <button class="ptg-theme-exempt" type="button" data-solo-continue>Continue</button>
+        <button class="ptg-theme-exempt" type="button" data-solo-account-load hidden>Continue from Firebase</button>
+        <button class="ptg-theme-exempt" type="button" data-solo-load>Load game file</button>
+        <input type="file" accept=".axociv,application/json" data-solo-file hidden>
+      </div>
+      <p data-solo-title-status role="status"></p>
+    </section>
+    <form class="civ-solo-menu-section" data-solo-new>
+      <h3>Start a new game</h3>
+      <div class="civ-solo-new-row">
+        <label>Difficulty <select aria-label="Difficulty" data-solo-difficulty aria-describedby="solo-mode-description"></select></label>
+        <button class="ptg-theme-exempt" type="submit">New Game</button>
+      </div>
       <p id="solo-mode-description"></p>
-      <button type="submit">New Game</button>
     </form>
-    <p data-solo-title-status role="status"></p>
-    <form method="dialog"><button>Back to servers</button></form>
+    <details class="civ-solo-save-options">
+      <summary>More save options</summary>
+      <div class="civ-solo-actions">
+        <button class="ptg-theme-exempt" type="button" data-solo-cloud>Find older Solo saves</button>
+        <button class="ptg-theme-exempt" type="button" data-remove-local-solo hidden>Delete current local save</button>
+      </div>
+      <ul class="civ-solo-recovery" data-solo-recovery></ul>
+    </details>
   </dialog>
 </main>
 </body>
