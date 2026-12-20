@@ -1,0 +1,7 @@
+.civ-verified [hidden]{display:none!important}
+.civ-verified form,.civ-verified-totals{display:flex;flex-wrap:wrap;gap:.45rem .8rem;align-items:center}
+.civ-verified :is(form,details){margin-block:.6rem}
+.civ-verified-totals>div{padding:.25rem .45rem}
+.civ-verified form input{max-width:6rem}
+.civ-verified :is(button,select,input){font:inherit}
+.civ-verified details summary{cursor:pointer;font-weight:650}

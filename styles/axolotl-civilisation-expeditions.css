@@ -1,0 +1,116 @@
+/* The world tabs live next to account controls, never inside a changing view. */
+.civ-world-page{--civ-shell-top:0px;--civ-shell-left:0px;--civ-toolbar-height:3.6rem}
+.civ-world-page.ptg-shell-ready{--civ-shell-left:var(--ptg-sidebar-width,0px)}
+.civ-world-header{box-sizing:border-box;position:fixed;z-index:970;inset:var(--civ-shell-top) 0 auto var(--civ-shell-left);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;padding:.42rem clamp(.65rem,2vw,1.25rem);min-height:3.6rem;background:var(--ptg-secondary,#1f2937);color:#f3efff;border-bottom:1px solid #484269}
+.civ-world-spacer{height:var(--civ-toolbar-height)}
+.civ-world-header .auth-bar{background:transparent;max-width:none;margin:0;padding:.3rem 0}
+[data-civ-world]{display:flex;gap:.45rem;align-items:center;margin:0}
+[data-civ-world] :is([data-civ-view],[data-solo-alliance]){color:inherit;background:#232344;border:1px solid #57527a;border-radius:.55rem;padding:.48rem clamp(.62rem,1.2vw,1rem);min-height:40px;font:650 .94rem/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+[data-civ-world] [aria-selected=true]{background:#7565d3;color:white;border-color:#9c91f5}
+[data-civ-view-panel][hidden],.civ-exp-mapcard [hidden],.civ-exp-content [hidden]{display:none!important}
+[data-civ-view-panel=map]:not([hidden]),[data-civ-view-panel=dungeon]:not([hidden]){box-sizing:border-box;position:fixed;z-index:960;inset:calc(var(--civ-shell-top) + var(--civ-toolbar-height)) 0 0 var(--civ-shell-left);overflow:auto;overscroll-behavior:contain;padding:1.25rem clamp(1rem,4vw,3rem) 2rem;background:radial-gradient(ellipse at 12% 0%,#292346 0,transparent 56%),#141326;color:#f2efff;text-align:left}
+@media(max-width:850px){.civ-world-page.ptg-shell-ready{--civ-shell-top:var(--ptg-bar-height,62px)}}
+@media(max-width:600px){.civ-world-header{grid-template-columns:1fr;gap:.2rem}.civ-world-header .auth-bar{font-size:.78rem;padding-block:.15rem}.civ-world-header #auth-container:empty{display:none}}
+.civ-exp-content{max-width:70rem;margin:0 auto}
+.civ-exp-intro{margin:0 0 1.3rem}
+.civ-exp-intro h1{margin:.18rem 0 .4rem;font-size:clamp(2rem,5vw,3.2rem);line-height:1}
+.civ-exp-intro p,.civ-exp-lede,.civ-exp-muted{color:#c5bedf}
+.civ-exp-intro p{max-width:64ch;margin:.3rem 0}
+.civ-exp-eyebrow{font-size:.77rem;text-transform:uppercase;letter-spacing:.18em;font-weight:750;color:#c3b4ff}
+.civ-exp-levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.55rem;margin:0 0 1rem}
+.civ-exp-level,.civ-exp-button{background:#2f2a4d;color:#f3efff;border:1px solid #60568d;border-radius:.55rem;cursor:pointer}
+.civ-exp-level{display:grid;text-align:left;gap:.19rem;padding:.55rem .76rem}
+.civ-exp-level small{color:#ddd4ff}
+.civ-exp-level[aria-pressed=true],.civ-exp-primary{background:#6857bb;border-color:#a69af2}
+.civ-exp-level:focus-visible,.civ-exp-button:focus-visible,[data-civ-world] button:focus-visible,.civ-exp-unit input:focus-visible{outline:2px solid #d3c3ff;outline-offset:2px}
+.civ-exp-button{padding:.57rem .82rem;font-weight:650}
+.civ-exp-button:disabled{opacity:.5;cursor:default}
+.civ-exp-layout{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:start;gap:1rem}
+.civ-exp-card{min-width:0;padding:1.05rem;border:1px solid #484269;border-radius:.8rem;background:#25213c;box-shadow:0 10px 30px #0d0b1e60}
+.civ-exp-card h2{margin:0 0 .55rem;font-size:1.2rem}
+.civ-exp-card p{line-height:1.4;margin:.42rem 0}
+.civ-exp-status{color:#e3d8ff;font-weight:700}
+.civ-exp-banner{padding:.7rem .9rem;color:#fff1c8;background:#3b302b;border:1px solid #826c4c;border-radius:.55rem}
+.civ-exp-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.78rem 0}
+.civ-exp-unit{display:grid;gap:.16rem;padding:.4rem .5rem;background:#1b1831;border:1px solid #403858;border-radius:.5rem}
+.civ-exp-unit span{font-weight:650}
+.civ-exp-unit input{box-sizing:border-box;width:100%;min-width:0;padding:.26rem .45rem;background:#242039;color:#f3efff;border:1px solid #6c6194;border-radius:.3rem}
+.civ-exp-unit small{color:#bbb2d6}
+.civ-exp-order-total{color:#ffdba3;font-weight:700}
+.civ-exp-actions,.civ-exp-map-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.7rem}
+.civ-exp-results{margin-top:1rem}
+.civ-exp-mapcard{max-width:42rem}
+.civ-exp-map-grid{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border:1px solid #6c6391;border-radius:.6rem;background-color:#232b43;background-image:linear-gradient(#b9a9df20 1px,transparent 1px),linear-gradient(90deg,#b9a9df20 1px,transparent 1px),radial-gradient(ellipse at 20% 70%,#38514b 0,transparent 60%),radial-gradient(ellipse at 75% 24%,#50496a 0,transparent 55%);background-size:3.125% 3.125%,3.125% 3.125%,100% 100%,100% 100%}
+.civ-exp-marker{position:absolute;display:grid;place-items:center;width:1.2rem;height:1.2rem;border-radius:.35rem;transform:translate(-50%,-50%);text-shadow:0 1px 2px #141125;box-shadow:0 0 0 1px #eee6ff;background:#241e3d}
+.civ-exp-marker-city{color:#a9ecdb}.civ-exp-marker-dungeon{color:#ffc99a}
+.civ-exp-map-size{position:absolute;right:.5rem;bottom:.42rem;padding:.15rem .34rem;background:#201a35;border-radius:.27rem;font-size:.78rem}
+@media(max-width:680px){.civ-exp-layout{grid-template-columns:minmax(0,1fr)}.civ-exp-levels{grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem}.civ-exp-level{min-block-size:3rem;padding:.44rem .6rem}}
+
+.civ-report-armies{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.75rem;margin:.75rem 0}
+.civ-report-armies>div{min-width:0;border:1px solid #3d5264;border-radius:.6rem;padding:.65rem .8rem;background:#172331}
+.civ-report-armies>div[hidden]{display:none}
+.civ-report-armies h3{font-size:1rem;margin:0 0 .35rem}
+.civ-report-armies p{overflow-wrap:anywhere}
+
+.civ-exp-world-grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));position:relative;width:100%;aspect-ratio:1;max-height:65vh;overflow:hidden;border:1px solid #6c6391;border-radius:.55rem;touch-action:none;user-select:none}
+.civ-exp-world-tile{display:grid;place-items:center;min-width:0;padding:0;border:1px solid #bac2d030;border-radius:0;background:#566744;color:#f4f1df;font:700 clamp(.62rem,2vw,.9rem)/1 system-ui}
+.civ-exp-world-tile[data-terrain=forest]{background:#344c43}.civ-exp-world-tile[data-terrain=mountain]{background:#5f555f}
+.civ-exp-world-tile[data-terrain=hills]{background:#726347}.civ-exp-world-tile[data-terrain=water]{background:#345b74}
+.civ-exp-world-tile[data-dungeon-site]{background:#574177;border:1px solid #ad92df;cursor:pointer}
+.civ-exp-world-tile[data-dungeon-site][aria-pressed=true]{background:#8666bd;border-color:#e8dcfa}
+.civ-exp-world-tile[data-city]{background:#326a63;color:#e2fff4}
+.civ-exp-compass{display:flex;flex-wrap:wrap;gap:.3rem}.civ-exp-compass button{padding:.28rem .6rem}
+.civ-exp-map-legend{margin:0 0 .6rem}.civ-exp-map-legend select{max-width:100%;min-width:0}
+.civ-exp-site-info{margin-top:.5rem}
+.civ-exp-site-info[hidden]{display:none!important}
+
+.civ-exp-world-tile[data-barbarian-city]{background:#833f44;color:#fff0e7;border:1px solid #efaa95;cursor:pointer}
+.civ-exp-world-tile[data-barbarian-city][aria-pressed=true]{background:#aa514f;border-color:#fff2d1}
+.civ-exp-map-raid{margin-top:1rem}
+.civ-exp-map-raid > button{margin-bottom:.65rem}
+
+.civ-exp-world-tile[data-city-tier]{position:relative;overflow:hidden;padding:0;color:transparent}
+.civ-exp-world-tile .civ-city-art{width:100%;height:100%;max-height:100%;position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 1px 1px #18203990);pointer-events:none}
+.civ-exp-city-level{position:absolute;right:1px;bottom:1px;padding:1px 3px;background:#1f1c27;border-radius:4px;color:#fff;font-size:clamp(.51rem,1.45vw,.7rem);line-height:1}
+.civ-town-art{float:right;width:clamp(58px,12vw,96px);height:auto;pointer-events:none}
+.civ-town-art svg{width:100%;height:auto}
+.civ-town-hall::after{content:"";display:block;clear:both}
+
+.civ-exp-world-tile[data-valley]{position:relative;min-inline-size:0;padding:0;cursor:pointer;color:#fff4d3;border:1px solid transparent}
+.civ-exp-world-tile[data-terrain=desert]{background:#775b3e}
+.civ-exp-world-tile[data-terrain=lake]{background:#365879}
+.civ-exp-world-tile[data-terrain=swamp]{background:#405541}
+.civ-exp-world-tile[data-terrain=grassland]{background:#526747}
+.civ-exp-world-tile[data-terrain=plains]{background:#666747}
+.civ-exp-world-tile[data-valley][aria-pressed=true]{border-color:#ffe59b;box-shadow:inset 0 0 0 1px #ffe59b}
+.civ-exp-valley-icon{font-size:clamp(.63rem,3.1vw,1.24rem);line-height:1}
+.civ-exp-valley-level{position:absolute;inset:auto .12rem .04rem auto;font-size:.59rem;line-height:1;color:#fff;text-shadow:0 1px 2px #000}
+
+.civ-map-flag{position:absolute;top:3px;right:3px;width:13px;height:15px;pointer-events:none;z-index:2}
+.civ-map-flag::before{content:"";position:absolute;left:1px;top:1px;width:2px;height:13px;background:#eef0f7;box-shadow:0 0 1px #111}
+.civ-map-flag::after{content:"";position:absolute;left:3px;top:1px;width:10px;height:8px;background:var(--civ-flag,#a1a1aa);clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%);filter:drop-shadow(0 0 1px #111)}
+[data-map-flag=neutral]{--civ-flag:#a1a1aa}
+[data-map-flag=ally]{--civ-flag:#49df83}
+[data-map-flag=enemy]{--civ-flag:#f25a61}
+[data-map-flag=barbarian]{--civ-flag:#09090b}
+[data-map-flag=dungeon]{--civ-flag:#ffd34c}
+.civ-map-flag-key{display:flex;flex-wrap:wrap;gap:.38rem .75rem;margin:0;padding:0;list-style:none;font-size:.78rem}
+.civ-map-flag-key li{display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
+.civ-map-flag-key .civ-map-flag{position:relative;inset:auto}
+[data-map-flag=ancient]{--civ-flag:#bd8ffc}
+[data-map-flag=capital]{--civ-flag:#ffc350}
+.civ-map-tile-popup{
+  box-sizing:border-box;position:fixed;inset:auto;margin:0;z-index:980;
+  width:min(25rem,calc(100vw - 16px));max-height:min(32rem,calc(100dvh - 16px));
+  overflow:auto;overscroll-behavior:contain;padding:.7rem .8rem;
+  background:#23213a;color:#fbf4ff;border:1px solid #8175a6;border-radius:.65rem;
+  box-shadow:0 .55rem 1.65rem #08061999;color-scheme:dark;
+}
+.civ-map-tile-popup[hidden]{display:none!important}
+.civ-map-tile-popup .civ-map-tile-top{display:flex;align-items:center;justify-content:space-between;gap:.55rem}
+.civ-map-tile-popup h2{font-size:1rem;margin:0;color:inherit}
+.civ-map-tile-popup p{font-size:.84rem;margin:.35rem 0}
+.civ-map-tile-scores{color:#e7c9ff;font-variant-numeric:tabular-nums}
+.civ-map-tile-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin:.55rem 0 0}
+.civ-map-tile-popup .civ-exp-gather{margin:.5rem 0 0;padding:.48rem .54rem}
+.civ-map-tile-popup [data-civ-scout-form]{min-width:0}

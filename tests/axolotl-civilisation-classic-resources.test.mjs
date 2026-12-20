@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {advanceCivilisation,grossProductionRate,resourceCap,restoreCivilisation,serializeCivilisation,freePopulation,resourceRates,startFieldUpgrade} from "../script/axolotl-civilisation-core.mjs";
+import {fieldStats,setFieldProduction} from "../script/axolotl-civilisation-fields.mjs";
+const at=1000,options={upgradeAcademy:true,soloLoyalty:true,classicHousing:true,classicResources:true};
+const seed={economyVersion:17,city:{base:{townHall:1},lots:{20:{id:"house",level:5}}},population:1000,
+  buildings:{townHall:1,farm:2,woodcutter:1,quarry:1,ironMine:1,house:1},fieldLevels:{farm:{1:3},quarry:{0:2}},
+  resources:{food:100,wood:100,stone:100,iron:100,gold:100}};
+test("Classic crews, production and capacity scale by each field's level",()=>{
+  const s=restoreCivilisation(seed,at,options);
+  assert.deepEqual([fieldStats(s,"farm",1),fieldStats(s,"quarry",2),fieldStats(s,"ironMine",10)],[
+    {workers:10,output:100,capacity:10000},{workers:60,output:300,capacity:30000},{workers:1375,output:5500,capacity:550000}]);
+  assert.equal(fieldStats(s,"ironMine",11).capacity,660000);
+  assert.deepEqual([s.workers.farm,s.workers.woodcutter,s.workers.quarry,s.workers.ironMine],[70,10,60,25]);
+  assert.deepEqual(["food","wood","stone","iron"].map(id=>resourceCap(s,id)),[70000,10000,30000,10000]);
+  assert.deepEqual(["food","wood","stone","iron"].map(id=>grossProductionRate(s,id)),[700.15,100.15,300.08,100.08]);
+  assert.equal(freePopulation(s),835);
+  assert.ok(setFieldProduction(s,"food",50));
+  assert.equal(s.workers.farm,35);
+  assert.equal(grossProductionRate(s,"food"),350.15);
+  assert.equal(resourceCap(s,"food"),70000);
+});
+test("production stops at each independent capacity; looted stock and gold above it survive save and reload",()=>{
+  const raw={...seed,loyalty:{value:90,grievance:0,seconds:0},taxRate:10,
+    resources:{wood:12500.25,food:69999,stone:29999,iron:9999,gold:90000}};
+  const s=restoreCivilisation(raw,at,options);
+  assert.equal(resourceRates(s).gold,100);
+  advanceCivilisation(s,at+10000,{unlimitedOffline:true});
+  const copy=restoreCivilisation(serializeCivilisation(s),at+10000,options);
+  assert.deepEqual(copy.resources,{food:70000,wood:12500.25,stone:30000,iron:10000,gold:91000});
+});
+test("field upgrades add only their own capacity and the existing Warehouse bonus compounds",()=>{
+  const s=restoreCivilisation({...seed,buildings:{...seed.buildings,storehouse:1},city:{...seed.city,lots:{...seed.city.lots,21:{id:"storehouse",level:2}}}},at,options);
+  assert.equal(resourceCap(s,"wood"),12100);
+  assert.equal(resourceCap(s,"food"),84700);
+  assert.ok(startFieldUpgrade(s,"woodcutter",0,at));
+  advanceCivilisation(s,s.construction.finishesAt,{unlimitedOffline:true});
+  assert.equal(resourceCap(s,"wood"),36300);
+  assert.equal(resourceCap(s,"food"),84700);
+});
+test("non-Solo saves retain their original resource model",()=>{
+  const s=restoreCivilisation(seed,at,{upgradeAcademy:true});
+  assert.equal(resourceCap(s,"food"),100);
+  assert.equal(fieldStats(s,"farm",1).workers,1);
+});

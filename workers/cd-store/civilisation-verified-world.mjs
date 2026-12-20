@@ -1,0 +1,257 @@
+import {advanceCivilisation,restoreCivilisation,serializeCivilisation,setTownPlan} from "../../script/axolotl-civilisation-core.mjs";
+import {advanceSoloAi,createSoloAi,endSoloProtection,restoreSoloAi,soloProtectionActive,soloRivalDefense,soloRivalRelation,soloRivalAttack,loseRivalScouts,recordSoloScoutReport,soloJoinRequirement} from "../../script/axolotl-civilisation-solo-ai.mjs";
+import {attackReportHasIntel,resolveDungeonBattle} from "../../script/axolotl-civilisation-battle.mjs";
+import {resolveScouting} from "../../script/axolotl-civilisation-scouting.mjs";
+import {wallLevel,wallDurability,lootCapacity,splitLoot,marchCapacity} from "../../script/axolotl-civilisation-expeditions.mjs";
+import {admitWounded,splitCasualties,recoveryPercent} from "../../script/axolotl-civilisation-hospital.mjs";
+import {applyCityRaidGrievance} from "../../script/axolotl-civilisation-loyalty.mjs";
+import {TROOP_BY_ID,TROOP_MAX,troopStats} from "../../script/axolotl-civilisation-training.mjs";
+import {mayorStat} from "../../script/axolotl-civilisation-heroes.mjs";
+import {townHallLevel} from "../../script/axolotl-civilisation-town-hall.mjs";
+import {cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
+import {CAPITAL,addEmpireCity,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
+import {canOccupySoloSlot,soloExpansionQuote,unlockSoloCitySlot} from "../../script/axolotl-civilisation-expansion.mjs";
+import {settlementSite,settlementQuote,reserveSettlement,refundSettlement} from "../../script/axolotl-civilisation-settlement.mjs";
+import {ANCIENT_CITIES} from "../../script/axolotl-civilisation-ancient.mjs";
+import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mjs";
+import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
+import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
+import {soloGameTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
+
+export const VERIFIED_CITY_OPTIONS={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
+const MAX_WINDOW=3*60*60*1000, MAX_STEPS=30;
+const MATERIALS=["food","wood","stone","iron","gold"];
+const total=army=>Object.values(army??{}).reduce((sum,n)=>sum+n,0);
+const fmt=new Intl.NumberFormat("en-US");
+const forces=army=>Object.entries(army).filter(([,n])=>n>0).map(([id,n])=>fmt.format(n)+" "+(TROOP_BY_ID[id]?.name??id)).join(" · ")||"None";
+function spy(ai,state,order){
+  const rival=ai.rivals.find(r=>r.id===order.attacker);
+  const outcome=resolveScouting({attackers:order.troops,defenders:state.troops,classic:true,gatesOpen:state.gatesOpen!==false,
+    attackerInformatics:Math.min(10,Math.floor((rival?.tier??1)/2)),
+    attackerTech:soloRivalDefense(ai,order.attacker,{at:order.arrivesAt})?.tech,defenderTech:state.techLevels,
+    defenderHeroAttack:mayorStat(state,"attack"),details:{wallHp:wallDurability(state),forts:state.expeditions.forts,tech:state.techLevels}});
+  if(!outcome)return null;
+  state.troops.scout=outcome.defenderSurvivors;
+  return {enemyWiped:outcome.attackerSurvivors===0,enemyLosses:outcome.attackerLosses,intel:outcome.attackReport.intel,wallLevel:wallLevel(state),
+    facts:[{label:"Enemy Scouts sent",value:String(outcome.attackReport.sent)},{label:"Enemy Scouts eliminated",value:String(outcome.attackerLosses)},
+      {label:"Enemy Scouts escaped",value:String(outcome.attackerSurvivors)},{label:"Your Scout losses",value:String(outcome.defenderLosses)}]};
+}
+function raid(state,order){
+  const own={...state.troops}, support=order.support??{}, open=state.gatesOpen!==false;
+  const defenders=Object.fromEntries(Object.entries(own).map(([id,n])=>[id,open?n+(support[id]??0):0]));
+  const battle=resolveDungeonBattle({attackers:order.troops,defenders,defenderTech:state.techLevels,wallHp:wallDurability(state),
+    forts:state.expeditions.forts,classic:true,defenseWallLevel:wallLevel(state),defenderHeroAttack:mayorStat(state,"attack")});
+  state.expeditions.forts=battle.forts;
+  const lost={};
+  for(const [id,n] of Object.entries(own)){
+    const survivors=battle.defenders[id]??0;
+    const home=open?Math.min(n,Math.ceil(survivors*n/Math.max(1,defenders[id]))):n;
+    state.troops[id]=home;
+    if(home<n)lost[id]=n-home;
+  }
+  if(state.hospital)admitWounded(state,splitCasualties(state,lost,recoveryPercent({defending:true})).wounded);
+  const cargo=battle.won?splitLoot(Object.fromEntries(MATERIALS.map(id=>[id,Math.floor(Math.round(state.resources[id]*100)*.12)])),
+    lootCapacity({techLevels:{}},battle.attackers)*100):{};
+  const lootByResource=Object.fromEntries(MATERIALS.map(id=>[id,(cargo[id]??0)/100]));
+  for(const id of MATERIALS)state.resources[id]=Math.max(0,(Math.round(state.resources[id]*100)-(cargo[id]??0))/100);
+  if(battle.won&&state.loyalty)applyCityRaidGrievance(state.loyalty);
+  return {won:battle.won,lost,rounds:battle.rounds,lootByResource,facts:[{label:"Your losses",value:forces(lost)},
+    ...(attackReportHasIntel(order.troops,battle.attackers)?[{label:"Enemy army",value:forces(order.troops)},
+      {label:"Enemy survivors",value:forces(battle.attackers)}]:[])]};
+}
+export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPITAL){
+  const rival=ai.rivals.find(row=>row.id===rivalId), home=worldCity(place);
+  if(!rival||soloRivalRelation(ai,rival)==="ally"||state.expeditions.march||kind==="scout"&&
+    Object.keys(army).some(id=>id!=="scout"&&army[id]>0))return null;
+  const selected=Object.entries(army).filter(([,n])=>n>0);
+  if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(army)>marchCapacity(state))return null;
+  const speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
+  const duration=Math.max(1000,Math.ceil(worldDistance(home,rival)*2400/speed)*1000);
+  const {foodCost,foodAllowed}=quoteMarchFood(state,army,duration);
+  if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
+  for(const [id,n] of selected)state.troops[id]-=n;
+  if(kind==="attack")endSoloProtection(ai,"attack",at);
+  return {kind,target:rivalId,targetName:rival.name,origin:place.uid??1,arrivesAt:at+duration,travelMs:duration,troops:Object.fromEntries(selected)};
+}
+function resolveRivalMarch(city,ai,order,at){
+  const state=city.state;
+  if(order.returnsAt){
+    for(const [id,n] of Object.entries(order.troops))state.troops[id]=Math.min(TROOP_MAX,(state.troops[id]??0)+n);
+    return null;
+  }
+  const defense=soloRivalDefense(ai,order.target,{at,reinforce:order.kind==="attack"});
+  if(!defense)return {...order,returnsAt:at+order.travelMs};
+  let survivors;
+  if(order.kind==="scout"){
+    const result=resolveScouting({attackers:order.troops,defenders:defense.troops,classic:true,
+      attackerInformatics:state.techLevels.informatics??0,attackerTech:state.techLevels,defenderTech:defense.tech,details:{wallHp:defense.wallHp,tech:defense.tech}});
+    if(!result)return {...order,returnsAt:at+order.travelMs};
+    loseRivalScouts(ai,order.target,result.defenderLosses,at);
+    const intel=result.attackReport.intel;
+    const facts=[{label:"Your Scouts",value:String(result.attackReport.sent)},{label:"Your Scout losses",value:String(result.attackerLosses)},
+      ...(intel?[{label:"Garrison",value:intel.troops.map(unit=>(TROOP_BY_ID[unit.id]?.name??unit.id)+" "+(unit.count??unit.band??"present")).join(" · ")||"None"},
+        ...(intel.wallHp?[{label:"Wall durability",value:String(intel.wallHp)}]:[])]:[])];
+    recordSoloScoutReport(ai,"scoutAttack",{at,cityId:city.uid,targetId:order.target,won:result.attackReport.disclosed,
+      message:result.attackReport.disclosed?"Scouts surveyed "+order.targetName+".":"Scouts found no usable intel at "+order.targetName+".",facts});
+    survivors={scout:result.attackerSurvivors};
+  }else{
+    const defenders=Object.fromEntries(Object.keys(TROOP_BY_ID).map(id=>[id,(defense.troops[id]??0)+(defense.support?.[id]??0)]));
+    const battle=resolveDungeonBattle({attackers:order.troops,defenders,attackerTech:state.techLevels,
+      heroAttack:mayorStat(state,"attack"),defenderTech:defense.tech,wallHp:defense.wallHp,classic:true});
+    const remaining=Object.fromEntries(Object.entries(defense.troops).map(([id,n])=>[id,
+      Math.min(n,Math.ceil((battle.defenders[id]??0)*n/Math.max(1,defenders[id])))]));
+    const intel=attackReportHasIntel(defenders,battle.defenders);
+    const lost=Object.fromEntries(Object.entries(order.troops).map(([id,n])=>[id,Math.max(0,n-(battle.attackers[id]??0))]));
+    soloRivalAttack(ai,order.target,{cityId:city.uid,cityName:city.label,now:at,won:battle.won,
+      defendersRemaining:remaining,attackersRemaining:battle.attackers});
+    const report=ai.events.findLast(e=>e.type==="playerAttack"&&e.at===at&&e.cityId===city.uid);
+    if(report)report.facts=[{label:"Your losses",value:forces(lost)},...(intel?[{label:"Defending army",value:forces(defenders)},
+      {label:"Defenders remaining",value:forces(battle.defenders)}]:[{label:"Enemy intelligence",value:"Withheld: fewer than 10% of defenders were defeated."}])];
+    survivors=battle.attackers;
+  }
+  const troops=Object.fromEntries(Object.entries(survivors).filter(([,n])=>n>0));
+  return total(troops)?{...order,troops,returnsAt:at+order.travelMs}:null;
+}
+function mergeTech(cities){
+  const research={};
+  for(const {state} of cities)for(const [key,n] of Object.entries(state.techLevels))research[key]=Math.max(n,research[key]??0);
+  for(const {state} of cities)state.techLevels={...research};
+}
+export function verifiedTotals(cities){
+  return {townHall:Math.max(1,...cities.map(({state})=>townHallLevel(state))),
+    prestige:cities.reduce((sum,{state})=>Math.min(Number.MAX_SAFE_INTEGER,sum+state.prestige),0)};
+}
+function realmOf(progress){
+  return {cityCapacity:progress.capacity,cities:progress.cities.slice(1),medals:progress.medals};
+}
+function places(progress){
+  return [...progress.cities,...progress.ai.rivals.map(r=>({...r,kind:"rival-city",region:1})),
+    ...ANCIENT_CITIES.map(r=>({...r,kind:"rival-city",worldX:r.x,worldY:r.y}))];
+}
+export function expandVerified(progress,t){
+  const result=unlockSoloCitySlot(realmOf(progress),verifiedTotals(progress.cities));
+  if(result.ok){
+    progress.capacity=result.capacity;
+    progress.medals={...progress.medals,[result.goal.medalTier]:(progress.medals[result.goal.medalTier]??0)-result.goal.medals};
+  }
+  return result;
+}
+export function beginVerifiedSettlement(progress,active,target,at){
+  if(progress.settlement)return {allowed:false,reason:"A settling party is already traveling."};
+  const draft=settlementQuote({state:active.state,empire:realmOf(progress),totals:verifiedTotals(progress.cities),roster:places(progress),
+    place:active,target,chargeFood:true,busy:!!progress.rivalMarch&&progress.rivalMarch.origin===active.uid});
+  if(reserveSettlement(active.state,draft))progress.settlement={origin:active.uid,target:draft.settlement,arrivesAt:at+draft.travelMs,foodSpent:draft.foodCost};
+  return draft;
+}
+function settleCity(progress,at){
+  const order=progress.settlement;
+  progress.settlement=null;
+  const origin=progress.cities.find(city=>city.uid===order.origin);
+  if(!origin)return;
+  const site=settlementSite({roster:places(progress),place:origin,target:order.target});
+  if(!site||!canOccupySoloSlot(realmOf(progress))){refundSettlement(origin.state,order.foodSpent);return;}
+  const newState=restoreCivilisation(null,at,VERIFIED_CITY_OPTIONS);
+  setTownPlan(newState,progress.cities[0].state.city?.plan);
+  newState.techLevels={...progress.cities[0].state.techLevels};
+  const added=addEmpireCity(realmOf(progress),newState,verifiedTotals(progress.cities),progress.cities[0],site);
+  if(!added){refundSettlement(origin.state,order.foodSpent);return;}
+  progress.cities.push({...added,uid:cityWorldId(added)});
+}
+export function serializeVerifiedWorld(progress){
+  const [capital,...others]=progress.cities;
+  return {city:serializeCivilisation(capital.state),capitalPlace:placeMeta(capital),
+    empire:{cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
+      cityCapacity:progress.capacity,medals:progress.medals},
+    active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
+    ai:progress.ai};
+}
+function placeMeta({uid,label,x,y,region,worldX,worldY,settlement}){
+  return {uid,label,x,y,region,...(worldX!==undefined?{worldX,worldY}:{}),...(settlement?{settlement:true}:{})};
+}
+export function selectVerifiedCity(progress,uid){
+  const city=progress.cities.find(c=>c.uid===uid);
+  if(!city)return false;
+  progress.active=city;progress.state=city.state;
+  return true;
+}
+/** A bounded read may checkpoint before returning to keep long absences tractable. */
+export function advanceVerifiedWorld(record,now){
+  const requested=soloGameTime(record.clock,now), start=soloGameTime(record.clock,record.updatedAt);
+  const ai=record.ai?restoreSoloAi(record.ai,record.difficulty,requested):createSoloAi(record.difficulty,start);
+  const floor=Math.min(requested,ai.updatedAt), restored=restoreEmpire(record.empire,{solo:true});
+  const cities=[{...CAPITAL,...record.capitalPlace,state:record.city},...restored.cities]
+    .map((city,i)=>({...city,label:"City "+(i+1),uid:i===0?(city.uid??1):cityWorldId(city),
+      state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
+  mergeTech(cities);
+  const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    settlement:record.settlement?structuredClone(record.settlement):null,
+    rivalMarch:record.rivalMarch?structuredClone(record.rivalMarch):null};
+  const target=Math.min(requested,ai.updatedAt+MAX_WINDOW);
+  if(soloProtectionActive(ai)&&verifiedTotals(cities).townHall>=5)endSoloProtection(ai,"townHall",ai.updatedAt);
+  const settle=when=>{for(const city of cities)advanceCivilisation(city.state,when,{unlimitedOffline:true});mergeTech(cities);};
+  function step(horizon){
+    const totals=verifiedTotals(cities);
+    advanceSoloAi(ai,horizon,{cities:cities.map(c=>({...c,id:c.uid,name:c.label})),
+      stats:{...totals,embassyLevel:Math.max(...cities.map(c=>cityLevel(c.state,"embassy"))),troops:cities.reduce((n,c)=>n+total(c.state.troops),0)},
+      resolveScout:(order,city)=>{settle(order.arrivesAt);return spy(ai,city.state,order);},
+      resolveRaid:(order,city)=>{settle(order.arrivesAt);return raid(city.state,order);},
+      loseCity:id=>{
+        const i=cities.findIndex(city=>city.uid===id);
+        if(i<0)return false;
+        if(progress.rivalMarch?.origin===id)progress.rivalMarch=null;
+        if(progress.settlement?.origin===id)progress.settlement=null;
+        // Keep the last city's state for the defeat screen; the AI marks game over.
+        if(cities.length>1)cities.splice(i,1);
+        return true;
+      }});
+    if(!ai.gameOver)settle(ai.updatedAt);
+  }
+  for(let i=0;i<MAX_STEPS&&!ai.gameOver;i++){
+    const hallDue=soloProtectionActive(ai)?Math.min(Infinity,...cities.map(({state})=>
+      townHallLevel(state)===4&&!state.construction?.downgrade&&state.construction?.id==="townHall"?
+        Math.max(ai.updatedAt,state.construction.finishesAt):Infinity)):Infinity;
+    const researchDue=Math.min(Infinity,...cities.map(({state})=>state.research?.finishesAt??Infinity));
+    const march=progress.rivalMarch, marchDue=march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;
+    const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.arrivesAt):Infinity;
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue);
+    if(ai.updatedAt<next)step(next);
+    else if(researchDue<=ai.updatedAt)settle(ai.updatedAt);
+    if(ai.updatedAt<next||ai.gameOver)break;
+    let changed=researchDue<=ai.updatedAt;
+    if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
+    if(progress.rivalMarch&&marchDue<=ai.updatedAt){
+      const origin=cities.find(city=>city.uid===(march.origin??1));
+      progress.rivalMarch=origin?resolveRivalMarch(origin,ai,march,ai.updatedAt):null;changed=true;
+    }
+    if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
+    if(ai.updatedAt>=target||!changed)break;
+  }
+  cities.forEach((city,i)=>{city.label="City "+(i+1);});
+  selectVerifiedCity(progress,record.active??1)||selectVerifiedCity(progress,cities[0].uid);
+  return {...progress,gameNow:ai.updatedAt,catchingUp:!ai.gameOver&&ai.updatedAt<requested};
+}
+export function initialVerifiedWorld(difficulty,now,city){
+  const ai=createSoloAi(difficulty,now);
+  return advanceVerifiedWorld({city,difficulty,ai,updatedAt:now,clock:{offset:0}},now);
+}
+export function verifiedExpansionView(progress){
+  return {cities:progress.cities.map(placeMeta),active:progress.active.uid,settlement:progress.settlement,
+    unlock:soloExpansionQuote(realmOf(progress),verifiedTotals(progress.cities))};
+}
+export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[]){
+  const size=n=>n<25?"fewer than 25":n<100?"25–99":n<500?"100–499":n<2500?"500–2,499":"2,500 or more";
+  return {protected:soloProtectionActive(ai),gameOver:ai.gameOver,rivalMarch,
+    playerAlliance:ai.playerAlliance,alliances:ai.alliances.map(a=>({id:a.id,name:a.name,owner:a.owner,members:a.members.length,
+      needs:soloJoinRequirement(ai,a,{prestige:state.prestige,embassyLevel:cityLevel(state,"embassy"),townHall:townHallLevel(state),troops:total(state.troops)})})),
+    tasks:ai.tasks.map(t=>({id:t.id,name:t.name,claimed:t.claimed})),
+    rivals:ai.rivals.map(r=>({id:r.id,name:r.name,tier:r.tier,x:r.x,y:r.y,relation:soloRivalRelation(ai,r)})),
+    incoming:ai.incoming.map(order=>{
+      const city=cities.find(c=>String(c.uid)===String(order.cityId));
+      const observer=city?cityLevel(city.state,"beaconTower"):0;
+      return {id:order.id,from:order.attackerName,city:city?.label??"your city",arrivesAt:order.arrivesAt,
+        ...(observer>=5?{strength:observer>=10?String(total(order.troops)):size(total(order.troops))}:{}),
+        ...(observer>=10?{troops:forces(order.troops)}:{})};
+    }),
+    reports:ai.events.filter(row=>["raid","siege","scoutDefense","gameOver","lost","playerAttack","scoutAttack"].includes(row.type)).slice(-30)
+      .map(({id,type,at,message,detail,facts,lootByResource})=>({id,type,at,message,detail,facts,lootByResource}))};
+}

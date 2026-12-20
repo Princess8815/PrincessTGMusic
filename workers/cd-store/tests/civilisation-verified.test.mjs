@@ -1,0 +1,224 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mjs";
+import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
+import {verifiedWithStorage,verifiedCampaignService} from "../civilisation-verified.mjs";
+const root="projects/fixture/databases/(default)/documents", path="civilisationVerified/alice";
+const START=1700000000000, id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+function fixture(){
+ const active={fields:{status:{stringValue:"active"}},updateTime:"user"};
+ const docs=new Map([["users/alice",active],["users/bob",active]]);
+ let now=START, serial=0, conflicts=0;
+ const read=async key=>structuredClone(docs.get(key)??null);
+ const commit=async writes=>{
+  if(conflicts-->0)return false;
+  const short=key=>key.slice(root.length+1);
+  for(const write of writes){
+   const existing=docs.get(short(write.verify??write.update.name)), expected=write.currentDocument;
+   if(expected.exists===false?existing:existing?.updateTime!==expected.updateTime)return false;
+  }
+  for(const w of writes)if(w.update)docs.set(short(w.update.name),{updateTime:String(++serial),fields:structuredClone(w.update.fields)});
+  return true;
+ };
+ const call=(input,uid="alice")=>verifiedWithStorage({read,commit,root,uid,input,clock:()=>now});
+ const load=(uid)=>call({action:"verified-read"},uid);
+ const start=(uid,difficulty="normal")=>call({action:"verified-start",difficulty},uid);
+ const cmd=(revision,n,command,args={},uid)=>call({action:"verified-command",revision,requestId:id(n),command,args},uid);
+ return {docs,call,load,start,cmd,move:ms=>now+=ms,setConflict:n=>conflicts=n,now:()=>now};
+}
+test("fresh identity starts its own city once and other accounts cannot retrieve it",async()=>{
+ const f=fixture(), empty=await f.load();
+ assert.equal(empty.campaign,null);
+ const first=await f.start();
+ assert.equal(first.campaign.revision,1);assert.equal(first.campaign.city.buildings.townHall,1);
+ assert.equal(first.campaign.city.classicHousing,true);assert.ok(f.docs.has(path));
+ await f.start("alice","hard");
+ assert.equal((await f.load()).campaign.difficulty,"normal");
+ assert.equal((await f.load("bob")).campaign,null);
+ await assert.rejects(f.call({action:"verified-read",uid:"alice"},"bob"),{status:400});
+ await assert.rejects(f.load("nobody"),{status:403});
+ assert.equal(f.docs.has("civilisationVerified/nobody"),false);
+});
+test("only known commands are accepted; browser clocks, snapshots, owned items and forged grants are rejected",async()=>{
+ const f=fixture();await f.start();
+ const payload=f.docs.get(path).fields.payload.stringValue;
+ for(const args of [
+   {action:"verified-start",difficulty:"normal",snapshot:{resources:{gold:9000}}},
+   {action:"verified-command",revision:1,requestId:id(1),command:"grant",args:{resources:500}},
+   {action:"verified-command",revision:1,requestId:id(2),command:"build",args:{plot:1000,id:"house"}},
+   {action:"verified-command",revision:1,requestId:id(3),command:"build",args:{plot:12,id:"house",cost:0}},
+   {action:"verified-command",revision:1,requestId:id(4),command:"train",args:{id:"warrior",slot:1,qty:9000}},
+   {action:"verified-command",revision:1,requestId:id(5),command:"tax",args:{rate:10},now:Date.now()+1e10},
+   {action:"verified-command",revision:1,requestId:id(6),command:"__proto__",args:{}},
+ ])await assert.rejects(f.call(args),{status:400});
+ assert.equal(f.docs.get(path).fields.payload.stringValue,payload);
+});
+test("build quotes, resources and completion run on the server; duplicate retries and stale tabs cannot spend twice",async()=>{
+ const f=fixture();const start=await f.start();
+ const state=start.campaign.city;
+ const road=state.city.plan.roads[0]+1;
+ await assert.rejects(f.cmd(1,1,"build",{id:"house",plot:road}),{status:409});
+ const plot=23;f.setConflict(1);
+ const built=await f.cmd(1,2,"build",{id:"house",plot});
+ const job=built.campaign.city.construction;
+ assert.equal(job.id,"house");assert.equal(job.plot,plot);
+ assert.ok(built.campaign.city.resources.wood<state.resources.wood);assert.ok(job.finishesAt>f.now());
+ assert.equal((await f.cmd(1,2,"build",{id:"house",plot})).campaign.revision,2);
+ await assert.rejects(f.cmd(1,2,"build",{id:"house",plot:24}),{status:409});
+ await assert.rejects(f.cmd(1,3,"tax",{rate:12}),{status:409});
+ f.move(job.finishesAt-f.now()-1000);
+ assert.equal((await f.load()).campaign.city.city.lots[plot],undefined);
+ f.move(1000);
+ assert.equal((await f.load()).campaign.city.city.lots[plot].level,1);
+ const changed=await f.cmd(2,4,"tax",{rate:12});
+ assert.equal(changed.campaign.revision,3);assert.equal(changed.campaign.city.taxRate,12);
+ await assert.rejects(f.cmd(2,5,"train",{id:"warrior",slot:1,qty:1}),{status:409});
+});
+test("construction cannot progress while paused; loading a second browser continues the same Firebase campaign",async()=>{
+ const f=fixture();await f.start();
+ const ordered=await f.cmd(1,1,"field",{id:"farm",index:null});
+ const paused=await f.cmd(2,2,"pause");assert.ok(paused.campaign.paused);
+ f.move(60*60*1000);
+ const reopen=await f.load();
+ assert.equal(reopen.campaign.gameNow,paused.campaign.gameNow);
+ assert.equal(reopen.campaign.city.buildings.farm,0);
+ await assert.rejects(f.cmd(3,3,"gather",{resource:"wood"}),{status:409});
+ await f.cmd(3,4,"resume");f.move(ordered.campaign.city.construction.finishesAt-paused.campaign.gameNow+2000);
+ assert.equal((await f.load()).campaign.city.buildings.farm,1);
+});
+test("rate limits use verified service time and direct Firestore access is denied",async()=>{
+ const f=fixture();await f.start();
+ await f.cmd(1,1,"gather",{resource:"wood"});
+ await assert.rejects(f.cmd(2,2,"gather",{resource:"wood"}),{status:429});
+ f.move(1000);await f.cmd(2,2,"gather",{resource:"wood"});
+ const rules=readFileSync(new URL("../../../security/firestore.rules",import.meta.url),"utf8");
+ assert.ok(rules.split(/\s+/).join(" ").includes("match /civilisationVerified/{uid} { allow read, write: if false; }"));
+ await assert.rejects(verifiedCampaignService({STORE_MODE:"live",FIREBASE_PROJECT:"test",REWARD_FIREBASE_PROJECT:"test"},{action:"verified-read"}),{status:503});
+ await assert.rejects(verifiedCampaignService({CIVILISATION_VERIFIED:"yes",STORE_MODE:"live",FIREBASE_PROJECT:"test",REWARD_FIREBASE_PROJECT:"test"},{action:"verified-read",idToken:"invalid"}));
+});
+
+test("starter quest rewards are checked on the server and granted exactly once",async()=>{
+ const f=fixture();await f.start();
+ await assert.rejects(f.cmd(1,1,"claim",{id:"first-farm"}),{status:409});
+ await assert.rejects(f.cmd(1,2,"claim",{id:"first-home"}),{status:409});
+ const order=await f.cmd(1,3,"build",{id:"house",plot:23});
+ f.move(order.campaign.city.construction.finishesAt-f.now()+1000);
+ const before=await f.load();
+ assert.equal(before.campaign.quest.ready,true);
+ const claimed=await f.cmd(2,4,"claim",{id:"first-home"});
+ assert.equal(claimed.campaign.quest.id,"first-farm");
+ assert.equal(claimed.campaign.city.resources.wood,before.campaign.city.resources.wood+20);
+ assert.equal((await f.cmd(2,4,"claim",{id:"first-home"})).campaign.city.resources.wood,claimed.campaign.city.resources.wood);
+ await assert.rejects(f.cmd(3,5,"claim",{id:"first-home"}),{status:409});
+});
+
+test("dungeon target, march food and resolution are controlled by the command service",async()=>{
+ const f=fixture();await f.start();
+ await assert.rejects(f.cmd(1,1,"dungeon",{level:1,troops:{warrior:2}}),{status:409});
+ const row=f.docs.get(path), serverState=JSON.parse(row.fields.payload.stringValue);
+ serverState.city.buildings.rallyStation=1;
+ serverState.city.troops.warrior=120;
+ serverState.city.resources.food=50_000;
+ row.fields.payload.stringValue=JSON.stringify(serverState);
+ await assert.rejects(f.cmd(1,2,"dungeon",{level:1,troops:{warrior:121}}),{status:409});
+ const sent=await f.cmd(1,3,"dungeon",{level:1,troops:{warrior:100}});
+ const order=sent.campaign.city.expeditions.march;
+ assert.equal(order.troops.warrior,100);
+ assert.equal(sent.campaign.city.troops.warrior,20);
+ assert.ok(sent.campaign.city.resources.food<50_000);
+ assert.equal((await f.load()).campaign.city.expeditions.lastBattle,null);
+ f.move(order.arrivesAt-f.now());
+ const after=await f.load();
+ assert.equal(after.campaign.city.expeditions.lastBattle.won,true);
+});
+
+function patchServer(f,fn){
+ const row=f.docs.get(path), state=JSON.parse(row.fields.payload.stringValue);
+ fn(state);row.fields.payload.stringValue=JSON.stringify(state);
+}
+test("server truce holds after long catch-up and player scout does not end it",async()=>{
+ const f=fixture();await f.start("alice","hard");
+ patchServer(f,r=>{r.city.buildings.rallyStation=1;r.city.troops.scout=20;r.city.resources.food=100000;});
+ const launched=await f.cmd(1,92,"rival",{id:"rival-1",kind:"scout",troops:{scout:10}});
+ assert.equal(launched.campaign.world.protected,true);
+ assert.equal(launched.campaign.city.troops.scout,10);
+ assert.ok(launched.campaign.world.rivalMarch.arrivesAt>f.now());
+ f.move(8*60*60*1000);
+ let view;
+ for(let i=0;i<4;i++){view=(await f.load()).campaign;if(!view.catchingUp)break;}
+ assert.equal(view.catchingUp,false);
+ assert.ok(view.world.protected);assert.equal(view.world.incoming.length,0);
+ assert.ok(view.world.reports.some(report=>report.type==="scoutAttack"));
+ assert.equal(view.world.rivalMarch,null);
+});
+
+test("successful NPC reconnaissance is required before a raiding army; intel is not exposed before arrival",async()=>{
+ const f=fixture();await f.start();
+ patchServer(f,r=>{
+   r.ai.protectionActive=false;r.ai.protectionEndedBy="attack";r.ai.protectionEndedAt=START;
+   r.ai.nextAttack=START+60_000;r.ai.nextTick=START+20*60_000;r.ai.nextAlliance=r.ai.nextTick;r.ai.nextPlan=r.ai.nextTick;
+   r.ai.rivals[0].tier=6;r.ai.rivals[0].power=2200;
+ });
+ f.move(60_001);
+ let view=(await f.load()).campaign;
+ assert.equal(view.world.incoming.length,0);assert.equal(view.world.reports.length,0);
+ assert.ok(!Object.hasOwn(view.world,"scouts"));
+ f.move(300_000);
+ view=(await f.load()).campaign;
+ assert.ok(view.world.reports.some(report=>report.type==="scoutDefense"));
+ assert.equal(view.world.incoming.length,1);
+ assert.ok(!Object.hasOwn(view.world.incoming[0],"troops"));
+ assert.ok(!Object.hasOwn(view.world.incoming[0],"strength"));
+ f.move(view.world.incoming[0].arrivesAt-f.now()+1);
+ view=(await f.load()).campaign;
+ assert.equal(view.world.incoming.length,0);
+ assert.ok(view.world.reports.some(report=>report.type==="raid"||report.type==="siege"));
+});
+
+test("rival attacks and diplomacy use one command path without client troop or prestige grants",async()=>{
+ const f=fixture();await f.start();
+ await assert.rejects(f.cmd(1,1,"diplomacy",{command:"found",value:"Test guild"}),error=>error.status===409&&/Embassy/.test(error.message));
+ patchServer(f,r=>{r.city.buildings.rallyStation=1;r.city.troops.warrior=20;r.city.resources.food=100000;});
+ await assert.rejects(f.cmd(1,3,"rival",{id:"rival-1",kind:"attack",troops:{warrior:21}}),{status:409});
+ const march=await f.cmd(1,4,"rival",{id:"rival-1",kind:"attack",troops:{warrior:10}});
+ assert.equal(march.campaign.world.protected,false);assert.equal(march.campaign.city.troops.warrior,10);
+ assert.equal(march.campaign.world.rivalMarch.kind,"attack");
+ f.move(march.campaign.world.rivalMarch.arrivesAt-f.now()+1);
+ const result=await f.load();
+ assert.ok(result.campaign.world.reports.some(item=>item.type==="playerAttack"));
+});
+
+test("the server spends medals once, checks settlers and Plains, and keeps independently saved cities",async()=>{
+ const f=fixture();await f.start("alice","peaceful");
+ await assert.rejects(f.cmd(1,1,"unlockCity"),{status:409});
+ patchServer(f,r=>{
+  r.empire.medals.cross=2;r.city.prestige=120;r.city.troops.worker=260;r.city.buildings.rallyStation=1;
+  Object.assign(r.city.resources,{wood:8000,stone:8000,food:8000,iron:8000,gold:8000});
+  r.city.techLevels.agriculture=2;
+ });
+ const unlock=await f.cmd(1,2,"unlockCity");
+ assert.equal(unlock.campaign.crossMedals,0);assert.equal(unlock.campaign.expansion.unlock.open,1);
+ assert.equal((await f.cmd(1,2,"unlockCity")).campaign.expansion.unlock.open,1);
+ const options=[];
+ for(let y=83;y<90;y++)for(let x=83;x<90;x++)if(settlementSite({roster:[CAPITAL],place:CAPITAL,target:{x,y}}))options.push({x,y});
+ assert.ok(options.length);
+ const [site]=options;
+ await assert.rejects(f.cmd(2,3,"foundCity",{x:82,y:82}),{status:409});
+ const march=await f.cmd(2,4,"foundCity",site);
+ assert.equal(march.campaign.city.troops.worker,10);assert.equal(march.campaign.expansion.cities.length,1);
+ assert.equal(march.campaign.expansion.settlement.target.worldX,site.x);
+ f.move(march.campaign.expansion.settlement.arrivesAt-f.now()+1);
+ const arrival=await f.load();
+ assert.equal(arrival.campaign.expansion.cities.length,2);
+ const uid=arrival.campaign.expansion.cities[1].uid;
+ const child=await f.cmd(3,5,"selectCity",{id:uid});
+ assert.equal(child.campaign.expansion.active,uid);
+ assert.equal(child.campaign.city.techLevels.agriculture,2);
+ assert.equal(child.campaign.city.troops.worker,0);
+ await f.cmd(4,6,"tax",{rate:20});
+ const parent=await f.cmd(5,7,"selectCity",{id:1});
+ assert.equal(parent.campaign.city.taxRate,0);
+ assert.equal(parent.campaign.expansion.cities.length,2);
+ assert.equal((await f.cmd(6,8,"selectCity",{id:uid})).campaign.city.taxRate,20);
+});
