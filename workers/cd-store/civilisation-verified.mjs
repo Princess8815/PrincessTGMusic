@@ -26,7 +26,7 @@ import {BARBARIAN_TILES,DUNGEON_TILES,battleTile,worldCity,worldCoordinate} from
 import {verifiedMayorCommand} from "./civilisation-verified-mayors.mjs";
 import {moveVerifiedCity,advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,issueVerifiedAncientMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
-import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
+import {DAILY_IDS} from "../../script/axolotl-civilisation-empire.mjs";
 import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
@@ -436,7 +436,7 @@ function rankedRows(doc){
     return rows;
   }catch{fail("Verified rankings are unavailable.",503);}
 }
-export async function verifiedRankWithStorage({read,commit,root,uid,input}){
+export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=Date.now}){
   request(input);
   if(!rankActions.has(input?.action)||typeof uid!=="string"||!uid||uid.length>128||uid.includes("/"))fail("Invalid leaderboard request.",400);
   const profile="users/"+uid, campaign="civilisationVerified/"+uid;
@@ -462,8 +462,11 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input}){
     let result={removed:true};
     if(publish){
       // Never read an imported save or accept a score from a request.
-      const storedCities=[record.city,...restoreEmpire(record.empire,{solo:true}).cities.map(place=>place.state)];
-      const {prestige:score,townHall:hall}=verifiedTotals(storedCities.map(state=>({state})));
+      // Apply elapsed server time to this revision before taking the score. A
+      // finished job counts even when no further gameplay command was needed.
+      const progress=advanceVerifiedWorld(record,Math.max(record.updatedAt,clock()));
+      if(progress.catchingUp)fail("Open your city to finish processing offline activity before publishing.",409);
+      const {prestige:score,townHall:hall}=verifiedTotals(progress.cities);
       if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
       if(updates.length>=4000)fail("The beta ranking board is full.",409);
       updates.push({uid,alias:input.alias,prestige:score,townHall:hall});

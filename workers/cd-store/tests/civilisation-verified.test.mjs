@@ -31,7 +31,7 @@ function fixture(){
  const load=(uid)=>call({action:"verified-read"},uid);
  const start=(uid,difficulty="normal")=>call({action:"verified-start",difficulty},uid);
  const cmd=(revision,n,command,args={},uid)=>call({action:"verified-command",revision,requestId:id(n),command,args},uid);
- const rank=(input,uid="alice")=>verifiedRankWithStorage({read,commit,root,uid,input});
+ const rank=(input,uid="alice")=>verifiedRankWithStorage({read,commit,root,uid,input,clock:()=>now});
  return {docs,call,load,start,cmd,rank,move:ms=>now+=ms,setConflict:n=>conflicts=n,now:()=>now};
 }
 test("fresh identity starts its own city once and other accounts cannot retrieve it",async()=>{
@@ -649,4 +649,17 @@ test("verified teleport debits an owned item only after validating the destinati
  assert.equal((await f.cmd(before.revision,602,"inventoryUse",args)).campaign.expansion.cities[0].worldX,site.worldX);
  assert.equal((await f.load()).campaign.expansion.cities[0].worldY,site.worldY);
  assert.deepEqual(moved.city.city.plan,before.city.city.plan);
+});
+
+test("publishing counts a timed build finished by server time without a follow-up action",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ const order=(await f.cmd(1,620,"build",{plot:20,id:"house"})).campaign;
+ const params={action:"verified-rank-publish",alias:"Alice Axolotl"};
+ await assert.rejects(f.rank(params),{status:409});
+ f.move(order.city.construction.finishesAt-f.now()+10);
+ const fresh=(await f.load()).campaign;
+ const posted=await f.rank(params);
+ assert.equal(posted.prestige,fresh.totals.prestige);
+ assert.equal(posted.difficulty,"easy");
+ assert.equal((await f.load()).campaign.revision,order.revision);
 });
