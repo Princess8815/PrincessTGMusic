@@ -93,7 +93,7 @@ try {
  for(const width of [1920,1280,1152,1024,900,390]){
   await c('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await ready('window.innerWidth==='+width);
-  if(width>=1024)await ready(`(()=>{const board=document.querySelector(".civ-planner-board").getBoundingClientRect();return ["[data-city-resources]","[data-city-queues]"].every(s=>Math.abs(document.querySelector(s).getBoundingClientRect().top-board.top)<2);})()`);
+  if(width>=1024)await ready(`(()=>{const board=document.querySelector(".civ-planner-board").getBoundingClientRect();const res=document.querySelector("[data-city-resources]").getBoundingClientRect(),queue=document.querySelector("[data-city-queues]").getBoundingClientRect();const shift=.75*parseFloat(getComputedStyle(document.documentElement).fontSize);return Math.abs(queue.top-board.top)<2&&Math.abs(res.top-board.top+shift)<2;})()`);
   await pause(100);
   const geometry=await v("(()=>{const bound=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right,r.top]};return {client:document.documentElement.clientWidth,body:document.documentElement.scrollWidth,city:bound(\".civ-planner-board\"),res:bound(\"[data-city-resources]\"),queue:bound(\"[data-city-queues]\"),shop:bound(\".civ-cart-link\"),radio:bound(\".civ-radio-link\"),servers:bound(\".civ-back-server\"),nav:bound(\".civ-city-shortcuts\")}})()");
   assert.ok(geometry.body<=geometry.client+1,JSON.stringify({width,geometry}));
@@ -104,7 +104,8 @@ try {
   assert.ok(totals.length>10&&totals.every(row=>row.lines===1&&!/\d\.\d/.test(row.label)),JSON.stringify({width,totals}));
   if(width>=1024){
    assert.ok(geometry.res[1]<geometry.city[0]&&geometry.queue[0]>geometry.city[1],JSON.stringify({width,geometry}));
-   assert.ok(Math.abs(geometry.res[2]-geometry.city[2])<=2&&Math.abs(geometry.queue[2]-geometry.city[2])<=2,JSON.stringify({width,geometry}));
+   const shift=await v(".75*parseFloat(getComputedStyle(document.documentElement).fontSize)");
+   assert.ok(Math.abs(geometry.res[2]-geometry.city[2]+shift)<=2&&Math.abs(geometry.queue[2]-geometry.city[2])<=2,JSON.stringify({width,geometry}));
   }else if(width===390){
    assert.ok(geometry.res[2]<geometry.queue[2]&&geometry.queue[2]<geometry.city[2],JSON.stringify({width,geometry}));
   }
@@ -113,7 +114,7 @@ try {
  await c("Emulation.setDeviceMetricsOverride",{width:1152,height:900,deviceScaleFactor:1,mobile:false});
  await ready("window.innerWidth===1152");
  await click("#resources-tab");
- await ready(`(()=>{const field=document.querySelector(".civ-field-grid").getBoundingClientRect(),res=document.querySelector("[data-city-resources]").getBoundingClientRect(),queue=document.querySelector("[data-city-queues]").getBoundingClientRect();return field.width>0&&res.right<field.left&&queue.left>field.right&&Math.abs(res.top-field.top)<2&&Math.abs(queue.top-field.top)<2;})()`);
+ await ready(`(()=>{const field=document.querySelector(".civ-field-grid").getBoundingClientRect(),res=document.querySelector("[data-city-resources]").getBoundingClientRect(),queue=document.querySelector("[data-city-queues]").getBoundingClientRect();return field.width>0&&res.right<field.left&&queue.left>field.right&&Math.abs(res.top-field.top+.75*parseFloat(getComputedStyle(document.documentElement).fontSize))<2&&Math.abs(queue.top-field.top)<2;})()`);
  await click("#city-grid-tab");
  await ready('!document.querySelector("#city-grid-panel").hidden');
  for(const page of ["map","dungeon","reports","quests","city"]){
