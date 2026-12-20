@@ -9,7 +9,7 @@ import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=dungeon-queues-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-queues-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=infinity-reports-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -242,7 +242,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     quoteSettlement:settlementPreview,sendSettlement:tile=>canSend()&&settlementPreview(tile)?.allowed&&order("foundCity",{x:tile.x,y:tile.y}),
     allMarches:marchOverview,
     reportsStorage:()=>reports,reportsKey:()=>String(activePlace()?.uid??1),
-    soloReports:()=>({incoming:incoming(),events:current.world.reports,cityId:activePlace()?.uid,difficulty:current.difficulty,rivalMarch:ownRival()??ownSettlement()})});
+    soloReports:()=>({incoming:incoming(),events:current.world.reports,extraAttacks:current.infinity?.reports,cityId:activePlace()?.uid,difficulty:current.difficulty,rivalMarch:ownRival()??ownSettlement()})});
   let tutorialState="new";
   const empire=mountEmpireUi(root,{
     cycle:step=>{const rows=current.expansion.cities, i=rows.findIndex(row=>row.uid===current.expansion.active);

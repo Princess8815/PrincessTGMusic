@@ -148,7 +148,13 @@ try {
     await click("[data-infinity-crate=loot] button");
     await ready('document.querySelector("[data-army-inventory-status]")?.textContent.includes("Infinity reward opened.")');
     assert.equal(await v('document.querySelector("[data-infinity-crate=loot]")'),null);
-    console.log("Normal Solo path: Infinity wave, floor survived reload, inventory successfully opened real fixture crate.");
+    await click("[data-army-inventory-close]");
+    await ready('document.querySelector("[data-civ-view=reports]").getAttribute("aria-label").includes("Your attacks: 1 unread")');
+    await click("[data-civ-view=reports]");
+    await ready('[...document.querySelectorAll(".civ-report-open")].some(n=>n.textContent.includes("Infinity Dungeon")&&n.textContent.includes("Floor 1"))');
+    await v('[...document.querySelectorAll(".civ-report-open")].find(n=>n.textContent.includes("Infinity Dungeon")).click()');
+    await ready('[...document.querySelectorAll("dialog[open]")].some(n=>n.textContent.includes("Defenders defeated")&&n.textContent.includes("Floor loot crate"))');
+    console.log("Normal Solo path: Infinity wave, floor survived reload, inventory crate opened, private attack report with battle details.");
   } else {
   await click("[data-civ-view=dungeon]");
   const q=selector=>"document.querySelector("+JSON.stringify(selector)+")";

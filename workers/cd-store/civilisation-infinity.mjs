@@ -2,7 +2,7 @@ import {infinityWeek,infinityResetAt,infinityGarrison,resolveInfinityWave} from 
 import {ITEMS,SOLO_STORE_ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
 import {awardSoloStoreItem} from "../../script/axolotl-civilisation-portable-shop.mjs";
 import {grantMedal,MEDAL_TIERS,MEDAL_LABELS} from "../../script/axolotl-civilisation-medals.mjs";
-import {TROOP_MAX} from "../../script/axolotl-civilisation-training.mjs";
+import {TROOP_MAX,TROOPS} from "../../script/axolotl-civilisation-training.mjs";
 import {marchCapacity} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {recallMarch} from "../../script/axolotl-civilisation-march-recall.mjs";
@@ -10,17 +10,18 @@ import {soloWallTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
 import {MAX_STORAGE,creditQuestResources} from "../../script/axolotl-civilisation-storage.mjs";
 
 export const INFINITY_TRAVEL=60_000;
-const maxWaves=24, perCity=4, coinAward=25;
+const maxWaves=24, perCity=4, coinAward=25, maxReports=72;
 const materials=["food","wood","stone","iron","gold"];
 const total=troops=>Object.values(troops??{}).reduce((sum,n)=>sum+n,0);
 const initial=now=>({version:1,week:infinityWeek(now),floor:1,defenders:infinityGarrison(1),defenderWounds:{},serial:0,waves:[],
-  crates:{refund:{},loot:{},bonus:{},coins:0},lastResult:null});
+  crates:{refund:{},loot:{},bonus:{},coins:0},lastResult:null,reports:[]});
 export function readInfinity(doc,now){
   if(!doc)return initial(now);
   try{
     const value=JSON.parse(doc.fields.payload.stringValue);
     if(value.version!==1||!Number.isSafeInteger(value.week)||!Number.isSafeInteger(value.floor)||value.floor<1||
        !Array.isArray(value.waves)||value.waves.length>maxWaves||!value.crates||!value.defenders)throw Error();
+    value.reports=Array.isArray(value.reports)?value.reports.slice(-maxReports):[];
     return value;
   }catch{throw Object.assign(Error("Infinity Dungeon could not load its saved progress."),{status:503});}
 }
@@ -34,6 +35,30 @@ const pack=(bag,amounts)=>{for(const id of materials)add(bag,id,amounts?.[id]);}
 const bonusLabel=id=>id.startsWith("medal:")?MEDAL_LABELS[id.slice(6)]+" Medal":ITEMS[id]?.name??id;
 const bonusFor=level=>level===15?"coins":level%10===0?"builderScript":level%7===0?"medal:"+MEDAL_TIERS[(Math.floor(level/7)-1)%MEDAL_TIERS.length]:
   level%5===0?"speed15":level%3===0?SOLO_STORE_ITEMS[(Math.floor(level/3)-1)%SOLO_STORE_ITEMS.length]:null;
+const number=n=>n.toLocaleString("en-US");
+const unitNames=Object.fromEntries(TROOPS.map(({id,name})=>[id,name.replace(/^Axolotl /,"")]));
+const describe=(amounts,labels={})=>Object.entries(amounts??{}).filter(([,n])=>n>0)
+  .map(([id,n])=>number(n)+" "+(labels[id]??id)).join(" · ");
+function waveReport(state,wave,from,at,before,result,returned,defenders,wounds){
+  const down=Object.fromEntries(Object.entries(before).map(([id,n])=>[id,n-(defenders[id]??0)]));
+  const facts=[
+    {label:"Outcome",value:result.cleared?"Floor cleared":"Floor holds. Damage carries over."},
+    {label:"Sent from",value:from},
+    {label:"Troops sent",value:describe(wave.troops,unitNames)},
+    {label:"Troops returning",value:describe(returned,unitNames)||"None"},
+    {label:"Troops lost",value:describe(result.losses,unitNames)||"None"},
+    {label:"Defenders defeated",value:describe(down,unitNames)||"None"},
+    {label:"Defenders remaining",value:describe(defenders,unitNames)||"None"},
+  ];
+  if(total(wounds))facts.push({label:"Damage carried over",value:number(total(wounds))+" HP"});
+  if(total(result.refund))facts.push({label:"Training-cost refund crate",value:describe(result.refund)});
+  if(total(result.loot))facts.push({label:"Floor loot crate",value:describe(result.loot)});
+  if(result.bonus)facts.push({label:"Bonus reward",value:result.bonus});
+  state.reports??=[];
+  state.reports.push({campaign:wave.campaign,cityId:wave.cityId,id:"infinity-wave:"+wave.id,type:"attack",at,
+    title:"Infinity Dungeon · Floor "+number(wave.level),detail:result.cleared?"Floor cleared. Open any rewards in Item Inventory.":"The defenders held. Their losses and damage carry into the next wave.",facts});
+  if(state.reports.length>maxReports)state.reports.shift();
+}
 export function advanceInfinity(progress,state,record,now,campaignKey){
   let changed=false;
   if(progress.ai.gameOver&&state.waves.some(w=>w.campaign===campaignKey)){
@@ -53,8 +78,10 @@ export function advanceInfinity(progress,state,record,now,campaignKey){
       state.waves=state.waves.filter(w=>w!==due);
       continue;
     }
-    checkpoint(state,soloWallTime(record.clock,due.arrivesAt));
+    const landedAt=soloWallTime(record.clock,due.arrivesAt);
+    checkpoint(state,landedAt);
     if(due.week===state.week&&due.level===state.floor&&origin&&!progress.ai.gameOver){
+      const before=state.defenders;
       const {returned,losses,defenders,defenderWounds,refund,loot,cleared}=resolveInfinityWave({level:due.level,troops:due.troops,defenders:state.defenders,defenderWounds:state.defenderWounds,state:origin.state});
       if(record.migratedSavedCity)state.inheritedTroops=true;
       const award=cleared?bonusFor(due.level):null;
@@ -65,6 +92,7 @@ export function advanceInfinity(progress,state,record,now,campaignKey){
       if(bonus==="coins")state.crates.coins=Math.min(Number.MAX_SAFE_INTEGER,state.crates.coins+coinAward);
       else if(bonus)add(state.crates.bonus,bonus,1);
       state.lastResult={level:due.level,cleared,losses,refund,loot,bonus:bonus==="coins"?coinAward+" Star Coins":bonus?bonusLabel(bonus):null};
+      waveReport(state,due,origin.uid===due.cityId?origin.label:"Former city",landedAt,before,state.lastResult,returned,defenders,defenderWounds);
       if(cleared){state.floor++;state.defenders=infinityGarrison(state.floor);state.defenderWounds={};}
       due.troops=returned;
     }
@@ -125,7 +153,10 @@ export function infinityView(state,progress,campaign,now){
     ...Object.entries(crates.bonus).filter(([,n])=>n>0).map(([id,quantity])=>({id,quantity,label:bonusLabel(id),detail:"Infinity Dungeon reward"})),
     ...(crates.coins>0?[{id:"coins",quantity:Math.floor(crates.coins/coinAward),label:coinAward+" Star Coins",detail:"Adds to your shared wallet. Verified email required."}]:[])
   ];
-  return {floor:state.floor,defenders:state.defenders,defenderWounds:state.defenderWounds,resetAt:infinityResetAt(state.week),lastResult:state.lastResult,waves,crates:rows,
+  const reports=(state.reports??[]).filter(row=>row.campaign===campaign&&
+    (row.cityId===progress.active.uid||progress.active===progress.cities[0]&&!progress.cities.some(city=>city.uid===row.cityId)))
+    .map(({id,type,at,title,detail,facts})=>({id,type,at,title,detail,facts}));
+  return {floor:state.floor,defenders:state.defenders,defenderWounds:state.defenderWounds,resetAt:infinityResetAt(state.week),lastResult:state.lastResult,waves,crates:rows,reports,
     canSend:state.waves.length<maxWaves&&waves.filter(w=>w.cityId===progress.active.uid).length<perCity&&now+INFINITY_TRAVEL<infinityResetAt(state.week),
     sendReason:now+INFINITY_TRAVEL>=infinityResetAt(state.week)?"Wait for the weekly reset before sending a wave.":"All Infinity wave slots are busy. Up to four per city, 24 across your cities."};
 }
