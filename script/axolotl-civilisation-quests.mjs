@@ -1,7 +1,7 @@
 import {cityBarracks,cityLevel,highestCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {fieldCapacity} from "./axolotl-civilisation-fields.mjs";
 import {FIELD_BUILDINGS,fieldsUsed} from "./axolotl-civilisation-town-hall.mjs";
-import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs";
+import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=medal-tiers-1";
 
 const sum=values=>values.reduce((a,b)=>a+(Number(b)||0),0);
 const techs=s=>sum(Object.values(s?.techLevels??{}));
@@ -9,7 +9,7 @@ const level=(s,id)=>highestCityPlot(s,id);
 const home=s=>s?.huts>0||s?.buildings?.house>0||s?.city?.housing?.mansion>0||s?.buildings?.bigHouse>0||s?.city?.housing?.castle>0;
 const army=s=>sum(Object.values(s?.troops??{}))+sum(Object.values(s?.expeditions?.march?.troops??{}));
 
-const starter=(id,title,description,target,done,prestige=8,resources={},medals=0)=>({id,title,description,target,done,prestige,resources,medals});
+const starter=(id,title,description,target,done,prestige=8,resources={},medals=0)=>({id,title,description,target,done,prestige,resources,medals,...(medals?{medalTier:"cross"}:{})});
 export const STARTER_QUESTS=[
   starter("first-home","A place to call home","Select an empty City plot and build a Hut.","city",home,8,{wood:20,food:15}),
   starter("first-farm","A little patch of green","In Resource Fields, click the + plot to place a Farm.","fields",s=>s?.buildings?.farm>0,8,{wood:20}),

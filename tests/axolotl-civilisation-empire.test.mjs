@@ -3,15 +3,19 @@ import assert from "node:assert/strict";
 import {restoreEmpire,cityGoal,addEmpireCity,empireTotals,dailyTaskCount,recordDaily,observeMedals,nextCitySite} from "../script/axolotl-civilisation-empire.mjs";
 import {STARTER_QUESTS,dailyQuests} from "../script/axolotl-civilisation-quests.mjs";
 import {BARBARIAN_TILES,resourceTile,worldCity} from "../script/axolotl-civilisation-world-map.mjs";
+import {MEDAL_TIERS,grantMedal,medalDropLevels,medalDropTier} from "../script/axolotl-civilisation-medals.mjs";
+
 test("founding requires both Prestige and consumable medals, and eligibility rises indefinitely",()=>{
  const realm=restoreEmpire({medals:8});
  const original={city:{plan:{hall:3,roads:[7,9]}},prestige:800,buildings:{townHall:6}};
- assert.deepEqual(cityGoal(1),{prestige:100,medals:2});
+ assert.deepEqual(cityGoal(1),{prestige:100,medals:2,medalTier:"cross"});
  assert.equal(addEmpireCity(realm,{}, {prestige:99}),null);
  assert.equal(addEmpireCity(restoreEmpire(),{}, {prestige:100}),null);
  const city2=addEmpireCity(realm,{prestige:0,buildings:{townHall:1}},empireTotals(realm,original,original));
  assert.equal(city2.id,2);
- assert.equal(realm.medals,6);
+ assert.equal(realm.medals.cross,6);
+ assert.equal(addEmpireCity(realm,{}, {prestige:800}),null,"Cross Medals cannot pay the Rose Medal requirement");
+ assert.equal(cityGoal(2).medalTier,"rose");
  assert.equal(realm.active,2);
  assert.equal(resourceTile(...Object.values(worldCity(city2))).type,"plains");
  assert.deepEqual(empireTotals(realm,city2.state,original),{prestige:800,townHall:6});
@@ -51,7 +55,7 @@ test("medals roll rarely and once per completed eligible expedition, never a dun
   gathered+=observeMedals(realm,{expeditions:{lastResource:place}},t+1).found;
   assert.equal(observeMedals(realm,{expeditions:{lastResource:place,lastBattle:battle}},t+1).found,0);
  }
- assert.ok(won>25&&won<100);assert.ok(gathered>2&&gathered<35);assert.equal(realm.medals,won+gathered);
+ assert.ok(won>25&&won<100);assert.ok(gathered>2&&gathered<35);assert.equal(Object.values(realm.medals).reduce((a,b)=>a+b,0),won+gathered);
  const t=at+3001;
  assert.equal(observeMedals(realm,{expeditions:{lastBattle:{at:t,homeAt:t+1,route:{toX:86,toY:85},won:true,rounds:2},
  lastResource:{at:t,completedAt:t+1,loot:{wood:0}}}},t+1).found,0);
@@ -81,9 +85,24 @@ test("a brand-new city can finish the founder chain with ordinary builds, resear
  for(const [i,step] of steps.entries()){
    step();
    const q=starters[i];assert.equal(Boolean(q.done(s,empire)),true,q.id);
-   addPrestige(s,q.prestige);empire.medals+=q.medals??0;
+   addPrestige(s,q.prestige);if(q.medals)grantMedal(empire,q.medalTier,q.medals);
    for(const [id,n] of Object.entries(q.resources))s.resources[id]=Math.min(resourceCap(s),s.resources[id]+n);
  }
  assert.ok(addEmpireCity(empire,{buildings:{townHall:1}},empireTotals(empire,s,s)));
- assert.equal(empire.medals,0);
+ assert.equal(empire.medals.cross,0);
+});
+
+test("classic tiers migrate existing balances, map to sites, and keep Nation costs rising",()=>{
+ const tiers=["cross","rose","lion","honor","courage","wisdom","freedom","justice","nation"];
+ assert.deepEqual(MEDAL_TIERS,tiers);
+ assert.deepEqual(tiers.map((_,i)=>cityGoal(i+1).medalTier),tiers);
+ const migrated=restoreEmpire({medals:4}).medals;
+ assert.equal(migrated.cross,4);assert.equal(migrated.nation,0);
+ assert.equal(medalDropTier(1,9999),"cross");
+ assert.equal(medalDropTier(10,0),"nation");
+ assert.equal(medalDropTier(10,9999),"justice");
+ assert.ok(tiers.every(id=>medalDropLevels(id).length>0));
+ assert.equal(cityGoal(10).medalTier,"nation");
+ assert.ok(cityGoal(10).medals>cityGoal(9).medals);
+ assert.equal(restoreEmpire({medals:{cross:3,rose:7,unknown:9}}).medals.rose,7);
 });

@@ -1,3 +1,4 @@
+import {MEDAL_TIERS,normalizeMedals,grantMedal,medalDropTier} from "./axolotl-civilisation-medals.mjs?v=1";
 import {battleTile,resourceTile,worldCity} from "./axolotl-civilisation-world-map.mjs";
 const int=(value,otherwise=0)=>Number.isSafeInteger(value)&&value>=0?value:otherwise;
 export const CAPITAL={id:1,label:"City 1",x:16,y:16,region:1};
@@ -18,14 +19,14 @@ export function restoreEmpire(raw){
     const entry=raw?.seen?.[id];if(entry)seen[id]={battle:int(entry.battle),resource:int(entry.resource)};
   }
   const d=raw?.daily,day=typeof d?.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)?d.day:"";
-  return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:int(raw?.medals),
+  return {cities,active:Math.min(cities.length+1,Math.max(1,int(raw?.active,1))),medals:normalizeMedals(raw?.medals),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
     tutorial:["new","dismissed","complete"].includes(raw?.tutorial)?raw.tutorial:"new",seen,
     daily:{day,counts:positiveRecord(d?.counts,keys),claims:DAILY_IDS.filter(id=>d?.claims?.includes?.(id))}};
 }
 export const cityGoal=count=>{
   const n=Math.max(1,int(count,1));
-  return {prestige:Math.min(Number.MAX_SAFE_INTEGER,100+150*(n-1)*n),medals:Math.min(Number.MAX_SAFE_INTEGER,n*(n+1))};
+  return {prestige:Math.min(Number.MAX_SAFE_INTEGER,100+150*(n-1)*n),medals:Math.min(Number.MAX_SAFE_INTEGER,n*(n+1)),medalTier:MEDAL_TIERS[Math.min(n-1,MEDAL_TIERS.length-1)]};
 };
 export const dailyTaskCount=level=>Math.floor(Math.max(1,int(level,1))/2)+1;
 export function localDay(time){
@@ -70,11 +71,11 @@ export function nextCitySite(empire,home=CAPITAL){
 }
 export function addEmpireCity(empire,state,totals,home=CAPITAL){
   const goal=cityGoal(empire.cities.length+1);
-  if(!state||totals.prestige<goal.prestige||empire.medals<goal.medals)return null;
+  if(!state||totals.prestige<goal.prestige||empire.medals[goal.medalTier]<goal.medals)return null;
   const site=nextCitySite(empire,home);
   if(!site)return null;
   const id=empire.cities.length+2, city={...site,id,label:"City "+id,state};
-  empire.medals-=goal.medals;empire.cities.push(city);empire.active=id;
+  empire.medals[goal.medalTier]-=goal.medals;empire.cities.push(city);empire.active=id;
   return city;
 }
 function chance(source,cityId,report){
@@ -87,18 +88,22 @@ function chance(source,cityId,report){
 export function observeMedals(empire,state,time){
   const id=empire.active, seen=empire.seen[id]??{battle:0,resource:0};
   const battle=state?.expeditions?.lastBattle, gathered=state?.expeditions?.lastResource;
-  let changed=false,found=0;
+  let changed=false;
+  const tiers=[];
+  function earn(source,level,report){
+    const tier=medalDropTier(level,chance(source+":tier",id,report));
+    if(tier&&grantMedal(empire,tier))tiers.push(tier);
+  }
   if(battle?.route&&battle.homeAt>0&&battle.homeAt<=time&&battle.at>seen.battle){
     changed=true;seen.battle=battle.at;
     const tile=battleTile(battle.route.toX,battle.route.toY);
-    if(tile?.kind==="barbarian"&&battle.won&&battle.rounds>0&&chance("battle",id,battle)<600+tile.level*30)found++;
+    if(tile?.kind==="barbarian"&&battle.won&&battle.rounds>0&&chance("battle",id,battle)<600+tile.level*30)earn("battle",tile.level,battle);
   }
   if(gathered?.completedAt>0&&gathered.at>seen.resource){
     changed=true;seen.resource=gathered.at;
     const amount=typeof gathered.loot==="number"?gathered.loot:Object.values(gathered.loot??{}).reduce((sum,n)=>sum+n,0);
-    if(amount>0&&chance("resource",id,gathered)<150+int(gathered.level)*12)found++;
+    if(amount>0&&chance("resource",id,gathered)<150+int(gathered.level)*12)earn("resource",gathered.level,gathered);
   }
   if(changed)empire.seen[id]=seen;
-  if(found)empire.medals=Math.min(Number.MAX_SAFE_INTEGER,empire.medals+found);
-  return {changed,found};
+  return {changed,found:tiers.length,tiers};
 }

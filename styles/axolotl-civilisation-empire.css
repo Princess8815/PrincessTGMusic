@@ -37,3 +37,5 @@
 }
 
 .civ-city-shortcuts [hidden],[data-army-inventory-open][hidden]{display:none!important}
+
+.civ-medal-case{margin-top:.7rem}.civ-medal-case summary{cursor:pointer;font-weight:700}.civ-medal-case ul{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.5rem}.civ-medal-case li{display:grid;grid-template-columns:1fr auto;gap:.18rem .4rem;padding:.5rem .6rem;border:1px solid #4c456b;border-radius:.35rem}.civ-medal-case li[data-required=true]{border-color:#d6a9f1;background:#392b52}.civ-medal-case small{grid-column:1;color:#cbc0e7}.civ-medal-case li span{grid-column:2;grid-row:1 / span 2;align-self:center;font-variant-numeric:tabular-nums}
