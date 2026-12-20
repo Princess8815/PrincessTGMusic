@@ -1,3 +1,9 @@
+// 3/2 applies only to construction: it does not multiply resource income
+// or paid army growth. Outposts still pay their full materials at completion.
+export const NPC_CONSTRUCTION_BOOST=Object.freeze({work:3,time:2});
+export const npcBuildDuration=base=>Math.ceil(base*NPC_CONSTRUCTION_BOOST.time/NPC_CONSTRUCTION_BOOST.work);
+export const npcBuildRequirement=threshold=>Math.ceil(threshold*NPC_CONSTRUCTION_BOOST.time/NPC_CONSTRUCTION_BOOST.work);
+
 // Each of the 72 fixed rivals has its own 82%–118% pacing. Their stable IDs
 // encode the rates; no reroll or change to existing saved development is needed.
 export function npcConstructionRate(id){
