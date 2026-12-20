@@ -125,7 +125,7 @@ function mergeTech(cities){
 }
 export function verifiedTotals(cities){
   return {townHall:Math.max(1,...cities.map(({state})=>townHallLevel(state))),
-    prestige:cities.reduce((sum,{state})=>Math.min(Number.MAX_SAFE_INTEGER,sum+state.prestige),0)};
+    prestige:cities.reduce((sum,{state})=>Math.min(Number.MAX_SAFE_INTEGER,sum+(Number.isSafeInteger(state?.prestige)&&state.prestige>0?state.prestige:0)),0)};
 }
 function realmOf(progress){
   return {cityCapacity:progress.capacity,cities:progress.cities.slice(1),medals:progress.medals};
@@ -268,7 +268,7 @@ export function verifiedPublicWorld(state,ai,rivalMarch=null,cities=[]){
     playerAlliance:ai.playerAlliance,alliances:ai.alliances.map(a=>({id:a.id,name:a.name,owner:a.owner,members:a.members.length,
       needs:soloJoinRequirement(ai,a,{prestige:state.prestige,embassyLevel:cityLevel(state,"embassy"),townHall:townHallLevel(state),troops:total(state.troops)})})),
     tasks:ai.tasks.map(t=>({id:t.id,name:t.name,claimed:t.claimed})),
-    rivals:ai.rivals.map(r=>({id:r.id,name:r.name,tier:r.tier,x:r.x,y:r.y,relation:soloRivalRelation(ai,r)})),
+    rivals:ai.rivals.map(r=>({id:r.id,name:r.name,tier:r.tier,x:r.x,y:r.y,prestige:r.prestige,relation:soloRivalRelation(ai,r)})),
     incoming:ai.incoming.map(order=>{
       const city=cities.find(c=>String(c.uid)===String(order.cityId));
       const observer=city?cityLevel(city.state,"beaconTower"):0;

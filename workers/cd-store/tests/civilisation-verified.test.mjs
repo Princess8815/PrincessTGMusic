@@ -382,3 +382,16 @@ test("only a server-recorded first dungeon clear yields its one-time quest medal
  assert.equal((await f.cmd(sent.revision,413,"ageQuest",params)).campaign.crossMedals,claimed.crossMedals);
  await assert.rejects(f.cmd(claimed.revision,414,"ageQuest",params),{status:409});
 });
+
+test("public verified Prestige sums committed cities, regardless of active city",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,record=>{
+  const child=structuredClone(record.city);child.prestige=45;child.buildings.townHall=2;child.city.base.townHall=2;
+  record.city.prestige=75;record.empire={cityCapacity:2,cities:[{id:2,x:17,y:16,region:1,state:child}]};
+ });
+ const before=(await f.load()).campaign;
+ assert.equal(before.totals.prestige,120);
+ assert.equal(before.totals.townHall,2);
+ const score=await f.rank({action:"verified-rank-publish",alias:"Alice Axolotl"});
+ assert.equal(score.prestige,120);assert.equal(score.townHall,2);assert.equal(score.difficulty,"easy");
+});

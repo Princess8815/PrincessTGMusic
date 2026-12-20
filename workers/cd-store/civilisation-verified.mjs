@@ -13,6 +13,7 @@ import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort} from "../../scrip
 import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
+import {restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
@@ -99,7 +100,7 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
-    builderScripts:current.questBook.builderScripts,
+    builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),
     ageQuests:ageTwoQuestRows(ageQuestContext(current)).map(q=>({id:q.id,title:q.title,description:q.description,group:q.group,status:q.status,reward:ageTwoRewardLabel(q)})),
     gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities),city:serializeCivilisation(shown)},serverNow:now};
 }
@@ -293,7 +294,8 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input}){
     let result={removed:true};
     if(publish){
       // Never read an imported save or accept a score from a request.
-      const score=record.city?.prestige, hall=record.city?.buildings?.townHall;
+      const storedCities=[record.city,...restoreEmpire(record.empire,{solo:true}).cities.map(place=>place.state)];
+      const {prestige:score,townHall:hall}=verifiedTotals(storedCities.map(state=>({state})));
       if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
       if(updates.length>=4000)fail("The beta ranking board is full.",409);
       updates.push({uid,alias:input.alias,prestige:score,townHall:hall});
