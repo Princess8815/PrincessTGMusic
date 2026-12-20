@@ -448,7 +448,7 @@ function simulateSeconds(state, count) {
   return changed;
 }
 
-export function advanceCivilisation(state, now) {
+export function advanceCivilisation(state, now, {onBattle}={}) {
   let changed = false;
   const economyUntil = Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
   const events = [["construction",state.construction],["research",state.research],[state.expeditions.march?.returnsAt ? "return":"march",state.expeditions.march && {finishesAt:state.expeditions.march.returnsAt ?? state.expeditions.march.arrivesAt}],["fort",state.expeditions.fortJob],...Object.entries(state.training)]
@@ -485,7 +485,9 @@ export function advanceCivilisation(state, now) {
       state.construction = null;
       syncPopulationTrend(state);
     } else if (type === "march") {
+      const prior=state.expeditions.lastBattle;
       finishExpedition(state);
+      if(state.expeditions.lastBattle&&state.expeditions.lastBattle!==prior)onBattle?.(state.expeditions.lastBattle,entry.finishesAt);
       const at=state.expeditions.march?.returnsAt;
       if(at && at<=now) {
         events.push(["return",{finishesAt:at}]);

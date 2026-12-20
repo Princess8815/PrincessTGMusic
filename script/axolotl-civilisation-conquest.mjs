@@ -2,7 +2,7 @@ import {CITY_CATALOG,STACKED_CITY,EXTRA_CITY,HOUSING_GROWTH} from "./axolotl-civ
 import {FIELD_BUILDINGS} from "./axolotl-civilisation-town-hall.mjs";
 import {hallCells,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
 import {restoreCivilisation} from "./axolotl-civilisation-core.mjs";
-import {BARBARIAN_CITIES,BARBARIAN_RECOVERY_TICK_MS} from "./axolotl-civilisation-barbarian-cities.mjs";
+import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs";
 import {barbarianCityStatus,lootTotal} from "./axolotl-civilisation-expeditions.mjs";
 import {battleTile,worldCity,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs";
 import {cityGoal} from "./axolotl-civilisation-empire.mjs";
@@ -12,23 +12,23 @@ const PLAN={hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]};
 export const BARBARIAN_CITY_PLOTS=32;
 const STRUCTURES=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility"].includes(id));
 
-export function conquestCheck({state,empire,totals,roster,place,target,time}){
-  const tile=battleTile(target?.x,target?.y);
-  if(tile?.kind!=="barbarian")return null;
-  const status=barbarianCityStatus(state,tile,time);
+export function conquestSlot(empire,totals){
   const goal=cityGoal(empire.cities.length+1);
-  const report=state.expeditions?.lastBattle;
-  const home=worldCity(place),region=place.region??1;
+  const available=totals.prestige>=goal.prestige&&empire.medals[goal.medalTier]>=goal.medals;
+  return {available,goal,reason:available?"An open city slot is available. A winning attack at 0% Loyalty takes the city automatically.":
+    "No open city slot. Requires "+goal.prestige.toLocaleString("en-US")+" Prestige and "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+"."};
+}
+
+export function conquestCheck({state,empire,totals,roster,place,report,time}){
+  const tile=battleTile(report?.route?.toX,report?.route?.toY);
+  if(tile?.kind!=="barbarian"||!report.won||report.at!==time||report.wallAfter||
+    Object.values(report.enemyAfter??{}).some(Boolean)||!Object.values(report.returned??{}).some(Boolean))return null;
+  const region=place.region??1;
   const captured=roster.some(city=>city.region===region&&worldCity(city).x===tile.x&&worldCity(city).y===tile.y);
-  const raidConfirmed=report?.won===true&&report.homeAt>0&&report.homeAt<=time&&report.route?.fromX===home.x&&report.route?.fromY===home.y&&
-    report.route.toX===tile.x&&report.route.toY===tile.y;
   const breach=state.expeditions?.barbarians?.[tile.id];
-  const zeroOnVictory=raidConfirmed&&breach?.loyaltyAt===report.at&&breach.loyalty?.value===0&&!report.wallAfter&&!Object.values(report.enemyAfter??{}).some(Boolean)&&time<report.homeAt+BARBARIAN_RECOVERY_TICK_MS;
-  const reason=captured?"You already own this city.":state.expeditions.march?"Wait for your army to return.":
-    !zeroOnVictory?(status.loyalty.value>0?"Defeat the garrison and keep winning raids until Loyalty reaches 0%.":"Win another raid here and claim within six minutes of your army returning."):
-    totals.prestige<goal.prestige||empire.medals[goal.medalTier]<goal.medals?
-      "Expansion requires "+goal.prestige.toLocaleString("en-US")+" Prestige and "+goal.medals+" "+medalName(goal.medalTier,goal.medals)+".":"";
-  return {allowed:!reason,reason,goal,tile,status};
+  if(captured||breach?.loyaltyAt!==time||breach.loyalty?.value!==0)return null;
+  const slot=conquestSlot(empire,totals);
+  return {allowed:slot.available,reason:slot.reason,goal:slot.goal,tile,status:barbarianCityStatus(state,tile,time)};
 }
 
 export function inheritBarbarianCity(check,time){

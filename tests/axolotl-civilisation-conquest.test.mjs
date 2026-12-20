@@ -33,28 +33,38 @@ test("NPC garrison, defenses, loyalty, and resources recover on the classic cloc
  applyBarbarianSiege(loyalty);assert.equal(loyalty.value,47);
 });
 
-test("a real returned win at zero loyalty claims that exact NPC site and uses the next city permit",()=>{
+test("a real winning arrival at zero loyalty takes the NPC only with an open slot",()=>{
  const state=restoreCivilisation({economyVersion:17,buildings:{rallyStation:1},resources:{food:100},troops:{warrior:20},
    expeditions:{barbarians:{[site.id]:emptySiege(2)}}},at,{upgradeAcademy:true});
  const empire=restoreEmpire({medals:{cross:2}});
- const options={state,empire,totals:{prestige:100},roster:cityRoster(empire,capital),place:capital,target:site,time:at};
- assert.equal(conquestCheck({...options,target:{x:86,y:85}}),null);
- assert.equal(conquestCheck(options).allowed,false);
+ const options={state,empire,totals:{prestige:100},roster:cityRoster(empire,capital),place:capital};
+ assert.equal(conquestCheck({...options,report:{won:true,route:{toX:86,toY:85}},time:at}),null);
  assert.equal(dispatchDungeon(state,site.level,{warrior:10},at,"",site,capital),true);
- let home=state.expeditions.march.arrivesAt+state.expeditions.march.route.travelMs;
- advanceCivilisation(state,home);
- assert.equal(state.expeditions.lastBattle.won,true);
- assert.equal(state.expeditions.barbarians.b1.loyalty.value,0);
- assert.equal(conquestCheck({...options,time:home+tick}).allowed,false);
- const outcome=conquestCheck({...options,time:home});
- assert.equal(outcome.allowed,true,outcome.reason);
- const inherited=inheritBarbarianCity(outcome,home);
- const newCity=addEmpireCity(empire,serializeCivilisation(inherited.state),options.totals,capital,{...inherited.site,region:1});
+ const arrival=state.expeditions.march.arrivesAt, home=arrival+state.expeditions.march.route.travelMs;
+ let newCity,times=0;
+ advanceCivilisation(state,arrival,{onBattle(report,time){
+   times++;
+   assert.equal(time,arrival);
+   assert.ok(time<home);
+   assert.equal(report.won,true);
+   assert.equal(state.expeditions.barbarians.b1.loyalty.value,0);
+   assert.equal(conquestCheck({...options,empire:restoreEmpire(),report,time}).allowed,false);
+   assert.equal(conquestCheck({...options,report,time:time+1}),null);
+   const outcome=conquestCheck({...options,report,time});
+   assert.equal(outcome.allowed,true,outcome.reason);
+   const inherited=inheritBarbarianCity(outcome,time);
+   newCity=addEmpireCity(empire,serializeCivilisation(inherited.state),options.totals,capital,{...inherited.site,region:1});
+ }});
+ assert.equal(times,1);
+ assert.equal(state.expeditions.march.returnsAt,home);
+ advanceCivilisation(state,home,{onBattle(){times++;}});
+ assert.equal(times,1);
+ assert.equal(state.troops.warrior,20);
  assert.equal(newCity.id,2);
  assert.equal(empire.medals.cross,0);
  const restored=restoreEmpire(JSON.parse(JSON.stringify(empire)));
  assert.deepEqual(worldCity(restored.cities[0]),{x:site.x,y:site.y});
- assert.equal(conquestCheck({...options,time:home,roster:cityRoster(restored,capital)}).allowed,false);
+ assert.equal(conquestCheck({...options,report:state.expeditions.lastBattle,time:arrival,roster:cityRoster(restored,capital)}),null);
 });
 
 test("capturing level 7 preserves one of every current civic building and fills the remaining 32 plots with level 7 Houses",()=>{
