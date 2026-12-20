@@ -53,7 +53,7 @@ function request(input){
   const keys=["action",...(Object.hasOwn(input,"idToken")?["idToken"]:[])];
   if(input.action==="verified-read"&&exact(input,keys))return null;
   if(rankActions.has(input.action)){
-    if(input.action==="verified-rank-publish"?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys))return null;
+    if(input.action==="verified-rank-publish"?exact(input,[...keys,"alias"])&&validAlias(input.alias):exact(input,keys)||exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
     fail("Invalid leaderboard request.",400);
   }
   if(input.action==="verified-start"&&exact(input,[...keys,"difficulty"])&&difficulty.has(input.difficulty))return null;
@@ -220,9 +220,10 @@ function rankedRows(doc){
 export async function verifiedRankWithStorage({read,commit,root,uid,input}){
   request(input);
   if(!rankActions.has(input?.action)||typeof uid!=="string"||!uid||uid.length>128||uid.includes("/"))fail("Invalid leaderboard request.",400);
-  const profile="users/"+uid, campaign="civilisationVerified/"+uid, board=rankCollection+"/solo-board";
+  const profile="users/"+uid, campaign="civilisationVerified/"+uid;
+  const boardFor=mode=>rankCollection+"/solo-board-"+mode;
   if(input.action==="verified-rank-list"){
-    const [account,doc]=await Promise.all([read(profile),read(board)]);
+    const [account,doc]=await Promise.all([read(profile),read(boardFor(input.difficulty??"normal"))]);
     allowAccount(account);
     let rank=0,last;
     return {entries:rankedRows(doc).sort((a,b)=>b.prestige-a.prestige||a.alias.localeCompare(b.alias)).slice(0,25).map(({uid:owner,...row},i)=>{
@@ -231,21 +232,23 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input}){
   }
   for(let attempt=0;attempt<4;attempt++){
     const publish=input.action==="verified-rank-publish";
-    const [account,previous,source]=await Promise.all([read(profile),read(board),publish?read(campaign):null]);
+    const [account,source]=await Promise.all([read(profile),publish?read(campaign):null]);
     allowAccount(account);
+    const record=publish?parse(source):null;
+    if(publish&&!record)fail("Only a server-verified campaign can publish Prestige.",409);
+    const mode=record?.difficulty??input.difficulty??"normal", board=boardFor(mode);
+    const previous=await read(board);
     const rows=rankedRows(previous), updates=rows.filter(row=>row.uid!==uid);
     const writes=[{verify:root+"/"+profile,currentDocument:{updateTime:account.updateTime}}];
     let result={removed:true};
     if(publish){
-      const record=parse(source);
-      if(!record)fail("Only a server-verified campaign can publish Prestige.",409);
       // Never read an imported save or accept a score from a request.
       const score=record.city?.prestige, hall=record.city?.buildings?.townHall;
       if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
       if(updates.length>=4000)fail("The beta ranking board is full.",409);
       updates.push({uid,alias:input.alias,prestige:score,townHall:hall});
       writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}});
-      result={published:true,prestige:score,townHall:hall};
+      result={published:true,prestige:score,townHall:hall,difficulty:mode};
     }else if(updates.length===rows.length)return result;
     const payload=JSON.stringify(updates);
     if(new TextEncoder().encode(payload).length>750_000)fail("The beta ranking board is full.",409);

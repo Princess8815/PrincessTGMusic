@@ -5,11 +5,12 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
   if(!host)return {render(){},connect(){}};
   const get=s=>host.querySelector(s), table=get("table"), body=get("tbody"), status=get("[data-rank-status]");
   const score=root.querySelector("[data-prestige-score]"), refresh=get("[data-rank-refresh]");
+  const mode=get("[data-rank-difficulty]");
   const publish=get("[data-rank-publish]"), remove=get("[data-rank-remove]"), name=get("[data-rank-name]");
   let user=null,generation=0,busy=false;
   const say=value=>{status.textContent=value;};
   function controls(){
-    for(const el of [refresh,publish,remove,name])if(el)el.disabled=!user||busy;
+    for(const el of [refresh,publish,remove,name,mode])if(el)el.disabled=!user||busy;
   }
   function draw(entries){
     table.hidden=!entries.length;
@@ -35,15 +36,17 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
     const epoch=generation;
     busy=true;controls();say("Checking verified scores.");
     try{
-      if(action!=="verified-rank-list")await request(action,args);
+      const changed=action!=="verified-rank-list"?await request(action,args):null;
       if(epoch!==generation)return;
-      const {entries}=await request("verified-rank-list");
+      if(mode&&changed?.difficulty&&Array.from(mode.options).some(option=>option.value===changed.difficulty))mode.value=changed.difficulty;
+      const {entries}=await request("verified-rank-list",{difficulty:mode?.value??"normal"});
       if(epoch!==generation)return;
       draw(entries);
       say(entries.length?"Showing up to 25 server-verified scores.":"No verified scores have been published.");
     }catch(error){if(epoch===generation)say(error.message);}
     finally{if(epoch===generation){busy=false;controls();}}
   }
+  mode?.addEventListener("change",()=>{draw([]);void load();});
   refresh.addEventListener("click",()=>void load());
   root.querySelector("#prestige-tab")?.addEventListener("click",()=>void load());
   if(canPublish){
@@ -51,7 +54,7 @@ export function mountVerifiedRankings(root,{canPublish=false}={}){
       event.preventDefault();
       if(name.value.trim())void load("verified-rank-publish",{alias:name.value.trim()});
     });
-    remove?.addEventListener("click",()=>void load("verified-rank-remove"));
+    remove?.addEventListener("click",()=>void load("verified-rank-remove",{difficulty:mode?.value??"normal"}));
   }
   controls();
   return {

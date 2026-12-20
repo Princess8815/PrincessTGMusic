@@ -249,6 +249,31 @@ test("public scores ignore all client saves and are projected from committed ver
  assert.equal((await f.rank({action:"verified-rank-list"})).entries.length,0);
 });
 
+test("verified scores publish only to the campaign difficulty and rank independently",async()=>{
+ const f=fixture();
+ const list=(difficulty,uid="alice")=>f.rank({action:"verified-rank-list",difficulty},uid);
+ for(const [uid,difficulty,n] of [["alice","easy",301],["bob","hard",302]]){
+  await f.start(uid,difficulty);
+  await f.cmd(1,n,"build",{id:"house",plot:20},uid);
+  f.move(100000);
+  await f.cmd(2,n+10,"claim",{id:"first-home"},uid);
+  const publish={action:"verified-rank-publish",alias:uid+" Axolotl"};
+  await assert.rejects(f.rank({...publish,difficulty:"peaceful"},uid),{status:400});
+  assert.equal((await f.rank(publish,uid)).difficulty,difficulty);
+ }
+ assert.deepEqual((await list("easy")).entries.map(x=>[x.alias,x.rank,x.mine]),[["alice Axolotl",1,true]]);
+ assert.deepEqual((await list("hard")).entries.map(x=>[x.alias,x.rank,x.mine]),[["bob Axolotl",1,false]]);
+ assert.equal((await list("normal")).entries.length,0);
+ assert.equal((await list("peaceful")).entries.length,0);
+ await assert.rejects(list("../easy"),{status:400});
+ await f.rank({action:"verified-rank-remove",difficulty:"hard"});
+ assert.equal((await list("hard")).entries.length,1);
+ assert.equal((await list("easy")).entries.length,1);
+ await f.rank({action:"verified-rank-remove",difficulty:"easy"});
+ assert.equal((await list("easy")).entries.length,0);
+ assert.equal((await list("hard")).entries.length,1);
+});
+
 test("verified commands enforce the Town Hall gate and the new tutorial reward order",async()=>{
  const f=fixture();const initial=await f.start();
  for(const [i,id] of ["school","embassy"].entries())await assert.rejects(f.cmd(initial.campaign.revision,200+i,"build",{plot:20,id}),{status:409});

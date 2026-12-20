@@ -43,7 +43,7 @@ import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=hourly-field-o
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
-import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=account-ranks-1";
+import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=rank-difficulty-1";
 
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";

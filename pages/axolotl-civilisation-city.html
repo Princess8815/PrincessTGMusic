@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=account-ranks-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=rank-difficulty-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -421,6 +421,7 @@
     <div data-verified-rankings>
       <h3>Verified high scores</h3>
       <p>The Prestige above belongs to this Solo campaign. You can view the rankings here, but publishing requires a separate Verified Solo campaign. Saving this city to Firebase does not make its score eligible.</p>
+      <label>Leaderboard difficulty <select data-rank-difficulty><option value="peaceful">Peaceful</option><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
       <button type="button" data-rank-refresh>Refresh rankings</button>
       <p role="status" data-rank-status>Sign in to see verified scores.</p>
     <table hidden><caption class="civ-sr-only">Top 25 verified Prestige scores</caption>
