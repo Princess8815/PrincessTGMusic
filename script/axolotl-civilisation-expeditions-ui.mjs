@@ -5,7 +5,7 @@ import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./ax
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
-import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {DUNGEON_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -255,19 +255,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     coordInput.setAttribute("aria-invalid",String(!point));
     if(!point){txt(coordStatus,"Enter two coordinates from 0 to "+(WORLD_SIZE-1)+", like 82, 105.");return;}
     txt(coordStatus,"Showing "+coord(point)+".");
-    selectCoordinates(point);
+    panToCoordinates(point);
   });
-  const directory=el("select");directory.setAttribute("aria-label","Find a map site");
-  const blank=el("option","","Find a map site");blank.value="";directory.append(blank);
-  for(const [label,tiles] of [["Dungeons",DUNGEON_TILES],["Barbarian cities",BARBARIAN_TILES]]){
-    const group=el("optgroup");group.label=label;
-    for(const tile of [...tiles].sort((a,b)=>a.level-b.level)){
-      const details=(isBarbarian(tile)?BARBARIAN_CITIES:DUNGEONS)[tile.level-1];
-      const option=el("option","","Level "+tile.level+" · "+details.name+" ("+coord(tile)+")");
-      option.value=tile.id;group.append(option);
-    }
-    directory.append(group);
+  const directory=el("select");directory.setAttribute("aria-label","Find a dungeon");
+  const blank=el("option","","Find a dungeon");blank.value="";directory.append(blank);
+  const dungeonGroup=el("optgroup");dungeonGroup.label="Dungeons";
+  for(const tile of [...DUNGEON_TILES].sort((a,b)=>a.level-b.level)){
+    const details=DUNGEONS[tile.level-1];
+    const option=el("option","","Level "+tile.level+" · "+details.name);
+    option.value=tile.id;dungeonGroup.append(option);
   }
+  directory.append(dungeonGroup);
   let center=null,lastMap="",selectedSite=null;
   const boundMapPoint=point=>({x:localBound(point.x),y:localBound(point.y)});
   const size=11;
@@ -385,8 +383,6 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   for(const [kind,label] of Object.entries(flagLabel)){
     const entry=el("li","");entry.append(makeFlag(kind),el("span","",label));flagKey.append(entry);
   }
-  const rivalGroup=el("optgroup","");rivalGroup.label="Solo rival cities";directory.append(rivalGroup);
-  let rivalsKey="";
   const captureStatus=el("p","civ-exp-muted");captureStatus.hidden=true;
   const settleBox=el("section","civ-exp-gather");
   const settleDetails=el("p","civ-exp-muted");
@@ -438,9 +434,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   });
   inspector.append(popupTop,siteDetails,popupScores,popupActions,openLevel,captureStatus,scoutForm,gatherForm,settleBox);
   directory.addEventListener("change",()=>{
-    const rival=(rivalCities?.()??[]).find(r=>r.id===directory.value);
-    selectedSite=rival?{...rival,label:rival.label??rival.name,level:rival.level??Math.min(10,rival.tier),historic:rival.kind==="ancient-city",abandoned:rival.kind==="abandoned-city",kind:"rival-city"}:
-      [...DUNGEON_TILES,...BARBARIAN_TILES].find(site=>site.id===directory.value)??null;
+    selectedSite=DUNGEON_TILES.find(site=>site.id===directory.value)??null;
     clearGatherTeam();
     if(selectedSite)center={x:localBound(selectedSite.x),y:localBound(selectedSite.y)};
     updateMap();
@@ -735,6 +729,16 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     const valley=valleyFor?.(tile.x,tile.y,cityTile?.(),currentTime);
     return valley?{...tile,type:valley.type,label:valley.label,resource:valley.resource,level:valley.level,valley}:{...tile,valley:null};
   }
+  // Navigation to already-known coordinates does not look up or open a city.
+  // Scouting or inspecting a city starts by selecting its visible map tile.
+  function panToCoordinates(point){
+    if(raidCity)returnRaidLayout();
+    closeTilePopup(true);clearGatherTeam();selectedSite=null;directory.value="";
+    center=boundMapPoint(point);
+    updateMap();
+    const tile=mapGrid.querySelector('[data-world-x="'+point.x+'"][data-world-y="'+point.y+'"]');
+    if(tile){tile.tabIndex=0;tile.focus({preventScroll:true});}
+  }
   function selectCoordinates(point){
     const owned=(ownedCities?.()??[]).find(city=>coord(worldCity(city))===coord(point));
     const rival=(rivalCities?.()??[]).find(r=>coord(r)===coord(point));
@@ -757,12 +761,6 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
       const p=worldCity(other);return [coord(p),{...p,id:"owned-"+other.id,label:other.label,kind:"owned-city",level:other.level??1}];
     }));
     const npcMarkers=new Map((rivalCities?.()??[]).filter(r=>!homeMarkers.has(coord(r))).map(r=>[coord(r),{...r,label:r.label??r.name,level:r.level??Math.min(10,r.tier),historic:r.kind==="ancient-city",abandoned:r.kind==="abandoned-city",kind:"rival-city"}]));
-    const found=[...npcMarkers.values()], menuKey=found.map(r=>r.id+":"+r.label+":"+r.relation).join(";");
-    if(menuKey!==rivalsKey){
-      rivalsKey=menuKey;
-      rivalGroup.replaceChildren(...found.map(r=>{const option=el("option","",r.label+" · "+(r.historic?"Level "+r.level:r.relation?flagLabel[r.relation]:"Neutral"));option.value=r.id;return option;}));
-    }
-    rivalGroup.hidden=!found.length;
     if(selectedSite?.kind==="rival-city")selectedSite=npcMarkers.get(coord(selectedSite))??null;
     if(selectedSite?.kind==="resource")selectedSite=liveValley(selectedSite);
     if(isBarbarian(selectedSite)&&(homeMarkers.has(coord(selectedSite))||npcMarkers.has(coord(selectedSite)))){
@@ -771,10 +769,6 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     }
     const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";")+"|"+[...npcMarkers].map(([key,marker])=>key+":"+marker.id+":"+marker.level+":"+marker.relation).join(";")+"|"+(valleyStamp?.(currentTime)??"");
     if(key!==lastMap){
-      for(const option of directory.options)if(option.value){
-        const npc=BARBARIAN_TILES.find(t=>t.id===option.value);
-        if(npc)option.disabled=homeMarkers.has(coord(npc))||npcMarkers.has(coord(npc));
-      }
       const grid=[];
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
         const x=center.x+col-5,y=center.y+row-5,home=x===city.x&&y===city.y;

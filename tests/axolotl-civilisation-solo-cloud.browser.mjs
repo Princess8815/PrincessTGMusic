@@ -245,11 +245,16 @@ try {
   await ready('!document.querySelector("[data-civ-view-panel='+page+']").hidden');
  }
  await click("[data-civ-view=map]");
- const found=await v('Array.from(document.querySelectorAll(".civ-exp-map-legend optgroup option")).find(o=>o.textContent.includes("Marshwatch Captured Fort"))?.value');
- assert.ok(found?.startsWith("npc-city-"));
- await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value='+JSON.stringify(found)+';p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ const mapJump=async(x,y)=>await v('(()=>{const form=document.querySelector(".civ-map-coordinate-search");form.querySelector("input").value='+JSON.stringify(x+", "+y)+';form.requestSubmit();})()');
+ const testTile=await v('(async()=>{const {BARBARIAN_TILES}=await import("/script/axolotl-civilisation-world-map.mjs");return BARBARIAN_TILES.find(t=>t.level===1);})()');
+ const mapTile=(x,y)=>'.civ-exp-world-tile[data-world-x="'+x+'"][data-world-y="'+y+'"]';
+ assert.deepEqual(await v('[...document.querySelectorAll(".civ-exp-map-legend optgroup")].map(g=>g.label)'),["Dungeons"]);
+ assert.equal(await v('[...document.querySelectorAll(".civ-exp-map-legend select option")].some(o=>o.textContent.includes("Marshwatch Captured Fort"))'),false);
+ await mapJump(testTile.x,testTile.y);
+ assert.equal(await v('document.querySelector(".civ-map-tile-popup").hidden'),true);
+ await click(mapTile(testTile.x,testTile.y));
  await ready('document.querySelector("#civ-map-tile-title").textContent==="Marshwatch Captured Fort"');
- assert.ok(await v('Array.from(document.querySelectorAll("[data-rival-city]")).some(t=>t.dataset.rivalCity==='+JSON.stringify(found)+'&&!t.hasAttribute("data-barbarian-city")&&t.getBoundingClientRect().width>0)'));
+ assert.ok(await v('document.querySelector('+JSON.stringify(mapTile(testTile.x,testTile.y))+').hasAttribute("data-rival-city")'));
  await click(".civ-map-tile-close");
 
  const protectedUi='document.querySelector("[data-solo-truce]").hidden===false';
@@ -310,7 +315,9 @@ try {
  await ready('document.querySelector("[data-rally-march]").textContent==="No active march from this city."');
  await v('document.querySelector("#defenses-panel").close()');
  await click("[data-civ-view=map]");
- await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value=Array.from(p.options).find(o=>/^b/.test(o.value)&&!o.disabled).value;p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ const barbarian=await v('(async()=>{const {BARBARIAN_TILES}=await import("/script/axolotl-civilisation-world-map.mjs");return BARBARIAN_TILES.filter(t=>t.level===1)[1];})()');
+ await mapJump(barbarian.x,barbarian.y);
+ await click(mapTile(barbarian.x,barbarian.y));
  await v('Array.from(document.querySelectorAll(".civ-map-tile-popup button")).find(b=>b.textContent==="Attack"&&!b.hidden).click()');
  await sendExpedition(20);
  await c("Page.reload");
@@ -427,7 +434,8 @@ try {
  assert.deepEqual(await v('[...document.querySelector("#tavern-panel [data-civ-heroes] select").options].map(option=>option.textContent)'),["Unassigned","Mayor"]);
  await v('document.querySelector("#tavern-panel").close();window.confirm=()=>true;');
  await click("[data-civ-view=map]");
- await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value="ancient-18-1";p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ await mapJump(0,0);
+ await click(mapTile(0,0));
  await ready('document.querySelector("#civ-map-tile-title").textContent==="Ancient Capital"');
  await click(".civ-map-tile-actions button:first-child");
  await ready('!document.querySelector("[data-attack-commander]").parentElement.hidden && document.querySelector("[data-attack-commander]").options.length===2');

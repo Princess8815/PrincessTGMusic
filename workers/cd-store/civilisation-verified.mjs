@@ -452,15 +452,15 @@ async function readSavedRankCity(read,uid){
   try{save=decodeSoloFile(chunks.map(p=>p.fields.text.stringValue).join(""));}catch{fail("That Firebase save could not be read.",409);}
   if(save.id!==fields.campaignId?.stringValue||!save.capital)fail("That Firebase save could not be read.",409);
   const cities=[save.capital,...restoreEmpire(save.empire,{solo:true}).cities.map(row=>row.state)];
-  const score=verifiedTotals(cities.map(state=>({state})));
-  return {difficulty:save.difficulty,...score,checks:[{path,updateTime:head.updateTime},...chunks.map((p,i)=>({path:paths[i],updateTime:p.updateTime}))]};
+  const {prestige}=verifiedTotals(cities.map(state=>({state})));
+  return {difficulty:save.difficulty,prestige,checks:[{path,updateTime:head.updateTime},...chunks.map((p,i)=>({path:paths[i],updateTime:p.updateTime}))]};
 }
 function rankedRows(doc){
   if(!doc)return [];
   try{
     const rows=JSON.parse(doc.fields.payload.stringValue);
     if(!Array.isArray(rows)||rows.length>4000||rows.some(r=>typeof r.uid!=="string"||!validAlias(r.alias)||
-      !bounded(r.prestige,1,Number.MAX_SAFE_INTEGER)||!bounded(r.townHall,1,Number.MAX_SAFE_INTEGER)||(r.source!==undefined&&r.source!=="saved")))throw Error();
+      !bounded(r.prestige,1,Number.MAX_SAFE_INTEGER)||(r.source!==undefined&&r.source!=="saved")))throw Error();
     return rows;
   }catch{fail("Verified rankings are unavailable.",503);}
 }
@@ -473,8 +473,9 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=
     const [account,doc]=await Promise.all([read(profile),read(boardFor(input.difficulty??"normal"))]);
     allowAccount(account);
     let rank=0,last;
-    return {entries:rankedRows(doc).sort((a,b)=>b.prestige-a.prestige||a.alias.localeCompare(b.alias)).slice(0,25).map(({uid:owner,...row},i)=>{
-      if(last!==row.prestige){rank=i+1;last=row.prestige;}return {...row,mine:owner===uid,rank};
+    return {entries:rankedRows(doc).sort((a,b)=>b.prestige-a.prestige||a.alias.localeCompare(b.alias)).slice(0,25).map(({uid:owner,alias,prestige,source},i)=>{
+      if(last!==prestige){rank=i+1;last=prestige;}
+      return {alias,prestige,...(source==="saved"?{source}:{}),mine:owner===uid,rank};
     })};
   }
   for(let attempt=0;attempt<4;attempt++){
@@ -495,19 +496,19 @@ export async function verifiedRankWithStorage({read,commit,root,uid,input,clock=
       // finished job counts even when no further gameplay command was needed.
       const progress=advanceVerifiedWorld(record,Math.max(record.updatedAt,clock()));
       if(progress.catchingUp)fail("Open your city to finish processing offline activity before publishing.",409);
-      const {prestige:score,townHall:hall}=verifiedTotals(progress.cities);
-      if(!bounded(score,1,Number.MAX_SAFE_INTEGER)||!bounded(hall,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
+      const {prestige:score}=verifiedTotals(progress.cities);
+      if(!bounded(score,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige in the verified campaign first.",409);
       if(updates.length>=4000)fail("The beta ranking board is full.",409);
-      updates.push({uid,alias:input.alias,prestige:score,townHall:hall});
+      updates.push({uid,alias:input.alias,prestige:score});
       writes.push({verify:root+"/"+campaign,currentDocument:{updateTime:source.updateTime}});
-      result={published:true,prestige:score,townHall:hall,difficulty:mode};
+      result={published:true,prestige:score,difficulty:mode};
     }else if(savedPublish){
       if(rows.some(row=>row.uid===uid&&row.source!=="saved"))fail("Your verified score is already on this board. The saved score was not published.",409);
       if(!bounded(saved.prestige,1,Number.MAX_SAFE_INTEGER))fail("Earn Prestige and save your city first.",409);
       if(updates.length>=4000)fail("The beta ranking board is full.",409);
-      updates.push({uid,alias:input.alias,prestige:saved.prestige,townHall:saved.townHall,source:"saved"});
+      updates.push({uid,alias:input.alias,prestige:saved.prestige,source:"saved"});
       writes.push(...saved.checks.map(doc=>({verify:root+"/"+doc.path,currentDocument:{updateTime:doc.updateTime}})));
-      result={published:true,prestige:saved.prestige,townHall:saved.townHall,difficulty:mode,source:"saved"};
+      result={published:true,prestige:saved.prestige,difficulty:mode,source:"saved"};
     }else if(updates.length===rows.length)return result;
     const payload=JSON.stringify(updates);
     if(new TextEncoder().encode(payload).length>750_000)fail("The beta ranking board is full.",409);
