@@ -11,14 +11,14 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=dungeon-timer-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=world-frontier-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=city-viewport-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=market-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=march-alerts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=beta-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=gold-cap-display-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=market-tabs-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -146,8 +146,19 @@
     <div class="civ-building-dialog-bar"><strong id="civ-market-heading">Marketplace</strong><form method="dialog"><button type="submit" class="ptg-theme-exempt">Close</button></form></div>
     <p>Trade with NPC merchants. Buys and sells both take 30 minutes. Each Marketplace level adds one shipment slot.</p>
     <p data-market-summary></p>
+    <nav class="civ-market-tabs" data-market-sides aria-label="Trade direction">
+      <button type="button" class="ptg-theme-exempt" data-market-side="buy" aria-pressed="true">Buy</button>
+      <button type="button" class="ptg-theme-exempt" data-market-side="sell" aria-pressed="false">Sell</button>
+    </nav>
+    <div class="civ-market-tabs civ-market-filters" role="group" data-market-resources aria-label="Filter offers by resource"></div>
+    <ul data-market-offers aria-label="NPC offers"></ul>
+    <p data-market-no-offers hidden>No offers for this resource.</p>
+    <div class="civ-market-pages" role="group" aria-label="Offer pages">
+      <button type="button" class="ptg-theme-exempt" data-market-prev>Previous</button>
+      <span data-market-page role="status"></span>
+      <button type="button" class="ptg-theme-exempt" data-market-next>Next</button>
+    </div>
     <form data-market-order>
-      <label>NPC offer <select data-market-offer required></select></label>
       <label>Quantity <input type="number" min="1" step="1" value="1" required data-market-amount></label>
       <p data-market-preview></p>
       <button type="submit" class="ptg-theme-exempt" data-market-place>Send trade</button>

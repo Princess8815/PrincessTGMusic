@@ -55,7 +55,7 @@ import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortable
 import {mountSoloInventory,soloInventoryOptions,applySoloInventoryItem} from "./axolotl-civilisation-solo-inventory.mjs?v=1";
 import {ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=solo-star-catalog-1";
 import {MARKET_ORDER_CAP,restoreMarketplace,marketplaceOffers,marketplaceLevel,quoteMarketplaceOrder,placeMarketplaceOrder,finishMarketplaceOrders,finishMarketplaceOrderNow} from "./axolotl-civilisation-marketplace.mjs";
-import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs";
+import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs?v=market-tabs-1";
 import {restorePrizeWheel,spinPrizeWheel,WHEEL_PRIZES,WHEEL_PAID_CAP} from "./axolotl-civilisation-prize-wheel.mjs?v=solo-star-catalog-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs?v=solo-star-catalog-1";
 import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteReliefAid,sendReliefAid,advanceReliefAid} from "./axolotl-civilisation-relief.mjs";

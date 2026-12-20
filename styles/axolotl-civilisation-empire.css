@@ -82,3 +82,12 @@
 .civ-empire-cycle,.civ-empire-expansion{max-width:100%;flex-wrap:wrap}
 .civ-quest-row{flex-wrap:wrap;overflow-wrap:anywhere}
 .civ-world-page dialog.civ-solo-menu{box-sizing:border-box;overscroll-behavior:contain}
+
+.civ-market-tabs,.civ-market-pages{display:flex;flex-wrap:wrap;align-items:center;gap:.36rem;margin-block:.52rem}
+.civ-marketplace :is(.civ-market-tabs,[data-market-offers]) button[aria-pressed=true]{border-color:#b7a1ff;background:#4b397a;color:#fff}
+.civ-market-tabs button{padding:.34rem .64rem}
+.civ-market-filters button,.civ-market-pages{font-size:.82rem}
+.civ-marketplace [data-market-offers] li{padding:0;background:none}
+.civ-marketplace [data-market-offers] button{width:100%;text-align:start;display:grid;gap:.2rem;padding:.45rem .62rem}
+.civ-marketplace [data-market-offers] small{color:#e0d9fa}
+.civ-market-pages{justify-content:space-between}
