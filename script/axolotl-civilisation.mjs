@@ -20,11 +20,11 @@ import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=emb
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs";
-import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=market-wheel-1";
+import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=dungeon-rewards-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=expansion-tooltip-1";
-import {applyAgeTwoQuest} from "./axolotl-civilisation-age-two-quests.mjs?v=overflow-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=dungeon-rewards-1";
+import {applyAgeTwoQuest,isDungeonQuest,recordDungeonClears} from "./axolotl-civilisation-age-two-quests.mjs?v=dungeon-rewards-1";
 import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=quest-overflow-1";
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs";
 import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=manual-expansion-1";
@@ -212,6 +212,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     for(const [key,value] of Object.entries(campaign.reports))if(key.startsWith(soloReportPrefix))storage.setItem(key,JSON.stringify(value));
   }catch{}}
   const priorCities=fileMode?[campaign.capital,...realm.cities.map(city=>city.state)]:[];
+  if(fileMode)recordDungeonClears(realm,...priorCities);
   const hasLaunchedAttack=fileMode&&((campaign.attacksWon??0)>0||
     Object.values(campaign.rivalMarches??{}).some(march=>march&&march.kind!=="scout")||priorCities.some(city=>{
       const data=city?.expeditions,march=data?.march;
@@ -345,8 +346,10 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(!force&&time-lastLocalSave<3000)return true;
     try{
       const storage=getStorage(), latest=JSON.parse(storage.getItem(SOLO_CONTINUE)??"null");
-      // Never autosave over a paid receipt or a truce ending in another tab.
-      if(latest?.id===campaign.id&&(hasNewShopReceipts(view,latest.empire)||truceEndedInAnotherTab(latest))){
+      const newDungeonClaim=Array.isArray(latest?.empire?.claims)&&
+        latest.empire.claims.some(id=>isDungeonQuest(id)&&!realm.claims.includes(id));
+      // Never autosave over a paid receipt, a truce ending, or a dungeon reward from another tab.
+      if(latest?.id===campaign.id&&(hasNewShopReceipts(view,latest.empire)||truceEndedInAnotherTab(latest)||newDungeonClaim)){
         switchingSoloTab=true;globalThis.location.reload();return false;
       }
       if(latest?.id&&latest.id!==campaign.id){switchingSoloTab=true;globalThis.location.reload();return false;}
@@ -893,7 +896,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(city.expeditions.lastBattle?.at!==before.battle&&city.expeditions.lastBattle?.won&&city.expeditions.lastBattle.rounds)
         campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
       const dayChanged=recordDaily(realm,questEvents(before,city,time),eventDate(time));
-      changed=advanced||medal.changed||dayChanged||changed;
+      const dungeonChanged=recordDungeonClears(realm,city);
+      changed=advanced||medal.changed||dayChanged||dungeonChanged||changed;
     }
     return changed;
   }
@@ -1067,7 +1071,8 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(fileMode&&state.expeditions.lastBattle?.at!==before.battle&&state.expeditions.lastBattle?.won&&state.expeditions.lastBattle.rounds)
         campaign.attacksWon=Math.min(Number.MAX_SAFE_INTEGER,(campaign.attacksWon??0)+1);
       const dayChanged=recordDaily(realm,questEvents(before,state,time),eventDate(time));
-      if(medal.changed||dayChanged)writeRealm();
+      const dungeonChanged=fileMode&&recordDungeonClears(realm,state);
+      if(medal.changed||dayChanged||dungeonChanged)writeRealm();
     }
     return advanced;
   }
@@ -1220,6 +1225,15 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
   }
   function claimAgeTwo(id){
+    const locks=globalThis.navigator?.locks;
+    if(fileMode&&isDungeonQuest(id)&&locks?.request){
+      void locks.request("ptg:civ:dungeon-rewards:"+campaign.id,()=>claimAgeTwoNow(id)).catch(()=>{
+        empireNotice="Could not claim the medal. Please try again.";render(now());
+      });return;
+    }
+    return claimAgeTwoNow(id);
+  }
+  function claimAgeTwoNow(id){
     if(!fileMode||busy()||ai?.gameOver||catchingUp()||switchingSoloTab)return;
     const time=now();advanceForOrder(time);
     if(ai?.gameOver||catchingUp())return;

@@ -41,6 +41,7 @@ export function restoreEmpire(raw,{solo=false}={}){
     ...(int(raw?.tradeExpress)?{tradeExpress:int(raw.tradeExpress)}:{}),
     claims:Array.isArray(raw?.claims)?[...new Set(raw.claims.filter(value=>typeof value==="string"&&/^[a-z][a-z-]{0,31}$/.test(value)))]:[],
     ...(Array.isArray(raw?.achievements)?{achievements:[...new Set(raw.achievements.filter(id=>typeof id==="string"&&/^[a-z][a-z-]{0,47}$/.test(id)))].slice(0,100)}:{}),
+    ...(Array.isArray(raw?.dungeonClears)?{dungeonClears:[...new Set(raw.dungeonClears.filter(n=>Number.isInteger(n)&&n>=1&&n<=10))].sort((a,b)=>a-b)}:{}),
     tutorial:["new","dismissed","complete"].includes(raw?.tutorial)?raw.tutorial:"new",seen,
     sieges,daily:{day,counts:positiveRecord(d?.counts,keys),scriptAwarded:d?.scriptAwarded===true,claims:DAILY_IDS.filter(id=>d?.claims?.includes?.(id))}};
 }

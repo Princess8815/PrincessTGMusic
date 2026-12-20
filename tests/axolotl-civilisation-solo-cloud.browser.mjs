@@ -141,5 +141,22 @@ try {
  assert.equal(await v('[...document.querySelectorAll("[data-terrain=road]")].map(b=>b.dataset.planCell).join(",")'),"17,21,22,23,24,25,26,27,31,38,45");
  assert.equal(await v('document.querySelectorAll("[data-terrain=hall]").length'),6);
  assert.equal(docs.get("users/fixture/civilisationSoloBackups/continue").revision,1);
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(sessionStorage.dungeonFixture===\"pending\"){sessionStorage.dungeonFixture=\"done\";(()=>{const key=\"ptg:axolotl-civilisation:resources:v1:campaign\";const game=JSON.parse(localStorage.getItem(key));game.capital.expeditions.stages={1:{clears:1,readyAt:0,troops:{},forts:{},wallHp:0}};localStorage.setItem(key,JSON.stringify(game));})();}"});
+ await v('sessionStorage.dungeonFixture="pending"');
+ await c("Page.reload");
+ await ready('!!document.querySelector(".civ-planner-board")');
+ await click("[data-civ-view=quests]");
+ await v('document.querySelector("[data-age-two-quests=dungeons]").parentElement.open=true');
+ await ready('document.querySelector("[data-expansion-id=dungeon-clear-i]")?.dataset.status==="ready"');
+ await click("[data-expansion-id=dungeon-clear-i] button");
+ await ready('document.querySelector("[data-expansion-id=dungeon-clear-i]")?.dataset.status==="claimed"');
+ assert.equal(await v("JSON.parse(localStorage.getItem(\"ptg:axolotl-civilisation:resources:v1:campaign\")).empire.medals.cross"),1);
+ await c("Page.reload");
+ await ready('!!document.querySelector(".civ-planner-board")');
+ await click("[data-civ-view=quests]");
+ await ready('document.querySelector("[data-expansion-id=dungeon-clear-i]")?.dataset.status==="claimed"');
+ assert.equal(await v('document.querySelector("[data-expansion-id=dungeon-clear-i] button")===null'),true);
+ assert.equal(await v("JSON.parse(localStorage.getItem(\"ptg:axolotl-civilisation:resources:v1:campaign\")).empire.medals.cross"),1);
+ console.log("Dungeon Quest: a saved real clear qualifies, claiming grants one Cross Medal, and reload cannot claim it again.");
  console.log("Original Solo: raw old save opens, account save uploads, and a browser with no local copy recovers the same roads, Town Hall location, House, and resources.");
 } finally {ws?.close();chrome.kill();server.close();}

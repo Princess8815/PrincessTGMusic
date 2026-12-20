@@ -1,5 +1,5 @@
 import {STARTER_QUESTS,dailyQuests,starterHomeName,starterQuestDescription,starterQuestHint} from "./axolotl-civilisation-quests.mjs?v=quest-hint-1";
-import {ageTwoQuestRows,ageTwoRewardLabel} from "./axolotl-civilisation-age-two-quests.mjs";
+import {ageTwoQuestRows,ageTwoRewardLabel} from "./axolotl-civilisation-age-two-quests.mjs?v=dungeon-rewards-1";
 import {citySlot} from "./axolotl-civilisation-empire.mjs?v=manual-expansion-1";
 import {soloExpansionQuote} from "./axolotl-civilisation-expansion.mjs";
 import {MEDAL_TIERS,medalName,medalDropLevels} from "./axolotl-civilisation-medals.mjs?v=1";

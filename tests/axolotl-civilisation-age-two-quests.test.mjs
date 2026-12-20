@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest} from "../script/axolotl-civilisation-age-two-quests.mjs";
+import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel,recordDungeonClears} from "../script/axolotl-civilisation-age-two-quests.mjs";
 import {creditQuestResources} from "../script/axolotl-civilisation-storage.mjs";
 import {restoreEmpire} from "../script/axolotl-civilisation-empire.mjs";
 import {BARBARIAN_TILES} from "../script/axolotl-civilisation-world-map.mjs";
@@ -51,4 +51,26 @@ test("Solo starter quest rewards add to full or already overflowing stock withou
  const legacy={resources:{wood:100,food:95,stone:110},buildings:{}};
  creditQuestResources(legacy,{wood:20,food:15,stone:10});
  assert.deepEqual(legacy.resources,{wood:100,food:100,stone:110});
+});
+
+test("each dungeon level awards one medal per campaign, including existing clears in another city",()=>{
+ const c=fixture(), first="dungeon-clear-i", second="dungeon-clear-ii";
+ c.capital.expeditions={barbarians:{b1:{clears:20}},stages:{1:{clears:0}}};
+ assert.equal(applyAgeTwoQuest(first,c),null);
+ c.empire.cities.push({id:2,state:{expeditions:{stages:{1:{clears:3},2:{clears:1}}}}});
+ const quests=ageTwoQuestRows(c).filter(q=>q.group==="dungeons");
+ assert.equal(quests.length,10);
+ assert.equal(ageTwoRewardLabel(quests[0]),"1 Cross Medal");
+ assert.deepEqual(quests.slice(0,3).map(q=>q.status),["ready","ready","in-progress"]);
+ assert.equal(recordDungeonClears(c.empire,c.empire.cities[0].state),true);
+ assert.equal(recordDungeonClears(c.empire,c.empire.cities[0].state),false);
+ c.empire.cities=[]; // Losing the clearing city cannot erase an earned reward.
+ c.empire=restoreEmpire(JSON.parse(JSON.stringify(c.empire)));
+ assert.ok(applyAgeTwoQuest(first,c));
+ assert.ok(applyAgeTwoQuest(second,c));
+ c.empire=restoreEmpire(JSON.parse(JSON.stringify(c.empire)));
+ assert.equal(applyAgeTwoQuest(first,c),null);
+ assert.equal(applyAgeTwoQuest(second,c),null);
+ assert.equal(c.empire.medals.cross,1);assert.equal(c.empire.medals.rose,1);
+ assert.equal(c.active.prestige,100);
 });
