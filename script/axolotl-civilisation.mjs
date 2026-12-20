@@ -32,11 +32,11 @@ import {marchCapacity,restoreExpeditions,dispatchDungeon,dispatchResourceExpedit
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=valley-board-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=build-colors-1";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=click-walls-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
-import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=auto-conquest-1";
-export * from "./axolotl-civilisation-core.mjs?v=auto-conquest-1";
+import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=click-walls-1";
+export * from "./axolotl-civilisation-core.mjs?v=click-walls-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -547,7 +547,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (pending) buildWake = setTimeout(tick, Math.max(1, buildDeadline - time));
     }
     const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
-    text(fields.get("building"), pending ? "Building " + BUILDINGS[pending.id].label + ": " + countdown + "s left"
+    text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + countdown + "s left"
       : !state.resources.food && armyFoodPerSecond(state)>0 ? "Out of food for troop upkeep." : "");
     for (const [id, button] of builds) {
       if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];

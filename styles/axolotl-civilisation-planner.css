@@ -37,3 +37,8 @@
 .civ .civ-field-grid .civ-field-tile[data-upgrading=true]:not([aria-pressed=true]):not(:hover):not(:focus-visible){background:repeating-linear-gradient(-45deg,#efc0788c 0 3px,transparent 3px 6px)!important}
 .civ-field-panel .civ-field-pages{box-sizing:border-box;width:min(100%,58rem);margin-inline:auto}
 .civ-field-panel .civ-field-pages{justify-content:center}
+
+.civ-planner-scene .civ-perimeter-wall-art :is(polygon,line){pointer-events:visiblePainted;cursor:pointer}
+.civ-planner-scene .civ-perimeter-wall-art:hover{filter:brightness(1.10)}
+.civ .civ-planner .civ-wall-keyboard.ptg-theme-exempt{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);width:8%;height:11%;min-width:0;min-height:0;padding:0;border:0!important;background:transparent!important;pointer-events:none;outline:none}
+.civ .civ-planner .civ-wall-keyboard.ptg-theme-exempt:focus-visible{outline:2px solid #fff0ac!important;outline-offset:1px}

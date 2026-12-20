@@ -144,15 +144,15 @@ export function makeTownScene(doc,rawPlan){
     for(const [dx,dy] of [[-.32,-.3],[.28,-.27],[-.29,.21],[.31,.25]])
       tile(doc,ground,s.x+dx,s.y+dy,.035,.05,.45,"#8f946c");
   }
-  const back=layer();
-  wall(doc,back,.14,.14,7.65+frontShift,.22);wall(doc,back,.14,.14,.22,7.65+frontShift);
-  tower(doc,back,7.48+frontShift,.05);tower(doc,back,.05,7.48+frontShift);
+  const back=layer(), backWalls=svgNode(doc,"g",{class:"civ-perimeter-wall-art"});back.append(backWalls);
+  wall(doc,backWalls,.14,.14,7.65+frontShift,.22);wall(doc,backWalls,.14,.14,.22,7.65+frontShift);
+  tower(doc,backWalls,7.48+frontShift,.05);tower(doc,backWalls,.05,7.48+frontShift);
   for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.65,1.43],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
-  const front=layer();
-  wall(doc,front,edge,.37,.20,7.36+frontShift);
-  wall(doc,front,.37,edge,2.66,.20);wall(doc,front,4.85,edge,2.86+frontShift,.20);
-  tower(doc,front,7.44+frontShift,7.44+frontShift);
-  tower(doc,front,2.79,7.48+frontShift);tower(doc,front,4.71,7.48+frontShift);
+  const front=layer(), frontWalls=svgNode(doc,"g",{class:"civ-perimeter-wall-art"});front.append(frontWalls);
+  wall(doc,frontWalls,edge,.37,.20,7.36+frontShift);
+  wall(doc,frontWalls,.37,edge,2.66,.20);wall(doc,frontWalls,4.85,edge,2.86+frontShift,.20);
+  tower(doc,frontWalls,7.44+frontShift,7.44+frontShift);
+  tower(doc,frontWalls,2.79,7.48+frontShift);tower(doc,frontWalls,4.71,7.48+frontShift);
   for(const [i,[u,v]] of [[-.88,2.8],[-.68,4.4],[1.52,-.65],[3.7,-.86],[5.88,-.55],[8.52,6.24],[5.77,8.56],[-.45,6.7]].entries())tree(doc,front,u,v,i);
   return svg;
 }

@@ -5,6 +5,7 @@ export const HOUSING_GROWTH=Object.freeze({mansion:25,castle:60});
 export const LEGACY_HOUSING_RESEARCH=Object.freeze(["house","homeExtensions","upperStories","bigHouse"]);
 export const CITY_PAGE_SIZE=32;
 export const MAX_CITY_INDEX=9_000_000;
+export const CITY_WALL_INDEX=MAX_CITY_INDEX;
 export const BARRACKS_CAP=10;
 const catalog={
   townHall:["Town Hall","🏛","Government","Sets taxes and expands surveyed fields.",10,true],
@@ -58,6 +59,14 @@ export function cityPlot(state,index){
   if(!state.city || !Number.isSafeInteger(index)||index<0||index>MAX_CITY_INDEX)return null;
   const row=rawAt(state,index), job=state.construction;
   const pending=job?.plot===index?{id:job.id,finishesAt:job.finishesAt}:null;
+  if(state.economyVersion>=ACADEMY_VERSION){
+    if(index===CITY_WALL_INDEX){
+      const level=cityLevel(state,"walls");
+      return {index,...(level?{id:"walls",level}:{}),...(pending?{pending}:{})};
+    }
+    // Preserve numbering from old saves without keeping an indoor Walls lot.
+    if(row?.id==="walls")return {index,...(pending&&pending.id!=="walls"?{pending}:{})};
+  }
   if(!row)return {index,...(pending?{pending}:{})};
   const {id,slot}=row;
   const level=id==="barracks"?cityBarracks(state)[slot-1]:
@@ -75,6 +84,7 @@ export function nextCityPlot(state){
   return index;
 }
 export function firstCityPlot(state,id){
+  if(id==="walls"&&state.economyVersion>=ACADEMY_VERSION)return cityLevel(state,id)?CITY_WALL_INDEX:null;
   let index=0;
   for(const key of Object.keys(CITY_CATALOG)){
     if(id===key&&(state.city.base[key]??0))return index;
@@ -83,7 +93,7 @@ export function firstCityPlot(state,id){
   const [key]=Object.entries(state.city.lots).find(([,lot])=>lot.id===id)??[];
   return key===undefined?null:Number(key);
 }
-export function restoreCity(raw,{huts,buildings,techLevels}){
+export function restoreCity(raw,{huts,buildings,techLevels,perimeterWalls=false}){
   const legacy=!raw;
   const queues=legacy?Math.max(count(techLevels.garrisonNetwork,10),Number(!!techLevels.musterGrounds)):0;
   const barracks=legacy?Array(queues).fill(Math.max(1,count(techLevels.musterGrounds,10))):
@@ -99,8 +109,9 @@ export function restoreCity(raw,{huts,buildings,techLevels}){
   for(const [key,x] of Object.entries(raw.lots??{})){
     const i=Number(key);
     if(!Number.isSafeInteger(i)||i<0||i>MAX_CITY_INDEX||key!==String(i)||!isCityBuilding(x?.id))continue;
+    if(perimeterWalls&&(x.id==="walls"||i===CITY_WALL_INDEX))continue;
     const prior=baseAt(base,i);
-    if(prior){
+    if(prior&&!(perimeterWalls&&prior.id==="walls")){
       if(prior.id===x.id&&STACKED_CITY.includes(x.id)&&x.level>1)city.lots[i]={id:x.id,level:Math.max(1,count(x.level,10))};
       continue;
     }
@@ -116,6 +127,7 @@ export function restoreCity(raw,{huts,buildings,techLevels}){
   // Import older or incomplete layouts without dropping counted buildings.
   let index=nextCityPlot({city});
   for(const id of Object.keys(CITY_CATALOG)){
+    if(perimeterWalls&&id==="walls")continue;
     let missing=total(id)-used[id];
     if(!missing)continue;
     if(!Object.keys(city.lots).length){ base[id]+=missing; index+=missing; continue; }
@@ -143,6 +155,10 @@ export function cityUpgradeBonus(state,id){
 }
 export function finishCityPlot(state,id,index){
   const before=cityPlot(state,index), city=state.city;
+  if(state.economyVersion>=ACADEMY_VERSION&&id==="walls"&&index===CITY_WALL_INDEX){
+    city.levels.walls++;
+    return {existed:!!before.id,level:city.levels.walls};
+  }
   if(!before.id){
     const slot=id==="barracks"?city.barracks.push(1):undefined;
     city.lots={...city.lots,[index]:{id,level:1,...(slot?{slot}:{})}};

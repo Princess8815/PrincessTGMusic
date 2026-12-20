@@ -10,7 +10,7 @@ import {medalName} from "./axolotl-civilisation-medals.mjs";
 
 const PLAN={hall:2,roads:[0,1,7,8,14,15,16,17,18,19,20]};
 export const BARBARIAN_CITY_PLOTS=32;
-const STRUCTURES=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility"].includes(id));
+const STRUCTURES=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility","walls"].includes(id));
 
 export function conquestSlot(empire,totals){
   const goal=cityGoal(empire.cities.length+1);
@@ -41,7 +41,7 @@ export function inheritBarbarianCity(check,time){
   const buildings={townHall:level,workshop:level,hospital:level,tavern:level,rallyStation:level};
   const fieldLevels={};
   for(const id of FIELD_BUILDINGS){buildings[id]=1;if(level>1)fieldLevels[id]={0:level};}
-  const city={base:{townHall:1},lots:{},levels:{},barracks:[level],housing:{},plan:PLAN};
+  const city={base:{townHall:1},lots:{},levels:{walls:level},barracks:[level],housing:{},plan:PLAN};
   let huts=0;
   for(const [i,id] of layout.entries()){
     city.lots[slots[i]]={id,level,...(id==="barracks"?{slot:1}:{})};

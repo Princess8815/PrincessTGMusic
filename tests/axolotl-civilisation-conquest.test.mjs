@@ -5,7 +5,7 @@ import {battleTile,BARBARIAN_TILES,worldCity} from "../script/axolotl-civilisati
 import {barbarianCityStatus,dispatchDungeon} from "../script/axolotl-civilisation-expeditions.mjs";
 import {conquestCheck,inheritBarbarianCity,BARBARIAN_CITY_PLOTS} from "../script/axolotl-civilisation-conquest.mjs";
 import {restoreCivilisation,serializeCivilisation,advanceCivilisation} from "../script/axolotl-civilisation-core.mjs";
-import {cityPlot,CITY_CATALOG} from "../script/axolotl-civilisation-city-plots.mjs";
+import {cityPlot,CITY_CATALOG,CITY_WALL_INDEX} from "../script/axolotl-civilisation-city-plots.mjs";
 import {addEmpireCity,restoreEmpire,cityRoster} from "../script/axolotl-civilisation-empire.mjs";
 import {fieldLevel} from "../script/axolotl-civilisation-fields.mjs";
 
@@ -71,10 +71,11 @@ test("capturing level 7 preserves one of every current civic building and fills 
  const tile=BARBARIAN_TILES[6], result=inheritBarbarianCity({allowed:true,tile,status:{stock:{food:10}}},at);
  const restored=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(result.state))),at,{upgradeAcademy:true});
  assert.equal(restored.buildings.townHall,7);
+ assert.equal(cityPlot(restored,CITY_WALL_INDEX).level,7);
  assert.equal(restored.buildings.hospital,7);
  const plots=Array.from({length:49},(_,i)=>cityPlot(restored,i+1)).filter(x=>x.id);
  assert.equal(plots.length,BARBARIAN_CITY_PLOTS);
- const unique=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility","house"].includes(id));
+ const unique=Object.keys(CITY_CATALOG).filter(id=>!["townHall","researchFacility","house","walls"].includes(id));
  for(const id of unique)assert.equal(plots.filter(p=>p.id===id&&p.level===7).length,1,id);
  assert.equal(plots.filter(p=>p.id==="house"&&p.level===7).length,BARBARIAN_CITY_PLOTS-unique.length);
  for(const id of ["farm","woodcutter","quarry","ironMine"])assert.equal(fieldLevel(restored,id,0),7,id);

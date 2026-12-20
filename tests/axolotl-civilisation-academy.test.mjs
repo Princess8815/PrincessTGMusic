@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {restoreCivilisation,serializeCivilisation,startCityBuilding,advanceCivilisation,cityBuildQuote,populationLimit,startBuilding,resourceRates} from "../script/axolotl-civilisation-core.mjs";
-import {firstCityPlot,nextCityPlot,cityPlot} from "../script/axolotl-civilisation-city-plots.mjs";
+import {firstCityPlot,nextCityPlot,cityPlot,CITY_WALL_INDEX} from "../script/axolotl-civilisation-city-plots.mjs";
 import {canResearch,researchQuote,startResearch,techPointRate} from "../script/axolotl-civilisation-tech.mjs";
 import {dispatchDungeon} from "../script/axolotl-civilisation-expeditions.mjs";
 const at=1000000;
@@ -52,7 +52,7 @@ test("housing tiers require real building levels and build progressively slower"
   build(s,"mansion",mansion);
   build(s,"mansion",mansion);
   assert.match(cityBuildQuote(s,nextCityPlot(s),"castle").reason,/Walls 3/);
-  const walls=build(s,"walls");
+  const walls=build(s,"walls",CITY_WALL_INDEX);
   build(s,"walls",walls);build(s,"walls",walls);
   const levels=["house","bigHouse","mansion","castle"].map(id=>cityBuildQuote(s,nextCityPlot(s),id).seconds);
   assert.deepEqual(levels,[15,60,150,600]);
@@ -87,4 +87,26 @@ test("city quotes expose each build blocker even while the queue is busy",()=>{
   assert.equal(after.allowed,false);
   assert.doesNotMatch(after.requirements.join(" "),/Hut first|current construction/);
   assert.match(after.requirements.join(" "),/more wood/);
+});
+
+test("perimeter walls do not consume a plot and existing wall orders migrate without moving a Hut",()=>{
+ const s=make();
+ assert.equal(cityBuildQuote(s,nextCityPlot(s),"walls"),null);
+ assert.equal(cityBuildQuote(s,CITY_WALL_INDEX,"hut"),null);
+ build(s,"walls",CITY_WALL_INDEX);
+ assert.equal(cityPlot(s,CITY_WALL_INDEX).level,1);
+ assert.equal(Object.values(s.city.lots).some(x=>x.id==="walls"),false);
+ const old=make({huts:1,city:{base:{townHall:1,walls:1},lots:{2:{id:"hut",level:1}},levels:{walls:2}},
+   construction:{id:"walls",plot:1,finishesAt:at+5000}});
+ assert.equal(cityPlot(old,2).id,"hut");
+ assert.equal(cityPlot(old,1).id,undefined);
+ assert.equal(old.construction.plot,CITY_WALL_INDEX);
+ assert.equal(cityPlot(old,CITY_WALL_INDEX).level,2);
+ advanceCivilisation(old,old.construction.finishesAt);
+ assert.equal(cityPlot(old,CITY_WALL_INDEX).level,3);
+ build(old,"hut",1);
+ const reloaded=restoreCivilisation(save(old),old.lastTickAt);
+ assert.equal(cityPlot(reloaded,1).id,"hut");
+ assert.equal(cityPlot(reloaded,2).id,"hut");
+ assert.equal(cityPlot(reloaded,CITY_WALL_INDEX).level,3);
 });

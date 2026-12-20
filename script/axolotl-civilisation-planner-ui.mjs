@@ -1,8 +1,8 @@
 import {PLAN_SIZE,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 
-import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=front-wall-1";
+import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=click-walls-1";
 
-import {CITY_CATALOG} from "./axolotl-civilisation-city-plots.mjs?v=plan-iso-1";
+import {CITY_CATALOG,CITY_WALL_INDEX} from "./axolotl-civilisation-city-plots.mjs?v=plan-iso-1";
 
 const TOTAL=PLAN_SIZE*PLAN_SIZE;
 const titleFor=id=>String(id).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
@@ -42,7 +42,10 @@ export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
   const scene=el("div","civ-planner-scene"),models=el("div","civ-planner-models"),targets=el("div","civ-planner-targets");
   scene.setAttribute("aria-hidden","true");models.setAttribute("aria-hidden","true");
   const hallArt=el("span","civ-planner-model civ-planner-hall");hallArt.hidden=true;models.append(hallArt);
-  board.append(scene,models,targets);
+  const wallControl=makeButton("civ-wall-keyboard","",()=>onBuild?.(CITY_WALL_INDEX));
+  wallControl.dataset.cityWall="";wallControl.setAttribute("aria-haspopup","dialog");
+  scene.addEventListener("click",event=>{if(event.target.closest(".civ-perimeter-wall-art")){wallControl.focus({preventScroll:true});wallControl.click();}});
+  board.append(scene,models,targets);targets.append(wallControl);
   const lotModels=PLANNER_SITES.map(site=>{
     const frame=el("span","civ-planner-model");
     frame.hidden=true;modelPosition(frame,site,BUILDING_ART_BOX);models.append(frame);
@@ -81,6 +84,9 @@ export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
   }
   function render(){
     if(!state||host.hidden){return;}
+    const wall=getPlot(state,CITY_WALL_INDEX);
+    const wallName=wall?.pending?"Walls construction in progress":wall?.level?"Walls, level "+wall.level:"Build Walls";
+    if(wallControl.getAttribute("aria-label")!==wallName)wallControl.setAttribute("aria-label",wallName);
     const plan=planNow();
     const hall=new Set(hallCells(plan.hall));
     const roads=new Set(plan.roads);

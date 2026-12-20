@@ -1,5 +1,5 @@
 import {hallCells,normalizeTownPlan,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs";
-import {CITY_VERSION,ACADEMY_VERSION,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
+import {CITY_VERSION,ACADEMY_VERSION,CITY_WALL_INDEX,HOUSING_GROWTH,LEGACY_HOUSING_RESEARCH,luxuryHomes,highestCityPlot,CITY_CATALOG,STACKED_CITY,EXTRA_CITY,BARRACKS_CAP,isCityBuilding,cityLevel,cityPlot,restoreCity,nextCityPlot,firstCityPlot,finishCityPlot,cityUpgradeBonus} from "./axolotl-civilisation-city-plots.mjs";
 import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {FIELDS_VERSION,FIELD_INFO,isField,fieldLevel,restoreFieldLevels,fieldCapacity,fieldTarget,plotQuote,refitFieldWorkers} from "./axolotl-civilisation-fields.mjs";
 import {HOSPITAL_VERSION,hospitalBeds,hospitalQuote,restoreHospital} from "./axolotl-civilisation-hospital.mjs";
@@ -258,7 +258,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     row.baseLevel=heroLevel(row.xp);
     row.points={politics:0,attack:0,intelligence:0};
   }
-  const city=plotted?restoreCity(saved?.economyVersion>=CITY_VERSION?saved.city:null,{huts,buildings,techLevels}):null;
+  const city=plotted?restoreCity(saved?.economyVersion>=CITY_VERSION?saved.city:null,{huts,buildings,techLevels,perimeterWalls:academy}):null;
   let refunded=0;
   if(plotted){
     if(research && ["musterGrounds","garrisonNetwork"].includes(research.id)){
@@ -291,7 +291,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
     training: {},
   };
   if(plotted&&isCityBuilding(building)&&(Number.isSafeInteger(saved?.construction?.plot)||construction)){
-    const index=saved?.construction?.plot??defaultCityIndex(state,building);
+    const index=academy&&building==="walls"?CITY_WALL_INDEX:saved?.construction?.plot??defaultCityIndex(state,building);
     const current=cityPlot(state,index);
     if(current&&(!current.id||current.id===building)&&Number.isSafeInteger(finishesAt)&&finishesAt>0){
       const quote=cityBuildQuote({...state,construction:null},index,building);
@@ -538,11 +538,13 @@ const extraBase={
   feastingHall:[55,35,10,24],beaconTower:[45,45,10,25],embassy:[60,35,10,25],reliefStation:[55,40,10,24]
 };
 function defaultCityIndex(state,id){
+  if(state.economyVersion>=ACADEMY_VERSION&&id==="walls")return CITY_WALL_INDEX;
   return !STACKED_CITY.includes(id)&&id!=="barracks"?(firstCityPlot(state,id)??nextCityPlot(state)):nextCityPlot(state);
 }
 export function cityBuildQuote(state,index,id){
   if(!state.city||!isCityBuilding(id)||(state.economyVersion<ACADEMY_VERSION&&Object.hasOwn(HOUSING_GROWTH,id)))return null;
   if(state.economyVersion>=ACADEMY_VERSION&&id==="researchFacility")return {costs:{},seconds:0,allowed:false,reason:"Research now takes place at the Academy."};
+  if(state.economyVersion>=ACADEMY_VERSION&&(index===CITY_WALL_INDEX)!==(id==="walls"))return null;
   const plot=cityPlot(state,index);
   if(!plot||(plot.id&&plot.id!==id))return null;
   const plan=state.city.plan;

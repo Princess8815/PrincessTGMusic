@@ -1,4 +1,5 @@
-const UNLISTED=new Set(["townHall","researchFacility"]);
+import {CITY_WALL_INDEX} from "./axolotl-civilisation-city-plots.mjs";
+const UNLISTED=new Set(["townHall","researchFacility","walls"]);
 const UTILITIES=new Set(["townHall","barracks","hospital","tavern","walls","rallyStation","workshop","school","storehouse"]);
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
 const describeCost=q=>q?[
@@ -45,7 +46,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove
     if(!dialog.open||index===null)return;
     const row=getPlot(index);
     if(!row){dialog.close();return;}
-    const id=row.id||row.pending?.id,info=catalog[id];
+    const isWalls=index===CITY_WALL_INDEX, id=row.id||row.pending?.id||(isWalls?"walls":null),info=catalog[id];
     text(title,info?.label??"Build on this tile");
     chooser.hidden=Boolean(id);
     actions.hidden=!id;details.hidden=!id;price.hidden=!id;reason.hidden=!id;
@@ -74,12 +75,12 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove
     const label=describeBlocks(q);
     text(reason,label);reason.hidden=!label;
     start.hidden=!q;start.disabled=!q?.allowed;
-    text(start,"Upgrade to Level "+(row.level+1));
+    text(start,isWalls&&!row.id?"Build Walls":"Upgrade to Level "+(row.level+1));
   }
   start.addEventListener("click",()=>{
     const row=getPlot(index);
     if(row?.pending){dialog.close();speedup(index);}
-    else if(row?.id&&quote(index,row.id)?.allowed&&build(index,row.id))dialog.close();
+    else{const id=row?.id||(index===CITY_WALL_INDEX?"walls":null);if(id&&quote(index,id)?.allowed&&build(index,id))dialog.close();}
   });
   manage.addEventListener("click",()=>{const id=getPlot(index)?.id;dialog.close();if(id)open(id,index);});
   demolish.addEventListener("click",()=>{if(remove(index))dialog.close();});
