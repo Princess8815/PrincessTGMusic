@@ -536,7 +536,11 @@ test("normal map scout orders are bound to the server’s selected NPC city",asy
  const march=(await f.cmd(1,473,"rivalTile",args)).campaign.world.rivalMarch;
  assert.equal(march.siteId,target.id);assert.equal(march.route.toX,target.x);assert.equal(march.route.toY,target.y);
  f.move(march.arrivesAt-f.now());
- assert.equal((await f.load()).campaign.world.protected,true);
+ const after=(await f.load()).campaign;
+ assert.equal(after.world.protected,true);
+ const scoutReport=after.world.reports.find(row=>row.type==="scoutAttack");
+ assert.deepEqual(scoutReport?.attackerLocation,{x:march.route.fromX,y:march.route.fromY,region:1});
+ assert.deepEqual(scoutReport?.defenderLocation,{x:target.x,y:target.y,region:1});
 });
 
 test("walls require a real Level 2 Quarry and Level 1 Workshop; Level 10 consumes one script",async()=>{
@@ -795,4 +799,61 @@ test("leaderboard list allowlists public score fields from legacy rows",async()=
    {alias:"Old River",prestige:300,source:"saved",mine:false,rank:2},
  ]);
  assert.equal(f.docs.get(key).fields.payload.stringValue,original,"reading does not rewrite existing scores");
+});
+
+test("auto dungeon requires Town Hall 5, advances on the game clock, and uses private exact server marches",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ const args={level:1,troops:{warrior:100}};
+ await assert.rejects(f.cmd(1,981,"autoDungeonStart",args),{status:409});
+ patchServer(f,row=>{
+  row.city.buildings.townHall=5;row.city.buildings.rallyStation=1;
+  row.city.troops.warrior=120;row.city.resources.food=50_000;
+ });
+ await assert.rejects(f.cmd(1,982,"autoDungeonStart",{...args,level:2}),{status:409});
+ await assert.rejects(f.cmd(1,983,"autoDungeonStart",{...args,troops:{warrior:10001}}),{status:409});
+ let result=(await f.cmd(1,984,"autoDungeonStart",args)).campaign;
+ assert.deepEqual(result.autoDungeon,{...args,nextAt:START+300_000,status:"active",origin:1});
+ assert.equal((await f.load("bob")).campaign,null);
+ f.move(299_999);
+ assert.equal((await f.load()).campaign.city.expeditions.march,null);
+ result=(await f.cmd(result.revision,985,"pause")).campaign;
+ f.move(1_000_000);
+ assert.equal((await f.load()).campaign.city.expeditions.march,null);
+ result=(await f.cmd(result.revision,986,"resume")).campaign;
+ f.move(1);
+ result=(await f.load()).campaign;
+ const march=result.city.expeditions.march;
+ assert.deepEqual(march.troops,args.troops);
+ assert.equal(march.arrivesAt,START+360_000);
+ assert.equal(result.city.troops.warrior,20);
+ assert.ok(result.city.resources.food<50_000);
+ assert.deepEqual((await f.load()).campaign.city.expeditions.march,march);
+ f.move(300_000);
+ result=(await f.load()).campaign;
+ assert.equal(result.autoDungeon.status,"waiting");
+ assert.equal(result.autoDungeon.reason,"restocking");
+ assert.equal(result.city.expeditions.march,null);
+ patchServer(f,row=>row.city.troops.warrior=10);
+ f.move(300_000);
+ result=(await f.load()).campaign;
+ assert.equal(result.autoDungeon.status,"stopped");
+ assert.equal(result.autoDungeon.reason,"troops");
+ assert.equal(result.city.expeditions.march,null);
+ assert.equal((await f.cmd(result.revision,987,"autoDungeonStop")).campaign.autoDungeon,null);
+});
+
+test("auto dungeon waits for a manually dispatched army before diagnosing missing troops",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,row=>{
+  row.city.buildings.townHall=5;row.city.buildings.rallyStation=1;
+  row.city.troops.warrior=120;row.city.resources.food=50_000;
+ });
+ await f.cmd(1,988,"autoDungeonStart",{level:1,troops:{warrior:100}});
+ f.move(280_000);
+ await f.cmd(2,989,"dungeon",{level:1,troops:{warrior:100}});
+ f.move(20_000);
+ const result=(await f.load()).campaign;
+ assert.deepEqual(result.city.expeditions.march.troops,{warrior:100});
+ assert.equal(result.autoDungeon.status,"waiting");
+ assert.equal(result.autoDungeon.reason,"march");
 });

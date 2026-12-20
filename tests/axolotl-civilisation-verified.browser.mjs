@@ -149,6 +149,24 @@ try {
  await v('document.querySelector("[data-solo-difficulty]").value="easy"');
  await click("[data-solo-new] button[type=submit]");
  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+ const reportSave=database.get("civilisationVerified/bob");
+ const reportRecord=JSON.parse(reportSave.fields.payload.stringValue);
+ const reportCity=reportRecord.active;
+ reportRecord.ai.events.push({id:String(++reportRecord.ai.serial),at:serverClock,type:"raid",cityId:reportCity,
+   message:"Fixture raid repelled.",attackerLocation:{x:80,y:81,region:1},defenderLocation:{x:82,y:82,region:1}});
+ reportSave.fields.payload.stringValue=JSON.stringify(reportRecord);
+ await click("[data-solo-account-save]");
+ await ready('document.querySelector("[data-civ-view=reports]").getAttribute("aria-label").includes("Enemy attacks")');
+ await click("[data-civ-view=reports]");
+ await click(".civ-report-open");
+ await ready('document.querySelector("[data-report-location=attacker]")?.textContent==="80, 81" && document.querySelector("[data-report-location=defender]")?.textContent==="82, 82"');
+ await click("[data-report-location=attacker]");
+ await ready('document.querySelector("#civilisation").dataset.civWorldView==="map" && document.activeElement.dataset.worldX==="80" && document.activeElement.dataset.worldY==="81"');
+ await click("[data-civ-view=reports]");
+ await click(".civ-report-open");
+ await click("[data-report-location=defender]");
+ await ready('document.querySelector("#civilisation").dataset.civWorldView==="map" && document.activeElement.dataset.worldX==="82" && document.activeElement.dataset.worldY==="82"');
+ await click("[data-civ-view=city]");
  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await v('document.querySelector("#tech-panel").showModal()');
  await click("#military-tree-tab");

@@ -1,7 +1,8 @@
+import {mountAutoDungeonControl} from "./axolotl-civilisation-auto-dungeon-ui.mjs?v=auto-dungeon-reports-1";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs?v=classic-parity-1";
 import {mountMapDrag} from "./axolotl-civilisation-map-drag.mjs?v=mobile-drag-1";
-import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent} from "./axolotl-civilisation-reports.mjs?v=2";
+import {REPORT_TYPES,createReportLog,unreadReports,battleReportEvent,reportLocations} from "./axolotl-civilisation-reports.mjs?v=auto-dungeon-reports-1";
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
@@ -45,7 +46,7 @@ export function scoutableMapCity(site){
 export function scoutReportEvent(event,cityId){
   if((event?.type!=="scoutAttack"&&event?.type!=="scoutDefense")||event.cityId!==cityId)return null;
   return {id:"solo:"+event.id,type:event.type==="scoutAttack"?"attack":"defense",at:event.at,title:event.message,
-    detail:event.detail??"",facts:Array.isArray(event.facts)?event.facts.map(fact=>({label:fact?.label,value:fact?.value==null?"":String(fact.value)})):[]};
+    detail:event.detail??"",...reportLocations(event,{covert:event.type==="scoutDefense"}),facts:Array.isArray(event.facts)?event.facts.map(fact=>({label:fact?.label,value:fact?.value==null?"":String(fact.value)})):[]};
 }
 const coarseCounts=[25,100,250,500,1_000,2_500,5_000,10_000,25_000,50_000,100_000];
 export function incomingMarchIntel(order){
@@ -75,7 +76,7 @@ export function raidLootFact(event){
 }
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at,autoDungeon}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -202,6 +203,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const validation=el("p","civ-exp-muted");
   validation.setAttribute("aria-live","polite");
   form.append(el("h2","","Assemble your army"),tip,heroPicker,unitList,total,projectedCargo,travel,validation,formFooter);
+  const autoControl=mountAutoDungeonControl(form,autoDungeon);
   form.addEventListener("input",()=>{error="";update();});
   form.addEventListener("submit",event=>{
     event.preventDefault();
@@ -606,10 +608,25 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     detailMeta.dataset.reportType=event.type;
     txt(detailSummary,event.detail);detailSummary.hidden=!event.detail;
     const facts=event.facts??[];
-    detailFields.hidden=!facts.length;detailUnavailable.hidden=!!facts.length;
-    detailFields.replaceChildren(...facts.map(({label,value})=>{
+    const rows=facts.map(({label,value})=>{
       const row=el("div");row.append(el("dt","",label),el("dd","",value));return row;
-    }));
+    });
+    for(const [label,point] of [["Attacker location",event.attackerLocation],["Defender location",event.defenderLocation]]){
+      if(!point)continue;
+      const row=el("div"), target=el("dd"), where=coord(point), sameMap=point.region==null||point.region===(cityTile?.()?.region??1);
+      if(sameMap){
+        const open=button(where,"civ-exp-button");
+        open.dataset.reportLocation=label.startsWith("Attacker")?"attacker":"defender";
+        open.setAttribute("aria-label","Show "+label.toLowerCase()+" "+where+" on the map");
+        open.addEventListener("click",()=>{
+          focusAfterReport=false;reportDialog.close();setView("map");panToCoordinates(point);
+        });
+        target.append(open);
+      }else txt(target,where+" (region "+point.region+")");
+      row.append(el("dt","",label),target);rows.push(row);
+    }
+    detailFields.hidden=!rows.length;detailUnavailable.hidden=!!rows.length;
+    detailFields.replaceChildren(...rows);
     if(!reportDialog.open)reportDialog.showModal();
     if(reportLog.markRead(id))update();
   }
@@ -674,7 +691,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     if(Object.hasOwn(battle,"loot"))field("Loot",positive(battle.loot,valleyOutputs)||"None");
     if(battle.buildersScript)field("Rare loot","1 Builder’s Script, credited on return.");
     if(Number.isFinite(battle.homeAt)&&battle.homeAt>0)field("Return scheduled",new Date(eventDate(battle.homeAt)).toLocaleString());
-    reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail,facts));
+    reportLog.observe(battleReportEvent(battle,site,worldCity(cityTile?.()),detail,facts,cityTile?.()?.region));
   }
   document.defaultView?.addEventListener("storage",ev=>{if(reportLog.onStorage(ev))update();});
   const gatheringReport=el("section","civ-exp-card civ-reports-empty");
@@ -944,7 +961,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     const solo=soloReports?.();
     for(const event of solo?.marketReports??[])if(event?.type==="trade")reportLog.observe(event);
     for(const event of solo?.events??[]){const report=scoutReportEvent(event,solo.cityId);if(report)reportLog.observe({...report,facts:[{label:"Type",value:"Spy"},...report.facts.filter(row=>row.label!=="Type")]});}
-    for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??"",facts:[{label:"Type",value:"Attack"},...(event.facts??[]).filter(row=>row.label!=="Type")]});
+    for(const event of solo?.events??[])if(event.type==="playerAttack"&&event.cityId===solo.cityId)reportLog.observe({id:"solo:"+event.id,type:"attack",at:event.at,title:event.message,detail:event.detail??"",...reportLocations(event),facts:[{label:"Type",value:"Attack"},...(event.facts??[]).filter(row=>row.label!=="Type")]});
     for(const event of solo?.events??[])if(["raid","siege","lost"].includes(event.type)&&(event.cityId===solo.cityId||event.type==="lost")){
       const facts=[];
       if(event.attackerName)facts.push({label:"Attacker",value:event.attackerName});
@@ -959,7 +976,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
       if(loot)facts.push(loot);
       if(Array.isArray(event.facts))facts.push(...event.facts.filter(row=>!facts.some(fact=>fact.label===row.label)));
       const detail=event.lootByResource?(event.detail??"").split(" · ").filter(part=>!part.startsWith("Plundered ")).join(" · "):event.detail??"";
-      reportLog.observe({id:"solo:"+event.id,type:"defense",at:event.at,title:event.message,detail,facts});
+      reportLog.observe({id:"solo:"+event.id,type:"defense",at:event.at,title:event.message,detail,facts,...reportLocations(event)});
     }
     const reportSnapshot=drawReportInbox();
     if(view==="reports"){
@@ -1045,6 +1062,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     txt(validation,error || blocker);
     dispatch.disabled=!!blocker||!qty;
     reset.disabled=!qty&&!bad;
+    autoControl.render({raid:!!raidCity,hall:townHallLevel(state),level:stage.level,troops,now:currentTime,
+      allowed:current.unlocked&&!bad&&qty>0&&qty<=cap&&canSend?.()!==false,
+      nameOf:level=>DUNGEONS[level-1]?.name??"Dungeon",troopName:id=>names[id]?.replace(/^Axolotl /,"")??id});
     updateBattleReport(exp);
   }
   function updateBattleReport(exp){

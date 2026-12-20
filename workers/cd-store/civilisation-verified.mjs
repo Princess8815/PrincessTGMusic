@@ -1,3 +1,4 @@
+import {createAutoDungeon,autoDungeonDue} from "../../script/axolotl-civilisation-auto-dungeon.mjs";
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
 import {PLAN_CELLS,hallCells,normalizeTownPlan} from "../../script/axolotl-civilisation-planner.mjs";
 import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
@@ -62,6 +63,7 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  autoDungeonStart:{level:n=>bounded(n,1,DUNGEONS.length),troops},autoDungeonStop:{},
   teardown:{id:id=>building(id)||typeof id==="string"&&isField(id),index:n=>plot(n)||bounded(n,0,Number.MAX_SAFE_INTEGER),
     field:value=>typeof value==="boolean",destroy:value=>typeof value==="boolean",level:n=>bounded(n,1,Number.MAX_SAFE_INTEGER)},
   tradeExpress:{id:id=>typeof id==="string"&&/^[a-z0-9-]{1,80}$/.test(id)},
@@ -151,7 +153,7 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
-    victory:current.victory,
+    victory:current.victory,autoDungeon:current.autoDungeon,
     abandoned:Object.values(current.abandoned).filter(row=>!row.captured&&row.region===current.active.region).map(({id,x,y,name,label,level,relation,kind})=>({id,x,y,name,label,level,relation,kind})),
     abandonLevel:current.ai.gameOver?0:verifiedAbandonQuote(current,current.active,gameNow)?.level??0,
     territory:{holdings:current.territory,cycleStartedAt:ai.startedAt},
@@ -184,6 +186,11 @@ function command(record,progress,action,args,t,now,uid){
   if(action==="resume"){
     if(!soloPaused(record.clock))return false;
     record.clock=resumeSoloClock(record.clock,now);return true;
+  }
+  if(action==="autoDungeonStop"){
+    if(!progress.autoDungeon)return false;
+    progress.autoDungeon=null;
+    return true;
   }
   if(soloPaused(record.clock)||record.ai?.gameOver)return false;
   const limits={recordTiming:true,scripts:progress.questBook.builderScripts};
@@ -341,6 +348,13 @@ function command(record,progress,action,args,t,now,uid){
       if(progress.settlement?.origin===active.uid)return recallMarch(progress.settlement,t);
       return false;
     }
+    case "autoDungeonStart":{
+      if(progress.ai.gameOver)return false;
+      const plan=createAutoDungeon(state,t,args);
+      if(!plan)return false;
+      progress.autoDungeon={...plan,origin:active.uid};
+      return true;
+    }
     case "dungeon":case "expedition":{
       if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid)return false;
       const home=worldCity(active), target=action==="expedition"?expeditionSites.get(args.id):nearestDungeonSite(state,args.level,t,home);
@@ -404,7 +418,8 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
     if(input.action==="verified-read"||(input.action==="verified-start"&&record)){
       if(!record)return view(null,now);
       progress=advanceVerifiedWorld(record,now);
-      if(!progress.catchingUp&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
+      const autoChanged=autoDungeonDue(record.autoDungeon)!==autoDungeonDue(progress.autoDungeon);
+      if(!progress.catchingUp&&!autoChanged&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
       next={...record,revision:record.revision+1,ai:progress.ai};
     }else if(input.action==="verified-start"){
       const fresh=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined);

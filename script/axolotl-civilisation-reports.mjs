@@ -1,3 +1,18 @@
+import {worldCoordinate} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+
+export function reportLocation(point){
+  if(!worldCoordinate(point?.x)||!worldCoordinate(point?.y))return null;
+  const {x,y,region}=point;
+  return {x,y,...(Number.isSafeInteger(region)&&region>0?{region}:{})};
+}
+export function reportLocations(raw,{covert=false}={}){
+  const attacker=covert?null:reportLocation(raw?.attackerLocation),defender=reportLocation(raw?.defenderLocation);
+  return {...(attacker?{attackerLocation:attacker}:{}),...(defender?{defenderLocation:defender}:{})};
+}
+export function routeReportLocations(route,region){
+  return reportLocations({attackerLocation:{x:route?.fromX,y:route?.fromY,region},defenderLocation:{x:route?.toX,y:route?.toY,region}});
+}
+
 export const REPORT_TYPES=Object.freeze({
   trade:Object.freeze({label:"Trade",color:"green"}),
   attack:Object.freeze({label:"Your attacks",color:"yellow"}),
@@ -22,7 +37,7 @@ function clean(event){
     !Number.isSafeInteger(event.at)||event.at<=0||event.at>8.64e15||typeof event.title!=="string"||!event.title.trim())return null;
   const facts=cleanFacts(event.facts);
   return {id:event.id,type:event.type,at:event.at,title:event.title.trim().slice(0,140),detail:typeof event.detail==="string"?event.detail.slice(0,360):"",read:event.read===true,
-    ...(facts.length?{facts}:{})};
+    ...(facts.length?{facts}:{}),...(event.type!=="trade"?reportLocations(event):{})};
 }
 export function normalizeReportLog(raw){
   const log=initial();
@@ -71,7 +86,9 @@ export function createReportLog({getStorage=()=>globalThis.localStorage,getScope
         const facts=cleanFacts([...(existing.facts??[]),...(item.facts??[])]);
         const gainedFacts=facts.length>(existing.facts?.length??0);
         const gainedDetail=!!item.detail&&!existing.detail;
-        if(!gainedFacts&&!gainedDetail)return false;
+        const endpoints=["attackerLocation","defenderLocation"].filter(key=>!existing[key]&&item[key]);
+        if(!gainedFacts&&!gainedDetail&&!endpoints.length)return false;
+        for(const key of endpoints)existing[key]=item[key];
         if(gainedFacts)existing.facts=facts;
         if(gainedDetail)existing.detail=item.detail;
         write();return true;
@@ -104,11 +121,11 @@ export function createReportLog({getStorage=()=>globalThis.localStorage,getScope
     },
   };
 }
-export function battleReportEvent(battle,site,origin,outcomeDetail="",facts=[]){
+export function battleReportEvent(battle,site,origin,outcomeDetail="",facts=[],region){
   if(!battle||!Number.isSafeInteger(battle.at)||battle.at<=0||!Number.isSafeInteger(battle.level))return null;
   const route=battle.route, from=route?route.fromX+","+route.fromY:origin?.x+","+origin?.y;
   const to=route?route.toX+","+route.toY:"level-"+battle.level;
   const result=battle.won?(battle.rounds?"Victory":"Loot run"):"Defeat";
   const where=site?.name??"Dungeon Level "+battle.level;
-  return {id:"battle:"+battle.at+":"+from+":"+to,type:"attack",at:battle.at,title:result+" · "+where,detail:outcomeDetail,facts};
+  return {id:"battle:"+battle.at+":"+from+":"+to,type:"attack",at:battle.at,title:result+" · "+where,detail:outcomeDetail,facts,...routeReportLocations(route,region)};
 }

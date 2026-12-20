@@ -27,3 +27,22 @@ test("verified Solo standings data is coordinate-free while exploration retains 
  assert.ok(rivals.every(row=>!Object.hasOwn(row,"x")&&!Object.hasOwn(row,"y")));
  assert.ok(npcSites.some(tile=>tile.id===rivals[0].id&&Number.isSafeInteger(tile.x)&&Number.isSafeInteger(tile.y)));
 });
+
+test("only the owner report projection includes battle coordinates, and never a covert scout origin",async()=>{
+ const {initialVerifiedWorld,verifiedPublicWorld}=await import("../workers/cd-store/civilisation-verified-world.mjs");
+ const {restoreSoloAi}=await import("../script/axolotl-civilisation-solo-ai.mjs");
+ const {freshCampaign}=await import("../script/axolotl-civilisation-solo-campaign.mjs");
+ const now=1_000_000, starter=freshCampaign("easy",now);
+ const progress=initialVerifiedWorld("easy",now,starter.capital,"UTC");
+ const attackerLocation={x:12,y:17,region:1},defenderLocation={x:85,y:89,region:1};
+ const data={at:now,cityId:progress.active.uid,attackerLocation,defenderLocation};
+ progress.ai.events.push({...data,id:"a",type:"raid",message:"A raid was repelled."},
+   {...data,id:"b",type:"scoutDefense",message:"Scouts intercepted."});
+ const ai=restoreSoloAi(structuredClone(progress.ai),"easy",now);
+ const view=verifiedPublicWorld(progress.active.state,ai,null,progress.cities,progress.active);
+ assert.deepEqual(view.reports[0].attackerLocation,attackerLocation);
+ assert.deepEqual(view.reports[0].defenderLocation,defenderLocation);
+ assert.deepEqual(view.reports[1].defenderLocation,defenderLocation);
+ assert.equal(view.reports[1].attackerLocation,undefined);
+ assert.ok(view.alliancePanel.events.every(row=>Object.keys(row).join()==="message"));
+});
