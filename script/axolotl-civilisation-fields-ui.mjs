@@ -1,7 +1,7 @@
 import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs";
-import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs";
+import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs?v=level-zero-fence-1";
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
 const keyFor=row=>row?.id?row.id+":"+row.index:"empty";
 
@@ -19,7 +19,7 @@ export function mountFields(root,actions){
   const backdrop=add(list,"div","civ-field-backdrop");
   const models=add(list,"div","civ-field-models");models.setAttribute("aria-hidden","true");
   const targets=add(list,"div","civ-field-targets");
-  let state,time,page=0,activePage=-1,selection=null,lastKey="",busy=false;
+  let state,time,page=0,activePage="",selection=null,lastKey="",busy=false;
   let restoreTile=null;
   const focusTile=key=>[...targets.children].find(tile=>tile.dataset.fieldKey===key);
   function openField(key){
@@ -70,7 +70,8 @@ export function mountFields(root,actions){
     const job=state.construction;
     const newJob=isField(job?.id)&&job.field===undefined?job:null;
     if(start+rows.length===used&&rows.length<FIELD_PAGE)rows.push(newJob?{id:newJob.id,index:state.buildings[newJob.id],pending:true}:null);
-    if(activePage!==page){backdrop.replaceChildren(makeFieldLandscape(doc,page));activePage=page;}
+    const walled=(state.city?.levels?.walls??0)>0, landscapeKey=page+":"+walled;
+    if(activePage!==landscapeKey){backdrop.replaceChildren(makeFieldLandscape(doc,page,Number(walled)));activePage=landscapeKey;}
     const key=JSON.stringify([page,rows,job?.id,job?.field]);
     if(key!==lastKey){
       const active=doc.activeElement?.dataset?.fieldKey;

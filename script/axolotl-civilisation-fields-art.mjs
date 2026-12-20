@@ -20,7 +20,7 @@ export function fieldSite(index){
   const [x,y]=project(col+.5,row+.5);
   return {col,row,x,y};
 }
-export function makeFieldLandscape(doc,district=0){
+export function makeFieldLandscape(doc,district=0,wallLevel=0){
   const node=svg(doc,"svg",{viewBox:"0 0 960 600","aria-hidden":"true",class:"civ-field-landscape"});
   const seed=n=>{const x=Math.sin((n+district*61)*127.1+37.2)*43758.5453;return x-Math.floor(x);};
   const rect=(x,y,width,height,fill)=>svg(doc,"rect",{x,y,width,height,fill});
@@ -51,19 +51,35 @@ export function makeFieldLandscape(doc,district=0){
   }
   // The city is a distant landmark; it is not a second set of controls.
   quad(doc,node,1.5,-1.66,2.45,1.52,0,"#ad9b73");
-  const wall=["#bfc1ac","#757c71","#969e90"];
-  solid(doc,node,1.5,-1.66,2.45,.15,23,wall);
-  solid(doc,node,3.8,-1.65,.15,1.48,22,wall);
-  solid(doc,node,1.54,-1.60,.16,1.45,19,wall);
-  solid(doc,node,2.3,-1.28,.62,.57,21,["#827858","#615948","#a18b62"]);
-  poly(doc,node,[project(2.23,-.66,20),project(2.99,-.66,20),project(2.99,-1.00,40),project(2.23,-1.00,40)],"#484b43","#4c443a");
-  solid(doc,node,1.5,-.25,.98,.14,22,wall);
-  solid(doc,node,2.85,-.25,1.1,.14,22,wall);
-  for(const [u,v] of [[1.5,-1.66],[3.73,-1.66],[1.5,-.38],[3.73,-.38]]){
-    solid(doc,node,u-.03,v-.02,.28,.27,37,wall);
-    for(const [a,b] of [[0,0],[.19,0],[0,.18],[.19,.18]])solid(doc,node,u+a-.03,v+b-.02,.09,.09,5,wall,37);
+  const walled=wallLevel>0, wall=["#bfc1ac","#757c71","#969e90"], wood=["#a47e4d","#604831","#86633d"];
+  const perimeter=svg(doc,"g",{"data-field-town-boundary":walled?"wall":"fence"});
+  const edge=(u,v,w,d,height)=>{
+    if(walled){solid(doc,perimeter,u,v,w,d,height,wall);return;}
+    const along=w>d, length=along?w:d, steps=Math.max(1,Math.ceil(length/.37));
+    for(const z of [2,5])solid(doc,perimeter,u,v,along?w:.035,along?.035:d,1.1,wood,z);
+    for(let i=0;i<=steps;i++){
+      const offset=i*length/steps;
+      solid(doc,perimeter,u+(along?offset:0),v+(along?0:offset),.055,.055,8,wood);
+    }
+  };
+  node.append(perimeter);
+  edge(1.5,-1.66,2.45,.15,23);
+  edge(3.8,-1.65,.15,1.48,22);
+  edge(1.54,-1.60,.16,1.45,19);
+  solid(doc,perimeter,2.3,-1.28,.62,.57,21,["#827858","#615948","#a18b62"]);
+  poly(doc,perimeter,[project(2.23,-.66,20),project(2.99,-.66,20),project(2.99,-1.00,40),project(2.23,-1.00,40)],"#484b43","#4c443a");
+  edge(1.5,-.25,.98,.14,22);
+  edge(2.85,-.25,1.1,.14,22);
+  if(walled){
+    for(const [u,v] of [[1.5,-1.66],[3.73,-1.66],[1.5,-.38],[3.73,-.38]]){
+      solid(doc,perimeter,u-.03,v-.02,.28,.27,37,wall);
+      for(const [a,b] of [[0,0],[.19,0],[0,.18],[.19,.18]])solid(doc,perimeter,u+a-.03,v+b-.02,.09,.09,5,wall,37);
+    }
+    for(let i=0;i<12;i++){
+      if(i===5||i===6)continue;
+      solid(doc,perimeter,1.55+.2*i,-.25,.08,.14,5,wall,21);
+    }
   }
-  for(let i=0;i<12;i++){if(i===5||i===6)continue;solid(doc,node,1.55+.2*i,-.25,.08,.14,5,wall,21);}
   for(let i=0;i<10;i++)tree(8.42+(i%3)*.24,.58+i*.41,i+1);
   return node;
 }

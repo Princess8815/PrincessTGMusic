@@ -14,3 +14,13 @@ export function resourceCap(state,material){
   const base=id?Math.max(RESOURCE_CAP,fieldCrewTotal(state,id)*CLASSIC_CAPACITY_PER_CREW):RESOURCE_CAP;
   return applyWarehouse(base,levels);
 }
+
+// Quest grants can be stored above the natural production limit in Solo.
+export function creditQuestResources(state,rewards){
+  for(const [id,quantity] of Object.entries(rewards??{})){
+    const current=state.resources?.[id];
+    if(!Number.isFinite(current)||!Number.isFinite(quantity)||quantity<=0)continue;
+    const limit=state.classicResources?MAX_STORAGE:resourceCap(state,id);
+    state.resources[id]=Math.max(current,Math.min(limit,(Math.round(current*100)+Math.round(quantity*100))/100));
+  }
+}

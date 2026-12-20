@@ -3,7 +3,7 @@ import {barbarianTile} from "./axolotl-civilisation-world-map.mjs";
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {grantMedal} from "./axolotl-civilisation-medals.mjs";
-import {resourceCap} from "./axolotl-civilisation-storage.mjs";
+import {creditQuestResources} from "./axolotl-civilisation-storage.mjs";
 
 const goal=(id,title,description,done,prestige,extra={})=>({id,title,description,done,prestige,...extra});
 const cities=c=>[c.capital,...c.empire.cities.map(row=>row.id===c.empire.active?c.active:row.state)].filter(Boolean);
@@ -62,10 +62,7 @@ export function applyAgeTwoQuest(id,context){
   const {active,empire}=context;
   for(const [key,n] of Object.entries(q.cost??{}))active.resources[key]=(Math.round(active.resources[key]*100)-n*100)/100;
   for(const [key,n] of Object.entries(q.troops??{}))active.troops[key]-=n;
-  for(const [key,n] of Object.entries(q.resources??{})){
-    const stock=active.resources[key];
-    active.resources[key]=Math.max(stock,Math.min(stock+n,resourceCap(active,key)));
-  }
+  creditQuestResources(active,q.resources);
   addPrestige(active,q.prestige);
   if(q.scripts)empire.builderScripts=Math.min(Number.MAX_SAFE_INTEGER,empire.builderScripts+q.scripts);
   if(q.medal)grantMedal(empire,q.medal.id,q.medal.count);

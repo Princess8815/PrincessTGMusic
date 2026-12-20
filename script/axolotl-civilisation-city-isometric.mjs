@@ -1,4 +1,5 @@
 import {PLAN_SIZE,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
+import {drawTownBuildingArt} from "./axolotl-civilisation-building-sprites.mjs?v=building-art-1";
 // Original projection and artwork; game plot ids never change.
 export const TOWN_WIDTH=960, TOWN_HEIGHT=600;
 export const PLANNER_FRONT_WALL=8.01;
@@ -89,6 +90,20 @@ function wall(doc,g,u,v,w,d){
     g.append(svgNode(doc,"line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#4b4835",opacity:.32,"stroke-width":.85}));
   }
 }
+const fenceWood=["#b89765","#6d573e","#8e734d"];
+function fence(doc,g,u,v,w,d){
+  const along=w>d,length=Math.max(w,d),thickness=.035,railWidth=.052;
+  const a=u+(along?0:(w-thickness)/2),b=v+(along?(d-thickness)/2:0);
+  // A transparent wider stroke keeps a thin fence as easy to select as a wall.
+  const start=point(a,b,6),end=point(a+(along?length:0),b+(along?0:length),6);
+  g.append(svgNode(doc,"line",{x1:start[0],y1:start[1],x2:end[0],y2:end[1],stroke:"transparent","stroke-width":15,"pointer-events":"stroke"}));
+  for(const h of [3,7])solid(doc,g,a,b,along?length:thickness,along?thickness:length,1.2,fenceWood,h);
+  const sections=Math.max(1,Math.ceil(length/.57));
+  for(let i=0;i<=sections;i++){
+    const offset=i*length/sections,px=a+(along?offset:0)-.008,py=b+(along?0:offset)-.008;
+    solid(doc,g,px,py,railWidth,railWidth,10,fenceWood);
+  }
+}
 function tree(doc,g,u,v,seed){
   const [x,y]=point(u,v);
   g.append(svgNode(doc,"ellipse",{cx:x+3,cy:y+2,rx:10,ry:3.4,fill:"#2f4329",opacity:.35}));
@@ -96,7 +111,7 @@ function tree(doc,g,u,v,seed){
   const colors=["#63774a","#7c8e55","#526a43"];
   g.append(svgNode(doc,"path",{d:"M"+x+" "+(y-29)+"q7 6 8 17q-5 5 -16 0q0 -11 8 -17Z",fill:colors[seed%3]}));
 }
-export function makeTownScene(doc,rawPlan){
+export function makeTownScene(doc,rawPlan,wallLevel=0){
   const plan=rawPlan?normalizeTownPlan(rawPlan):null;
   const edge=plan?PLANNER_FRONT_WALL:7.67;
   const frontShift=edge-7.67;
@@ -144,44 +159,39 @@ export function makeTownScene(doc,rawPlan){
     for(const [dx,dy] of [[-.32,-.3],[.28,-.27],[-.29,.21],[.31,.25]])
       tile(doc,ground,s.x+dx,s.y+dy,.035,.05,.45,"#8f946c");
   }
-  const back=layer(), backWalls=svgNode(doc,"g",{class:"civ-perimeter-wall-art"});back.append(backWalls);
-  wall(doc,backWalls,.14,.14,7.65+frontShift,.22);wall(doc,backWalls,.14,.14,.22,7.65+frontShift);
-  tower(doc,backWalls,7.48+frontShift,.05);tower(doc,backWalls,.05,7.48+frontShift);
+  const built=wallLevel>0, edgeArt=built?wall:fence;
+  const perimeter=()=>svgNode(doc,"g",{class:"civ-perimeter-wall-art","data-perimeter":built?"walls":"fence"});
+  const back=layer(), backWalls=perimeter();back.append(backWalls);
+  edgeArt(doc,backWalls,.14,.14,7.65+frontShift,.22);edgeArt(doc,backWalls,.14,.14,.22,7.65+frontShift);
+  if(built){tower(doc,backWalls,7.48+frontShift,.05);tower(doc,backWalls,.05,7.48+frontShift);}
   for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.65,1.43],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
-  const front=layer(), frontWalls=svgNode(doc,"g",{class:"civ-perimeter-wall-art"});front.append(frontWalls);
-  wall(doc,frontWalls,edge,.37,.20,7.36+frontShift);
-  wall(doc,frontWalls,.37,edge,2.66,.20);wall(doc,frontWalls,4.85,edge,2.86+frontShift,.20);
-  tower(doc,frontWalls,7.44+frontShift,7.44+frontShift);
-  tower(doc,frontWalls,2.79,7.48+frontShift);tower(doc,frontWalls,4.71,7.48+frontShift);
+  const front=layer(), frontWalls=perimeter();front.append(frontWalls);
+  edgeArt(doc,frontWalls,edge,.37,.20,7.36+frontShift);
+  edgeArt(doc,frontWalls,.37,edge,2.66,.20);edgeArt(doc,frontWalls,4.85,edge,2.86+frontShift,.20);
+  if(built){
+    tower(doc,frontWalls,7.44+frontShift,7.44+frontShift);
+    tower(doc,frontWalls,2.79,7.48+frontShift);tower(doc,frontWalls,4.71,7.48+frontShift);
+  }
   for(const [i,[u,v]] of [[-.88,2.8],[-.68,4.4],[1.52,-.65],[3.7,-.86],[5.88,-.55],[8.52,6.24],[5.77,8.56],[-.45,6.7]].entries())tree(doc,front,u,v,i);
   return svg;
 }
-const palettes={
-  Housing:["#f3ce94","#a8825b","#c8a67c","#945638","#713c2d"],
-  Military:["#b9b9aa","#626978","#9396a0","#596773","#34404c"],
-  Government:["#e3d4a9","#a48f70","#c9b181","#696d88","#454a6b"],
-  Economy:["#e0c598","#947357","#bf9b72","#687853","#434f37"]
-};
 export const BUILDING_ART_BOX=Object.freeze({width:104,height:88,base:62});
-export function makeTownBuilding(doc,id,group){
-  const [x,y]=point(0,0), {width,height,base}=BUILDING_ART_BOX;
-  const svg=svgNode(doc,"svg",{viewBox:[x-width/2,y-base,width,height].join(" "),"aria-hidden":"true"});
-  const c=palettes[group]??palettes.Economy;
-  const wide=["barracks","bigHouse","marketplace","castle","walls","hospital"].includes(id);
-  const tall=["mansion","castle","beaconTower","walls"].includes(id);
-  const w=wide?.66:.57,d=wide?.62:.52,h=tall?32:id==="hut"?14:21;
-  const a=-w/2,b=-d/2,eave=h+2,ridge=eave+(tall?15:11);
-  tile(doc,svg,a+.045,b+.10,w+.06,d+.06,.7,"#5c503b4d");
-  solid(doc,svg,a,b,w,d,h,c);
-  surface(doc,svg,[[a-.045,b+d+.05,eave],[a+w+.045,b+d+.05,eave],[a+w+.045,0,ridge],[a-.045,0,ridge]],c[3],"#4d4031",.65);
-  surface(doc,svg,[[a-.045,b-.05,eave],[a+w+.045,b-.05,eave],[a+w+.045,0,ridge],[a-.045,0,ridge]],c[4],"#4d4031",.65);
-  surface(doc,svg,[[a+w+.043,b-.05,eave],[a+w+.043,b+d+.05,eave],[a+w+.043,0,ridge]],c[1],"#52483a",.6);
-  const yFront=b+d+.004;
-  surface(doc,svg,[[-.08,yFront,.5],[.065,yFront,.5],[.065,yFront,Math.min(13,h-1)],[-.08,yFront,Math.min(13,h-1)]],"#554336");
-  for(const q of [a+.04,a+w-.13]){
-    surface(doc,svg,[[q,yFront,7],[q+.09,yFront,7],[q+.09,yFront,h-4],[q,yFront,h-4]],"#514d3e");
-  }
-  if(id!=="hut"&&(tall||wide))solid(doc,svg,a+w*.23,b+d*.24,.08,.10,8,["#b18f70","#785a45","#99765b"],ridge-4);
+export function makeTownBuilding(doc,id){
+  const [x,y]=point(0,0),{width,height,base}=BUILDING_ART_BOX;
+  const svg=svgNode(doc,"svg",{viewBox:[x-width/2,y-base,width,height].join(" "),"aria-hidden":"true","data-building-art":id});
+  drawTownBuildingArt(id,{
+    box:(...args)=>solid(doc,svg,...args),
+    tile:(...args)=>tile(doc,svg,...args),
+    poly:(...args)=>surface(doc,svg,...args),
+    line:(start,end,color,w=1)=>{
+      const [x1,y1]=point(...start),[x2,y2]=point(...end);
+      svg.append(svgNode(doc,"line",{x1,y1,x2,y2,stroke:color,"stroke-width":w,"stroke-linecap":"round"}));
+    },
+    ellipse:(u,v,z,rx,ry,fill)=>{
+      const [cx,cy]=point(u,v,z);
+      svg.append(svgNode(doc,"ellipse",{cx,cy,rx,ry,fill}));
+    }
+  });
   return svg;
 }
 
@@ -263,7 +273,7 @@ function plannerHallPosition(anchor){
   const first=PLANNER_SITES[cells[0]],last=PLANNER_SITES[cells.at(-1)];
   return {x:(first.x+last.x)/2,y:(first.y+last.y)/2,px:(first.px+last.px)/2,py:(first.py+last.py)/2};
 }
-export const makePlannerScene=(doc,raw)=>makeTownScene(doc,normalizeTownPlan(raw));
+export const makePlannerScene=(doc,raw,wallLevel=0)=>makeTownScene(doc,normalizeTownPlan(raw),wallLevel);
 export function makePlannerHall(doc,anchor,level=1,pending=false){
   const site=plannerHallPosition(anchor);
   return site?makeTownHall(doc,level,pending,site):null;

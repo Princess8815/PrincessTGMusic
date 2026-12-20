@@ -22,3 +22,10 @@ test("farm, sawmill, quarry and iron mine use distinct art within the same footi
   assert.equal(new Set(models.map(model=>JSON.stringify(model.children))).size,4);
   assert.ok(models.every(model=>model.attrs.viewBox===models[0].attrs.viewBox));
 });
+test("the town visible from the fields uses the matching completed perimeter",()=>{
+ const get=level=>makeFieldLandscape(doc,0,level).children.find(n=>n.attrs["data-field-town-boundary"]);
+ assert.equal(get(0).attrs["data-field-town-boundary"],"fence");
+ assert.equal(get(1).attrs["data-field-town-boundary"],"wall");
+ assert.equal(JSON.stringify(get(1)),JSON.stringify(get(2)));
+ assert.notEqual(JSON.stringify(get(0).children),JSON.stringify(get(1).children));
+});

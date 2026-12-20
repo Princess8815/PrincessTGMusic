@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest} from "../script/axolotl-civilisation-age-two-quests.mjs";
+import {creditQuestResources} from "../script/axolotl-civilisation-storage.mjs";
 import {restoreEmpire} from "../script/axolotl-civilisation-empire.mjs";
 import {BARBARIAN_TILES} from "../script/axolotl-civilisation-world-map.mjs";
 const fixture=()=>{
@@ -17,6 +18,8 @@ test("Crown chapters unlock in order and count authentic city capture levels",()
  assert.equal(applyAgeTwoQuest("crown-rise",c).id,"crown-rise");
  assert.equal(applyAgeTwoQuest("crown-expand",c).id,"crown-expand");
  assert.equal(c.empire.builderScripts,1);
+ assert.equal(c.active.resources.food,2200.25);
+ assert.equal(c.active.resources.wood,4000);
  assert.equal(applyAgeTwoQuest("crown-secure",c).id,"crown-secure");
  assert.equal(c.empire.medals.honor,1);
  assert.equal(ageTwoQuestRows(c).find(r=>r.id==="crown-siege").status,"in-progress");
@@ -40,4 +43,12 @@ test("new quest ids persist alongside starter and daily data without changing th
  assert.equal(new Set(ids).size,ids.length);
  assert.deepEqual(restoreEmpire({claims:["first-home",...ids]}).claims,["first-home",...ids]);
  assert.deepEqual(restoreEmpire({achievements:["first-house","first-house","un!safe"]}).achievements,["first-house"]);
+});
+test("Solo starter quest rewards add to full or already overflowing stock without changing the cap",()=>{
+ const city={resources:{wood:110.25,food:100,stone:95},classicResources:true,buildings:{}};
+ creditQuestResources(city,{wood:20,food:15,stone:10});
+ assert.deepEqual(city.resources,{wood:130.25,food:115,stone:105});
+ const legacy={resources:{wood:100,food:95,stone:110},buildings:{}};
+ creditQuestResources(legacy,{wood:20,food:15,stone:10});
+ assert.deepEqual(legacy.resources,{wood:100,food:100,stone:110});
 });

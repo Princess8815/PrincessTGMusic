@@ -1,6 +1,6 @@
 import {PLAN_SIZE,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs";
 
-import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=click-walls-1";
+import {TOWN_WIDTH,TOWN_HEIGHT,PLANNER_SITES,makePlannerScene,makePlannerHall,PLANNER_HALL_BOX,makeTownBuilding,BUILDING_ART_BOX} from "./axolotl-civilisation-city-isometric.mjs?v=building-art-1";
 
 import {CITY_CATALOG,CITY_WALL_INDEX} from "./axolotl-civilisation-city-plots.mjs?v=plan-iso-1";
 
@@ -92,8 +92,9 @@ export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
     const roads=new Set(plan.roads);
     manage.hidden=hall.size>0||typeof onOpen!=="function";
     controls.hidden=manage.hidden;
-    const nextSceneKey=plan.hall+"|"+plan.roads.join(",");
-    if(sceneKey!==nextSceneKey){scene.replaceChildren(makePlannerScene(doc,plan));sceneKey=nextSceneKey;}
+    const builtWalls=(wall?.level??0)>0;
+    const nextSceneKey=plan.hall+"|"+plan.roads.join(",")+"|"+builtWalls;
+    if(sceneKey!==nextSceneKey){scene.replaceChildren(makePlannerScene(doc,plan,builtWalls?1:0));sceneKey=nextSceneKey;}
     const building=getPlot(state,0), hallLevel=building?.level??state.buildings?.townHall??1;
     const hallPending=!!building?.pending;
     const nextHallKey=plan.hall+"|"+hallLevel+"|"+hallPending;

@@ -22,7 +22,8 @@ import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl
 import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily} from "./axolotl-civilisation-empire.mjs?v=age-two-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=age-two-1";
-import {applyAgeTwoQuest} from "./axolotl-civilisation-age-two-quests.mjs";
+import {applyAgeTwoQuest} from "./axolotl-civilisation-age-two-quests.mjs?v=overflow-1";
+import {creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=quest-overflow-1";
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs";
 import {STARTER_QUESTS,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-resources-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
@@ -33,7 +34,7 @@ import {battleTile} from "./axolotl-civilisation-world-map.mjs";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=queue-direction-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-resources-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=level-zero-fence-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
@@ -58,7 +59,7 @@ import {lootCapacity,splitLoot,marchCapacity,barbarianCityStatus,restoreExpediti
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=tile-popup-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=classic-resources-1";
-import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=click-walls-1";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-resources-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=solo-pop-minute-1";
@@ -1031,10 +1032,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     realm=progress;
     const rewarded=daily?state:capital;
     addPrestige(rewarded,quest.prestige);
-    if(rewarded.resources)for(const [material,quantity] of Object.entries(quest.resources??{})){
-      const current=rewarded.resources[material];
-      rewarded.resources[material]=Math.max(current,Math.min(resourceCap(rewarded,material),Math.round((current+quantity)*100)/100));
-    }
+    creditQuestResources(rewarded,quest.resources);
     if(rewarded!==state){capitalRaw=pack(rewarded);saves.cache(capitalRaw,true);}
     else cacheCity(true);
     empireNotice=scriptEarned?"Daily tasks complete. You earned a "+BUILDER_SCRIPT+".":"Quest reward claimed.";
