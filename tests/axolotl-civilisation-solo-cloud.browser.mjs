@@ -276,6 +276,8 @@ try {
  assert.ok(await v('document.querySelector(".civ-exp-encounter").textContent.includes("all research maxed")'));
  await click(".civ-exp-level:first-child");
  await ready('document.querySelector(".civ-exp-encounter").textContent.includes("No defender technology")');
+ await click("[data-dungeon-track]");
+ await ready('document.querySelector("[data-dungeon-track]").getAttribute("aria-pressed")==="true"');
  await sendExpedition(20);
  await c("Page.reload");
  await ready(protectedUi);
@@ -283,15 +285,17 @@ try {
  await v('window.ts='+(dungeonReturn-30000));
  await ready('document.querySelector("[data-march-heading]").textContent==="Returning"');
  await click("[data-civ-view=city]");
- await ready(badge+'.textContent==="59:28"&& !'+badge+'.hidden');
+ await ready(badge+'.textContent==="59:28" && !'+badge+'.hidden');
  await v('window.ts='+dungeonReturn);
  await ready('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march===null');
- await ready(badge+'.textContent==="58:58"');
+ await ready(badge+'.textContent==="58:58" && !'+badge+'.hidden');
  assert.match(await v(badge+".title"),/Level 1/);
  assert.ok(await v(protectedUi));
 
  await click("[data-civ-view=dungeon]");
  await ready(mudgate+'.textContent==="Resets in 58:58"');
+ await click("[data-dungeon-track]");
+ assert.ok(await v(badge+".hidden"));
  await sendExpedition(10);
  const recallDeparture=await v('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march.route.departedAt');
  await v('window.ts='+(recallDeparture+20000));

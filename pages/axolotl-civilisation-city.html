@@ -8,7 +8,7 @@
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=dungeon-timer-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=dungeon-tracker-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=world-frontier-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=market-tabs-1">
@@ -20,14 +20,14 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=classic-parity-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=dungeon-tracker-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
   <nav class="civ-world-tabs" data-civ-world role="tablist" aria-label="Play area">
     <button type="button" class="ptg-theme-exempt" id="civ-view-city" data-civ-view="city" role="tab" aria-selected="true" aria-controls="civ-city-view">City</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
-    <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon <span class="civ-dungeon-restock" data-dungeon-restock role="timer" title="Next dungeon restock" hidden></span></button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon <span class="civ-dungeon-restock" data-dungeon-restock role="timer" hidden></span></button>
       <button type="button" id="civ-view-reports" data-civ-view="reports" role="tab" aria-controls="civ-reports-view" aria-selected="false" tabindex="-1">Reports</button>
     <button type="button" class="ptg-theme-exempt" data-solo-alliance aria-haspopup="dialog" aria-controls="solo-alliance-dialog">Alliance</button>
     <button type="button" class="ptg-theme-exempt" id="civ-view-quests" data-civ-view="quests" role="tab" aria-controls="civ-quests-view" aria-selected="false" tabindex="-1">Quests</button>

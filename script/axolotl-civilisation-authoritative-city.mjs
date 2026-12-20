@@ -7,7 +7,7 @@ import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=classic-parity-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-tracker-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";

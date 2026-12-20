@@ -28,20 +28,13 @@ const restockClock=ms=>{
   const seconds=Math.ceil(ms/1000);
   return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
 };
-export function dungeonRestockCountdown(state,now){
-  const sites=state.expeditions?.sites;
-  let next=Infinity, level=0;
-  for(const tile of DUNGEON_TILES){
-    const row=sites?.[tile.id];
-    if(!row)continue;
-    const site=dungeonSiteStatus(state,tile,now);
-    if(site.unlocked&&site.resetAt>now&&site.resetAt<next){
-      next=site.resetAt;
-      level=tile.level;
-    }
-  }
-  if(!level)return null;
-  return {level,label:restockClock(next-now)};
+const DUNGEON_TRACKER_PREF="ptg-civ:dungeon-tracker:1";
+export function trackedDungeonCountdown(state,now,level){
+  const stage=DUNGEONS.find(row=>row.level===level);
+  const tile=DUNGEON_TILES.find(row=>row.level===level);
+  if(!stage||!tile)return null;
+  const status=dungeonSiteStatus(state,tile,now);
+  return status.unlocked&&status.resetAt>now?{level,name:stage.name,label:restockClock(status.resetAt-now)}:null;
 }
 const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
@@ -109,6 +102,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const tabs=[...nav.querySelectorAll("[data-civ-view]")];
   const reportTab=tabs.find(tab=>tab.dataset.civView==="reports");
   const restockBadge=nav.querySelector("[data-dungeon-restock]");
+  let trackedLevel=null;
+  try{
+    const saved=Number(document.defaultView?.localStorage.getItem(DUNGEON_TRACKER_PREF));
+    if(DUNGEONS.some(stage=>stage.level===saved))trackedLevel=saved;
+  }catch{/* Tracking still works for this session. */}
   const reportLog=createReportLog({getScope:reportsKey,getStorage:reportsStorage??(()=>document.defaultView?.localStorage)});
   let view="city", selected=DUNGEONS[0]?.level ?? 1, state, currentTime, error="", raidCity=null;
   const form=el("form","civ-exp-card civ-exp-order");
@@ -146,6 +144,19 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const loot=el("p");
   const clearCount=el("p","civ-exp-muted");
   const locate=button("Show dungeon site on map");
+  const track=button("Track restock on Dungeon tab"), trackerHint=el("p","civ-exp-muted");
+  track.dataset.dungeonTrack="";
+  trackerHint.dataset.dungeonTracking="";
+  track.addEventListener("click",()=>{
+    if(!state||raidCity||track.disabled)return;
+    trackedLevel=trackedLevel===selected?null:selected;
+    try{
+      const storage=document.defaultView?.localStorage;
+      if(trackedLevel===null)storage?.removeItem(DUNGEON_TRACKER_PREF);
+      else storage?.setItem(DUNGEON_TRACKER_PREF,String(trackedLevel));
+    }catch{/* Tracking still works for this session. */}
+    update();
+  });
   locate.addEventListener("click",()=>{
     const site=nearestDungeonSite(state,selected,currentTime,cityTile?.());
     if(!site)return;
@@ -153,7 +164,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     center={x:localBound(site.x),y:localBound(site.y)};
     setView("map",true);openTilePopup();
   });
-  stageCard.append(heading,description,gate,guards,defenses,research,loot,clearCount,locate);
+  stageCard.append(heading,description,gate,guards,defenses,research,loot,clearCount,locate,track,trackerHint);
   const unitList=el("div","civ-exp-units");
   for (const row of fields.values()) unitList.append(row.label);
   const heroPicker=el("label","civ-exp-hero","Commander ");
@@ -924,13 +935,14 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     if(view==="map")updateMap();
     if(!state)return;
     if(restockBadge){
-      const restock=dungeonRestockCountdown(state,currentTime);
-      const hidden=!restock;
-      if(restockBadge.hidden!==hidden)restockBadge.hidden=hidden;
-      if(restock){
-        txt(restockBadge,restock.label);
-        const tip="Next dungeon restock: Level "+restock.level;
-        if(restockBadge.title!==tip)restockBadge.title=tip;
+      const tracked=trackedDungeonCountdown(state,currentTime,trackedLevel);
+      restockBadge.hidden=!tracked;
+      if(tracked){
+        txt(restockBadge,tracked.label);
+        const tip=tracked.name+" restocks in "+tracked.label;
+        if(restockBadge.getAttribute("aria-label")!==tip)restockBadge.setAttribute("aria-label",tip);
+        const title="Tracking Level "+tracked.level+": "+tracked.name;
+        if(restockBadge.title!==title)restockBadge.title=title;
       }
     }
     const exp=state.expeditions??{};
@@ -987,6 +999,13 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     locate.hidden=!target||!!raidCity;
     const dungeonTile=DUNGEON_TILES[stage.level-1];
     const current=target ? expeditionSiteStatus(state,target,currentTime) : dungeonTile ? dungeonSiteStatus(state,dungeonTile,currentTime) : dungeonStatus(state,stage.level,currentTime);
+    const trackedStage=DUNGEONS.find(row=>row.level===trackedLevel), trackingThis=trackedLevel===stage.level;
+    track.hidden=trackerHint.hidden=!!raidCity;
+    track.disabled=!trackingThis&&!current.unlocked;
+    track.setAttribute("aria-pressed",String(trackingThis));
+    track.setAttribute("aria-label","Track "+stage.name+" on the Dungeon tab");
+    txt(track,trackingThis?"Stop tracking":"Track restock on Dungeon tab");
+    txt(trackerHint,trackedStage?"Tracking: "+trackedStage.name+".":"No dungeon tracked.");
     const march=exp.march;
     refreshCommanders(heroPicker,heroSelect);
     heroSelect.disabled=heroSelect.disabled||!!march;
