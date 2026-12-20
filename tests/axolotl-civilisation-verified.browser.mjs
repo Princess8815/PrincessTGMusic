@@ -150,6 +150,13 @@ try {
  await click("[data-solo-new] button[type=submit]");
  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await v('document.querySelector("#tech-panel").showModal()');
+ await click("#military-tree-tab");
+ await ready('!document.querySelector("#military-tree-panel").hidden');
+ await click("[data-tech=militaryTradition]");
+ assert.match(await v('document.querySelector("[data-research-prerequisites]").textContent'),/Academy Lv 2.*Military Science Lv 1/);
+ await ready('document.querySelector("[data-tech-label=militaryTradition]").textContent==="Military Tradition" && document.querySelector("[data-tech=militaryTradition]").getAttribute("aria-disabled")==="true"');
+ await v('document.querySelector("#tech-panel").close()');
  await ready('document.querySelector("[data-city-grid]").getBoundingClientRect().width<=390');
  await v('document.querySelector("#management-panel").showModal()');
  await ready('!document.querySelector("[data-town-build-time]").hidden && document.querySelector("[data-town-build-time]").textContent==="Upgrade time: 30m."');

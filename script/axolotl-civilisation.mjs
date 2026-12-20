@@ -62,7 +62,7 @@ import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs?v=solo-star-c
 import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteReliefAid,sendReliefAid,advanceReliefAid} from "./axolotl-civilisation-relief.mjs";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=city-plan-1";
+import {mountResearchTree,buildExtraTrees,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=research-req-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
@@ -156,6 +156,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const techLabel = byData("[data-tech-label]", "techLabel");
   const storageSummary = root.querySelector("#storage-panel [data-storage-summary]");
   const landButton = root.querySelector?.("#civ-acquire-land");
+  mountResearchPrerequisites(root);
   const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const recruitScope=()=>saves.deviceKey()+":city:"+realm.active;
   const recruitChoices=time=>innRecruitChoices(state,time,recruitScope(),id=>isMayorHeld(campaign,cityId(currentPlace()),id));
@@ -2257,7 +2258,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=normal-prestige-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=research-req-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

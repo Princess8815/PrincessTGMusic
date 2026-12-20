@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=normal-prestige-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=research-req-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -296,6 +296,7 @@
       <button type="button" class="ptg-theme-exempt" id="economy-tree-tab" role="tab" aria-selected="true" aria-controls="economy-tree-panel">Economy</button>
       <button type="button" class="ptg-theme-exempt" id="military-tree-tab" role="tab" aria-selected="false" aria-controls="military-tree-panel" tabindex="-1">Military</button>
     </div>
+    <p data-research-prerequisites aria-live="polite">Select a research topic to see its prerequisites.</p>
     <div id="economy-tree-panel" role="tabpanel" aria-labelledby="economy-tree-tab">
     <div class="civ-tree-frame">
       <div class="civ-tech-viewport" data-tech-viewport aria-label="Research tree. Drag to pan, or use controller stick.">
