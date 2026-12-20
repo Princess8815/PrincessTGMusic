@@ -6,6 +6,7 @@ import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=auto-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=field-popup-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
@@ -315,6 +316,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(job?.plot===plot&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);
     },
   });
+  const cityQueues=mountCityQueues(root);
   const cityGrid=mountTownPlanner(root.querySelector("[data-city-grid]"),{
     read:()=>state.city?.plan,
     getPlot:cityPlot,
@@ -431,6 +433,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function render(time) {
     cityGrid.update(state,time);
+    cityQueues.render(state,time);
     plotInspector.refresh();
     const restoreSolo=root.querySelector("[data-restore-solo]");
     if(restoreSolo)restoreSolo.hidden=!saves.isFreshSolo();
