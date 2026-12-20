@@ -6,7 +6,7 @@ import {wallLevel,wallDurability,lootCapacity,splitLoot,marchCapacity} from "../
 import {admitWounded,splitCasualties,recoveryPercent} from "../../script/axolotl-civilisation-hospital.mjs";
 import {applyCityRaidGrievance} from "../../script/axolotl-civilisation-loyalty.mjs";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "../../script/axolotl-civilisation-training.mjs";
-import {mayorStat} from "../../script/axolotl-civilisation-heroes.mjs";
+import {mayorStat,heroStats,awardHeroBattleXp} from "../../script/axolotl-civilisation-heroes.mjs";
 import {townHallLevel} from "../../script/axolotl-civilisation-town-hall.mjs";
 import {cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
 import {CAPITAL,addEmpireCity,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
@@ -17,6 +17,7 @@ import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mj
 import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
+import {recordDungeonClears} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {deliverVerifiedMarket,nextVerifiedMarketDelivery,restoreVerifiedMarkets} from "./civilisation-verified-market.mjs";
 
 export const VERIFIED_CITY_OPTIONS={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
@@ -60,7 +61,7 @@ function raid(state,order){
     ...(attackReportHasIntel(order.troops,battle.attackers)?[{label:"Enemy army",value:forces(order.troops)},
       {label:"Enemy survivors",value:forces(battle.attackers)}]:[])]};
 }
-export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPITAL){
+export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPITAL,hero=""){
   const rival=ai.rivals.find(row=>row.id===rivalId), home=worldCity(place);
   if(!rival||soloRivalRelation(ai,rival)==="ally"||state.expeditions.march||kind==="scout"&&
     Object.keys(army).some(id=>id!=="scout"&&army[id]>0))return null;
@@ -72,7 +73,7 @@ export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPI
   if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
   for(const [id,n] of selected)state.troops[id]-=n;
   if(kind==="attack")endSoloProtection(ai,"attack",at);
-  return {kind,target:rivalId,targetName:rival.name,origin:place.uid??1,arrivesAt:at+duration,travelMs:duration,troops:Object.fromEntries(selected)};
+  return {kind,target:rivalId,targetName:rival.name,origin:place.uid??1,arrivesAt:at+duration,travelMs:duration,troops:Object.fromEntries(selected),...(hero?{hero}:{})};
 }
 function resolveRivalMarch(city,ai,order,at){
   const state=city.state;
@@ -98,9 +99,13 @@ function resolveRivalMarch(city,ai,order,at){
   }else{
     const defenders=Object.fromEntries(Object.keys(TROOP_BY_ID).map(id=>[id,(defense.troops[id]??0)+(defense.support?.[id]??0)]));
     const battle=resolveDungeonBattle({attackers:order.troops,defenders,attackerTech:state.techLevels,
-      heroAttack:mayorStat(state,"attack"),defenderTech:defense.tech,wallHp:defense.wallHp,classic:true});
+      heroAttack:heroStats(state,order.hero)?.attack??0,defenderTech:defense.tech,wallHp:defense.wallHp,classic:true});
     const remaining=Object.fromEntries(Object.entries(defense.troops).map(([id,n])=>[id,
       Math.min(n,Math.ceil((battle.defenders[id]??0)*n/Math.max(1,defenders[id])))]));
+    if(order.hero){
+      const defeated=Object.keys(defenders).reduce((n,id)=>n+Math.max(0,defenders[id]-(battle.defenders[id]??0)),0);
+      awardHeroBattleXp(state,order.hero,defeated,battle.won);
+    }
     const intel=attackReportHasIntel(defenders,battle.defenders);
     const lost=Object.fromEntries(Object.entries(order.troops).map(([id,n])=>[id,Math.max(0,n-(battle.attackers[id]??0))]));
     soloRivalAttack(ai,order.target,{cityId:city.uid,cityName:city.label,now:at,won:battle.won,
@@ -163,7 +168,8 @@ export function serializeVerifiedWorld(progress){
   const [capital,...others]=progress.cities;
   return {city:serializeCivilisation(capital.state),capitalPlace:placeMeta(capital),
     empire:{cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
-      cityCapacity:progress.capacity,medals:progress.medals},
+      cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
+      dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
     ai:progress.ai,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
@@ -188,6 +194,7 @@ export function advanceVerifiedWorld(record,now){
       state:restoreCivilisation(city.state,floor,VERIFIED_CITY_OPTIONS)}));
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
+    questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},
     heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
     markets:restoreVerifiedMarkets(record.markets,cities),
     settlement:record.settlement?structuredClone(record.settlement):null,
@@ -242,6 +249,7 @@ export function advanceVerifiedWorld(record,now){
     if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
     if(ai.updatedAt>=target||!changed)break;
   }
+  recordDungeonClears(progress.questBook,...cities.map(city=>city.state));
   cities.forEach((city,i)=>{city.label="City "+(i+1);});
   selectVerifiedCity(progress,record.active??1)||selectVerifiedCity(progress,cities[0].uid);
   return {...progress,gameNow:ai.updatedAt,catchingUp:!ai.gameOver&&ai.updatedAt<requested};

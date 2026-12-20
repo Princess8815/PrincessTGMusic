@@ -1,6 +1,6 @@
 // Standalone transport for a fully authoritative Solo interface. It never sends local game state.
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
-  research:["id"],train:["id","qty","slot"],claim:["id"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],
+  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],expedition:["id","hero","troops"],
   selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
   tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";

@@ -1,23 +1,24 @@
 import {verifyFirebaseIdentity,accessToken} from "./rewards.js";
 import {freshCampaign} from "../../script/axolotl-civilisation-solo-campaign.mjs";
-import {GATHER_IDS,serializeCivilisation,gather,resourceCap,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
+import {GATHER_IDS,serializeCivilisation,gather,resourceCap,cityBuildQuote,startCityBuilding,startBuilding,startFieldUpgrade,startTraining,setTaxRate,startBuildingDowngrade} from "../../script/axolotl-civilisation-core.mjs";
 import {CITY_WALL_INDEX,CITY_CATALOG,cityLevel} from "../../script/axolotl-civilisation-city-plots.mjs";
-import {isField,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
+import {isField,plotQuote,setFieldProduction} from "../../script/axolotl-civilisation-fields.mjs";
 import {TECH,startResearch} from "../../script/axolotl-civilisation-tech.mjs";
 import {TROOP_BY_ID,MAX_TRAIN_BATCH,TROOP_MAX} from "../../script/axolotl-civilisation-training.mjs";
 import {STARTER_QUESTS,nextStarterQuest,starterQuestDescription} from "../../script/axolotl-civilisation-quests.mjs";
+import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from "../../script/axolotl-civilisation-age-two-quests.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
 import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort} from "../../script/axolotl-civilisation-expeditions.mjs";
-import {worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
+import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
-  verifiedExpansionView,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
+  verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {soloAllianceAction} from "../../script/axolotl-civilisation-solo-ai.mjs";
 import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
 
 import {recallMarch} from "../../script/axolotl-civilisation-march-recall.mjs";
-import {HERO_IDS,HERO_ATTRIBUTES} from "../../script/axolotl-civilisation-heroes.mjs";
+import {HERO_IDS,HERO_ATTRIBUTES,canLeadArmy} from "../../script/axolotl-civilisation-heroes.mjs";
 import {verifiedHeroView,applyVerifiedHeroCommand} from "./civilisation-verified-heroes.mjs";
 import {MARKET_ORDER_CAP} from "../../script/axolotl-civilisation-marketplace.mjs";
 import {orderVerifiedMarket,verifiedMarketView} from "./civilisation-verified-market.mjs";
@@ -35,10 +36,13 @@ const resource=value=>GATHER_IDS.includes(value);
 const plot=value=>value===CITY_WALL_INDEX||bounded(value,0,49);
 const building=value=>typeof value==="string"&&Object.hasOwn(CITY_CATALOG,value);
 const quests=STARTER_QUESTS;
+const ageQuestIds=new Set(Object.values(AGE_TWO_QUESTS).flat().map(quest=>quest.id));
 const troops=value=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length<=Object.keys(TROOP_BY_ID).length&&
   Object.entries(value).every(([id,n])=>Object.hasOwn(TROOP_BY_ID,id)&&bounded(n,0,TROOP_MAX))&&Object.values(value).some(n=>n>0);
 const heroId=id=>HERO_IDS.includes(id);
+const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const commandShapes={
+  ageQuest:{id:id=>ageQuestIds.has(id)},
   "hire-hero":{id:heroId},"assign-hero":{id:heroId,role:role=>role==="idle"||role==="mayor"},
   "invest-hero-point":{id:heroId,attribute:attribute=>HERO_ATTRIBUTES.includes(attribute)},"reward-hero":{id:heroId},
   gather:{resource},build:{plot,id:building},downgrade:{plot,id:building},
@@ -48,6 +52,8 @@ const commandShapes={
   claim:{id:id=>typeof id==="string"&&quests.some(q=>q.id===id)},
   recall:{},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
+  rivalLead:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),hero:heroId,troops},
+  expedition:{id:id=>expeditionSites.has(id),hero:id=>id===""||heroId(id),troops},
   selectCity:{id:id=>bounded(id,1,Number.MAX_SAFE_INTEGER)},
   unlockCity:{},foundCity:{x:worldCoordinate,y:worldCoordinate},
   diplomacy:{command:v=>["join","found","leave","claim","war","attack","defend"].includes(v),value:v=>typeof v==="string"&&v.length<=40},
@@ -73,6 +79,12 @@ function request(input){
   return JSON.stringify([input.command,Object.fromEntries(names.map(key=>[key,args[key]]))]);
 }
 const nextQuest=record=>nextStarterQuest(record.claims);
+function ageQuestContext(progress){
+  const [capital,...cities]=progress.cities;
+  const active=progress.cities.indexOf(progress.active)+1;
+  const empire={...progress.questBook,active,cities:cities.map((city,i)=>({...city,id:i+2})),medals:progress.medals,cityCapacity:progress.capacity};
+  return {empire,home:capital,capital:capital.state,active:progress.state,totals:verifiedTotals(progress.cities)};
+}
 function heroCommandContext(progress,uid){
   const cityId=progress.active.uid;
   return {state:progress.state,accountId:uid,cityId,at:progress.gameNow,
@@ -87,6 +99,8 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),
+    builderScripts:current.questBook.builderScripts,
+    ageQuests:ageTwoQuestRows(ageQuestContext(current)).map(q=>({id:q.id,title:q.title,description:q.description,group:q.group,status:q.status,reward:ageTwoRewardLabel(q)})),
     gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities),city:serializeCivilisation(shown)},serverNow:now};
 }
 function parse(doc){
@@ -109,11 +123,16 @@ function command(record,progress,action,args,t,now,uid){
     record.clock=resumeSoloClock(record.clock,now);return true;
   }
   if(soloPaused(record.clock)||record.ai?.gameOver)return false;
+  const limits={recordTiming:true,scripts:progress.questBook.builderScripts};
+  const withScript=(cost,apply)=>{
+    if((cost??0)>progress.questBook.builderScripts||!apply())return false;
+    progress.questBook.builderScripts-=cost??0;return true;
+  };
   switch(action){
     case "pause":record.clock=pauseSoloClock(record.clock,now);return true;
-    case "build":return startCityBuilding(state,args.plot,args.id,t,null,{recordTiming:true});
+    case "build":return withScript(cityBuildQuote(state,args.plot,args.id,limits)?.scriptCost,()=>startCityBuilding(state,args.plot,args.id,t,null,limits));
     case "downgrade":return startBuildingDowngrade(state,args.id,args.plot,t);
-    case "field":return args.index===null?startBuilding(state,args.id,t,null,{recordTiming:true}):startFieldUpgrade(state,args.id,args.index,t,null,{recordTiming:true});
+    case "field":return args.index===null?startBuilding(state,args.id,t,null,limits):withScript(plotQuote(state,args.id,args.index,limits)?.scriptCost,()=>startFieldUpgrade(state,args.id,args.index,t,null,limits));
     case "research":{
       if(progress.cities.some(c=>c.state.research?.id===args.id))return false;
       return startResearch(state,args.id,t,null,{pinLevel:true});
@@ -139,9 +158,10 @@ function command(record,progress,action,args,t,now,uid){
       if(result.reward)addPrestige(state,result.reward);
       return true;
     }
-    case "rival":{
+    case "rival":case "rivalLead":{
       if(progress.rivalMarch||progress.settlement?.origin===active.uid)return false;
-      const order=issueVerifiedRivalMarch(state,record.ai,args.id,args.kind,args.troops,t,active);
+      if(args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      const order=issueVerifiedRivalMarch(state,record.ai,args.id,args.kind??"attack",args.troops,t,active,args.hero??"");
       if(!order)return false;
       progress.rivalMarch=order;return true;
     }
@@ -157,6 +177,12 @@ function command(record,progress,action,args,t,now,uid){
     case "marketOrder":{
       const result=orderVerifiedMarket(progress,active,args,t);
       if(!result.ok)fail(result.reason,409);
+      return true;
+    }
+    case "ageQuest":{
+      const context=ageQuestContext(progress);
+      if(!applyAgeTwoQuest(args.id,context))return false;
+      progress.questBook.builderScripts=context.empire.builderScripts;
       return true;
     }
     case "claim":{
@@ -175,10 +201,12 @@ function command(record,progress,action,args,t,now,uid){
       if(progress.settlement?.origin===active.uid)return recallMarch(progress.settlement,t);
       return false;
     }
-    case "dungeon":{
+    case "dungeon":case "expedition":{
       if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
-      const home=worldCity(active), target=nearestDungeonSite(state,args.level,t,home);
-      if(!target||!dispatchDungeon(state,args.level,args.troops,t,"",target,home,()=>true,{chargeFood:true}))return false;
+      const home=worldCity(active), target=action==="expedition"?expeditionSites.get(args.id):nearestDungeonSite(state,args.level,t,home);
+      if(args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      if(!target||progress.cities.some(city=>{const p=worldCity(city);return p.x===target.x&&p.y===target.y;})||
+        !dispatchDungeon(state,target.level,args.troops,t,args.hero??"",target,home,()=>true,{chargeFood:true}))return false;
       return true;
     }
     case "gather":{

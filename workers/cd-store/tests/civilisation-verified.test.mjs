@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mjs";
+import {DUNGEON_TILES} from "../../../script/axolotl-civilisation-world-map.mjs";
 import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
 import {verifiedWithStorage,verifiedCampaignService,verifiedRankWithStorage} from "../civilisation-verified.mjs";
 const root="projects/fixture/databases/(default)/documents", path="civilisationVerified/alice";
@@ -339,4 +340,45 @@ test("verified hero orders use the live offer, debit gold once, and persist assi
  const restored=(await f.load()).campaign;
  assert.equal(restored.city.heroes[offer.id].role,"mayor");
  assert.equal(restored.heroRoster.heroes[0].reward.loyalty,75);
+});
+
+test("only an available commander can lead a canonical expedition and earn XP on arrival",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,record=>{
+  const city=record.city;city.buildings.rallyStation=1;city.buildings.tavern=1;city.city.base.tavern=1;city.city.levels.feastingHall=1;
+  city.troops.warrior=120;city.resources.food=50_000;city.resources.gold=5000;
+ });
+ const start=(await f.load()).campaign, hero=start.heroRoster.candidates[0].id;
+ const hired=(await f.cmd(start.revision,401,"hire-hero",{id:hero})).campaign;
+ const id=DUNGEON_TILES.find(site=>site.level===1).id, args={id,hero,troops:{warrior:100}};
+ await assert.rejects(f.cmd(hired.revision,402,"expedition",{...args,id:"unknown"}),{status:400});
+ const mayor=(await f.cmd(hired.revision,403,"assign-hero",{id:hero,role:"mayor"})).campaign;
+ await assert.rejects(f.cmd(mayor.revision,404,"expedition",args),{status:409});
+ const idle=(await f.cmd(mayor.revision,405,"assign-hero",{id:hero,role:"idle"})).campaign;
+ const sent=(await f.cmd(idle.revision,406,"expedition",args)).campaign;
+ assert.equal(sent.city.expeditions.march.hero,hero);
+ assert.equal(sent.city.expeditions.march.arrivesAt-f.now(),60_000);
+ assert.equal(sent.world.protected,true);
+ await assert.rejects(f.cmd(sent.revision,407,"assign-hero",{id:hero,role:"mayor"}),{status:409});
+ f.move(60000);
+ const arrived=(await f.load()).campaign;
+ assert.equal(arrived.city.expeditions.lastBattle.won,true);
+ assert.ok(arrived.city.heroes[hero].xp>hired.city.heroes[hero].xp);
+});
+
+test("only a server-recorded first dungeon clear yields its one-time quest medal",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ const params={id:"dungeon-clear-i"};
+ await assert.rejects(f.cmd(1,410,"ageQuest",{...params,medals:99}),{status:400});
+ await assert.rejects(f.cmd(1,411,"ageQuest",params),{status:409});
+ patchServer(f,record=>{record.city.buildings.rallyStation=1;record.city.troops.warrior=120;record.city.resources.food=50_000;});
+ const sent=(await f.cmd(1,412,"dungeon",{level:1,troops:{warrior:100}})).campaign;
+ f.move(60000);
+ const clear=(await f.load()).campaign;
+ assert.equal(clear.ageQuests.find(q=>q.id===params.id).status,"ready");
+ const claimed=(await f.cmd(sent.revision,413,"ageQuest",params)).campaign;
+ assert.equal(claimed.crossMedals,clear.crossMedals+1);
+ assert.equal(claimed.ageQuests.find(q=>q.id===params.id).status,"claimed");
+ assert.equal((await f.cmd(sent.revision,413,"ageQuest",params)).campaign.crossMedals,claimed.crossMedals);
+ await assert.rejects(f.cmd(claimed.revision,414,"ageQuest",params),{status:409});
 });

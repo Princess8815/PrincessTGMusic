@@ -19,3 +19,13 @@ Run the command tests with node --test workers/cd-store/tests/civilisation-verif
 ## Original Solo account backups
 
 The original game now has Save to Firebase and Continue from Firebase. Old portable files and compatible raw exports open in the original game. The private Firebase backup copies the complete campaign, including roads, plots, queues and resources; it does not grant verified progress. One verified account owns an isolated backup slot. Autosave is enabled in a tab after an explicit upload or cloud restore and stops on revision conflicts. No old save is deleted by this workflow. Firebase compiled the rules in dry-run; the original-game round trip was tested in Chrome with simulated storage, not against a live player account.
+
+## Normal Solo verification cutover
+
+The normal City, Map, Dungeon, Reports, Alliance and Quests screens are the target. The smaller Verified screen is an integration test surface, not a replacement. Firebase backup snapshots preserve the old city but do not prove how any prior game progress was earned. Do not load those snapshots into ranked state or overwrite them during the cutover.
+
+Current local groundwork: account-bound revision-safe command/session transport; isolated Chrome verified a lost result can be retried without paying twice. Server orders now cover ordinary NPC trades and arrivals, rotating hero recruitment, assignment, earned points and loyalty, chosen expedition/rival commanders, canonical dungeon/Barbarian starts, Age II quest grants and atomic Builder's Script debits. These changes are not the public cutover.
+
+Next: add a read-only projection and command adapter for the normal menus; do not invoke their browser-side gameplay mutators while using the verified service. Remaining parity includes world and valley/ancient conquest, city management and teardown, daily tasks/achievements, alliance aid, complete reports/prisoners, and shop/item effects. Existing authoritative heroes/markets/quests need wiring into the same normal dialogs. For any unsupported feature, keep staging dark instead of disabling that feature in production.
+
+Release gate: same normal page and city layout, deterministic server order resolution and timing across every score-relevant action, protected ranked Firestore records, ability to start and continue without a second game menu, and a signed-in email-verified player can publish their verified total only to the matching difficulty. Verify two isolated accounts, current-user isolation, refresh/retry, cross-device, unchanged legacy save, full normal UI and production deploy. No paid action should be performed during testing.
