@@ -1,8 +1,9 @@
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerHour, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=upkeep-1';
-import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=military-1";
+import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerHour, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=dungeons-1';
+import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
 
-import {RESOURCE_CAP,resourceCap,capacityForStorehouses} from "./axolotl-civilisation-storage.mjs";
+import {restoreExpeditions,finishExpedition,finishFort,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs";
+import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 export {RESOURCE_CAP,resourceCap,capacityForStorehouses};
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
@@ -25,6 +26,8 @@ export const BUILDINGS = Object.freeze({
   quarry: Object.freeze({...common, label: "Quarry", resource: "stone", materials: 5}),
   ironMine: Object.freeze({...common, label: "Iron Mine", resource: "iron", materials: 5}),
   school: Object.freeze({...common, label: "School", resource: "stone", materials: 5, passive: true}),
+  rallyStation: Object.freeze({...common,label:"Rally Station",wood:50,seconds:20,multiplier:2.2,timeMultiplier:2.6,
+    supplies:{food:30,stone:35,iron:20,gold:15},max:RALLY_MAX_LEVEL,onePlot:true}),
   storehouse: Object.freeze({...common,label:"Storehouse",resource:"stone",materials:5,storage:true}),
   researchFacility: Object.freeze({...common, label: "Research Facility", resource: "iron", materials: 5, researcher: true}),
 });
@@ -32,6 +35,7 @@ const PRODUCTION_IDS = Object.freeze(Object.keys(BUILDINGS).filter(id => BUILDIN
 const BUILDING_IDS = Object.freeze(Object.keys(BUILDINGS).filter(id => id !== "hut"));
 export const JOB_IDS = Object.freeze([...PRODUCTION_IDS, "researchFacility"]);
 const isBuilding = id => Object.hasOwn(BUILDINGS, id);
+const buildingMax = id => BUILDINGS[id]?.max ?? MAX_BUILDINGS;
 const clampInt = (value, max, fallback = 0) =>
   Number.isFinite(value) ? Math.max(0, Math.min(max, Math.trunc(value))) : fallback;
 const hundredths = value => Math.round(value * 100);
@@ -52,12 +56,15 @@ export function gather(resources, id, cap = RESOURCE_CAP) {
 
 export function buildingQuote(id, owned) {
   if (!isBuilding(id)) return null;
-  const {wood, land, seconds, multiplier, resource, materials} = BUILDINGS[id];
+  const {wood, land, seconds, multiplier, timeMultiplier, resource, materials, supplies, onePlot} = BUILDINGS[id];
   // Persist the count, never the displayed rounded price.
-  const factor = multiplier ** clampInt(owned, MAX_BUILDINGS);
+  const level = clampInt(owned,buildingMax(id));
+  const factor = multiplier ** level;
   const costs = {wood: Math.round(wood * factor)};
   if (resource) costs[resource] = (costs[resource] || 0) + Math.round(materials * factor);
-  return {costs, land, seconds: Math.round(seconds * factor * 10) / 10};
+  for (const [key,value] of Object.entries(supplies ?? {})) costs[key] = (costs[key] ?? 0) + Math.round(value*factor);
+  return {costs, land:onePlot && level > 0 ? 0 : land,
+    seconds:Math.round(seconds*(timeMultiplier ? timeMultiplier**level : factor)*10)/10};
 }
 
 export function hutQuote(huts) {
@@ -166,7 +173,7 @@ export const resourceRates = state => {
 
 export function restoreCivilisation(saved, now) {
   const huts = clampInt(saved?.huts, MAX_BUILDINGS);
-  const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id, clampInt(saved?.buildings?.[id], MAX_BUILDINGS)]));
+  const buildings = Object.fromEntries(BUILDING_IDS.map(id => [id, clampInt(saved?.buildings?.[id], buildingMax(id))]));
   const techLevels = Object.fromEntries(TECH_IDS.map(id => [id, clampInt(saved?.techLevels?.[id], techMaxLevel(id))]));
   // A prerequisite can itself be invalid in old/malformed imports. Resolve transitively.
   let unlinked;
@@ -191,14 +198,16 @@ export function restoreCivilisation(saved, now) {
   const building = saved?.construction?.id ?? "hut";
   const count = building === "hut" ? huts : buildings[building];
   const construction = isBuilding(building) && (!BUILDINGS[building].requires || techLevels[BUILDINGS[building].requires] > 0)
-    && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < MAX_BUILDINGS
+    && Number.isSafeInteger(finishesAt) && finishesAt > 0 && count < buildingMax(building)
     ? {id: building, finishesAt: Math.min(finishesAt, now + Math.ceil(buildingQuote(building, count).seconds) * 1000)} : null;
   // The first hut preview did not reserve land. Migrate those saves once.
   const used = saved?.landCostVersion >= 2 ? 0 : huts + Number(construction?.id === "hut");
+  const expeditions = restoreExpeditions(saved?.expeditions,now);
   const state = {
+    expeditions,
     economyVersion: saved?.economyVersion === ECONOMY_VERSION ? ECONOMY_VERSION : LEGACY_ECONOMY_VERSION,
     landCostVersion: 2,
-    resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,resourceCap({buildings})),
+    resources: normaliseResources(saved?.resources ?? saved, saved?.economyVersion >= 3,expeditions.hasPlunder ? MAX_STORAGE : resourceCap({buildings})),
     huts, buildings,
     population: clampInt(saved?.population, populationLimit({huts, buildings})),
     land: Math.max(0, clampInt(saved?.land, landCap, landCap) - used),
@@ -233,14 +242,15 @@ export function restoreCivilisation(saved, now) {
 
 export function serializeCivilisation(state) {
   const upgraded = state.economyVersion === ECONOMY_VERSION || state.buildings.storehouse > 0 || state.construction?.id === "storehouse"
+    || state.buildings.rallyStation > 0 || state.construction?.id === "rallyStation" || expeditionsUsed(state)
     || EXTENDED_TECH_IDS.some(id => state.techLevels[id])
     || EXTENDED_TECH_IDS.includes(state.research?.id) || Object.keys(state.training).length || Object.values(state.troops).some(Boolean);
   if (upgraded) {
     state.economyVersion = ECONOMY_VERSION; // Never downgrade an upgraded cloud village.
     return state;
   }
-  const {troops,training,populationTrend,armyUpkeepCarry,techLevels,buildings,...legacy} = state;
-  const {storehouse,...legacyBuildings} = buildings;
+  const {troops,training,populationTrend,armyUpkeepCarry,techLevels,buildings,expeditions,...legacy} = state;
+  const {storehouse,rallyStation,...legacyBuildings} = buildings;
   return {...legacy,buildings:legacyBuildings,techLevels:Object.fromEntries(Object.entries(techLevels).filter(([id])=>!EXTENDED_TECH_IDS.includes(id)))};
 }
 
@@ -256,7 +266,10 @@ function simulateSecond(state, armyUpkeep) {
   }
   for (const id of RESOURCE_IDS) {
     if (rates[id] === 0) continue;
-    const next = stock(hundredths(state.resources[id]) + rates[id],cap);
+    const current = hundredths(state.resources[id]);
+    // Raid loot may sit above normal capacity. Production pauses there; costs and upkeep can still spend it.
+    const next = rates[id] > 0 && current >= cap*100 ? state.resources[id]
+      : stock(current+rates[id],rates[id] < 0 ? MAX_STORAGE : cap);
     if (next !== state.resources[id]) {
       state.resources[id] = next;
       changed = true;
@@ -328,7 +341,7 @@ function simulateSeconds(state, count) {
 export function advanceCivilisation(state, now) {
   let changed = false;
   const economyUntil = Math.min(now, state.lastTickAt + OFFLINE_ECONOMY_LIMIT_MS);
-  const events = [["construction",state.construction],["research",state.research],...Object.entries(state.training)]
+  const events = [["construction",state.construction],["research",state.research],["march",state.expeditions.march && {finishesAt:state.expeditions.march.arrivesAt}],["fort",state.expeditions.fortJob],...Object.entries(state.training)]
     .filter(([,entry])=>entry && entry.finishesAt <= now)
     .sort((a,b)=>a[1].finishesAt-b[1].finishesAt);
   for (const [type,entry] of events) {
@@ -339,7 +352,9 @@ export function advanceCivilisation(state, now) {
       else state.buildings[entry.id]++;
       state.construction = null;
       syncPopulationTrend(state);
-    } else finishTraining(state,type);
+    } else if (type === "march") finishExpedition(state);
+    else if (type === "fort") finishFort(state);
+    else finishTraining(state,type);
     changed = true;
   }
   const elapsed = Math.max(0, Math.floor((economyUntil - state.lastTickAt) / 1000));
@@ -350,7 +365,7 @@ export function advanceCivilisation(state, now) {
 }
 
 export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, owned(state, id)) : null) {
-  return !!quote && (!BUILDINGS[id].requires || state.techLevels[BUILDINGS[id].requires] > 0) && !state.construction && owned(state, id) < MAX_BUILDINGS
+  return !!quote && (!BUILDINGS[id].requires || state.techLevels[BUILDINGS[id].requires] > 0) && !state.construction && owned(state, id) < buildingMax(id)
     && state.land >= quote.land && Object.entries(quote.costs).every(([resource, cost]) => state.resources[resource] >= cost);
 }
 export const constructionMillis = (state,quote) => Math.round(quote.seconds * 1000 / (1 + (state.techLevels.construction ?? 0) / 10));
@@ -359,7 +374,7 @@ export function startBuilding(state, id, now, boost = null) {
   const quote = buildingQuote(id, owned(state, id));
   if (!canBuild(state, id, quote)) return false;
   for (const [resource, cost] of Object.entries(quote.costs)) {
-    state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100,resourceCap(state));
+    state.resources[resource] = stock(hundredths(state.resources[resource]) - cost * 100,MAX_STORAGE);
   }
   state.land -= quote.land;
   state.construction = {id, finishesAt: now + timedJobDuration(boost,now,constructionMillis(state, quote))};

@@ -241,3 +241,16 @@
 
 .civ-storage-summary{align-self:center;color:#c4cfe3;font-size:.78rem;padding:.15rem .3rem}
 .civ-training .civ-training-cost{color:#f6d487;font-variant-numeric:tabular-nums}
+
+.civ-defenses{align-items:center}
+.civ-defenses>[data-rally-status]{font-size:.78rem;color:#d0daec}
+.civ-wall-yard{width:100%;margin-top:.4rem;border-top:1px solid var(--civ-border);padding:.55rem 0 .2rem}
+.civ-wall-yard h3{margin:0;font-size:1rem}
+.civ-wall-yard p{font-size:.78rem;margin:.28rem 0;color:#cad6e8}
+.civ-wall-yard form,.civ-wall-yard ul{display:flex;align-items:end;flex-wrap:wrap;gap:.36rem .65rem}
+.civ-wall-yard form label{display:grid;font-size:.75rem;gap:.15rem}
+.civ-wall-yard form :is(select,input,button){background:#243348;color:#f8edf7;border:1px solid #576a86;border-radius:.42rem;font:inherit;min-height:2rem;padding:.2rem .4rem}
+.civ-wall-yard form input{width:5rem}
+.civ-wall-yard ul{padding:0;list-style:none;margin:.4rem 0 0;font-size:.73rem}
+.civ-wall-yard li{background:#172032;border-radius:.3rem;padding:.3rem .5rem}
+.civ-wall-yard [data-fort-note]{color:var(--civ-accent)}

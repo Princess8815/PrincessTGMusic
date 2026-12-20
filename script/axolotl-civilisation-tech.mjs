@@ -18,6 +18,7 @@ export const TECH = Object.freeze({
   horsebackRiding: {academy:5, label:"Horseback Riding", description:"Adds 5% mounted and siege movement speed per level", costScale:2, tree:"military", requires:{militaryScience:5}},
   compass: {academy:4, label:"Compass", description:"Adds 10% infantry movement speed per level", costScale:2, tree:"military", requires:{militaryScience:3}},
   medicine: {academy:6, label:"Medicine", description:"Adds 5% troop HP per level", costScale:2, tree:"military", requires:{logistics:3}},
+  fortifications: {label:"Fortification", description:"Reinforces the city wall and opens slots for stronger defenses", costScale:2, tree:"military", requires:{stoneworking:1}},
   machinery: {academy:9, label:"Machinery", description:"Improves fortification repairs when battles are enabled", costScale:3, tree:"military", requires:{metalCasting:4}},
   engineering: {academy:8, label:"Engineering", description:"Strengthens walls when battles are enabled", costScale:3, tree:"military", requires:{construction:3}},
   metalCasting: {academy:3, label:"Metal Casting", description:"Unlocks advanced troops and reduces siege and transporter training time", costScale:2, tree:"military"},
@@ -94,9 +95,15 @@ export function acquireLand(state) {
   if (!canAcquireLand(state)) return false;
   const gain = landPurchaseGain(state);
   state.resources.gold = Math.round((state.resources.gold - LAND_PURCHASE_GOLD) * 100) / 100;
+  grantLand(state,gain);
+  return true;
+}
+
+export function grantLand(state,amount) {
+  const gain = Math.min(ACQUIRED_LAND_LIMIT-state.acquiredLand,Math.max(0,Math.floor(amount)));
   state.acquiredLand += gain;
   state.land += gain;
-  return true;
+  return gain;
 }
 
 export function durationLabel(seconds) {

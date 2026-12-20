@@ -95,9 +95,12 @@ export function mountController(root) {
     if (!root.contains(active) && active?.matches("a, button, input, select, textarea, [contenteditable], [tabindex]")) return;
     root.dataset.controller = "";
     const modal=root.querySelector("dialog[open]");
-    const tab = root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
+    const worldView = root.dataset.civWorldView ?? "city";
+    const worldTab = root.querySelector("[data-civ-view][aria-selected=true]");
+    const tab = worldView !== "city" || active?.hasAttribute("data-civ-view") ? worldTab : root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
     if (action === "back") {
       if(modal){modal.close();return;}
+      if(worldView !== "city"){const city=root.querySelector("[data-civ-view=city]");city?.click();focus(city);return;}
       const panel = active?.closest(".civ-subpanel");
       const back=root.querySelector("[data-shop-back]");
       if(back&&!tab){focus(back);back.click();return;}
@@ -106,7 +109,7 @@ export function mountController(root) {
     }
     if (action === "previousTab" || action === "nextTab") {
       if(modal)return;
-      const tabs = [...root.querySelectorAll('.civ-tabs [role="tab"]')];
+      const tabs = [...root.querySelectorAll(tab === worldTab && worldTab ? '[data-civ-view]' : '.civ-tabs [role="tab"]')];
       if(!tabs.length)return;
       const index = tabs.indexOf(tab);
       const target = tabs[(index + (action === "nextTab" ? 1 : -1) + tabs.length) % tabs.length];
@@ -114,7 +117,7 @@ export function mountController(root) {
       focus(target);
       return;
     }
-    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select:is([data-radio-station],[data-training-destination])')]
+    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select:is([data-radio-station],[data-training-destination],[data-fort-type])')]
       .filter(el => !el.disabled && el.getClientRects().length);
     if (!controls.includes(active)) {
       if (lastFocused && root.contains(lastFocused) && lastFocused.getClientRects().length && action !== "activate") {

@@ -7,8 +7,9 @@
 <link rel="stylesheet" href="../styles/auth.css">
 <script type="module" src="../script/site-shell.js"></script>
 <script type="module" src="../script/auth.js"></script>
-<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-storage-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-upkeep-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=civ-dungeons-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=2">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=civ-dungeons-1"></script>
 </head>
 <body>
 <div id="auth-container"></div>
@@ -81,6 +82,12 @@
     <a href="axolotl-civilisation-shop.html?server=solo" data-civ-nav>Item Shop</a>
     <button type="button" data-speedup-close>Close</button>
   </dialog>
+  <nav class="civ-world-tabs" data-civ-world role="tablist" aria-label="Play area">
+    <button type="button" class="ptg-theme-exempt" id="civ-view-city" data-civ-view="city" role="tab" aria-selected="true" aria-controls="civ-city-view">City</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-map" data-civ-view="map" role="tab" aria-selected="false" aria-controls="civ-map-view" tabindex="-1">Map</button>
+    <button type="button" class="ptg-theme-exempt" id="civ-view-dungeon" data-civ-view="dungeon" role="tab" aria-selected="false" aria-controls="civ-dungeon-view" tabindex="-1">Dungeon</button>
+  </nav>
+  <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
   <section class="civ-resources" aria-label="Resources">
     <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="gather" aria-expanded="true" aria-controls="civ-resource-gather">Gather resources</button></h2>
     <div id="civ-resource-gather" class="civ-gather" role="group" aria-label="Gather one resource">
@@ -114,6 +121,7 @@
       <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resources</button>
       <button type="button" id="technology-tab" role="tab" aria-selected="false" aria-controls="technology-panel" tabindex="-1">Technology</button>
       <button type="button" class="ptg-theme-exempt" id="storage-tab" role="tab" aria-selected="false" aria-controls="storage-panel" tabindex="-1">Storage</button>
+      <button type="button" class="ptg-theme-exempt" id="defenses-tab" role="tab" aria-selected="false" aria-controls="defenses-panel" tabindex="-1">Defenses</button>
     </div>
     <div id="housing-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="housing-tab">
     <span class="civ-build-slot">
@@ -159,6 +167,24 @@
         <span class="civ-build-tooltip" id="storehouse-tooltip" role="tooltip"><span data-quote="storehouse">10 wood · 5 stone · 1 Land</span><span data-build-info="storehouse">2.0s build · 0 owned</span><span>+10% storage for each resource (compounds)</span></span>
       </span>
       <span class="civ-storage-summary" data-storage-summary>100 capacity per resource · Next: 110</span>
+    </div>
+    <div id="defenses-panel" class="civ-subpanel civ-defenses" role="tabpanel" aria-labelledby="defenses-tab" hidden>
+      <span class="civ-build-slot">
+        <button type="button" data-build="rallyStation" aria-disabled="true" aria-describedby="rally-tooltip">Rally Station</button>
+        <span class="civ-build-tooltip" id="rally-tooltip" role="tooltip"><span data-quote="rallyStation"></span><span data-build-info="rallyStation"></span><span>+10,000 march capacity per level</span></span>
+      </span>
+      <span data-rally-status></span>
+      <section class="civ-wall-yard" aria-labelledby="civ-wall-yard-title">
+        <h3 id="civ-wall-yard-title">Wall fortifications</h3>
+        <p data-wall-status></p>
+        <form data-fort-form>
+          <label>Defense <select data-fort-type aria-label="Defense type"></select></label>
+          <label>Quantity <input data-fort-quantity type="number" min="1" max="55000" value="1" required></label>
+          <button type="submit" class="ptg-theme-exempt" data-build-fort>Build</button>
+        </form>
+        <p data-fort-quote></p><p data-fort-note></p>
+        <ul data-fort-roster aria-label="Built wall fortifications"></ul>
+      </section>
     </div>
     <p class="civ-sr-only" data-village="building" role="status"></p>
   </section>
@@ -252,6 +278,9 @@
       </div>
     </div>
   </section>
+  </div>
+  <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>
+  <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden></div>
   <p class="civ-controller-hint" data-controller-hint hidden>D-pad / left stick: Move · A: Select · B: Back to tabs · LB / RB: Switch tabs</p>
 </main>
 </body>

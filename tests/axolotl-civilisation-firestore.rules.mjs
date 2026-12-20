@@ -157,3 +157,48 @@ test("storehouses expand the capacity of all five v6 resource counters only", as
   const overTechnical=structuredClone(v6);overTechnical.resources.wood=1e12+1;
   await assertFails(store.save(user,overTechnical,4));
 });
+
+test("v6 expeditions validate the ten stage slots, timed jobs and plunder overflow", async()=>{
+  const user="expedition-owner", store=firestoreVillageStore(sdk,auth(user));
+  const v5=savedVillage({techLevels:{agriculture:1,stoneworking:1}},1000);
+  assert.equal(await assertSucceeds(store.save(user,v5,0)),1);
+  const invalidLegacy=structuredClone(v5);invalidLegacy.construction={id:"rallyStation",finishesAt:3000};
+  await assertFails(store.save(user,invalidLegacy,1));
+  const v6=restoreCivilisation({...v5,economyVersion:6},1000);
+  v6.buildings.rallyStation=1;
+  v6.construction={id:"rallyStation",finishesAt:3000};
+  v6.techLevels.fortifications=0;
+  v6.research={id:"fortifications",finishesAt:4000};
+  const forts={trap:3,abatis:0,archerTower:2,rollingLog:0,trebuchet:0};
+  const stages=Object.fromEntries(Array.from({length:10},(_,i)=>[String(i+1),{troops:{warrior:20*(i+1)},wallHp:100,forts,clears:i+1,readyAt:2000}]));
+  v6.expeditions={stages,hasPlunder:true,
+    march:{level:6,arrivesAt:5000,troops:{worker:2}},
+    lastBattle:{level:5,won:true,at:3000,returned:{worker:3},losses:{warrior:1},land:4,loot:{food:20},rounds:3},
+    forts,fortJob:{id:"trap",count:1,finishesAt:5000}};
+  v6.resources.food=150;
+  assert.equal(await checkpoint("all ten stage snapshots and plunder overflow",store.save(user,v6,1)),2);
+  assert.deepEqual((await store.load(user)).state,v6);
+  const malformed=[
+    s=>{s.expeditions.hasPlunder=false},
+    s=>{for(const stage of Object.values(s.expeditions.stages))stage.clears=0},
+    s=>{s.resources.food=1e12+1},
+    s=>{s.expeditions.stages["11"]=s.expeditions.stages["1"]},
+    s=>{s.expeditions.stages["1"].wallHp=1000000001},
+    s=>{s.expeditions.stages["1"].clears=-1},
+    s=>{s.expeditions.stages["10"].troops.dragon=1},
+    s=>{s.expeditions.march.arrivesAt=0},
+    s=>{s.expeditions.march.level=11},
+    s=>{s.expeditions.lastBattle.rounds=101},
+    s=>{s.expeditions.lastBattle.loot.food=-1},
+    s=>{s.expeditions.forts.trap=55001},
+    s=>{s.expeditions.fortJob.id="iceWall"},
+    s=>{s.buildings.rallyStation=11},
+    s=>{s.techLevels.fortifications=11},
+    s=>{s.techLevels.stoneworking=0},
+  ];
+  for(const mutate of malformed){
+    const invalid=structuredClone(v6);mutate(invalid);
+    await assertFails(store.save(user,invalid,2));
+  }
+  assert.deepEqual((await store.load(user)).state,v6);
+});

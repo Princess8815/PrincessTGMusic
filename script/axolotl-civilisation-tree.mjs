@@ -96,7 +96,7 @@ export function mountResearchTree(root) {
 const glyphs = {
   stockpile:"▤", construction:"⚒", musterGrounds:"⚑", garrisonNetwork:"▥", militaryScience:"⚔",
   militaryTradition:"★", ironWorking:"⬡", archery:"➶", horsebackRiding:"♞", compass:"✥",
-  medicine:"✚", machinery:"⚙", engineering:"♜", metalCasting:"♨", informatics:"◉", privateering:"☸", logistics:"▦"
+  medicine:"✚", machinery:"⚙", engineering:"♜", fortifications:"▥", metalCasting:"♨", informatics:"◉", privateering:"☸", logistics:"▦"
 };
 export function buildExtraTrees(root, tech, requirements) {
   const doc = root.ownerDocument, svgNs = "http://www.w3.org/2000/svg";
@@ -131,12 +131,13 @@ export function buildExtraTrees(root, tech, requirements) {
   const rows = [
     ["musterGrounds","militaryScience","militaryTradition","ironWorking","metalCasting","informatics","logistics"],
     ["garrisonNetwork","compass","archery","horsebackRiding","machinery","privateering","medicine"],
-    ["engineering"]
+    ["engineering","fortifications"]
   ];
   const columns = [1,2,3,4,5,6,7];
   const positions = Object.fromEntries(rows.flatMap((row,y)=>row.map((id,x)=>[id,{x:columns[x] - 0.5,y:y+0.5}])));
   positions.militaryTradition = {x:1.5,y:2.5};
   positions.engineering = {x:4.5,y:2.5};
+  positions.fortifications = {x:5.5,y:2.5};
   const lines = doc.createElementNS(svgNs,"svg");
   lines.setAttribute("viewBox","0 0 700 300");
   lines.setAttribute("preserveAspectRatio","none");

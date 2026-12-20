@@ -1,6 +1,6 @@
 
-import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=military-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerHour, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=upkeep-1";
+import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerHour, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
 export {TROOPS};
 
 export function mountMilitary(root,{state,free,train,busy} = {}) {

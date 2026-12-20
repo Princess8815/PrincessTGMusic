@@ -28,7 +28,7 @@ export const TROOPS = Object.freeze([
 
 
 export const TROOP_BY_ID = Object.freeze(Object.fromEntries(TROOPS.map(troop => [troop.id,troop])));
-export const armyFoodPerHour = state => TROOPS.reduce((rate,troop) => rate + (state.troops?.[troop.id] ?? 0) * troop.food,0);
+export const armyFoodPerHour = state => TROOPS.reduce((rate,troop) => rate + ((state.troops?.[troop.id] ?? 0) + (state.expeditions?.march?.troops?.[troop.id] ?? 0)) * troop.food,0);
 export const barracksCount = state => state.techLevels.garrisonNetwork ?? 0;
 export const barracksLevel = state => state.techLevels.musterGrounds ?? 0;
 export const availableTrainingSlots = state => Array.from({length:barracksCount(state)},(_,i)=>i+1)
@@ -62,7 +62,7 @@ export function trainingQuote(state, id, quantity, destination, free) {
   const population = quantity * troop.population;
   if (population > free) return {error:"Not enough free population. Need " + population + "; have " + free + "."};
   const existing = Object.values(state.training).filter(job => job.id === id).reduce((sum,job)=>sum+job.count,0);
-  if (state.troops[id] + existing + quantity > TROOP_MAX) return {error:"Troop capacity reached for this unit."};
+  if (state.troops[id] + (state.expeditions?.march?.troops?.[id] ?? 0) + existing + quantity > TROOP_MAX) return {error:"Troop capacity reached for this unit."};
   const available = availableTrainingSlots(state);
   const slots = destination === "split" ? available.slice(0,quantity) : available.filter(slot=> slot === Number(destination));
   if (!slots.length) return {error:"Choose an available training queue."};

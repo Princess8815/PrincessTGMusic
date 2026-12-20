@@ -1,0 +1,158 @@
+
+import {FORTS,emptyForts,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs";
+import {TROOPS,TROOP_MAX} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
+import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
+
+export const MARCH_MS = 60_000;
+export const DUNGEON_REGEN_MS = 3_600_000;
+export const RALLY_MAX_LEVEL = 10;
+export const FORT_SPACE_LIMIT = 55_000;
+const MATERIALS = ["food","wood","stone","iron","gold"];
+const rosterIds = TROOPS.map(t => t.id);
+const count = (n,max) => Number.isFinite(n) ? Math.max(0,Math.min(max,Math.trunc(n))) : 0;
+const stamp = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
+const roster = (raw = {},max = TROOP_MAX) => Object.fromEntries(rosterIds
+  .flatMap(id => count(raw?.[id],max) ? [[id,count(raw[id],max)]] : []));
+const fortRoster = raw => Object.fromEntries(Object.keys(FORTS).map(id=>[id,count(raw?.[id],FORT_SPACE_LIMIT)]));
+const lootTable = raw => Object.fromEntries(MATERIALS.flatMap(id=>count(raw?.[id],MAX_STORAGE) ? [[id,count(raw[id],MAX_STORAGE)]] : []));
+const tech = (militaryScience,militaryTradition,ironWorking,medicine,archery=0) => Object.freeze({
+  militaryScience,militaryTradition,ironWorking,medicine,archery
+});
+export const DUNGEONS = Object.freeze([
+  ["The Mudgate", "Two Warriors guard the old entrance. No tech, no walls.", {warrior:2}, {}, 0, {}, 2, [110,175,70,50,20]],
+  ["Root Cellar", "Pikemen wait under the old roots.", {warrior:8,pikeman:3},tech(0,1,0,0),0,{},3,[250,420,180,100,35]],
+  ["Lantern Cavern", "Archers cover the narrow approach.", {warrior:18,pikeman:9,archer:5},tech(1,2,1,0,1),0,{},4,[700,850,400,300,70]],
+  ["Floodgate Keep", "The first stone wall protects a mixed garrison.", {warrior:38,swordsman:15,archer:12},tech(2,2,2,1,2),3500,{trap:12,archerTower:3},6,[1300,1900,1000,800,140]],
+  ["Reed Bastion", "Abatis and archers guard the causeway.", {pikeman:50,swordsman:25,archer:40,cavalry:8},tech(3,3,3,2,3),14000,{trap:28,abatis:18,archerTower:12},8,[2900,3700,2400,1800,310]],
+  ["Echo Ramparts", "Cavalry screen towers and rolling logs.", {pikeman:110,swordsman:70,archer:90,cavalry:35},tech(4,4,4,3,4),36000,{trap:50,abatis:40,archerTower:35,rollingLog:20},11,[6500,7200,4800,3600,550]],
+  ["Ironpool Citadel", "Heavy riders defend a reinforced gate.", {swordsman:250,archer:180,cavalry:80,cataphract:35,ballista:15},tech(5,5,5,4,5),84000,{trap:100,abatis:90,archerTower:85,rollingLog:40,trebuchet:10},15,[12800,16000,10000,8300,1100]],
+  ["Blackwater Vault", "Siege engines and deep defenses guard the vault.", {swordsman:500,archer:420,cavalry:140,cataphract:90,ballista:70},tech(6,6,6,5,6),200000,{trap:200,abatis:160,archerTower:170,rollingLog:95,trebuchet:30},20,[29000,35000,24000,18500,2000]],
+  ["Sunken Crown", "All five fortification types cover the inner wall.", {swordsman:1100,archer:850,cavalry:320,cataphract:180,ballista:145,batteringRam:40},tech(7,8,8,7,8),420000,{trap:420,abatis:330,archerTower:400,rollingLog:220,trebuchet:85},28,[65000,75000,53000,39000,4500]],
+  ["Heart of the Deep", "A full siege garrison holds the final wall.", {swordsman:2300,archer:1600,cavalry:640,cataphract:410,ballista:300,batteringRam:120,catapult:90},tech(10,10,10,10,10),950000,{trap:900,abatis:650,archerTower:950,rollingLog:500,trebuchet:240},40,[140000,175000,130000,90000,9800]],
+].map(([name,description,troops,tech,wallHp,forts,land,stock],i)=>Object.freeze({
+  level:i+1,name,description,troops:Object.freeze(troops),tech:Object.freeze(tech),wallHp,
+  forts:Object.freeze(fortRoster(forts)),land,loot:Object.freeze(Object.fromEntries(MATERIALS.map((id,i)=>[id,stock[i]]))),
+})));
+export const marchCapacity = state => (state.buildings?.rallyStation ?? 0) * 10_000;
+export const wallSpace = state => Math.floor(550 * (state.techLevels?.fortifications ?? 0) ** 2);
+export const wallDurability = state => Math.round(1000 * (state.techLevels?.fortifications ?? 0) ** 2
+  * (1 + (state.techLevels?.engineering ?? 0) / 10));
+export function usedWallSpace(state) {
+  const defenses=state.expeditions?.forts;
+  const active=state.expeditions?.fortJob;
+  return Object.entries(FORTS).reduce((total,[id,fort])=>total +
+    ((defenses?.[id] ?? 0) + (active?.id === id ? active.count : 0)) * fort.space,0);
+}
+export function restoreExpeditions(saved, now) {
+  const stages={};
+  for (const stage of DUNGEONS) {
+    const row=saved?.stages?.[stage.level];
+    if (!row || (stage.level > 1 && !stages[stage.level-1]?.clears)) continue;
+    stages[stage.level]={
+      troops:roster(row.troops),wallHp:count(row.wallHp,stage.wallHp),forts:fortRoster(row.forts),
+      readyAt:Math.min(stamp(row.readyAt),now + DUNGEON_REGEN_MS),clears:count(row.clears,1_000_000)
+    };
+  }
+  const m=saved?.march, f=saved?.fortJob, last=saved?.lastBattle;
+  const marching=roster(m?.troops);
+  const march=m && Number.isInteger(m.level) && DUNGEONS[m.level-1] && stamp(m.arrivesAt) && Object.keys(marching).length
+    ? {level:m.level,arrivesAt:Math.min(m.arrivesAt,now+MARCH_MS),troops:marching} : null;
+  const fortCount=count(f?.count,FORT_SPACE_LIMIT);
+  const fortJob=f && Object.hasOwn(FORTS,f.id) && fortCount && stamp(f.finishesAt)
+    ? {id:f.id,count:fortCount,finishesAt:Math.min(f.finishesAt,now+FORTS[f.id].seconds*fortCount*1000)} : null;
+  const lastBattle=last && Number.isInteger(last.level) && DUNGEONS[last.level-1] && stamp(last.at) ? {
+    level:last.level,won:last.won===true,at:Math.min(last.at,now),returned:roster(last.returned),
+    losses:roster(last.losses),land:count(last.land,ACQUIRED_LAND_LIMIT),loot:lootTable(last.loot),rounds:Math.max(1,count(last.rounds,100))
+  } : null;
+  return {stages,march,lastBattle,forts:fortRoster(saved?.forts),fortJob,
+    hasPlunder:saved?.hasPlunder===true && Object.values(stages).some(stage=>stage.clears>0)};
+}
+export function dungeonStatus(state, level, now) {
+  const dungeon = DUNGEONS[level-1];
+  const stages = state.expeditions?.stages ?? {};
+  const row = stages[level];
+  const unlocked = !!dungeon && (level === 1 || !!stages[level-1]?.clears);
+  const readyAt = row?.readyAt ?? 0;
+  const regenerated = readyAt > 0 && readyAt <= now;
+  const remaining = row && !regenerated ? row : dungeon;
+  return {unlocked, readyAt, ready:unlocked && readyAt <= now, clears:row?.clears ?? 0,
+    troops:remaining?.troops ?? {}, wallHp:remaining?.wallHp ?? 0,forts:remaining?.forts ?? emptyForts()};
+}
+export function dispatchDungeon(state, level, raw, now) {
+  if (!Number.isSafeInteger(level) || state.expeditions.march || !dungeonStatus(state,level,now).ready) return false;
+  const troops={};
+  let total=0;
+  for(const [id,quantity] of Object.entries(raw ?? {})) {
+    if (!rosterIds.includes(id) || !Number.isSafeInteger(quantity) || quantity<0 || quantity > state.troops[id]) return false;
+    if (!quantity) continue;
+    troops[id]=quantity;
+    total+=quantity;
+  }
+  if (!total || total > marchCapacity(state)) return false;
+  for(const [id,quantity] of Object.entries(troops)) state.troops[id]-=quantity;
+  state.expeditions.march={level,arrivesAt:now+MARCH_MS,troops};
+  return true;
+}
+export function finishExpedition(state) {
+  const {level,arrivesAt,troops}=state.expeditions.march;
+  const target=DUNGEONS[level-1], defense=dungeonStatus(state,level,arrivesAt);
+  const battle=resolveDungeonBattle({attackers:troops,defenders:defense.troops,
+    attackerTech:state.techLevels,defenderTech:target.tech,wallHp:defense.wallHp,forts:defense.forts});
+  const returned=roster(battle.attackers), losses={};
+  for(const [id,quantity] of Object.entries(troops)) {
+    state.troops[id]=Math.min(TROOP_MAX,state.troops[id]+(returned[id] ?? 0));
+    if(quantity>(returned[id]??0)) losses[id]=quantity-(returned[id]??0);
+  }
+  const loot={};
+  let land=0;
+  if (battle.won) {
+    for(const [id,reward] of Object.entries(target.loot)) {
+      const gain=Math.min(reward, Math.floor(MAX_STORAGE-state.resources[id]));
+      state.resources[id]=(Math.round(state.resources[id]*100)+gain*100)/100;
+      if(gain) loot[id]=gain;
+    }
+    land=grantLand(state,target.land * (1.1 ** (state.techLevels.landManagement ?? 0)));
+    state.expeditions.hasPlunder=true;
+  }
+  state.expeditions.stages[level]={
+    troops:roster(battle.defenders), wallHp:Math.max(0,Math.floor(battle.wallHp)),forts:fortRoster(battle.forts),
+    readyAt:battle.won ? arrivesAt+DUNGEON_REGEN_MS : 0,
+    clears:Math.min(1_000_000,defense.clears+Number(battle.won)),
+  };
+  state.expeditions.march=null;
+  state.expeditions.lastBattle={level,won:battle.won,at:arrivesAt,returned,losses,land,loot,rounds:battle.rounds};
+}
+
+export function fortQuote(state,id,quantity) {
+  if (!Object.hasOwn(FORTS,id) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > FORT_SPACE_LIMIT)
+    return {error:"Choose a fortification and whole quantity."};
+  const fort=FORTS[id],space=quantity*fort.space;
+  const costs=Object.fromEntries(Object.entries(fort.costs).map(([key,v])=>[key,v*quantity]));
+  const repairTech=state.techLevels.machinery ?? 0;
+  const seconds=Math.max(1,Math.ceil(fort.seconds*quantity / (1 + repairTech*.10)));
+  const quote={space,costs,seconds};
+  if (state.techLevels.fortifications<fort.wallLevel) return {...quote,error:"Requires Fortification "+fort.wallLevel+"."};
+  if (state.expeditions.fortJob) return {...quote,error:"A defense order is already under construction."};
+  if (usedWallSpace(state)+space > wallSpace(state)) return {...quote,error:"Not enough free wall space."};
+  if (Object.entries(costs).some(([key,v])=>state.resources[key]<v)) return {...quote,error:"Not enough resources."};
+  return quote;
+}
+export function startFort(state,id,quantity,now) {
+  const quote=fortQuote(state,id,quantity);
+  if (quote.error) return false;
+  for (const [key,value] of Object.entries(quote.costs)) state.resources[key]=(Math.round(state.resources[key]*100)-value*100)/100;
+  state.expeditions.fortJob={id,count:quantity,finishesAt:now+quote.seconds*1000};
+  return true;
+}
+export function finishFort(state) {
+  const job=state.expeditions.fortJob;
+  state.expeditions.forts[job.id]+=job.count;
+  state.expeditions.fortJob=null;
+}
+
+export function expeditionsUsed(state) {
+  const e=state.expeditions;
+  return !!(e?.march || e?.lastBattle || e?.fortJob || e?.hasPlunder || Object.keys(e?.stages ?? {}).length
+    || Object.values(e?.forts ?? {}).some(Boolean));
+}
