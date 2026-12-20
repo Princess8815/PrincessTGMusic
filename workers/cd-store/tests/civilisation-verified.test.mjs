@@ -130,3 +130,59 @@ test("dungeon target, march food and resolution are controlled by the command se
  const after=await f.load();
  assert.equal(after.campaign.city.expeditions.lastBattle.won,true);
 });
+
+function patchServer(f,fn){
+ const row=f.docs.get(path), state=JSON.parse(row.fields.payload.stringValue);
+ fn(state);row.fields.payload.stringValue=JSON.stringify(state);
+}
+test("server truce holds after long catch-up and player scout does not end it",async()=>{
+ const f=fixture();await f.start("alice","hard");
+ patchServer(f,r=>{r.city.buildings.rallyStation=1;r.city.troops.scout=20;r.city.resources.food=100000;});
+ const launched=await f.cmd(1,92,"rival",{id:"rival-1",kind:"scout",troops:{scout:10}});
+ assert.equal(launched.campaign.world.protected,true);
+ assert.equal(launched.campaign.city.troops.scout,10);
+ assert.ok(launched.campaign.world.rivalMarch.arrivesAt>f.now());
+ f.move(8*60*60*1000);
+ let view;
+ for(let i=0;i<4;i++){view=(await f.load()).campaign;if(!view.catchingUp)break;}
+ assert.equal(view.catchingUp,false);
+ assert.ok(view.world.protected);assert.equal(view.world.incoming.length,0);
+ assert.ok(view.world.reports.some(report=>report.type==="scoutAttack"));
+ assert.equal(view.world.rivalMarch,null);
+});
+
+test("successful NPC reconnaissance is required before a raiding army; intel is not exposed before arrival",async()=>{
+ const f=fixture();await f.start();
+ patchServer(f,r=>{
+   r.ai.protectionActive=false;r.ai.protectionEndedBy="attack";r.ai.protectionEndedAt=START;
+   r.ai.nextAttack=START+60_000;r.ai.nextTick=START+20*60_000;r.ai.nextAlliance=r.ai.nextTick;r.ai.nextPlan=r.ai.nextTick;
+   r.ai.rivals[0].tier=6;r.ai.rivals[0].power=2200;
+ });
+ f.move(60_001);
+ let view=(await f.load()).campaign;
+ assert.equal(view.world.incoming.length,0);assert.equal(view.world.reports.length,0);
+ assert.ok(!Object.hasOwn(view.world,"scouts"));
+ f.move(300_000);
+ view=(await f.load()).campaign;
+ assert.ok(view.world.reports.some(report=>report.type==="scoutDefense"));
+ assert.equal(view.world.incoming.length,1);
+ assert.ok(!Object.hasOwn(view.world.incoming[0],"troops"));
+ assert.ok(!Object.hasOwn(view.world.incoming[0],"strength"));
+ f.move(view.world.incoming[0].arrivesAt-f.now()+1);
+ view=(await f.load()).campaign;
+ assert.equal(view.world.incoming.length,0);
+ assert.ok(view.world.reports.some(report=>report.type==="raid"||report.type==="siege"));
+});
+
+test("rival attacks and diplomacy use one command path without client troop or prestige grants",async()=>{
+ const f=fixture();await f.start();
+ await assert.rejects(f.cmd(1,1,"diplomacy",{command:"found",value:"Test guild"}),error=>error.status===409&&/Embassy/.test(error.message));
+ patchServer(f,r=>{r.city.buildings.rallyStation=1;r.city.troops.warrior=20;r.city.resources.food=100000;});
+ await assert.rejects(f.cmd(1,3,"rival",{id:"rival-1",kind:"attack",troops:{warrior:21}}),{status:409});
+ const march=await f.cmd(1,4,"rival",{id:"rival-1",kind:"attack",troops:{warrior:10}});
+ assert.equal(march.campaign.world.protected,false);assert.equal(march.campaign.city.troops.warrior,10);
+ assert.equal(march.campaign.world.rivalMarch.kind,"attack");
+ f.move(march.campaign.world.rivalMarch.arrivesAt-f.now()+1);
+ const result=await f.load();
+ assert.ok(result.campaign.world.reports.some(item=>item.type==="playerAttack"));
+});

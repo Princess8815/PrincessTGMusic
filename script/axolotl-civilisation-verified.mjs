@@ -4,7 +4,8 @@ import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit} from "./axolotl-civilisation-core.mjs?v=hide-built-1";
 import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs";
 import {TECH,techUnlocked,techMaxLevel} from "./axolotl-civilisation-tech.mjs";
-import {DUNGEONS,nearestDungeonSite} from "./axolotl-civilisation-expeditions.mjs";
+import {DUNGEONS,nearestDungeonSite,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
+import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs";
 import {TROOPS,barracksCount,trainingQuote} from "./axolotl-civilisation-training.mjs";
 import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs";
@@ -13,7 +14,7 @@ const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games
 const fmt=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
 const root=document.querySelector("#civilisation-verified"), get=s=>root.querySelector(s);
 const status=get("[data-status]"), start=get("[data-start]"), panel=get("[data-campaign]"), read=get("[data-read]");
-const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon"].map(id=>[id,get("[data-"+id+"]")]));
+const formBy=Object.fromEntries(["tax","production","field","research","train","dungeon","rival","fort","diplomacy"].map(id=>[id,get("[data-"+id+"]")]));
 let user=null, campaign=null, busy=false, generation=0, viewTime=0, pending=null;
 const msg=s=>status.textContent=s;
 const city=()=>campaign?.city;
@@ -30,6 +31,7 @@ setOptions(formBy.field.elements.id,Object.entries(FIELD_INFO).map(([id,info])=>
 setOptions(formBy.train.elements.id,TROOPS.map(unit=>[unit.id,unit.name]));
 setOptions(formBy.dungeon.elements.level,DUNGEONS.map((d,i)=>[i+1,"Dungeon "+(i+1)+" · "+d.name]));
 setOptions(formBy.dungeon.elements.unit,TROOPS.map(unit=>[unit.id,unit.name]));
+setOptions(formBy.fort.elements.id,Object.entries(FORTS).map(([id,fort])=>[id,fort.label]));
 const inspector=mountPlotInspector(root,{
   catalog:Object.fromEntries(Object.entries(CITY_CATALOG).filter(([id])=>!isRemovedSoloHousing(id))),
   getPlot:slot=>city()?cityPlot(city(),slot):null,
@@ -71,16 +73,51 @@ function descriptions(){
   setOptions(troops.slot,Array.from({length:barracksCount(s)},(_,i)=>[i+1,"Barracks "+(i+1)]));
   const train=trainingQuote(s,troops.id.value,Number(troops.qty.value),Number(troops.slot.value),freePopulation(s));
   get("[data-training-status]").textContent=(train.error??"Ready to train")+" · Home: "+fmt.format(s.troops[troops.id.value]??0);
-  const disabled=busy||campaign.paused;
+  const disabled=busy||campaign.paused||campaign.catchingUp||campaign.world?.gameOver;
   for(const form of Object.values(formBy))form.querySelector("button").disabled=disabled;
   formBy.research.querySelector("button").disabled=disabled||!unlocked||current>=techMaxLevel(research.value);
   formBy.train.querySelector("button").disabled=disabled||!troops.slot.value||!!train.error;
   const dungeon=formBy.dungeon.elements, expedition=s.expeditions?.march, result=s.expeditions?.lastBattle;
   const available=nearestDungeonSite(s,Number(dungeon.level.value),campaign.gameNow,worldCity());
   const home=s.troops[dungeon.unit.value]??0;
-  formBy.dungeon.querySelector("button").disabled=disabled||!!expedition||!available||home<Number(dungeon.qty.value);
+  formBy.dungeon.querySelector("button").disabled=disabled||!!expedition||!!campaign.world?.rivalMarch||!available||home<Number(dungeon.qty.value);
   get("[data-dungeon-status]").textContent=(expedition?"Expedition in progress. ":result?"Last dungeon battle: "+(result.won?"Won. ":"Lost. "):"")+"Home: "+fmt.format(home)+" "+label(dungeon.unit.value)+".";
 
+}
+function updateWorld(disabled){
+  const world=campaign.world??{}, s=city();
+  const message=get("[data-world-status]");
+  message.textContent=world.gameOver?"Campaign ended: City 1 fell.":campaign.catchingUp?"Catching up on offline activity.":world.protected?
+    "Beginner truce: until Town Hall 5 or your first attack.":world.incoming?.length?"Under attack. Check Defense and reports.":"";
+  const gates=get("[data-gates]");gates.textContent=s.gatesOpen===false?"Open gates":"Close gates";gates.disabled=disabled;
+  formBy.fort.querySelector("button").disabled=disabled||!!s.expeditions.fortJob;
+  const form=formBy.rival.elements;
+  setOptions(form.id,(world.rivals??[]).filter(r=>r.relation!=="ally").map(r=>[r.id,r.name+" · Lv "+r.tier+" ("+r.x+", "+r.y+")"]));
+  setOptions(form.unit,TROOPS.filter(unit=>form.kind.value!=="scout"||unit.id==="scout").map(unit=>[unit.id,unit.name]));
+  const has=s.troops[form.unit.value]??0, count=Number(form.qty.value), marchCap=marchCapacity(s);
+  formBy.rival.querySelector("button").disabled=disabled||!!world.rivalMarch||!!s.expeditions.march||!form.id.value||count>has||count>marchCap;
+  get("[data-rival-status]").textContent=world.rivalMarch?(world.rivalMarch.returnsAt?"Returning from ":"Marching to ")+world.rivalMarch.targetName+
+    " · "+Math.max(0,Math.ceil(((world.rivalMarch.returnsAt??world.rivalMarch.arrivesAt)-campaign.gameNow)/1000))+"s":"At home: "+fmt.format(has)+" · March capacity: "+fmt.format(marchCap);
+  const diplomacy=formBy.diplomacy.elements, verb=diplomacy.command.value, alliance=world.alliances?.find(a=>a.id===world.playerAlliance);
+  get("[data-alliance-status]").textContent=alliance?"Your alliance: "+alliance.name:"Not in an alliance.";
+  get("[data-diplomacy-name]").hidden=verb!=="found";
+  get("[data-diplomacy-target]").hidden=verb==="found"||verb==="leave";
+  const choices=verb==="defend"?(world.incoming??[]).map(o=>[o.id,o.from]):verb==="claim"?(world.tasks??[]).filter(t=>!t.claimed).map(t=>[t.id,t.name]):
+    (world.alliances??[]).filter(a=>a.id!==world.playerAlliance&&a.owner==="npc").map(a=>[a.id,a.name+(verb==="join"&&a.needs?" · "+a.needs:"")]);
+  setOptions(diplomacy.target,choices);
+  formBy.diplomacy.querySelector("button").disabled=disabled||(!diplomacy.target.value&&verb!=="found"&&verb!=="leave");
+  const host=get("[data-reports]"), alerts=get("[data-incoming]"), reports=[...(world.reports??[])].reverse();
+  const stamp=JSON.stringify([world.incoming,reports]);
+  if(host.dataset.signature===stamp)return;
+  host.dataset.signature=stamp;
+  const element=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
+  alerts.replaceChildren(...(world.incoming??[]).map(order=>element("p",order.from+" is marching to City 1"+(order.strength?" · "+order.strength+" troops":"")+(order.troops?" · "+order.troops:""))));
+  host.replaceChildren(...(reports.length?reports.map(report=>{
+    const box=element("details","");box.append(element("summary",report.message));
+    if(report.detail)box.append(element("p",report.detail));
+    for(const fact of report.facts??[])box.append(element("p",fact.label+": "+fact.value));
+    return box;
+  }):[element("p","No battle or scout reports yet.")]));
 }
 function render(){
   read.hidden=!user;read.disabled=busy;
@@ -103,7 +140,7 @@ function render(){
   get("[data-orders]").textContent=[job(s.construction,"Building",{...CITY_CATALOG,...FIELD_INFO}),job(s.research,"Research",TECH),
     Object.keys(s.training).length?Object.keys(s.training).length+" training orders":"Training idle"].join(" · ");
   if(document.activeElement!==formBy.tax.elements.rate)formBy.tax.elements.rate.value=s.taxRate;
-  board.update(s);descriptions();inspector.refresh();
+  board.update(s);descriptions();updateWorld(busy||paused||campaign.catchingUp||campaign.world?.gameOver);inspector.refresh();
 }
 async function call(data,{silent=false}={}){
   if(!user||busy)return false;
@@ -140,7 +177,7 @@ async function call(data,{silent=false}={}){
 }
 const load=async silent=>call({action:"verified-read"},{silent});
 function send(command,args){
-  if(!campaign||busy)return false;
+  if(!campaign||busy||campaign.catchingUp||campaign.world?.gameOver)return false;
   const signature=JSON.stringify([command,args]);
   const requestId=pending?.signature===signature?pending.requestId:crypto.randomUUID();
   pending={signature,requestId};
@@ -148,19 +185,29 @@ function send(command,args){
 }
 read.addEventListener("click",()=>void load());
 start.addEventListener("submit",e=>{e.preventDefault();void call({action:"verified-start",difficulty:start.elements.difficulty.value});});
+get("[data-gates]").addEventListener("click",()=>{if(city())void send("gates",{open:city().gatesOpen===false});});
 get("[data-pause]").addEventListener("click",()=>void send(campaign.paused?"resume":"pause",{}));
 get("[data-claim]").addEventListener("click",()=>{if(campaign?.quest?.ready)void send("claim",{id:campaign.quest.id});});
 for(const [id,form] of Object.entries(formBy)){
-  form.addEventListener("input",descriptions);
+  form.addEventListener("input",()=>{descriptions();if(city())updateWorld(busy||campaign.paused||campaign.catchingUp||campaign.world?.gameOver);});
   form.addEventListener("submit",e=>{
     e.preventDefault();
     const args=Object.fromEntries(new FormData(form));
-    if(id==="dungeon"){void send(id,{level:Number(args.level),troops:{[args.unit]:Number(args.qty)}});return;}
+    if(id==="diplomacy"){
+      if(args.command==="attack"&&campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;
+      void send(id,{command:args.command,value:args.command==="found"?args.newName??"":args.target??""});return;
+    }
+    if(id==="rival"){
+      if(args.kind==="attack"&&campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;
+      void send(id,{id:args.id,kind:args.kind,troops:{[args.unit]:Number(args.qty)}});return;
+    }
+    if(id==="dungeon"){
+      if(campaign.world?.protected&&!confirm("Launching an attack ends the beginner truce. Continue?"))return;void send(id,{level:Number(args.level),troops:{[args.unit]:Number(args.qty)}});return;}
     for(const key of ["rate","qty","slot","index"])if(key in args)args[key]=args[key]==="new"?null:Number(args[key]);
     void send(id,args);
   });
 }
-setInterval(()=>{if(!document.hidden&&campaign&&!campaign.paused)void load(true);},20_000);
+setInterval(()=>{if(!document.hidden&&campaign&&!campaign.paused&&!campaign.world?.gameOver)void load(true);},20_000);
 const cdn="https://www.gstatic.com/firebasejs/13.2.0/";
 Promise.all([import("./firebase.js"),import(cdn+"firebase-auth.js")]).then(([{auth,usingLocalFirebaseEmulators},{onIdTokenChanged}])=>{
   if(usingLocalFirebaseEmulators){msg("This test requires a verified Firebase account.");return;}

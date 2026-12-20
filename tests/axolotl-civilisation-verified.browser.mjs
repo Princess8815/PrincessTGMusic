@@ -91,10 +91,25 @@ try {
  await ready('document.querySelector("[data-plan-cell=\\"22\\"]").dataset.terrain==="building"');
  await c("Page.reload");
  await ready('document.querySelector("[data-plan-cell=\\"22\\"]")?.dataset.terrain==="building"');
+ const stored=database.get("civilisationVerified/alice");
+ const decoded=JSON.parse(stored.fields.payload.stringValue);
+ Object.assign(decoded.ai,{protectionActive:false,protectionEndedBy:"attack",protectionEndedAt:serverClock,
+   nextAttack:serverClock+60000,nextTick:serverClock+1200000,nextPlan:serverClock+1200000,nextAlliance:serverClock+1200000});
+ Object.assign(decoded.ai.rivals[0],{tier:6,power:2400});
+ stored.fields.payload.stringValue=JSON.stringify(decoded);
+ serverClock+=60_001;
+ await click("[data-read]");
+ await ready('document.querySelector("[data-read]")?.disabled===false');
+ assert.equal(await v('document.querySelector("[data-incoming]").textContent'),"");
+ serverClock+=300_000;
+ await click("[data-read]");
+ await ready('document.querySelector("[data-reports]").textContent.includes("Enemy Scouts sent")');
+ assert.match(await v('document.querySelector("[data-incoming]").textContent'),/marching to City 1/);
+ assert.doesNotMatch(await v('document.querySelector("[data-incoming]").textContent'),/troops/);
  await v('localStorage.verifiedTestUid="bob"');
  await c("Page.reload");
  await ready('document.querySelector("[data-start]")?.hidden===false');
  assert.equal(await v('document.querySelector("[data-campaign]").hidden'),true);
  assert.ok(!database.has("civilisationVerified/bob"));
- console.log("Chrome through actual command service with test storage: campaign starts, server charges for House, only server time completes it, reload carries it and a second account sees its own empty slot.");
+ console.log("Chrome through actual command service with test storage: campaign starts, server charges for House, only server time completes it, reload carries it and a second account sees its own empty slot. Scout report precedes incoming combat and no strength is shown without the Observation Tower.");
 } finally {ws?.close();chrome.kill();server.close();}
