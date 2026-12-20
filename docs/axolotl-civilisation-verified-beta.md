@@ -1,5 +1,7 @@
 # Axolotl Civilisation: server-verified beta gate
 
+**Production status (Dec 20, 2026):** the normal Solo menu starts server-verified games at release 4a1ea36a. The existing Firebase city stays playable; it cannot send its earlier client-calculated points to the public board. Live QA used two disposable Firebase identities and posted genuine earned Prestige only to Easy. The score and test accounts were removed. The remaining sections record earlier development and verification gates.
+
 Offline Solo and its .axociv files are unchanged. The verified API never accepts a save file or localStorage snapshot. This branch exposes a test entry at pages/axolotl-civilisation.html?verified=1. It is not a public finished mode.
 
 ## Implemented
