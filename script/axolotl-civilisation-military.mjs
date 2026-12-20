@@ -4,7 +4,7 @@ import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1"
 import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerSecond, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=instant-heroes-1";
 export {TROOPS};
 
-export function mountMilitary(root,{state,free,train,busy} = {}) {
+export function mountMilitary(root,{state,free,train,dismiss,busy} = {}) {
   const list = root.querySelector?.("[data-troop-list]");
   const form = root.querySelector?.("[data-training-form]");
   if (!list || !form) return {render() {}};
@@ -28,6 +28,58 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
   const barracks = root.querySelector("[data-barracks-status]");
   const upkeep = root.querySelector("[data-army-upkeep]");
   let chosen = TROOPS[0].id, clock = 0, queueOptions = "";
+  let dismissType=null, dismissError="";
+  function makeButton(label){const btn=el("button",label);btn.type="button";btn.className="ptg-theme-exempt";return btn;}
+  const dismissButton=makeButton("Dismiss troops");
+  dismissButton.setAttribute("aria-haspopup","dialog");
+  dismissButton.hidden=typeof dismiss!=="function";
+  form.append(dismissButton);
+  const dismissal=el("dialog");
+  dismissal.className="civ-building-dialog civ-field-dialog";
+  dismissal.setAttribute("aria-labelledby","civ-dismiss-title");
+  dismissal.setAttribute("aria-describedby","civ-dismiss-warning");
+  const dismissForm=el("form"), dismissBar=el("div"), dismissTitle=el("h2");
+  dismissBar.className="civ-building-dialog-bar";dismissTitle.id="civ-dismiss-title";
+  const cancelDismiss=makeButton("Cancel");dismissBar.append(dismissTitle,cancelDismiss);
+  const warning=el("p","Dismissal permanently removes troops from this city. No resources or population are refunded. Troops away from home and existing training orders are unaffected.");
+  warning.id="civ-dismiss-warning";
+  const dismissLabel=el("label","Quantity"), dismissInput=el("input");
+  dismissLabel.className="civ-exp-unit";dismissInput.type="number";dismissInput.min="1";dismissInput.step="1";dismissInput.required=true;dismissInput.inputMode="numeric";dismissInput.autofocus=true;
+  const dismissAtHome=el("small");dismissLabel.append(dismissInput,dismissAtHome);
+  const dismissNote=el("p");dismissNote.setAttribute("role","status");
+  const confirmDismiss=makeButton("Confirm dismissal");confirmDismiss.type="submit";
+  dismissForm.append(dismissBar,warning,dismissLabel,dismissNote,confirmDismiss);dismissal.append(dismissForm);
+  if(!dismissButton.hidden)root.append(dismissal);
+  function refreshDismiss(village){
+    if(!dismissal.open||!dismissType)return;
+    const home=village.troops?.[dismissType]??0;
+    const qty=Number(dismissInput.value),valid=Number.isSafeInteger(qty)&&qty>=1&&qty<=home&&!busy();
+    dismissInput.max=String(home);
+    text(dismissTitle,"Dismiss "+TROOP_BY_ID[dismissType].name);
+    text(dismissAtHome,fmt(home)+" available at home");
+    confirmDismiss.disabled=!valid;
+    text(dismissNote,dismissError||(valid?fmt(qty*TROOP_BY_ID[dismissType].food)+" less Food upkeep per second.":home?"Choose a quantity between 1 and "+fmt(home)+".":"No units of this type are at home."));
+  }
+  dismissButton.addEventListener("click",()=>{
+    if(typeof dismiss!=="function"||busy()||!(state().troops?.[chosen]>0)||dismissal.open)return;
+    dismissType=chosen;dismissInput.value="1";dismissError="";
+    dismissal.showModal();refreshDismiss(state());dismissInput.focus();
+  });
+  dismissInput.addEventListener("input",()=>{dismissError="";refreshDismiss(state());});
+  cancelDismiss.addEventListener("click",()=>dismissal.close());
+  dismissal.addEventListener("close",()=>{
+    const prior=dismissType;dismissType=null;
+    if(!dismissButton.disabled)dismissButton.focus({preventScroll:true});
+    else cards.find(card=>card.troop.id===prior)?.button.focus({preventScroll:true});
+  });
+  dismissForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(!dismissal.open||!dismissType||busy())return;
+    const qty=Number(dismissInput.value);
+    if(!Number.isSafeInteger(qty)||qty<1||qty>(state().troops?.[dismissType]??0))return;
+    if(dismiss?.(dismissType,qty)){dismissal.close();render(clock);}
+    else{dismissError="Troops could not be dismissed. Check the quantity or try again.";refreshDismiss(state());}
+  });
   const cards = TROOPS.map(troop => {
     const cell = el("div");
     cell.className="civ-troop-cell";
@@ -103,6 +155,8 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
       text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
+    dismissButton.disabled=busy()||!(village.troops?.[chosen]>0);
+    refreshDismiss(village);
     if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerSecond(village))+" food/s");
     text(barracks,village.city?count+(village.economyVersion>=ACADEMY_VERSION?"":"/10")+" Barracks · Highest level "+barracksLevel(village)+"/10":"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);

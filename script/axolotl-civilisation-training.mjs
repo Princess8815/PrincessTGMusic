@@ -30,6 +30,15 @@ export const TROOPS = Object.freeze([
 
 
 export const TROOP_BY_ID = Object.freeze(Object.fromEntries(TROOPS.map(troop => [troop.id,troop])));
+// A dismissed unit leaves the city permanently. Only unassigned troops stationed
+// at home are represented here; active marches and barracks queues are separate.
+export function dismissTroops(state,id,quantity){
+  if(typeof id!=="string"||!Object.hasOwn(TROOP_BY_ID,id)||!Number.isSafeInteger(quantity)||quantity<1)return false;
+  const home=state?.troops?.[id];
+  if(!Number.isSafeInteger(home)||home<quantity)return false;
+  state.troops[id]=home-quantity;
+  return true;
+}
 export const armyFoodPerSecond = state => TROOPS.reduce((rate,troop) => rate + ((state.troops?.[troop.id] ?? 0) + (state.expeditions?.march?.troops?.[troop.id] ?? 0)) * troop.food,0);
 export const barracksCount = state => state.city?state.city.barracks.length:state.techLevels.garrisonNetwork ?? 0;
 export const barracksLevel = (state,slot=null) => state.city
