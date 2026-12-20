@@ -6,8 +6,8 @@ import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=auto-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=thin-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=field-popup-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=align-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=build-colors-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
@@ -33,7 +33,7 @@ import {mountController} from "./axolotl-civilisation-controller.mjs?v=hospital-
 
 import {CITY_CATALOG,cityPlot,firstCityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=valley-board-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=building-list-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=build-colors-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs";
 import {setTownPlan,removePlacedHut,startCityBuilding,cityBuildQuote,effectivePopulationLimit,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField} from "./axolotl-civilisation-core.mjs?v=auto-conquest-1";
 export * from "./axolotl-civilisation-core.mjs?v=auto-conquest-1";
@@ -560,6 +560,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         id==="tavern"&&heroCapacity(state) ? (heroCapacity(state)===10?"Tavern · Max level":"Upgrade Tavern to "+(heroCapacity(state)+1)) : BUILDINGS[id].label;
       text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
       if(id==="townHall") {
+        button.dataset.buildAction=String(pending?.id!==id);
         text(buildInfo.get(id),hallLevel===TOWN_HALL_MAX?"Maximum level":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000))+" build time");
         if(hallLevel===TOWN_HALL_MAX)text(quotes.get(id),"No further upgrades");
       }

@@ -12,9 +12,9 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=counts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=valley-board-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=field-popup-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=thin-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=queues-thin-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=build-colors-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=queues-align-build-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -122,6 +122,18 @@
   <div id="civ-city-view" data-civ-view-panel="city" role="tabpanel" aria-labelledby="civ-view-city">
 
 
+  <section class="civ-resources" aria-label="Resources">
+    <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
+    <dl id="civ-resource-totals" class="civ-counts">
+      <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd><dd class="civ-rate" data-rate="wood" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd><dd class="civ-rate" data-rate="iron" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd><dd class="civ-rate" data-rate="gold" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
+      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
+      <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
+    </dl>
+  </section>
   <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
     <ul>
       <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
@@ -138,18 +150,7 @@
       </li>
     </ul>
   </aside>
-  <section class="civ-resources" aria-label="Resources">
-    <h2><button type="button" class="civ-resource-toggle ptg-theme-exempt" data-resource-toggle="totals" aria-expanded="true" aria-controls="civ-resource-totals">Resource totals</button></h2>
-    <dl id="civ-resource-totals" class="civ-counts">
-      <div><dt>Food</dt><dd><output data-resource="food">0 / 100</output></dd><dd class="civ-rate" data-rate="food" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Wood</dt><dd><output data-resource="wood">0 / 100</output></dd><dd class="civ-rate" data-rate="wood" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Stone</dt><dd><output data-resource="stone">0 / 100</output></dd><dd class="civ-rate" data-rate="stone" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Iron</dt><dd><output data-resource="iron">0 / 100</output></dd><dd class="civ-rate" data-rate="iron" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Gold</dt><dd><output data-resource="gold">0 / 100</output></dd><dd class="civ-rate" data-rate="gold" data-sign="neutral" aria-label="Net rate">0/s</dd></div>
-      <div><dt>Population</dt><dd><output data-village="population">0 / 0</output></dd><dd class="civ-growth" data-village="growth">No growth</dd></div>
-      <div><dt>Free Pop</dt><dd><output data-village="free">0</output></dd></div>
-    </dl>
-  </section>
+
   <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
     <button type="button" id="prestige-tab" role="tab" aria-selected="false" aria-controls="prestige-panel" tabindex="-1">Prestige</button>
@@ -277,7 +278,7 @@
       <p data-field-count></p>
       <div class="civ-town-actions">
         <span class="civ-build-slot">
-  <button type="button" data-build="townHall" aria-disabled="true" aria-describedby="townHall-tooltip">Upgrade Town Hall</button>
+  <button type="button" class="ptg-theme-exempt" data-build-action="true" data-build="townHall" aria-disabled="true" aria-describedby="townHall-tooltip">Upgrade Town Hall</button>
   <span class="civ-build-tooltip" role="tooltip" id="townHall-tooltip"><span data-quote="townHall"></span><span data-build-info="townHall"></span><span>Each upgrade surveys 3 more resource fields</span></span>
 </span>
       </div>

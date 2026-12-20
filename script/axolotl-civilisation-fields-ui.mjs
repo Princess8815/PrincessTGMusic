@@ -122,6 +122,7 @@ export function mountFields(root,actions){
       text(title,row.pending?label(id)+" under construction":label(id)+" · Level "+fmt.format(level));
       const details=row.pending?"":"Full crew: "+fmt.format(fieldCrew(level))+" · Full output: "+fmt.format(fieldCrew(level)*FIELD_INFO[id].base)+"/s before bonuses. ";
       text(info,details+(pending?(row.pending?"Construction":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(plotQuote(state,id,index))));
+      upgrade.dataset.buildAction=String(!pending);
       text(upgrade,pending?"Use a speedup":"Upgrade to level "+fmt.format(level+1));
       upgrade.disabled=busy||(!pending&&!actions.canUpgrade(id,index));
       if(upgrade.disabled){

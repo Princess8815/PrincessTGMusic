@@ -70,11 +70,19 @@ export function mountCityQueues(root){
     const openSpace=doc.documentElement.clientWidth-box.right;
     // Keep the existing city width. When the side gutter is too narrow, use the compact strip above it.
     const gutter=Math.floor(openSpace);
-    const placement=gutter>=172?"side":"strip";
+    const board=parent.querySelector("#city-grid-panel:not([hidden]) .civ-planner-board, #resources-panel:not([hidden]) .civ-field-grid");
+    const placement=gutter>=172&&board?"side":"strip";
+    if(placement==="side"){
+      const top=Math.max(0,board.getBoundingClientRect().top-box.top)+"px";
+      if(panel.style.getPropertyValue("--queue-top")!==top)panel.style.setProperty("--queue-top",top);
+    }
     if(placement==="side"&&panel.style.getPropertyValue("--queue-gutter")!==gutter+"px")panel.style.setProperty("--queue-gutter",gutter+"px");
     if(panel.dataset.placement!==placement)panel.dataset.placement=placement;
   };
-  if(view?.ResizeObserver){const observer=new view.ResizeObserver(drawPlacement);observer.observe(parent);observer.observe(doc.documentElement);}
+  if(view?.ResizeObserver){
+    const observer=new view.ResizeObserver(drawPlacement);
+    for(const element of [parent,doc.documentElement,...parent.querySelectorAll(".civ-resources,#city-grid-panel,#resources-panel")])observer.observe(element);
+  }
   view?.addEventListener("resize",drawPlacement,{passive:true});
   const trackers=new Map();
   let previousState,wasHidden;

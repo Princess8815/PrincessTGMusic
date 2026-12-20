@@ -1,5 +1,5 @@
 #civ-city-view{position:relative}
-.civ-city-queues{box-sizing:border-box;margin:0 0 .6rem;color:#e8edf5}
+.civ-city-queues{box-sizing:border-box;margin:.4rem 0 .6rem;color:#e8edf5}
 .civ-city-queues ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.24rem;margin:0;padding:0;list-style:none}
 .civ-city-queues li{position:relative;min-width:0;overflow:hidden;border:1px solid #4a5569;border-radius:.26rem;background:#1e2736;padding:.17rem .4rem .28rem;text-align:left;font:650 .72rem/1.2 system-ui,sans-serif}
 .civ-city-queues [data-city-queue=building]{--queue-color:#ffd173}
@@ -11,6 +11,6 @@
 .civ-queue-fill{display:block;height:100%;width:var(--queue-fill,0%);background:var(--queue-color)}
 .civ-city-queues li[data-idle=true] [data-queue-time]{color:var(--queue-color)}
 .civ-city-queues [hidden]{display:none!important}
-.civ-city-queues[data-placement=side]{position:absolute;inset-inline-start:calc(100% + .65rem);inset-block-start:0;width:min(11.75rem,calc(var(--queue-gutter,12.7rem) - .9rem));margin:0}
+.civ-city-queues[data-placement=side]{position:absolute;inset-inline-start:calc(100% + .65rem);inset-block-start:var(--queue-top,0px);width:min(11.75rem,calc(var(--queue-gutter,12.7rem) - .9rem));margin:0}
 .civ-city-queues[data-placement=side] ul{grid-template-columns:1fr}
 @media(max-width:26rem){.civ-city-queues ul{grid-template-columns:1fr}}

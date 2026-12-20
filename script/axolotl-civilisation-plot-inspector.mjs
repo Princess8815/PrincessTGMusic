@@ -63,6 +63,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,remove
     manage.hidden=!UTILITIES.has(row.id);
     demolish.hidden=row.id!=="hut"||Boolean(row.pending);
     text(manage,"Open "+(info?.label??"building"));
+    start.dataset.buildAction=String(!row.pending);
     if(row.pending){
       text(price,"Construction in progress.");
       reason.hidden=true;start.hidden=false;start.disabled=false;text(start,"Use speedup");
