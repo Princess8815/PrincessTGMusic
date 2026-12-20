@@ -192,7 +192,7 @@ export function grossProductionRate(state, resource) {
   const baseline=state.economyVersion>=ACADEMY_VERSION?({food:.15,wood:.15,stone:.08,iron:.08}[resource]??0):0;
   const produced=id&&tech ? workers*(modern?FIELD_INFO[id].base*100:WORK_RATE) *
     techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(modern?1:productionPercent(state,resource)/100) : 0;
-  return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100))/100;
+  return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100)*(1+(state.territoryRates?.[resource]??0)))/100;
 }
 function resourceRateUnits(state) {
   const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: Math.round(state.population * state.taxRate * (1+cityLevel(state,"marketplace")*.05))};

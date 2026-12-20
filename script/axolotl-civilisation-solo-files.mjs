@@ -32,6 +32,8 @@ function homeOf(home){
     Object.assign(normalized,{worldX:home.worldX,worldY:home.worldY});
   }
   if(typeof home.npc==="string"&&/^b(?:[1-9]|10)$/.test(home.npc))normalized.npc=home.npc;
+  if(home.settlement===true)normalized.settlement=true;
+  if(int(home.plainLevel,1,10))normalized.plainLevel=home.plainLevel;
   if(typeof home.ancient==="string"&&/^ancient-(12|14|16|18)-[1-7]$/.test(home.ancient))normalized.ancient=home.ancient;
   return normalized;
 }
@@ -39,7 +41,9 @@ function normalizedSnapshot(snapshot){
   if(!record(snapshot))throw invalid();
   const {savedAt,difficulty="normal",capital,empire,ai}=snapshot,gameOver=snapshot.gameOver===true;
   if(!int(savedAt,0,8.64e15)||!DIFFICULTIES.includes(difficulty)||!(record(capital)||(capital===null&&gameOver))||!record(empire)||!record(ai))throw invalid();
-  const {id,reports,attacksWon,rivalMarches,settlement,ancients,victory}=snapshot;
+  const {id,reports,attacksWon,rivalMarches,settlement,ancients,victory,territory,abandoned}=snapshot;
+  if(abandoned!==undefined&&!record(abandoned))throw invalid();
+  if(territory!==undefined&&!record(territory))throw invalid();
   if(ancients!==undefined&&!record(ancients))throw invalid();
   if(victory!==undefined&&(!record(victory)||!int(victory.at,1,8.64e15)))throw invalid();
   if(settlement!==undefined&&settlement!==null&&!record(settlement))throw invalid();
@@ -48,7 +52,7 @@ function normalizedSnapshot(snapshot){
   if(id!==undefined&&(typeof id!=="string"||!/^[A-Za-z0-9-]{1,80}$/.test(id)))throw invalid();
   if(reports!==undefined&&!record(reports))throw invalid();
   return {savedAt,difficulty,capital,empire,ai,...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
-    ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{})};
+    ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{})};
 }
 function checkSize(text){
   if(typeof text!=="string")throw invalid();

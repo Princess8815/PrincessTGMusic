@@ -23,7 +23,7 @@ const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
 const coord=tile=>tile.x+", "+tile.y;
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,valleyFor,valleyStamp,marchBlocker}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -214,7 +214,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   gatherForm.addEventListener("submit",event=>{
     event.preventDefault();
     if(gatherButton.disabled||!selectedSite)return;
-    const sendTeam=selectedSite.kind==="rival-city"?fightRival:gatherResource;
+    const sendTeam=selectedSite.kind==="rival-city"||selectedSite.valley&&!selectedSite.valley.holding?.owner?fightRival:gatherResource;
     if(sendTeam?.(selectedSite,resourceTeam()))clearGatherTeam();
     else gatherError="Could not send the team. Check whether your troops are available.";
     updateMap();
@@ -242,7 +242,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   inspector.append(siteDetails,openLevel,captureStatus,gatherForm,settleBox);
   directory.addEventListener("change",()=>{
     const rival=(rivalCities?.()??[]).find(r=>r.id===directory.value);
-    selectedSite=rival?{...rival,label:rival.name,level:rival.level??Math.min(10,rival.tier),historic:rival.kind==="ancient-city",kind:"rival-city"}:
+    selectedSite=rival?{...rival,label:rival.label??rival.name,level:rival.level??Math.min(10,rival.tier),historic:rival.kind==="ancient-city",abandoned:rival.kind==="abandoned-city",kind:"rival-city"}:
       [...DUNGEON_TILES,...BARBARIAN_TILES].find(site=>site.id===directory.value)??null;
     clearGatherTeam();
     if(selectedSite)center={x:localBound(selectedSite.x),y:localBound(selectedSite.y)};
@@ -290,10 +290,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       txt(status,march?(mode==="return"?"Returning":"Outbound"):stateLabel);
       status.dataset.active=String(!!march);
       if(!march)return;
-      const gathering=march.kind==="resource", rival=march.kind==="rival"||march.kind==="ancient", settlement=march.kind==="settlement";
-      site=rival?(rivalCities?.()??[]).find(r=>r.id===march.target)??null:march.route?(gathering?resourceTile(march.route.toX,march.route.toY,cityTile?.()):battleTile(march.route.toX,march.route.toY)):null;
-      const name=settlement?"New city site":rival?march.name:gathering?(site?.label??"Resource valley"):(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
-      txt(target,settlement?"Settling a Plains tile":(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(rival?" Rival City":gathering?" Gathering":isBarbarian(site)?" Barbarian City":" Dungeon"));
+      const gathering=march.kind==="resource", rival=march.kind==="rival"||march.kind==="ancient", settlement=march.kind==="settlement", valley=march.kind==="territory";
+      site=rival?(rivalCities?.()??[]).find(r=>r.id===march.target)??null:march.route?(gathering||valley?resourceTile(march.route.toX,march.route.toY,cityTile?.()):battleTile(march.route.toX,march.route.toY)):null;
+      const name=settlement?"New city site":rival||valley?march.name:gathering?(site?.label??"Resource valley"):(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[march.level-1]?.name??"Unknown site";
+      txt(target,settlement?"Settling a Plains tile":(mode==="return"?"From ":"To ")+name+" · Level "+march.level+(valley?" Valley":rival?" Rival City":gathering?" Gathering":isBarbarian(site)?" Barbarian City":" Dungeon"));
       const home=worldCity(cityTile?.());
       const from=march.route?march.route.fromX+", "+march.route.fromY:coord(home);
       const to=march.route?march.route.toX+", "+march.route.toY:"Dungeon "+march.level;
@@ -433,6 +433,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       return Number.isSafeInteger(value)&&value>0 ? [[id,value]] : [];
     }));
   }
+  function liveValley(tile){
+    if(!tile)return null;
+    const valley=valleyFor?.(tile.x,tile.y,cityTile?.(),currentTime);
+    return valley?{...tile,level:valley.level,valley}:{...tile,valley:null};
+  }
   function updateMap(){
     if(!state)return;
     const city=worldCity(cityTile?.());
@@ -441,7 +446,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const homeMarkers=new Map((ownedCities?.()??[]).map(other=>{
       const p=worldCity(other);return [coord(p),{...p,id:"owned-"+other.id,label:other.label,kind:"owned-city",level:other.level??1}];
     }));
-    const npcMarkers=new Map((rivalCities?.()??[]).filter(r=>!homeMarkers.has(coord(r))).map(r=>[coord(r),{...r,label:r.name,level:r.level??Math.min(10,r.tier),historic:r.kind==="ancient-city",kind:"rival-city"}]));
+    const npcMarkers=new Map((rivalCities?.()??[]).filter(r=>!homeMarkers.has(coord(r))).map(r=>[coord(r),{...r,label:r.label??r.name,level:r.level??Math.min(10,r.tier),historic:r.kind==="ancient-city",abandoned:r.kind==="abandoned-city",kind:"rival-city"}]));
     const found=[...npcMarkers.values()], menuKey=found.map(r=>r.id+":"+r.label+":"+r.relation).join(";");
     if(menuKey!==rivalsKey){
       rivalsKey=menuKey;
@@ -449,11 +454,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     }
     rivalGroup.hidden=!found.length;
     if(selectedSite?.kind==="rival-city")selectedSite=npcMarkers.get(coord(selectedSite))??null;
+    if(selectedSite?.kind==="resource")selectedSite=liveValley(selectedSite);
     if(isBarbarian(selectedSite)&&homeMarkers.has(coord(selectedSite))){
       selectedSite=homeMarkers.get(coord(selectedSite));directory.value="";
       if(raidCity)returnRaidLayout();
     }
-    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";")+"|"+[...npcMarkers].map(([key,marker])=>key+":"+marker.id+":"+marker.level+":"+marker.relation).join(";");
+    const key=coord(city)+"|"+coord(center)+"|"+(selectedSite?.id??"")+"|"+hall+"|"+[...homeMarkers].map(([key,marker])=>key+":"+marker.label+":"+marker.level).join(";")+"|"+[...npcMarkers].map(([key,marker])=>key+":"+marker.id+":"+marker.level+":"+marker.relation).join(";")+"|"+(valleyStamp?.(currentTime)??"");
     if(key!==lastMap){
       for(const option of directory.options)if(option.value){
         const npc=BARBARIAN_TILES.find(t=>t.id===option.value);
@@ -463,17 +469,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       for(let row=0;row<size;row++)for(let col=0;col<size;col++){
         const x=center.x+col-5,y=center.y+row-5,home=x===city.x&&y===city.y;
         const owned=homeMarkers.get(x+", "+y),rival=npcMarkers.get(x+", "+y),site=owned||home||rival?null:battleTile(x,y);
-        const valley=!site&&!home&&!owned&&!rival?resourceTile(x,y,cityTile?.()):null;
+        const valley=!site&&!home&&!owned&&!rival?liveValley(resourceTile(x,y,cityTile?.())):null;
         const cell=site||valley||owned||rival?button(site?String(site.level):"","civ-exp-world-tile"):el("div","civ-exp-world-tile");
         cell.dataset.terrain=terrainAt(x,y);
         const label=valley?valley.label+", Level "+valley.level+" ("+x+", "+y+")":(site?(isBarbarian(site)?BARBARIAN_CITIES:DUNGEONS)[site.level-1].name+(isBarbarian(site)?", Barbarian City Level ":", Dungeon Level ")+site.level:home?"Your city":cell.dataset.terrain)+" ("+x+", "+y+")";
         cell.title=owned?.label??label;
         if(rival){
           const relationship=rival.historic?(rival.objective?"capital":"ancient"):(rival.relation??"neutral");
-          cell.dataset.rivalCity=rival.id;if(rival.historic)cell.dataset.ancientCity=rival.id;cell.dataset.relation=relationship;cell.title=rival.label+" · "+flagLabel[relationship];
+          cell.dataset.rivalCity=rival.id;if(rival.historic)cell.dataset.ancientCity=rival.id;if(rival.abandoned)cell.dataset.abandonedCity=rival.id;cell.dataset.relation=relationship;cell.title=rival.label+" · "+flagLabel[relationship];
           cell.setAttribute("aria-label",cell.title+" at "+coord(rival));
           cell.setAttribute("aria-pressed",String(selectedSite?.id===rival.id));
-          cell.append(createCitySprite(document,rival.level,relationship==="enemy"),el("small","civ-exp-city-level",String(rival.level)),makeFlag(relationship));
+          cell.append(createCitySprite(document,rival.level,relationship==="enemy"||relationship==="barbarian"),el("small","civ-exp-city-level",String(rival.level)),makeFlag(relationship));
           cell.addEventListener("click",()=>{selectedSite=rival;directory.value=rival.id;clearGatherTeam();updateMap();[...mapGrid.querySelectorAll("[data-rival-city]")].find(node=>node.dataset.rivalCity===rival.id)?.focus({preventScroll:true});});
         }
         if(owned){
@@ -498,6 +504,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
         }
         if(valley){
           cell.dataset.valley=valley.type;
+          if(valley.valley?.holding?.owner)cell.dataset.valleyControlled="true";
           cell.dataset.valleyX=x;
           cell.dataset.valleyY=y;
           cell.tabIndex=selectedSite?.id===valley.id || (!grid.some(t=>t.hasAttribute("data-valley")&&t.tabIndex===0)&&selectedSite?.kind!=="resource")?0:-1;
@@ -548,17 +555,20 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     captureStatus.hidden=!slot;
     if(slot)txt(captureStatus,slot.reason);
     openLevel.hidden=["resource","owned-city","rival-city"].includes(selectedSite?.kind);
-    const rival=selectedSite?.kind==="rival-city"&&(selectedSite.historic||/^rival-\d+$/.test(selectedSite.id));
-    gatherForm.hidden=!(rival?typeof fightRival==="function"&&typeof rivalQuote==="function":
-      selectedSite?.resource&&typeof gatherResource==="function"&&typeof quoteResource==="function");
-    txt(gatherHeading,selectedSite?.historic?"Attack Ancient City":rival?"Attack rival city":"Gather resources");
-    txt(gatherButton,rival?"Send army":"Send gathering team");
-    txt(gatherDescription,selectedSite?.historic?"Repeated assaults can weaken the garrison and lower loyalty. An open city slot is needed to claim it.":rival?"An attack may provoke the rival’s alliance. Surviving troops return after the battle.":
+    const rival=selectedSite?.kind==="rival-city"&&(selectedSite.historic||selectedSite.abandoned||/^rival-\d+$/.test(selectedSite.id));
+    const valley=selectedSite?.valley, landBattle=!!(valley?.resource&&!valley.holding?.owner);
+    gatherForm.hidden=!(rival||landBattle?typeof fightRival==="function"&&typeof rivalQuote==="function":
+      selectedSite?.resource&&(!valley||valley.controlled)&&typeof gatherResource==="function"&&typeof quoteResource==="function");
+    txt(gatherHeading,landBattle?"Conquer valley":selectedSite?.historic?"Attack Ancient City":rival?"Attack rival city":"Gather resources");
+    txt(gatherButton,landBattle?"Conquer valley":rival?"Send army":"Send gathering team");
+    txt(gatherDescription,landBattle?"Defeat the garrison to add its production bonus to this city. Surviving troops return after the battle.":selectedSite?.historic?"Repeated assaults can weaken the garrison and lower loyalty. An open city slot is needed to claim it.":rival?"An attack may provoke the rival’s alliance. Surviving troops return after the battle.":
       "Your troops gather what they can carry and bring it home. Higher-level sites hold more.");
     if(selectedSite?.kind==="resource"){
       const {label,level,resource}=selectedSite;
-      txt(siteDetails,label+" · Level "+level+" · "+coord(selectedSite)+" · "+
-        (resource?valleyOutputs[resource]+" valley":"Open land for future settlements"));
+      const status=valley?.resource?(valley.holding?.owner?(valley.controlled?"Controlled by this city":"Controlled by another of your cities"):
+        "Unoccupied · "+format(count(valley.troops))+" defenders")+" · +"+Math.round(valley.bonus*100)+"% gross "+valleyOutputs[valley.resource]:
+        (resource?valleyOutputs[resource]:"City site only · no production bonus");
+      txt(siteDetails,label+" · Level "+level+" · "+coord(selectedSite)+" · "+status);
       if(!gatherForm.hidden){
         const home=count(state.troops), team=resourceTeam(), qty=count(team), cap=marchCapacity(state);
         let invalid=false;
@@ -567,18 +577,18 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
           txt(available,format(n)+" at home");
           if(!label.hidden&&!input.validity.valid)invalid=true;
         }
-        const q=!invalid&&quoteResource(selectedSite,team);
+        const q=!invalid&&(landBattle?rivalQuote(selectedSite,team):quoteResource(selectedSite,team));
         const busy=canSend?.()===false;
-        const blocker=busy?"Wait for the current save or shop action.":state.expeditions?.march?"Your Rally Spot already has an army away.":
+        const blocker=busy?(marchBlocker?.()||"Wait for the current march or save."):state.expeditions?.march?"Your Rally Spot already has an army away.":
           !cap?"Build a Rally Spot before sending troops.":!home?"Train troops in Military before sending a team.":
           invalid?"Choose whole quantities of troops that are available.":qty>cap?"Your team exceeds the Rally Spot limit.":
-          !qty?"Choose troops to calculate travel and cargo.":!q?"This team cannot gather from this tile.":"";
+          !qty?"Choose troops to calculate travel and cargo.":!q?"This team cannot march to this tile.":"";
         gatherButton.disabled=!!blocker;gatherReset.disabled=!qty&&!invalid;
-        txt(gatherHint,gatherError||blocker||format(q.quantity)+" "+valleyOutputs[resource]+" · "+secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops");
+        txt(gatherHint,gatherError||blocker||(landBattle?"":format(q.quantity)+" "+valleyOutputs[resource]+" · ")+secondsLabel(q.travelMs)+" each way · "+format(qty)+" troops");
       }
     }else if(selectedSite?.kind==="rival-city"){
-      const historic=selectedSite.historic&&scoutAncient?.(selectedSite.id);
-      txt(siteDetails,historic?selectedSite.label+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · Loyalty "+historic.loyalty+"% · "+(positive(historic.troops,names)||"Garrison cleared"):
+      const historic=(selectedSite.historic&&scoutAncient?.(selectedSite.id))||(selectedSite.abandoned&&scoutAbandoned?.(selectedSite.id));
+      txt(siteDetails,historic?(selectedSite.abandoned?selectedSite.name:selectedSite.label)+" · Level "+selectedSite.level+" · "+coord(selectedSite)+" · Loyalty "+historic.loyalty+"% · "+(positive(historic.troops,names)||"Garrison cleared"):
         selectedSite.label+" · "+flagLabel[selectedSite.relation??"neutral"]+" · Town Hall "+selectedSite.level+" · "+coord(selectedSite));
       if(!gatherForm.hidden){
         const team=resourceTeam(), qty=count(team), cap=marchCapacity(state);
@@ -589,7 +599,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
           if(!label.hidden&&!input.validity.valid)invalid=true;
         }
         const q=!invalid&&rivalQuote(selectedSite,team);
-        const blocker=canSend?.()===false?"An army is already away or the city is busy.":!cap?"Build a Rally Spot first.":
+        const blocker=canSend?.()===false?(marchBlocker?.()||"An army is already away or the city is busy."):!cap?"Build a Rally Spot first.":
           !count(state.troops)?"Train troops first.":invalid?"Choose available whole troop quantities.":qty>cap?"Your army exceeds Rally Spot capacity.":
           !qty?"Choose troops to calculate march time.":!q?"This army cannot march.":"";
         gatherButton.disabled=!!blocker;gatherReset.disabled=!qty&&!invalid;

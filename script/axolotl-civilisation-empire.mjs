@@ -26,7 +26,7 @@ export function restoreEmpire(raw){
       !Number.isInteger(item.x)||item.x<0||item.x>=32||!Number.isInteger(item.y)||item.y<0||item.y>=32||!int(item.region))break;
     const npc=battleTile(item.worldX,item.worldY);
     const conquered=npc?.kind==="barbarian"&&npc.id===item.npc, historic=canonicalAncient(item);
-    cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state,...(historic?{ancient:historic.id,worldX:historic.x,worldY:historic.y}:conquered?{npc:item.npc,worldX:npc.x,worldY:npc.y}:canonicalSettlement(item)?{settlement:true,worldX:item.worldX,worldY:item.worldY}:{})});
+    cities.push({id,label:"City "+id,x:item.x,y:item.y,region:item.region,state:item.state,...(historic?{ancient:historic.id,worldX:historic.x,worldY:historic.y}:conquered?{npc:item.npc,worldX:npc.x,worldY:npc.y}:canonicalSettlement(item)?{settlement:true,worldX:item.worldX,worldY:item.worldY,...(Number.isInteger(item.plainLevel)&&item.plainLevel>=1&&item.plainLevel<=10?{plainLevel:item.plainLevel}:{})}:{})});
   }
   const seen={};
   for(let id=1;id<=cities.length+1;id++){
@@ -67,7 +67,7 @@ export function empireTotals(empire,activeState,capitalRaw){
     townHall:Math.max(1,...states.map(city=>int(city?.buildings?.townHall)))};
 }
 export function cityRoster(empire,home=CAPITAL){
-  return [{...CAPITAL,x:home?.x??16,y:home?.y??16,region:home?.region??1,...(home?.worldX!=null?{worldX:home.worldX,worldY:home.worldY,npc:home.npc,ancient:home.ancient}:{})},...empire.cities];
+  return [{...CAPITAL,x:home?.x??16,y:home?.y??16,region:home?.region??1,...(home?.worldX!=null?{worldX:home.worldX,worldY:home.worldY,npc:home.npc,ancient:home.ancient,settlement:home.settlement,plainLevel:home.plainLevel}:{})},...empire.cities];
 }
 export function nextCitySite(empire,home=CAPITAL){
   const used=new Set(cityRoster(empire,home).map(city=>[city.region,city.x,city.y].join(",")));

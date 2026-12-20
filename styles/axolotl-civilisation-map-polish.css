@@ -106,3 +106,5 @@
 @media (forced-colors:active){
   .civ-exp-world-grid[data-map-draggable] .civ-exp-world-tile:is([aria-pressed=true],:focus-visible){outline-color:Highlight}
 }
+.civ-exp-world-tile[data-valley-controlled=true]{outline:2px solid #79e6a4;outline-offset:-3px}
+[data-solo-territory-bonuses]:not([hidden]){color:#a7ebba;font-size:.85em}

@@ -9,14 +9,14 @@
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=ancient-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-map-polish.css?v=territories-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=embassy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=hall-capacity-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=align-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=ancient-campaign-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=territories-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -95,6 +95,7 @@
       <button type="button" id="civ-load-cloud" hidden>Load Cloud Save</button>
       <span id="civ-save-status" role="status">Continue is saved in this browser. Save Game writes a file.</span>
       <span data-solo-mode></span><span data-solo-objective></span>
+      <output data-solo-territory-bonuses hidden></output>
       <button type="button" data-army-inventory-open>Army &amp; Hero Inventory</button>
       <output data-speedup-total class="civ-speedup-total"></output>
     </div>
@@ -336,7 +337,8 @@
         <span>Iron Mine</span><output data-workers="ironMine" aria-label="Iron Mine workers assigned out of capacity">0 / 0</output>
       </div>
     </div>
-    <details><summary>Solo save options</summary><p>Start a fresh city on this device without changing your cloud city or Star Coins.</p><button type="button" data-reset-solo>Start fresh Solo city</button> <button type="button" data-restore-solo hidden>Restore previous city</button></details>
+    <button type="button" data-solo-abandon hidden>Abandon City</button>
+    <details data-legacy-solo-options><summary>Solo save options</summary><p>Start a fresh city on this device without changing your cloud city or Star Coins.</p><button type="button" data-reset-solo>Start fresh Solo city</button> <button type="button" data-restore-solo hidden>Restore previous city</button></details>
   </dialog>
   <section id="prestige-panel" class="civ-panel civ-prestige" data-prestige-panel role="tabpanel" aria-labelledby="prestige-tab" tabindex="0" hidden>
     <h2>Prestige <output data-prestige-score>0</output></h2>
