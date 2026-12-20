@@ -6,7 +6,7 @@ export const FIELD_BUILDINGS=Object.freeze(["farm","woodcutter","quarry","ironMi
 export const PRODUCTION_RESOURCES=Object.freeze(["food","wood","stone","iron"]);
 export const townHallLevel = state => Math.max(1,state.buildings?.townHall??1);
 export const fieldsUsed = buildings => FIELD_BUILDINGS.reduce((total,id)=>total+(buildings?.[id]??0),0);
-export const fieldsAllowed = state => 10+3*townHallLevel(state)+(state.legacyFields??0);
+export const fieldsAllowed = state => 10+3*Math.min(TOWN_HALL_MAX,townHallLevel(state))+(state.economyVersion>=ACADEMY_VERSION?0:(state.legacyFields??0));
 export const productionPercent = (state,id) => state.production?.[id]??100;
 export function restoreProduction(raw){
   return Object.fromEntries(PRODUCTION_RESOURCES.map(id=>[id,Number.isInteger(raw?.[id])?Math.max(0,Math.min(100,raw[id])):100]));

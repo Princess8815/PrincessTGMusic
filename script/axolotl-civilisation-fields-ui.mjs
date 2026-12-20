@@ -1,6 +1,6 @@
-import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,isField} from "./axolotl-civilisation-fields.mjs?v=hourly-field-output-1";
+import {FIELD_BUILDINGS,FIELD_INFO,fieldStats,fieldLevel,plotQuote,surveyedField,fieldSlotRequirement,isField} from "./axolotl-civilisation-fields.mjs?v=field-cap-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
-import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs";
+import {fieldsUsed,fieldsAllowed} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {FIELD_COLS,FIELD_PAGE,FIELD_VIEW,fieldSite,makeFieldLandscape,makeFieldBuilding} from "./axolotl-civilisation-fields-art.mjs?v=level-zero-fence-1";
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
 const keyFor=row=>row?.id?row.id+":"+row.index:"empty";
@@ -51,12 +51,12 @@ export function mountFields(root,actions){
       return missing>0?[fmt.format(missing)+" more "+id]:[];
     });
     if(q?.land>state.land)lacking.push(fmt.format(q.land-state.land)+" more land");
-    return [busy?"Wait for the current save or shop action.":"",...(q?.requirements??[]).map(r=>"Requires "+r+"."),state.construction?"Finish the current construction first.":"",
+    return [busy?"Wait for the current save or shop action.":"",q?.slotLock??"",...(q?.requirements??[]).map(r=>"Requires "+r+"."),state.construction?"Finish the current construction first.":"",
       lacking.length?"Need "+lacking.join(", ")+".":""].filter(Boolean).join(" ")||"This order is unavailable.";
   }
   function draw(){
     if(!state)return;
-    const used=fieldsUsed(state.buildings), surveyed=fieldsAllowed(state), maxPage=Math.floor(used/FIELD_PAGE);
+    const used=fieldsUsed(state.buildings), surveyed=fieldsAllowed(state), slotLock=fieldSlotRequirement(state), maxPage=Math.floor(used/FIELD_PAGE);
     // Resource types are grouped. Follow the selected job if it moves to its group on completion.
     if(selection&&selection!=="empty"){
       const [kind,index]=selection.split(":");
@@ -72,7 +72,7 @@ export function mountFields(root,actions){
     if(start+rows.length===used&&rows.length<FIELD_PAGE)rows.push(newJob?{id:newJob.id,index:state.buildings[newJob.id],pending:true}:null);
     const walled=(state.city?.levels?.walls??0)>0, landscapeKey=page+":"+walled;
     if(activePage!==landscapeKey){backdrop.replaceChildren(makeFieldLandscape(doc,page,Number(walled)));activePage=landscapeKey;}
-    const key=JSON.stringify([page,rows,job?.id,job?.field]);
+    const key=JSON.stringify([page,rows,job?.id,job?.field,slotLock]);
     if(key!==lastKey){
       const active=doc.activeElement?.dataset?.fieldKey;
       targets.replaceChildren();models.replaceChildren();
@@ -81,11 +81,11 @@ export function mountFields(root,actions){
         const button=add(targets,"button","civ-field-tile ptg-theme-exempt");
         button.type="button";button.dataset.fieldKey=value;button.setAttribute("aria-haspopup","dialog");
         const upgrading=!!row&&(row.pending||(job?.id===row.id&&job.field===row.index));
-        const name=row?label(row.id)+(row.pending?", under construction":", level "+fmt.format(row.level)+(upgrading?", upgrading":"")):"Build on an empty field";
+        const name=row?label(row.id)+(row.pending?", under construction":", level "+fmt.format(row.level)+(upgrading?", upgrading":"")):slotLock||"Build on an empty field";
         button.setAttribute("aria-label",name);button.title=name;
         button.style.setProperty("--field-x",pct(x,FIELD_VIEW[0]));
         button.style.setProperty("--field-y",pct(y,FIELD_VIEW[1]));
-        if(!row){button.classList.add("civ-field-new");const plus=add(button,"span","civ-field-plus");plus.textContent="+";plus.setAttribute("aria-hidden","true");}
+        if(!row){button.classList.add("civ-field-new");const plus=add(button,"span","civ-field-plus");plus.textContent=slotLock?"×":"+";plus.setAttribute("aria-hidden","true");}
         if(row){
           const model=add(models,"span","civ-field-model");model.dataset.fieldModel=value;
           model.style.setProperty("--field-x",pct(x,FIELD_VIEW[0]));
@@ -113,7 +113,7 @@ export function mountFields(root,actions){
     }
     controls.hidden=maxPage===0;
     prev.disabled=page===0;next.disabled=page>=maxPage;
-    text(count,fmt.format(used)+" built · "+fmt.format(surveyed)+" surveyed");
+    text(count,fmt.format(used)+" / "+fmt.format(surveyed)+" plots used"+(used>surveyed?" (existing fields kept)":""));
     text(district,"District "+(page+1)+" of "+(maxPage+1));
     const row=rows.find(item=>keyFor(item)===selection), selected=selection!==null&&row!==undefined;
     if(!dialog.open)return;
@@ -139,9 +139,9 @@ export function mountFields(root,actions){
         upgradeLock.hidden=false;
       }
     }else{
-      text(title,"Build on this field");
+      text(title,slotLock?"No open plots":"Build on this field");
       const land=plotQuote(state,"farm").land?" Uses 1 land.":"";
-      text(info,(surveyedField(state)?"Choose a resource building.":"Beyond the "+fmt.format(surveyed)+" surveyed fields: +5 wood and +2 seconds.")+land);
+      text(info,slotLock||(surveyedField(state)?"Choose a resource building.":"Beyond the "+fmt.format(surveyed)+" surveyed fields: +5 wood and +2 seconds.")+land);
       for(const row of build.querySelectorAll("[data-field-choice]")){
         const id=row.dataset.fieldChoice,q=plotQuote(state,id), button=row.querySelector("button"), lock=row.querySelector("[data-field-lock]");
         const canBuild=!busy&&actions.canBuild(id);

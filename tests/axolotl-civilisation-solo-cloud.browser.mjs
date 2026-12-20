@@ -80,7 +80,7 @@ try {
   const cloudPath="users/fixture/civilisationSoloBackups/continue";
   const {freshCampaign}=await import("../script/axolotl-civilisation-solo-campaign.mjs");
   const {encodeSoloFile,decodeSoloFile}=await import("../script/axolotl-civilisation-solo-files.mjs");
-  const cloud=freshCampaign("easy",Date.now());cloud.capital.prestige=746;cloud.capital.resources.gold=3000;
+  const cloud=freshCampaign("easy",Date.now());cloud.capital.prestige=746;cloud.capital.resources.gold=3000;cloud.capital.buildings.farm=13;
   docs.set(cloudPath,{format:"axolotl-solo-cloud-1",campaignId:cloud.id,parts:1,revision:1});
   docs.set(cloudPath+"/parts/00",{revision:1,text:encodeSoloFile(cloud)});
   const local=freshCampaign("easy",Date.now());const sentinel=encodeSoloFile(local);
@@ -91,6 +91,18 @@ try {
   try{await ready('document.querySelector("#civilisation")?.textContent.includes("Prestige 746") && !document.querySelector("#civilisation").hidden');}catch(e){throw Error(e.message+" | "+await v('JSON.stringify({url:location.href,gate:document.querySelector("[data-firebase-solo-message]")?.textContent,save:document.querySelector("[data-solo-account-status]")?.textContent})'));}
   await ready('document.querySelector("#civilisation").textContent.includes("Prestige 746")');
   assert.ok(await v('document.querySelector("#civ-save").hidden'));
+  await click("#resources-tab");
+  await ready('document.querySelector("[data-field-page]").textContent.includes("13 / 13")');
+  await click("[data-field-key=empty]");
+  await ready('document.querySelector("[data-field-dialog]").open && document.querySelector("[data-field-details]").textContent.includes("Upgrade Town Hall to level 2")');
+  assert.ok(await v('Array.from(document.querySelectorAll("[data-place-kind]")).every(el=>el.disabled)'));
+  await v('document.querySelector("[data-field-dialog]").close()');
+  await click("#city-grid-tab");
+  await click("#prestige-tab");
+  await ready('document.querySelector("[data-campaign-rank]").textContent.includes("of")');
+  await click("[data-campaign-standings] summary");
+  assert.ok(await v('document.querySelector("[data-campaign-standings]").open && document.querySelector("[data-campaign-standings] [data-you]").textContent.includes("746") && document.querySelectorAll("[data-campaign-standings] tbody tr").length>10'));
+  await click("#village-tab");
   await v('(()=>{const el=document.querySelector("#civ-tax");el.value="13";el.dispatchEvent(new Event("input",{bubbles:true}));})()');
   await click("[data-solo-account-save]");
   await ready('document.querySelector("[data-solo-account-status]").textContent==="Saved to Firebase."');

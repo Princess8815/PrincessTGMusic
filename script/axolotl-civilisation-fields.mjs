@@ -1,5 +1,5 @@
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
-import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction} from "./axolotl-civilisation-town-hall.mjs";
+import {FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,productionPercent,setProduction,TOWN_HALL_MAX} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs";
 import {fieldCrew,fieldCrewTotal,CLASSIC_WORKERS_PER_CREW,CLASSIC_HOURLY_OUTPUT_PER_CREW,CLASSIC_CAPACITY_PER_CREW} from "./axolotl-civilisation-classic-resources.mjs?v=hourly-field-output-1";
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
@@ -31,6 +31,11 @@ export const fieldStats=(state,id,level)=>({
 });
 export const fieldTarget=(state,id)=>fieldCapacity(state,id)*productionPercent(state,FIELD_INFO[id].resource)/100;
 export const surveyedField=state=>fieldsUsed(state.buildings)<fieldsAllowed(state);
+export function fieldSlotRequirement(state){
+  if(state.economyVersion<ACADEMY_VERSION||surveyedField(state))return "";
+  const required=Math.floor((fieldsUsed(state.buildings)-10)/3)+1;
+  return required<=TOWN_HALL_MAX?"Upgrade Town Hall to level "+required+" to unlock more plots.":"The city has reached its 40-plot limit. Free a plot to build another field.";
+}
 export function plotQuote(state,id,index=null,{scripts=0}={}){
   if(!isField(id))return null;
   const level=index===null?0:fieldLevel(state,id,index);
@@ -39,10 +44,11 @@ export function plotQuote(state,id,index=null,{scripts=0}={}){
   const material=FIELD_INFO[id].resource, scaled=n=>Math.min(MAX_STORAGE,Math.round(n*factor));
   const costs={wood:scaled(material==="wood"?15:10)};
   if(material!=="wood")costs[material]=scaled(5);
-  const survey=!level&&!surveyedField(state);
+  const slotLock=level?"":fieldSlotRequirement(state);
+  const survey=!level&&!slotLock&&!surveyedField(state);
   if(survey)costs.wood+=5;
   const gate=classicBuildGate(state,id,level+1,scripts);
-  return {costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0),scriptCost:gate.scriptCost,requirements:gate.missing};
+  return {costs,land:level||state.economyVersion>=ACADEMY_VERSION?0:1,seconds:Math.min(30*86400,Math.round(2*factor*10)/10)+(survey?2:0),scriptCost:gate.scriptCost,requirements:gate.missing,...(slotLock?{slotLock}:{})};
 }
 export function refitFieldWorkers(state){
   const research=Math.min(state.population,state.workers.researchFacility??0);

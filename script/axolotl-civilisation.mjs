@@ -36,18 +36,19 @@ import {cityWorldId,worldPointForCityId,parseMapCoordinates} from "./axolotl-civ
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=saved-city-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=single-dungeons-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
-import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=hourly-field-output-1";
+import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=field-cap-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
 import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=march-recall-1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=hourly-field-output-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=field-cap-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
+import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs?v=1";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=rank-difficulty-1";
 
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
-import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
+import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-rows-1";
 import {hireHero, innRecruitChoices,assignHero,heroCapacity,mayorId,mayorStat,canLeadArmy,heroStats,awardHeroBattleXp,HEROES} from "./axolotl-civilisation-heroes.mjs?v=attack-commanders-1";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=portable-campaign-1";
@@ -75,8 +76,8 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=building-art-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=hide-built-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=relief-riding-1";
-export * from "./axolotl-civilisation-core.mjs?v=relief-riding-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=field-cap-1";
+export * from "./axolotl-civilisation-core.mjs?v=field-cap-1";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now, accountSession = null) {
@@ -1574,6 +1575,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     upgrade:(id,index)=>{const job=state.construction;if(job?.id===id&&job.field===index&&job.finishesAt>now())shop.openSpeedups("construction",job,BUILDINGS[id].label+" field #"+(index+1));else action(time=>beginFieldUpgrade(id,index,time));},
   });
   const prestige=mountVerifiedRankings(root);
+  const campaignRanks=mountCampaignStandings(root);
   const hall = root.querySelector("[data-civ-view-panel=city]") ? mountExpeditions(root,{
     reportsStorage:firebaseSession?getStorage:undefined,
     send:(level,troops,hero,target)=>!ownRivalMarch()&&!ownSettlement()&&!isOwnCityTile(target)&&!npcCityAt(ai,{region:currentPlace().region,x:target?.x,y:target?.y})&&action(time=>{
@@ -1967,6 +1969,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       empireUI.render({empire:realm,capital:cityState(),totals:totals(),busy:busy(),message:empireNotice,expansion});
     }
     prestige.render(state);
+    if(fileMode&&!root.querySelector("[data-prestige-panel]")?.hidden)campaignRanks.render(totals().prestige,ai?.rivals??[]);
     text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
     tavern.render(state,busy()||catchingUp(),time);
     text(root.querySelector("[data-house-effect]"),"+"+(5 + state.techLevels.homeExtensions + 2*state.techLevels.upperStories)+" max pop");
@@ -2062,11 +2065,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       townArt.dataset.tier=cityTier(hallLevel);
       townArt.replaceChildren(createCitySprite(root.ownerDocument,hallLevel));
     }
-    for (const field of fieldCounts) text(field,used+" fields built · "+capacity+" surveyed"+(state.legacyFields?" (includes "+state.legacyFields+" existing fields kept)":"")+
-      (used>=capacity && hallLevel<TOWN_HALL_MAX?" · Upgrade Town Hall to survey more fields.":""));
+    for (const field of fieldCounts) text(field,used+" / "+capacity+" plots used"+(used>capacity?" (existing fields kept)":"")+
+      (used>=capacity && hallLevel<TOWN_HALL_MAX?" | Upgrade Town Hall to unlock more plots.":""));
     text(root.querySelector("[data-builder-scripts]"),"Builder’s Scripts: "+displayNum(realm.builderScripts));
     text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
-      "Next level: +3 surveyed fields.");
+      "Next level: +3 resource plots.");
     for(const [id,input] of productionSliders) {
       const percent=productionPercent(state,id);
       if(Number(input.value)!==percent)input.value=percent;

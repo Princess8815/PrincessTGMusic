@@ -70,3 +70,23 @@ test("production limit changes only gross production and persists through dungeo
  assert.equal(saved.economyVersion,9);
  assert.equal(restoreCivilisation(saved,NOW+120000).production.food,50);
 });
+
+test("modern cities enforce 13 to 40 plots and keep fields already above the cap",()=>{
+ const s=make({economyVersion:17,legacyFields:12,buildings:{townHall:1,farm:13}});
+ assert.equal(fieldsAllowed(s),13);
+ assert.equal(canBuild(s,"farm"),false);
+ const stash={...s.resources};
+ assert.equal(startBuilding(s,"farm",NOW),false);
+ assert.deepEqual(s.resources,stash);
+ s.buildings.townHall=2;
+ assert.equal(fieldsAllowed(s),16);
+ assert.ok(startBuilding(s,"farm",NOW));
+ advanceCivilisation(s,s.construction.finishesAt);
+ assert.equal(s.buildings.farm,14);
+ s.buildings.townHall=1;
+ const old=restoreCivilisation(serializeCivilisation(s),NOW+20000);
+ assert.equal(old.buildings.farm,14);
+ assert.equal(canBuild(old,"farm"),false);
+ old.buildings.townHall=10;
+ assert.equal(fieldsAllowed(old),40);
+});

@@ -306,3 +306,16 @@ test("server recall returns a dungeon march in the elapsed outbound time without
  assert.equal(home.city.expeditions.lastBattle,null);
  assert.equal(home.city.troops.warrior,12);
 });
+
+test("server rejects a new field when the active Town Hall has no plots left",async()=>{
+ const f=fixture();await f.start();
+ const doc=f.docs.get(path), record=JSON.parse(doc.fields.payload.stringValue);
+ Object.assign(record.city.resources,{wood:100,food:100});
+ record.city.buildings.farm=13;
+ doc.fields.payload.stringValue=JSON.stringify(record);
+ await assert.rejects(f.cmd(1,365,"field",{id:"farm",index:null}),{status:409});
+ assert.equal((await f.load()).campaign.city.buildings.farm,13);
+ assert.equal((await f.load()).campaign.revision,1);
+ const upgrade=await f.cmd(1,366,"field",{id:"farm",index:0});
+ assert.equal(upgrade.campaign.city.construction.field,0);
+});
