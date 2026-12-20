@@ -132,12 +132,12 @@ function ageQuestContext(progress){
 function heroCommandContext(progress,uid){
   const cityId=progress.active.uid;
   return {state:progress.state,accountId:uid,cityId,at:progress.gameNow,
-    loyalty:progress.heroLoyalty[cityId]??=(Object.create(null)),rivalMarch:progress.rivalMarch};
+    loyalty:progress.heroLoyalty[cityId]??=(Object.create(null)),rivalMarch:progress.rivalMarches[cityId]};
 }
 function view(record,now,progress=null,uid){
   if(!record)return {campaign:null,serverNow:now};
   const current=progress??advanceVerifiedWorld(record,now);
-  const {state:shown,ai,gameNow,catchingUp,rivalMarch}=current;
+  const {state:shown,ai,gameNow,catchingUp}=current;
   const quest=nextQuest(record), empire={cities:current.cities.slice(1)}, capital=current.cities[0].state;
   const questData=ageQuestContext(current);
   const claims=[...(record.claims??[]),...current.questBook.claims];
@@ -156,7 +156,7 @@ function view(record,now,progress=null,uid){
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
     ageQuests:ageTwoQuestRows(ageQuestContext(current)).map(q=>({id:q.id,title:q.title,description:q.description,group:q.group,status:q.status,reward:ageTwoRewardLabel(q)})),
-    gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,rivalMarch,current.cities,current.active),city:serializeCivilisation(shown)},serverNow:now};
+    gameNow,catchingUp,world:verifiedPublicWorld(shown,ai,current.rivalMarches[current.active.uid]??null,current.cities,current.active),city:serializeCivilisation(shown)},serverNow:now};
 }
 function parse(doc){
   if(!doc)return null;
@@ -215,24 +215,24 @@ function command(record,progress,action,args,t,now,uid){
       return true;
     }
     case "ancientAttack":case "valleyAttack":case "valleyGather":{
-      if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
+      if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid)return false;
       if(action==="valleyGather"){
         const tile=verifiedValley(progress,active,args.x,args.y,t);
         return tile?.holding?.owner===active.uid&&dispatchResourceExpedition(state,args.troops,t,tile,active,{chargeFood:true});
       }
-      if(progress.rivalMarch||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      if(progress.rivalMarches[active.uid]||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
       const order=(action==="ancientAttack"?issueVerifiedAncientMarch:issueVerifiedValleyMarch)(progress,active,args,t);
       if(!order)return false;
-      progress.rivalMarch=order;return true;
+      progress.rivalMarches[active.uid]=order;return true;
     }
     case "rival":case "rivalLead":case "rivalTile":{
-      if(progress.rivalMarch||progress.settlement?.origin===active.uid)return false;
+      if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid)return false;
       if(args.hero&&(args.kind==="scout"||!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
       const site=action==="rivalTile"?npcCityAt(progress.ai,{x:args.x,y:args.y,region:active.region}):null;
       if(action==="rivalTile"&&!site)return false;
       const order=issueVerifiedRivalMarch(state,record.ai,site?.ownerId??args.id,args.kind??"attack",args.troops,t,active,args.hero??"",site);
       if(!order)return false;
-      progress.rivalMarch=order;return true;
+      progress.rivalMarches[active.uid]=order;return true;
     }
     case "gates":{
       if(state.gatesOpen!==false?args.open:!args.open)return false;
@@ -317,12 +317,12 @@ function command(record,progress,action,args,t,now,uid){
     }
     case "recall":{
       if(state.expeditions.march)return recallMarch(state.expeditions.march,t,60_000);
-      if(progress.rivalMarch?.origin===active.uid)return recallMarch(progress.rivalMarch,t);
+      if(progress.rivalMarches[active.uid])return recallMarch(progress.rivalMarches[active.uid],t);
       if(progress.settlement?.origin===active.uid)return recallMarch(progress.settlement,t);
       return false;
     }
     case "dungeon":case "expedition":{
-      if(progress.rivalMarch?.origin===active.uid||progress.settlement?.origin===active.uid)return false;
+      if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid)return false;
       const home=worldCity(active), target=action==="expedition"?expeditionSites.get(args.id):nearestDungeonSite(state,args.level,t,home);
       if(args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
       if(target?.kind==="barbarian"&&progress.cities.some(city=>{
@@ -385,7 +385,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       if(!record)return view(null,now);
       progress=advanceVerifiedWorld(record,now);
       if(!progress.catchingUp&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
-      next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch};
+      next={...record,revision:record.revision+1,ai:progress.ai};
     }else if(input.action==="verified-start"){
       const fresh=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined);
       progress=initialVerifiedWorld(input.difficulty,now,fresh.capital,input.timeZone);
@@ -400,7 +400,7 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       if(input.revision!==record.revision)fail("This campaign changed in another tab. Refresh and try again.",409);
       progress=advanceVerifiedWorld(record,now);
       if(progress.catchingUp)fail("Reopen the campaign to finish offline activity before issuing an order.",409);
-      next={...record,revision:record.revision+1,ai:progress.ai,rivalMarch:progress.rivalMarch,last:{id:requestId,fingerprint}};
+      next={...record,revision:record.revision+1,ai:progress.ai,last:{id:requestId,fingerprint}};
       if(input.command==="grantReceipt"){
         const receiptId=input.args.id.toLowerCase(),receiptPath=userPath+"/civilisationShopReceipts/"+receiptId,receipt=await read(receiptPath);
         if(!receipt?.updateTime||!grantVerifiedPurchase(progress,record,receiptId,receipt))fail("No matching purchase receipt for this city.",409);

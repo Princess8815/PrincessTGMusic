@@ -234,7 +234,7 @@ export function expandVerified(progress,t){
 export function beginVerifiedSettlement(progress,active,target,at){
   if(progress.settlement)return {allowed:false,reason:"A settling party is already traveling."};
   const draft=settlementQuote({state:active.state,empire:realmOf(progress),totals:verifiedTotals(progress.cities),roster:places(progress),
-    place:active,target,chargeFood:true,busy:!!progress.rivalMarch&&progress.rivalMarch.origin===active.uid});
+    place:active,target,chargeFood:true,busy:!!progress.rivalMarches[active.uid]});
   if(reserveSettlement(active.state,draft))progress.settlement={origin:active.uid,target:draft.settlement,arrivesAt:at+draft.travelMs,travelMs:draft.travelMs,foodSpent:draft.foodCost,suppliesVersion:draft.suppliesVersion};
   return draft;
 }
@@ -265,7 +265,7 @@ export function serializeVerifiedWorld(progress){
     empire:{sieges:progress.sieges,cities:others.map((city,i)=>({...placeMeta(city),id:i+2,state:serializeCivilisation(city.state)})),
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
-    active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
+    active:progress.active.uid,settlement:progress.settlement,rivalMarch:null,rivalMarches:progress.rivalMarches,
     ai:progress.ai,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
@@ -306,7 +306,7 @@ export function advanceVerifiedWorld(record,now){
     heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
     markets:restoreVerifiedMarkets(record.markets,cities),
     settlement:record.settlement?structuredClone(record.settlement):null,
-    rivalMarch:record.rivalMarch?structuredClone(record.rivalMarch):null};
+    rivalMarches:Object.fromEntries(cities.map(city=>[city.uid,record.rivalMarches?.[city.uid]??(record.rivalMarch?.origin===city.uid?record.rivalMarch:null)]).filter(([,order])=>order).map(([id,order])=>[id,structuredClone(order)]))};
   for(const city of cities)city.state.territoryRates=territoryBonuses(progress.territory,city.uid);
   const target=Math.min(requested,ai.updatedAt+MAX_WINDOW);
   if(soloProtectionActive(ai)&&verifiedTotals(cities).townHall>=5)endSoloProtection(ai,"townHall",ai.updatedAt);
@@ -349,7 +349,7 @@ export function advanceVerifiedWorld(record,now){
       loseCity:id=>{
         const i=cities.findIndex(city=>city.uid===id);
         if(i<0)return false;
-        if(progress.rivalMarch?.origin===id)progress.rivalMarch=null;
+        delete progress.rivalMarches[id];
         if(progress.settlement?.origin===id)progress.settlement=null;
         // Keep the last city's state for the defeat screen; the AI marks game over.
         if(cities.length>1)cities.splice(i,1);
@@ -363,7 +363,8 @@ export function advanceVerifiedWorld(record,now){
       townHallLevel(state)===4&&!state.construction?.downgrade&&state.construction?.id==="townHall"?
         Math.max(ai.updatedAt,state.construction.finishesAt):Infinity)):Infinity;
     const researchDue=Math.min(Infinity,...cities.map(({state})=>state.research?.finishesAt??Infinity));
-    const march=progress.rivalMarch, marchDue=march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;
+    const pending=Object.values(progress.rivalMarches).map(march=>({march,due:Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt)})).sort((a,b)=>a.due-b.due||a.march.origin-b.march.origin);
+    const marchDue=pending[0]?.due??Infinity;
     const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
     const marketDue=nextVerifiedMarketDelivery(progress,ai.updatedAt);
     const expeditionDue=Math.min(Infinity,...cities.map(({state})=>{const march=state.expeditions.march;return march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;}));
@@ -377,9 +378,13 @@ export function advanceVerifiedWorld(record,now){
     if(ai.updatedAt<next||ai.gameOver)break;
     let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt||dayDue<=ai.updatedAt||expeditionDue<=ai.updatedAt;
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
-    if(progress.rivalMarch&&marchDue<=ai.updatedAt){
-      const origin=cities.find(city=>city.uid===(march.origin??1));
-      progress.rivalMarch=origin?resolveRivalMarch(origin,ai,march,ai.updatedAt,progress):null;changed=true;
+    for(const {march,due} of pending){
+      if(due>ai.updatedAt)break;
+      const origin=cities.find(city=>city.uid===march.origin);
+      if(!origin||progress.rivalMarches[march.origin]!==march)continue;
+      const next=resolveRivalMarch(origin,ai,march,ai.updatedAt,progress);
+      if(next)progress.rivalMarches[march.origin]=next;else delete progress.rivalMarches[march.origin];
+      changed=true;
     }
     if(progress.settlement&&settleDue<=ai.updatedAt){settleCity(progress,ai.updatedAt);changed=true;}
     if(ai.updatedAt>=target||!changed)break;

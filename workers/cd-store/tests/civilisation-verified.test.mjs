@@ -231,6 +231,25 @@ test("the server spends medals once, checks settlers and Plains, and keeps indep
  assert.equal(parent.campaign.city.taxRate,0);
  assert.equal(parent.campaign.expansion.cities.length,2);
  assert.equal((await f.cmd(6,8,"selectCity",{id:uid})).campaign.city.taxRate,20);
+ patchServer(f,r=>{
+  for(const city of [r.city,r.empire.cities[0].state]){
+   city.buildings.rallyStation=1;city.troops.scout=150;city.resources.food=20000;
+  }
+ });
+ const target=(await f.load()).campaign.world.npcSites[0];
+ const args={x:target.x,y:target.y,kind:"scout",hero:"",troops:{scout:30}};
+ const sentChild=(await f.cmd(7,9,"rivalTile",args)).campaign;
+ assert.equal(sentChild.world.rivalMarch.origin,uid);
+ const selected=(await f.cmd(sentChild.revision,10,"selectCity",{id:1})).campaign;
+ assert.equal(selected.world.rivalMarch,null);
+ const sentCapital=(await f.cmd(selected.revision,11,"rivalTile",args)).campaign;
+ assert.equal(sentCapital.world.rivalMarch.origin,1);
+ f.move(1000);
+ const recalled=(await f.cmd(sentCapital.revision,12,"recall",{})).campaign;
+ assert.ok(recalled.world.rivalMarch.returnsAt);
+ const backToChild=(await f.cmd(recalled.revision,13,"selectCity",{id:uid})).campaign;
+ assert.equal(backToChild.world.rivalMarch.origin,uid);
+ assert.ok(!backToChild.world.rivalMarch.returnsAt);
 });
 
 test("public scores ignore all client saves and are projected from committed verified progress",async()=>{
@@ -479,7 +498,7 @@ test("valley ownership and gathering are decided by server combat and arrival",a
 
 test("daily Prestige only comes from completed server work, once per local calendar day",async()=>{
  const f=fixture(), midnight=Date.parse("2023-11-15T06:00:00Z");
- f.move(midnight-f.now()-60000);
+ f.move(midnight-f.now()-120000);
  const started=(await f.call({action:"verified-start",difficulty:"easy",timeZone:"America/Chicago"})).campaign;
  assert.equal(started.daily.day,"2023-11-14");
  await assert.rejects(f.cmd(1,454,"dailyClaim",{id:"build"}),{status:409});
