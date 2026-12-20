@@ -177,6 +177,7 @@ try {
  await c("Page.addScriptToEvaluateOnNewDocument",{source:"window.confirmCount=0;window.confirm=()=>{window.confirmCount++;return false;};"});
  await c("Page.reload");
  await ready(protectedUi);
+ const mudgate='document.querySelector(".civ-exp-level:first-child small")';
  const badge='document.querySelector("[data-dungeon-restock]")';
  assert.ok(await v(badge+".hidden"));
  await click("[data-civ-view=dungeon]");
@@ -202,6 +203,7 @@ try {
  assert.ok(await v(protectedUi));
 
  await click("[data-civ-view=dungeon]");
+ await ready(mudgate+'.textContent==="Resets in 58:58"');
  await sendExpedition(10);
  const recallDeparture=await v('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.expeditions.march.route.departedAt');
  await v('window.ts='+(recallDeparture+20000));
@@ -301,6 +303,17 @@ try {
  await ready('location.pathname.endsWith("axolotl-civilisation-city.html")&&document.querySelector("[data-solo-shop]")?.open');
  await v('window.ts+=3_600_000');
  await ready(badge+".hidden");
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(sessionStorage.emptyMudgate==='pending'){sessionStorage.emptyMudgate='done';const key="+JSON.stringify(key)+";const game=JSON.parse(localStorage.getItem(key));const deadline=Math.max(Date.now(),game.savedAt??0)+300000;game.capital.expeditions.sites={s1:{readyAt:deadline,resetAt:deadline,stock:{},troops:{},forts:{},wallHp:0,captured:true}};localStorage.setItem(key,JSON.stringify(game));}"});
+ await v('sessionStorage.emptyMudgate="pending"');
+ await c("Page.navigate",{url:city});
+ await ready(protectedUi+" || !!document.querySelector('.civ-planner-board')");
+ await click("[data-civ-view=dungeon]");
+ await ready(mudgate+'.textContent==="Restocking 5:00"');
+ await v("window.ts+=1_000");
+ await ready(mudgate+'.textContent==="Restocking 4:59"');
+ await v("window.ts+=299_000");
+ await ready(mudgate+'.textContent==="Ready"');
+ console.log("Mudgate shows its own countdown and returns to Ready on restock.");
  console.log("The Dungeon tab counts down a real restock from City and clears at expiry.");
  console.log("Star Coin shop and daily wheel share the usable Solo inventory.");
  console.log("Dungeon Quest: a saved real clear qualifies, claiming grants one Cross Medal, and reload cannot claim it again.");

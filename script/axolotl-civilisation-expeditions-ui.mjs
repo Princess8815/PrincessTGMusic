@@ -24,6 +24,10 @@ const secondsLabel = ms => {
   const mins=Math.floor(seconds/60);
   return mins ? mins+"m "+seconds%60+"s" : seconds+"s";
 };
+const restockClock=ms=>{
+  const seconds=Math.ceil(ms/1000);
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+};
 export function dungeonRestockCountdown(state,now){
   const sites=state.expeditions?.sites;
   let next=Infinity, level=0;
@@ -37,8 +41,7 @@ export function dungeonRestockCountdown(state,now){
     }
   }
   if(!level)return null;
-  const seconds=Math.ceil((next-now)/1000);
-  return {level,label:Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")};
+  return {level,label:restockClock(next-now)};
 }
 const count = roster => Object.values(roster ?? {}).reduce((sum,n)=>sum+n,0);
 const localBound=n=>Math.max(5,Math.min(WORLD_SIZE-6,n));
@@ -955,15 +958,17 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const stage=raidCity?BARBARIAN_CITIES[raidCity.level-1]:(DUNGEONS.find(d=>d.level===selected) ?? DUNGEONS[0]);
     if(!stage) return;
     for(const [level,{control,status}] of stageButtons){
-      const tile=nearestDungeonSite(state,level,currentTime,cityTile?.());
+      const tile=DUNGEON_TILES[level-1];
       const preview=tile ? dungeonSiteStatus(state,tile,currentTime) : dungeonStatus(state,level,currentTime);
       const selectedState=level===stage.level;
       control.setAttribute("aria-pressed",String(selectedState));
-      txt(status,!preview.unlocked?"Locked":!tile?"Restocking":preview.captured?"Loot available":"Ready");
+      const timer=preview.resetAt>currentTime?" "+restockClock(preview.resetAt-currentTime):"";
+      txt(status,!preview.unlocked?"Locked":!preview.ready?"Restocking"+timer:timer?"Resets in"+timer:preview.captured?"Loot available":"Ready");
     }
     const target=raidCity??nearestDungeonSite(state,stage.level,currentTime,cityTile?.());
     locate.hidden=!target||!!raidCity;
-    const current=target ? expeditionSiteStatus(state,target,currentTime) : dungeonStatus(state,stage.level,currentTime);
+    const dungeonTile=DUNGEON_TILES[stage.level-1];
+    const current=target ? expeditionSiteStatus(state,target,currentTime) : dungeonTile ? dungeonSiteStatus(state,dungeonTile,currentTime) : dungeonStatus(state,stage.level,currentTime);
     const march=exp.march;
     const eligible=HERO_IDS.filter(id=>canLeadArmy(state,id));
     const key=eligible.map(id=>id+":"+heroStats(state,id).level).join(",");
@@ -981,7 +986,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     heroSelect.disabled=!!march;
     txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
-    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"This dungeon is fully looted. Check the map for its restock time.":raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Dungeon site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
+    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"This dungeon is fully looted."+(current.readyAt>currentTime?" Restocks in "+restockClock(current.readyAt-currentTime)+".":""):raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Dungeon site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
     const hiddenGarrison=scoutingEnabled&&!!raidCity;
     txt(guards,hiddenGarrison?"Scout this city on the map to learn about its defenders.":"Defenders: "+format(count(current.troops))+" total · "+(positive(current.troops,names)||"None remaining"));
     defenses.hidden=hiddenGarrison;research.hidden=hiddenGarrison;

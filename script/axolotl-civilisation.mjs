@@ -66,7 +66,7 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=empire-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=hourly-upkeep-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=hourly-upkeep-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-timer-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-card-timer-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=march-recall-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
