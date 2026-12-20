@@ -628,3 +628,25 @@ test("verified Ancient Capital capture requires an open slot and sets victory wi
  const won=(await f.load()).campaign;
  assert.ok(won.victory);assert.equal(won.expansion.cities[1].ancient,site.id);
 });
+
+test("verified teleport debits an owned item only after validating the destination and persists the city",async()=>{
+ const f=fixture();await f.start("alice","peaceful");
+ patchServer(f,r=>{r.shopStock.soloItems.advancedTp=1;});
+ const before=(await f.load()).campaign, at=before.expansion.cities[0];
+ assert.equal(before.shopStock.soloItems.advancedTp,1);
+ await assert.rejects(f.cmd(before.revision,601,"inventoryUse",{id:"advancedTp",selection:"82, 82"}),{status:409});
+ assert.equal((await f.load()).campaign.shopStock.soloItems.advancedTp,1);
+ const roster=[at,...before.world.npcSites.map(row=>({...row,kind:"rival-city",region:1}))];
+ let site;
+ for(let x=95;x<130&&!site;x++)site=settlementSite({roster,place:at,target:{x,y:90}});
+ assert.ok(site);
+ const args={id:"advancedTp",selection:site.worldX+", "+site.worldY};
+ const moved=(await f.cmd(before.revision,602,"inventoryUse",args)).campaign;
+ assert.equal(moved.expansion.active,1);
+ assert.equal(moved.expansion.cities[0].worldX,site.worldX);
+ assert.equal(moved.expansion.cities[0].worldY,site.worldY);
+ assert.equal(moved.shopStock.soloItems.advancedTp,undefined);
+ assert.equal((await f.cmd(before.revision,602,"inventoryUse",args)).campaign.expansion.cities[0].worldX,site.worldX);
+ assert.equal((await f.load()).campaign.expansion.cities[0].worldY,site.worldY);
+ assert.deepEqual(moved.city.city.plan,before.city.city.plan);
+});

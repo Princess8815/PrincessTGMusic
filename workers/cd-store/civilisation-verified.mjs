@@ -24,7 +24,7 @@ import {MAX_STORAGE,creditQuestResources} from "../../script/axolotl-civilisatio
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceExpedition} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {BARBARIAN_TILES,DUNGEON_TILES,battleTile,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {verifiedMayorCommand} from "./civilisation-verified-mayors.mjs";
-import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
+import {moveVerifiedCity,advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
   verifiedValley,issueVerifiedValleyMarch,issueVerifiedAncientMarch,verifiedExpansionView,verifiedTotals,selectVerifiedCity,expandVerified,beginVerifiedSettlement} from "./civilisation-verified-world.mjs";
 import {DAILY_IDS,restoreEmpire} from "../../script/axolotl-civilisation-empire.mjs";
 import {npcCityAt} from "../../script/axolotl-civilisation-npc-world.mjs";
@@ -274,6 +274,11 @@ function command(record,progress,action,args,t,now,uid){
       return true;
     }
     case "inventoryUse":{
+      if(args.id==="randomTp"||args.id==="advancedTp"){
+        const moved=moveVerifiedCity(progress,args.id,args.selection);
+        if(moved.error)fail(moved.error,409);
+        return true;
+      }
       const options=soloInventoryOptions(state,args.id,t);
       if(options&&!options.some(option=>String(option.key)===args.selection))fail("Choose an eligible target for that item.",409);
       const result=applySoloInventoryItem(state,progress.shopStock,args.id,args.selection,t,grossProductionRate);

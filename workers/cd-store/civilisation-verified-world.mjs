@@ -17,10 +17,10 @@ import {CAPITAL,addEmpireCity,restoreEmpire} from "../../script/axolotl-civilisa
 import {canOccupySoloSlot,soloExpansionQuote,unlockSoloCitySlot} from "../../script/axolotl-civilisation-expansion.mjs";
 import {settlementSite,settlementQuote,reserveSettlement,refundSettlement,stockFoundedCity} from "../../script/axolotl-civilisation-settlement.mjs";
 import {ANCIENT_CITIES,ancientDefense,ancientAssault,ancientTile} from "../../script/axolotl-civilisation-ancient.mjs";
-import {cityWorldId} from "../../script/axolotl-civilisation-world-navigation.mjs";
+import {cityWorldId,parseMapCoordinates} from "../../script/axolotl-civilisation-world-navigation.mjs";
 import {npcCityAt,npcCities} from "../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryKey,territoryTile,restoreTerritoryHoldings,territoryBonuses} from "../../script/axolotl-civilisation-territory.mjs";
-import {CITY_SECTOR_SIZE,worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
+import {CITY_SECTOR_SIZE,WORLD_SIZE,worldCity,worldDistance} from "../../script/axolotl-civilisation-world-map.mjs";
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime,soloWallTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
 import {advanceReliefAid,normalizeRelief,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
@@ -236,6 +236,34 @@ export function expandVerified(progress,t){
     progress.medals={...progress.medals,[result.goal.medalTier]:(progress.medals[result.goal.medalTier]??0)-result.goal.medals};
   }
   return result;
+}
+export function moveVerifiedCity(progress,id,selection){
+  const city=progress.active,uid=city.uid;
+  if(!(progress.shopStock.soloItems[id]>0))return {error:"You don’t own that teleport."};
+  if(city.ancient||city.npc||city.state.expeditions.march||progress.settlement||Object.keys(progress.rivalMarches).length||
+    progress.ai.incoming.some(order=>order.cityId===uid)||Object.values(progress.territory).some(row=>row.owner===uid)||
+    progress.markets[uid]?.orders?.length||Object.keys(progress.heroLoyalty[uid]??{}).length||
+    progress.mayorCaptives.some(row=>(row.defender.kind==="player"&&row.defender.id===String(uid))||(row.attacker.kind==="player"&&row.attacker.id===String(uid)))||
+    progress.relief.orders.some(order=>reliefOriginMatches({...city,id:uid},order)))
+    return {error:"Move an ordinary city without active marches, valleys, trades, or prisoner ties."};
+  const roster=[...progress.cities,...npcCities(progress.ai,city.region),...ANCIENT_CITIES.map(site=>({...site,kind:"rival-city"}))];
+  const quote=target=>settlementSite({roster,place:city,target});
+  let destination;
+  if(id==="advancedTp"){
+    const target=parseMapCoordinates(selection);
+    if(target)destination=quote(target);
+  }else{
+    const offset=globalThis.crypto.getRandomValues(new Uint32Array(1))[0]%(WORLD_SIZE**2);
+    for(let i=0;i<WORLD_SIZE**2&&!destination;i++){
+      const p=(i+offset)%(WORLD_SIZE**2);
+      destination=quote({x:p%WORLD_SIZE,y:Math.floor(p/WORLD_SIZE)});
+    }
+  }
+  if(!destination)return {error:"Choose an empty Plains tile that no city occupies."};
+  Object.assign(city,destination);
+  if(city!==progress.cities[0])city.uid=cityWorldId(city);
+  if(--progress.shopStock.soloItems[id]===0)delete progress.shopStock.soloItems[id];
+  return {ok:true};
 }
 export function beginVerifiedSettlement(progress,active,target,at){
   if(progress.settlement)return {allowed:false,reason:"A settling party is already traveling."};
