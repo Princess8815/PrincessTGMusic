@@ -154,6 +154,7 @@ try {
  await c("Page.reload");
  await ready(protectedUi);
  await click("[data-civ-view=dungeon]");
+ await ready('document.querySelector(".civ-exp-encounter").textContent.includes("1 hour after the last attack, or 5 minutes after being fully looted")');
  await sendExpedition(20);
  await c("Page.reload");
  await ready(protectedUi);

@@ -8,7 +8,7 @@ import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cit
 import {DUNGEON_TILES,BARBARIAN_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {DUNGEONS,DUNGEON_REGEN_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-supplies-1";
+import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-reset-2";
 
 const valleyIcons = {"forest":"🌲","hills":"⛰","desert":"▧","grassland":"🌾","lake":"≈","swamp":"🌿","plains":"◇"};
 const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
@@ -184,7 +184,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   layout.append(stageCard,form);
   const dungeonContent=el("div","civ-exp-content");
   const dungeonIntro=el("div","civ-exp-intro");
-  dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to bring home loot. Defenders you leave alive stay until you win. Mapped dungeons reset "+DUNGEON_REGEN_MS/60_000+" minutes after the last loot is taken."));
+  const restockRule="Sites reset "+DUNGEON_ATTACK_RESET_MS/3_600_000+" hour after the last attack, or "+DUNGEON_REGEN_MS/60_000+" minutes after being fully looted.";
+  dungeonIntro.append(el("span","civ-exp-eyebrow","Expeditions"),el("h1","","Dungeon"),el("p","","Clear increasingly defended levels to bring home loot. You can attack again while loot remains. "+restockRule));
   dungeonContent.append(dungeonIntro,stageList,marchStatus,layout,results);
   panels.dungeon.append(dungeonContent);
   const mapContent=el("div","civ-exp-content");
@@ -876,7 +877,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
       const barb=isBarbarian(selectedSite), site=expeditionSiteStatus(state,selectedSite,currentTime), stock=lootTotal(site.stock);
       txt(openLevel,barb?"Attack":"Open dungeon");
       txt(siteDetails,(barb?BARBARIAN_CITIES:DUNGEONS)[selectedSite.level-1].name+(barb?" · Barbarian City Level ":" · Dungeon Level ")+selectedSite.level+" · "+coord(selectedSite)+" · "+
-        (!site.unlocked?"Locked":site.ready?(barb&&scoutingEnabled?"Attack available":format(stock)+" resources remaining"):"Restocking in "+secondsLabel(site.readyAt-currentTime))+
+        (!site.unlocked?"Locked":site.ready?(barb&&scoutingEnabled?"Attack available":format(stock)+" resources remaining"+(!barb&&site.resetAt?" · Resets in "+secondsLabel(site.resetAt-currentTime):"")):"Restocking in "+secondsLabel(site.readyAt-currentTime))+
         (barb?" · Loyalty "+site.loyalty.value+"% · Public Grievance "+site.loyalty.grievance:""));
     }
     placePopup();
@@ -953,7 +954,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     heroSelect.disabled=!!march;
     txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
-    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Nearest available site: "+coord(target));
+    txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"All sites at this level are fully looted. Check the map for restock times.":raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Nearest available site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
     const hiddenGarrison=scoutingEnabled&&!!raidCity;
     txt(guards,hiddenGarrison?"Scout this city on the map to learn about its defenders.":"Defenders: "+(positive(current.troops,names)||"None remaining"));
     defenses.hidden=hiddenGarrison;research.hidden=hiddenGarrison;
@@ -964,7 +965,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     txt(research,hiddenGarrison?"":tech?"Defender tech: "+tech:"No defender technology");
     const lootLine=positive(target?current.stock:stage.loot);
     txt(loot,hiddenGarrison?"Scout to estimate available loot.":(raidCity||current.captured?"Remaining loot: ":"Victory loot: ")+(lootLine||"None"));
-    txt(clearCount,raidCity?"Every 6 minutes: +10% garrison and defenses, +3 Loyalty. Stock fully refills in 8 hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). Each site restocks one hour after being fully looted.");
+    txt(clearCount,raidCity?"Every 6 minutes: +10% garrison and defenses, +3 Loyalty. Stock fully refills in 8 hours.":"Cleared "+format(state.expeditions.stages?.[stage.level]?.clears??0)+" time(s). "+restockRule);
     marchStatus.hidden=!march;
     if(march) {
       const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));

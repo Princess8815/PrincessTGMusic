@@ -57,3 +57,41 @@ test("nearest keeps partial loot, then switches after a full clear; return survi
   assert.deepEqual(reset.troops,{warrior:2});
   assert.equal(nearestDungeonSite(v,1,arriving+DUNGEON_REGEN_MS).id,first.id);
 });
+
+test("A failed mapped attack starts a one-hour reset; survivors remain attackable until then",()=>{
+  let v=make();
+  const first=nearestDungeonSite(v,1,at);
+  assert.ok(dispatchDungeon(v,1,{warrior:1},at,"",first));
+  const arrival=v.expeditions.march.arrivesAt;
+  advanceCivilisation(v,arrival);
+  assert.equal(v.expeditions.lastBattle.won,false);
+  const damaged=dungeonSiteStatus(v,first,arrival);
+  assert.equal(damaged.troops.warrior,1);
+  assert.equal(damaged.ready,true);
+  assert.equal(damaged.resetAt,arrival+3_600_000);
+  v=restoreCivilisation(snapshot(v),arrival+12_000);
+  const before=dungeonSiteStatus(v,first,arrival+3_599_999);
+  assert.equal(before.troops.warrior,1);
+  assert.equal(before.resetAt,arrival+3_600_000);
+  assert.equal(dungeonSiteStatus(v,first,arrival+3_600_000).troops.warrior,2);
+});
+
+test("A follow-up raid with loot left restarts the one-hour reset",()=>{
+  const v=make(), first=nearestDungeonSite(v,1,at);
+  assert.ok(dispatchDungeon(v,1,{warrior:4},at,"",first));
+  const arrival=v.expeditions.march.arrivesAt;
+  advanceCivilisation(v,arrival+60_000);
+  const partial=dungeonSiteStatus(v,first,arrival+60_000);
+  assert.equal(partial.ready,true);
+  assert.equal(partial.captured,true);
+  assert.ok(lootTotal(partial.stock)<lootTotal(DUNGEONS[0].loot));
+  assert.equal(partial.resetAt,arrival+3_600_000);
+  assert.ok(dispatchDungeon(v,1,{warrior:1},arrival+60_000,"",first));
+  const follow=v.expeditions.march.arrivesAt;
+  advanceCivilisation(v,follow);
+  const updated=dungeonSiteStatus(v,first,follow);
+  assert.equal(updated.resetAt,follow+3_600_000);
+  assert.ok(lootTotal(updated.stock)<lootTotal(partial.stock));
+  assert.equal(dungeonSiteStatus(v,first,follow+3_599_999).captured,true);
+  assert.deepEqual(dungeonSiteStatus(v,first,follow+3_600_000).stock,DUNGEONS[0].loot);
+});

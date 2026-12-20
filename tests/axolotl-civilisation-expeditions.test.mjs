@@ -71,16 +71,18 @@ test("a loss preserves enemy survivors on reload; a win grants land and over-cap
   assert.equal(state.resources.wood,100+wood);
   assert.ok(startBuilding(state,"hut",home+1_000));
   assert.equal(state.resources.wood,90+wood);
-  assert.equal(dungeonStatus(state,1,arrival+299_999).ready,false);
-  assert.equal(dispatchDungeon(state,1,{warrior:4},arrival+299_999),false);
-  assert.equal(dungeonStatus(state,1,arrival+300_000).troops.warrior,2);
-  advanceCivilisation(state,arrival+300_000);
-  assert.ok(dispatchDungeon(state,1,{warrior:4},arrival+300_000));
-  advanceCivilisation(state,arrival+420_000);
+  const partial=dungeonStatus(state,1,arrival+300_000);
+  assert.equal(partial.ready,true);
+  assert.equal(partial.resetAt,arrival+3_600_000);
+  assert.equal(dungeonStatus(state,1,arrival+3_599_999).captured,true);
+  assert.equal(dungeonStatus(state,1,arrival+3_600_000).troops.warrior,2);
+  advanceCivilisation(state,arrival+3_600_000);
+  assert.ok(dispatchDungeon(state,1,{warrior:4},arrival+3_600_000));
+  advanceCivilisation(state,arrival+3_720_000);
   assert.equal(state.expeditions.lastBattle.won,true);
   assert.equal(state.resources.wood,90+wood+state.expeditions.lastBattle.loot.wood);
   assert.equal(state.land,103);assert.equal(landLimit(state),104);
-  assert.equal(dungeonStatus(state,1,arrival+420_000).clears,2);
+  assert.equal(dungeonStatus(state,1,arrival+3_720_000).clears,2);
 });
 test("a march that completes offline handles loot and army losses exactly once",()=>{
   const state=seed();
