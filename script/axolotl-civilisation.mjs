@@ -2069,6 +2069,17 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     for (const field of fieldCounts) text(field,used+" / "+capacity+" plots used"+(used>capacity?" (existing fields kept)":"")+
       (used>=capacity && hallLevel<TOWN_HALL_MAX?" | Upgrade Town Hall to unlock more plots.":""));
     text(root.querySelector("[data-builder-scripts]"),"Builder’s Scripts: "+displayNum(realm.builderScripts));
+    const hallBuildTime=root.querySelector("[data-town-build-time]");
+    if(hallBuildTime){
+      const pending=state.construction?.id==="townHall"?state.construction:null;
+      const hallQuote=hallLevel<TOWN_HALL_MAX?cityBuildQuote(state,0,"townHall",permitLimits()):null;
+      hallBuildTime.hidden=!pending&&!hallQuote;
+      if(pending)text(hallBuildTime,(pending.downgrade?"Downgrade":"Upgrade")+" finishes in "+durationLabel(Math.max(0,Math.ceil((pending.finishesAt-time)/1000)),4)+".");
+      else if(hallQuote){
+        const seconds=Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,hallQuote))/1000);
+        text(hallBuildTime,"Upgrade time: "+(seconds?durationLabel(seconds,4):"Instant")+".");
+      }
+    }
     text(townNext,required.length?(hallLevel===TOWN_HALL_MAX?required[0]:"Requires "+required.join(" and ")+"."):
       "Next level: +3 resource plots.");
     for(const [id,input] of productionSliders) {
@@ -2109,7 +2120,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if (pending) buildWake = setTimeout(tick, Math.max(1, buildDeadline - time));
     }
     const countdown = pending ? Math.ceil(Math.max(0, pending.finishesAt - time) / 1000) : 0;
-    text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + countdown + "s left"
+    text(fields.get("building"), pending ? "Building " + (CITY_CATALOG[pending.id]?.label??BUILDINGS[pending.id]?.label??pending.id) + ": " + durationLabel(countdown,4) + " left"
       : !state.resources.food && armyUpkeep(state)>0 ? "Out of food for troop upkeep." : "");
     for (const [id, button] of builds) {
       if (BUILDINGS[id].requires) button.closest(".civ-build-slot").hidden = !state.techLevels[BUILDINGS[id].requires];
@@ -2120,7 +2131,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         id==="workshop" ? (state.buildings.workshop?"Workshop built":"Build Workshop") :
         id==="hospital"&&state.buildings.hospital ? "Upgrade Hospital to "+displayNum(state.buildings.hospital+1) :
         id==="tavern"&&innLevel(state) ? (innLevel(state)===10?"Inn · Max level":"Upgrade Inn to "+(innLevel(state)+1)) : BUILDINGS[id].label;
-      text(button,label + (pending?.id === id ? " · " + countdown + "s" : ""));
+      text(button,label + (pending?.id === id ? " · " + durationLabel(countdown,4) : ""));
       if(id==="townHall") {
         button.dataset.buildAction=String(pending?.id!==id);
         text(buildInfo.get(id),hallLevel===TOWN_HALL_MAX?"Maximum level":durationLabel(Math.ceil(timedJobDuration(shop?.meta(),time,constructionMillis(state,quote))/1000))+" build time");

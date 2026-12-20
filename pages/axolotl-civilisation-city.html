@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=build-time-label-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=town-hall-time-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -366,10 +366,11 @@
       <div class="civ-town-actions">
         <span class="civ-build-slot">
   <p data-builder-scripts></p>
-  <button type="button" class="ptg-theme-exempt" data-build-action="true" data-build="townHall" aria-disabled="true" aria-describedby="townHall-tooltip">Upgrade Town Hall</button>
+  <button type="button" class="ptg-theme-exempt" data-build-action="true" data-build="townHall" aria-disabled="true" aria-describedby="town-hall-build-time townHall-tooltip">Upgrade Town Hall</button>
   <span class="civ-build-tooltip" role="tooltip" id="townHall-tooltip"><span data-quote="townHall"></span><span data-build-info="townHall"></span><span>Each upgrade unlocks 3 more resource plots</span></span>
 </span>
       </div>
+      <p id="town-hall-build-time" data-town-build-time hidden></p>
       <p data-town-next></p>
     </div>
     <div class="civ-tax">
