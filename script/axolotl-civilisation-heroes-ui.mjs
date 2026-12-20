@@ -1,5 +1,5 @@
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
-import {HEROES,HERO_IDS,heroStats,heroCapacity,heroCandidate,innLevel,heroHireRequirement,HERO_ATTRIBUTES} from "./axolotl-civilisation-heroes.mjs";
+import {HEROES,HERO_IDS,heroStats,heroCapacity,heroCandidate,innLevel,heroHireRequirement,HERO_ATTRIBUTES,INN_REFRESH_MS} from "./axolotl-civilisation-heroes.mjs?v=rotating-inn-1";
 export function mountTavern(root,actions) {
   const roster=root.querySelector("[data-civ-heroes]");
   if(!roster)return {render(){}};
@@ -9,6 +9,7 @@ export function mountTavern(root,actions) {
   const text=(n,value)=>{if(n.textContent!==value)n.textContent=value;};
   const rows=HERO_IDS.map(id=>{
     const hero=HEROES[id], card=el("article"), name=el("strong",hero.icon+" "+hero.name);
+    card.dataset.heroId=id;
     const loyalty=el("p"), reward=el("button","Reward"), stats=el("p"), progress=el("p"), hire=el("button","Hire · "+hero.gold+" gold");
     const label=el("label","Assignment "), roles=el("select");
     roles.setAttribute("aria-label",hero.name+" assignment");
@@ -27,21 +28,25 @@ export function mountTavern(root,actions) {
     label.append(roles);card.append(name,stats,progress,loyalty,reward,hire,label,attrs);roster.append(card);
     return {id,card,name,stats,progress,loyalty,reward,hire,label,roles,attrs,points};
   });
-  return {setMode(value){mode=value==="hall"?"hall":"inn";},render(state,busy){
+  return {setMode(value){mode=value==="hall"?"hall":"inn";},render(state,busy,time){
     const modern=state.economyVersion>=ACADEMY_VERSION, capacity=heroCapacity(state), hiredCount=Object.keys(state.heroes??{}).length, inn=innLevel(state);
     const hall=mode==="hall";
     if(title)text(title,hall?"Feasting Hall":"Inn");
-    roster.hidden=hall?!hiredCount:!inn&&!hiredCount;
+    const recruits=!hall&&actions.recruitChoices?actions.recruitChoices(time):null;
+    roster.hidden=hall?!hiredCount:recruits?!recruits.length:!inn&&!hiredCount;
+    const seconds=Math.ceil((INN_REFRESH_MS-(time??0)%INN_REFRESH_MS)/1000);
+    const refresh=recruits&&inn?" New recruits in "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+"."+(recruits.length?"":" No recruits currently available."):"";
     const usage=(modern?"Feasting Hall":"Tavern")+" hero slots: "+hiredCount+" / "+capacity+".";
     const overflow=modern&&hiredCount>capacity?" Your existing heroes stay. Add more slots before recruiting.":"";
     text(intro,hall?usage+" Each Feasting Hall level adds one slot, up to 10."+overflow+
       (hiredCount?" Assign your heroes here.":" Recruit from the Inn."):
-      (inn?"Inn level "+inn+". "+(modern?"Higher-level recruits have more points already assigned. ":""):"Build an Inn to recruit heroes. ")+usage+overflow+
+      (inn?"Inn level "+inn+". ":"Build an Inn to recruit heroes. ")+usage+overflow+refresh+
       (!capacity&&modern&&!overflow?" Build a Feasting Hall to recruit your first hero.":" Mayors earn XP from completed buildings and research."));
     if(roster.hidden)return;
     for(const {id,card,name,stats,progress,loyalty,reward,hire,label,roles,attrs,points} of rows){
       const hired=heroStats(state,id), h=hired??heroCandidate(state,id,actions.recruitScope?.()), marching=state.expeditions.march?.hero===id;
-      card.hidden=hall&&!hired;
+      card.hidden=hall?!hired:!!recruits&&!recruits.includes(id);
+      card.style.order=recruits?String(recruits.indexOf(id)):"";
       if(card.hidden)continue;
       const shown=hired?actions.displayHeroName?.(id)??HEROES[id].name:HEROES[id].name;
       text(name,HEROES[id].icon+" "+shown);
@@ -56,8 +61,8 @@ export function mountTavern(root,actions) {
       }
       stats.hidden=false;
       text(stats,"Politics "+h.politics+" · Attack "+h.attack+" · Intelligence "+h.intelligence);
-      text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · "+hired.xp+" XP":modern&&h.level>1?" · "+(h.level-1)+" points already assigned":" · Recruit")+(marching?" · On expedition":""));
-      const requirement=heroHireRequirement(state,id);
+      text(progress,"Level "+h.level+(hired?.nextXp?" · "+hired.xp+"/"+hired.nextXp+" XP":hired?" · "+hired.xp+" XP":"")+(marching?" · On expedition":""));
+      const requirement=heroHireRequirement(state,id,{rotating:!!recruits});
       hire.hidden=hall||!!hired;hire.disabled=busy||!!requirement;
       hire.title=hired?"":requirement;
       label.hidden=!hired;roles.disabled=busy||marching;

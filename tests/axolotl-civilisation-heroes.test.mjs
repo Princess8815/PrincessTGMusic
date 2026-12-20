@@ -4,8 +4,23 @@ import {advanceCivilisation,buildingQuote,grossProductionRate,populationLimit,re
 import {researchQuote,researchMillis,startResearch,techUnlocked} from "../script/axolotl-civilisation-tech.mjs";
 import {dispatchDungeon,MARCH_MS} from "../script/axolotl-civilisation-expeditions.mjs";
 import {TROOPS,TROOP_BY_ID,INSTANT_TRAIN_ATTACK,trainSeconds} from "../script/axolotl-civilisation-training.mjs";
-import {assignHero,heroStats,hireHero,investHeroPoint,heroCapacity,heroCandidate,awardHeroXp,heroLevel,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "../script/axolotl-civilisation-heroes.mjs";
+import {assignHero,heroStats,hireHero,investHeroPoint,heroCapacity,heroCandidate,awardHeroXp,heroLevel,mayorTimeFactor,HERO_XP_INTEGER_LIMIT,innRecruitChoices,INN_REFRESH_MS,HERO_IDS} from "../script/axolotl-civilisation-heroes.mjs";
 
+test("Inn offers are stable for five minutes and hiring fills the open spot",()=>{
+ const scope="test-city",at=INN_REFRESH_MS*5;
+ const state=restoreCivilisation({economyVersion:17,buildings:{tavern:1},city:{base:{townHall:1,tavern:1},levels:{feastingHall:3}},resources:{gold:5000}},at);
+ const first=innRecruitChoices(state,at,scope);
+ assert.equal(first.length,3);
+ assert.deepEqual(innRecruitChoices(state,at+INN_REFRESH_MS-1,scope),first);
+ assert.notDeepEqual(innRecruitChoices(state,at+INN_REFRESH_MS,scope),first);
+ assert.ok(hireHero(state,first[1],scope,{rotating:true}));
+ const updated=innRecruitChoices(state,at,scope);
+ assert.equal(updated.length,3);assert.equal(updated[0],first[0]);assert.equal(updated[2],first[2]);
+ assert.ok(!first.includes(updated[1]));
+ assert.ok(!innRecruitChoices(state,at,scope,id=>id===updated[1]).includes(updated[1]));
+ assert.equal(heroCandidate({...state,buildings:{...state.buildings,tavern:2}},first[0],scope).level,heroCandidate(state,first[0],scope).level+3);
+ assert.deepEqual(innRecruitChoices({...state,heroes:Object.fromEntries(HERO_IDS.map(id=>[id,{}]))},at,scope),[]);
+});
 const NOW=1000000;
 const make=(extra={})=>restoreCivilisation({economyVersion:6,landCostVersion:2,techLevels:{agriculture:3,forestry:3,stoneworking:3,metallurgy:3,house:1,...extra.techLevels},buildings:{house:2,farm:3,...extra.buildings},techPoints:20000,resources:{wood:100,stone:100,food:100,gold:100},population:3,workers:{farm:3},troops:{warrior:6}},NOW);
 

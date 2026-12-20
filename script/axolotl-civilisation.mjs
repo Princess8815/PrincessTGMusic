@@ -48,8 +48,8 @@ import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mj
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs";
-import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-loyalty-1";
-import {hireHero,assignHero,heroCapacity,mayorId,mayorStat} from "./axolotl-civilisation-heroes.mjs";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=rotating-inn-1";
+import {hireHero, innRecruitChoices,assignHero,heroCapacity,mayorId,mayorStat} from "./axolotl-civilisation-heroes.mjs?v=rotating-inn-1";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=portable-campaign-1";
 import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,awardSoloStoreItem,SOLO_STORE_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=solo-star-catalog-1";
 import {mountSoloInventory,soloInventoryOptions,applySoloInventoryItem} from "./axolotl-civilisation-solo-inventory.mjs?v=1";
@@ -152,13 +152,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const landButton = root.querySelector?.("#civ-acquire-land");
   const trees = [...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const recruitScope=()=>saves.deviceKey()+":city:"+realm.active;
+  const recruitChoices=time=>innRecruitChoices(state,time,recruitScope(),id=>isMayorHeld(campaign,cityId(currentPlace()),id));
   const tavern = mountTavern(root,{
     displayHeroName:id=>fileMode?recruitedMayorName(campaign,cityId(currentPlace()),id):null,
-    recruitScope,
-    hire:id=>action(()=>{
+    recruitScope,recruitChoices:fileMode?recruitChoices:null,
+    hire:id=>action(time=>{
       const place=cityId(currentPlace());
-      if(fileMode&&isMayorHeld(campaign,place,id))return false;
-      const hired=hireHero(state,id,recruitScope());
+      if(fileMode&&!recruitChoices(time).includes(id))return false;
+      const hired=hireHero(state,id,recruitScope(),{rotating:fileMode});
       if(hired&&fileMode)recordHeroLoyaltyRecruit(loyaltyRecords(place,true),id);
       return hired;
     }),
@@ -1302,7 +1303,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(!fileMode&&(id==="reliefStation"||id==="marketplace"))return false;
     const name=names[id];
     if(!name)return false;
-    if(name==="tavern"){tavern.setMode(id==="feastingHall"?"hall":"inn");tavern.render(state,busy());}
+    if(name==="tavern"){tavern.setMode(id==="feastingHall"?"hall":"inn");tavern.render(state,busy(),now());}
     const dialog=root.querySelector("#"+name+"-panel");
     if(dialog&&!dialog.open)dialog.showModal?.();
     if(id==="reliefStation")renderRelief(now());
@@ -1909,7 +1910,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     }
     prestige.render(state);
     text(fields.get("prestige"),"Prestige "+displayNum(state.prestige));
-    tavern.render(state,saves.isLoading() || saves.isShopBusy());
+    tavern.render(state,busy()||catchingUp(),time);
     text(root.querySelector("[data-house-effect]"),"+"+(5 + state.techLevels.homeExtensions + 2*state.techLevels.upperStories)+" max pop");
     if(gatesToggle){gatesToggle.checked=state.gatesOpen!==false;gatesToggle.disabled=busy();}
     if(fortForm) {

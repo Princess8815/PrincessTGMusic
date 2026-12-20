@@ -57,14 +57,23 @@ export function heroCandidate(state,id,scope="") {
   return {name:row.name,icon:row.icon,gold:row.gold,level,
     ...Object.fromEntries(HERO_ATTRIBUTES.map(key=>[key,base[key]+assigned[key]]))};
 }
-export function heroHireRequirement(state,id){
+export const INN_REFRESH_MS=5*60_000;
+export function innRecruitChoices(state,at,scope="",excluded=()=>false){
+  if(!innLevel(state))return [];
+  const start=(recruitSeed(scope,"inn")+Math.floor(at/INN_REFRESH_MS)*3)%HERO_IDS.length;
+  const ordered=HERO_IDS.slice(start).concat(HERO_IDS.slice(0,start));
+  const available=id=>!state.heroes?.[id]&&!excluded(id);
+  const waiting=ordered.slice(3).filter(available);
+  return ordered.slice(0,3).map(id=>available(id)?id:waiting.shift()).filter(Boolean);
+}
+export function heroHireRequirement(state,id,{rotating=false}={}){
   if(!HERO_IDS.includes(id)||state.heroes?.[id])return "Hero unavailable.";
   if(!innLevel(state))return "Build an Inn to recruit heroes.";
   const capacity=heroCapacity(state);
   if(!capacity&&state.economyVersion>=ACADEMY_VERSION)return "Build a Feasting Hall to add a hero slot.";
   if(Object.keys(state.heroes??{}).length>=capacity)return state.economyVersion>=ACADEMY_VERSION?
     "Feasting Hall full. "+(capacity<10?"Upgrade it for another slot.":"All 10 slots are occupied."):"Tavern full.";
-  if(HEROES[id].recruitLevel>innLevel(state)+2)return "Requires Inn level "+(HEROES[id].recruitLevel-2)+".";
+  if(!rotating&&HEROES[id].recruitLevel>innLevel(state)+2)return "Requires Inn level "+(HEROES[id].recruitLevel-2)+".";
   if(state.resources.gold<HEROES[id].gold)return "Need "+HEROES[id].gold+" gold to hire.";
   return "";
 }
@@ -95,8 +104,8 @@ export function restoreHeroes(saved, tavern) {
   }
   return heroes;
 }
-export function hireHero(state,id,scope="") {
-  if (!canHireHero(state,id)) return false;
+export function hireHero(state,id,scope="",options) {
+  if (heroHireRequirement(state,id,options)) return false;
   state.resources.gold = (Math.round(state.resources.gold * 100) - HEROES[id].gold * 100) / 100;
   const level=startingLevel(state,id);
   const modern=isModern(state);
