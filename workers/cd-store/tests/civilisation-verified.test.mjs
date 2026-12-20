@@ -5,6 +5,7 @@ import {settlementSite} from "../../../script/axolotl-civilisation-settlement.mj
 import {npcCityAt} from "../../../script/axolotl-civilisation-npc-world.mjs";
 import {territoryTile} from "../../../script/axolotl-civilisation-territory.mjs";
 import {DUNGEON_TILES} from "../../../script/axolotl-civilisation-world-map.mjs";
+import {CITY_WALL_INDEX} from "../../../script/axolotl-civilisation-city-plots.mjs";
 import {CAPITAL} from "../../../script/axolotl-civilisation-empire.mjs";
 import {verifiedWithStorage,verifiedCampaignService,verifiedRankWithStorage} from "../civilisation-verified.mjs";
 const root="projects/fixture/databases/(default)/documents", path="civilisationVerified/alice";
@@ -504,4 +505,52 @@ test("normal map scout orders are bound to the server’s selected NPC city",asy
  assert.equal(march.siteId,target.id);assert.equal(march.route.toX,target.x);assert.equal(march.route.toY,target.y);
  f.move(march.arrivesAt-f.now());
  assert.equal((await f.load()).campaign.world.protected,true);
+});
+
+test("walls require a real Level 2 Quarry and Level 1 Workshop; Level 10 consumes one script",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,row=>{
+   Object.assign(row.city.resources,{wood:1_000_000,stone:1_000_000,iron:1_000_000});
+   row.city.buildings.quarry=2;
+ });
+ const wall={plot:CITY_WALL_INDEX,id:"walls"};
+ await assert.rejects(f.cmd(1,480,"build",wall),{status:409});
+ patchServer(f,row=>{row.city.fieldLevels.quarry={0:2};});
+ await assert.rejects(f.cmd(1,481,"build",wall),{status:409});
+ patchServer(f,row=>{row.city.buildings.workshop=1;});
+ const placed=(await f.cmd(1,482,"build",wall)).campaign;
+ assert.equal(placed.city.construction.id,"walls");assert.equal(placed.builderScripts,0);
+ patchServer(f,row=>{row.city.construction=null;row.city.city.levels.walls=9;});
+ await assert.rejects(f.cmd(2,483,"build",wall),{status:409});
+ patchServer(f,row=>{row.empire.builderScripts=1;});
+ const accepted=(await f.cmd(2,484,"build",wall)).campaign;
+ assert.equal(accepted.city.construction.id,"walls");assert.equal(accepted.builderScripts,0);
+ assert.equal((await f.cmd(2,484,"build",wall)).campaign.builderScripts,0);
+});
+
+test("verified split training still requires every advanced troop technology",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,row=>{
+  row.city.city.barracks=[9,9];row.city.city.base.barracks=2;row.city.buildings.school=10;row.city.city.base.school=1;
+  row.city.population=100;row.city.buildings.house=1;row.city.city.base.house=1;
+  row.city.city.lots[3]={id:"house",level:2};
+  Object.assign(row.city.resources,{food:100_000,wood:100_000,iron:100_000});
+  Object.assign(row.city.techLevels,{archery:6,metalCasting:4});
+ });
+ const args={id:"ballista",qty:2,slot:"split"};
+ await assert.rejects(f.cmd(1,490,"train",args),{status:409});
+ patchServer(f,row=>{row.city.techLevels.metalCasting=5;});
+ const trained=(await f.cmd(1,491,"train",args)).campaign;
+ assert.deepEqual(Object.values(trained.city.training).map(job=>[job.id,job.count]),[["ballista",1],["ballista",1]]);
+});
+
+test("the daily wheel chooses and grants a server-owned prize exactly once",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ const before=(await f.load()).campaign;assert.equal(before.prizeWheel.free,true);
+ await assert.rejects(f.cmd(1,499,"wheelSpin",{prize:"builders-script"}),{status:400});
+ const first=(await f.cmd(1,500,"wheelSpin")).campaign;
+ assert.equal(first.prizeWheel.free,false);assert.equal(first.prizeWheel.sequence,1);assert.ok(first.prizeWheel.last.prize);
+ const retry=(await f.cmd(1,500,"wheelSpin")).campaign;
+ assert.deepEqual(retry.prizeWheel,first.prizeWheel);assert.deepEqual(retry.shopStock,first.shopStock);
+ await assert.rejects(f.cmd(first.revision,501,"wheelSpin"),{status:409});
 });

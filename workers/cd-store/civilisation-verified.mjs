@@ -14,7 +14,10 @@ import {AGE_TWO_QUESTS,ageTwoQuestRows,applyAgeTwoQuest,ageTwoRewardLabel} from 
 import {verifiedTimeZone} from "./civilisation-verified-day.mjs";
 import {achievementRows} from "../../script/axolotl-civilisation-achievements.mjs";
 import {addPrestige} from "../../script/axolotl-civilisation-prestige.mjs";
-import {MAX_STORAGE} from "../../script/axolotl-civilisation-storage.mjs";
+import {spinPrizeWheel} from "../../script/axolotl-civilisation-prize-wheel.mjs";
+import {awardSoloStoreItem} from "../../script/axolotl-civilisation-portable-shop.mjs";
+import {grantMedal} from "../../script/axolotl-civilisation-medals.mjs";
+import {MAX_STORAGE,creditQuestResources} from "../../script/axolotl-civilisation-storage.mjs";
 import {dispatchDungeon,nearestDungeonSite,DUNGEONS,startFort,dispatchResourceExpedition} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {BARBARIAN_TILES,DUNGEON_TILES,worldCity,worldCoordinate} from "../../script/axolotl-civilisation-world-map.mjs";
 import {advanceVerifiedWorld,initialVerifiedWorld,verifiedPublicWorld,issueVerifiedRivalMarch,serializeVerifiedWorld,
@@ -54,6 +57,7 @@ const heroId=id=>HERO_IDS.includes(id);
 const expeditionSites=new Map([...DUNGEON_TILES,...BARBARIAN_TILES].map(site=>[site.id,site]));
 const troopChange={id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,TROOP_MAX)};
 const commandShapes={
+  wheelSpin:{},
   rivalTile:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
   dailyClaim:{id:id=>DAILY_IDS.includes(id)},
   valleyAttack:{x:worldCoordinate,y:worldCoordinate,hero:id=>id===""||heroId(id),troops},
@@ -68,7 +72,7 @@ const commandShapes={
   gather:{resource},build:{plot,id:building},downgrade:{plot,id:building},
   field:{id:id=>typeof id==="string"&&isField(id),index:n=>n===null||bounded(n,0,39)},
   research:{id:id=>typeof id==="string"&&Object.hasOwn(TECH,id)},
-  train:{id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,MAX_TRAIN_BATCH),slot:n=>bounded(n,1,49)},
+  train:{id:id=>typeof id==="string"&&Object.hasOwn(TROOP_BY_ID,id),qty:n=>bounded(n,1,MAX_TRAIN_BATCH),slot:n=>n==="split"||bounded(n,1,49)},
   claim:{id:id=>typeof id==="string"&&quests.some(q=>q.id===id)},
   recall:{},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
@@ -136,7 +140,7 @@ function view(record,now,progress=null,uid){
     relief:{targets:reliefTargets(ai,current.active).map(({id,name,x,y})=>({id,name,x,y})),
       orders:current.relief.orders.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row)),
       history:current.relief.history.filter(row=>reliefOriginMatches({...current.active,id:current.active.uid},row))},
-    daily:current.daily,timeZone:current.timeZone,
+    daily:current.daily,timeZone:current.timeZone,prizeWheel:current.prizeWheel,shopStock:current.shopStock,
     builderScripts:current.questBook.builderScripts,totals:verifiedTotals(current.cities),claims,medals:current.medals,
     achievements:achievementRows({...questData,empire:{...questData.empire,claims},roster:[{...current.cities[0],id:1},...questData.empire.cities],
       attacksWon:current.ai.events.filter(e=>e.type==="playerAttack"&&e.won).length,allied:!!current.ai.playerAlliance}),
@@ -241,6 +245,19 @@ function command(record,progress,action,args,t,now,uid){
       const result=orderVerifiedMarket(progress,active,args,t);
       if(!result.ok)fail(result.reason,409);
       return true;
+    }
+    case "wheelSpin":{
+      const inventory={...progress.shopStock,builderScripts:progress.questBook.builderScripts,medals:progress.medals};
+      const wheel={...progress.prizeWheel};
+      if(!wheel.free&&!wheel.paid&&inventory.soloItems.wheelTicket>0){wheel.paid=1;inventory.soloItems.wheelTicket--;}
+      const result=spinPrizeWheel(wheel,wheel.day,()=>globalThis.crypto.getRandomValues(new Uint32Array(1))[0]/2**32);
+      if(!result)return false;
+      const prize=result.reward;
+      if(prize.type==="resource")creditQuestResources(state,{[prize.item]:prize.quantity});
+      else if(prize.type==="medal"){if(!grantMedal(inventory,prize.item,prize.quantity))return false;}
+      else if(!awardSoloStoreItem(inventory,prize.type==="builderScript"?"builderScript":prize.item))return false;
+      progress.prizeWheel=result.wheel;progress.questBook.builderScripts=inventory.builderScripts;progress.medals=inventory.medals;
+      progress.shopStock={soloItems:inventory.soloItems,dynamite:inventory.dynamite,tradeExpress:inventory.tradeExpress};return true;
     }
     case "dailyClaim":{
       const hall=verifiedTotals(progress.cities).townHall, tasks=dailyQuests(hall), q=tasks.find(row=>row.id===args.id);

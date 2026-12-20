@@ -20,6 +20,9 @@ import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {cityLoyaltyQuote} from "./axolotl-civilisation-loyalty.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs";
 import {fortQuote} from "./axolotl-civilisation-expeditions.mjs";
+import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
+import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs";
+import {ITEMS} from "./axolotl-civilisation-shop-core.mjs";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
@@ -89,7 +92,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     invest:(id,attribute)=>order("invest-hero-point",{id,attribute}),reward:id=>order("reward-hero",{id}),
     loyalty:id=>ownedHero(id)?.reward,away:id=>ownedHero(id)?.away});
   const hospital=mountHospital(root,{heal:(id,qty)=>order("heal",{id,qty})});
-  const military=mountMilitary(root,{state:()=>state,free:()=>freePopulation(state),busy:blocked,train:(id,qty,slot)=>order("train",{id,qty,slot:Number(slot)}),
+  const military=mountMilitary(root,{state:()=>state,free:()=>freePopulation(state),busy:blocked,train:(id,qty,slot)=>order("train",{id,qty,slot:slot==="split"?slot:Number(slot)}),
     dismiss:(id,qty)=>order("dismiss",{id,qty})});
   const availableMarket=()=>current?.market??{level:0,orders:[],offers:[]};
   const market=mountMarketplace(get("#marketplace-panel"),{quote:({offerId,quantity})=>{
@@ -262,6 +265,14 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   comfort?.addEventListener("click",()=>order("comfort",{}));
   const tax=get("#civ-tax");
   tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
+  const wheelDialog=get("[data-prize-wheel]");
+  const wheel=wheelDialog?mountPrizeWheel(wheelDialog,{spin:async()=>{
+    if(blocked())return false;
+    const ok=await exchange(()=>session.command("wheelSpin",{}));
+    const prize=ok&&WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize);
+    return prize?{prizeId:prize.id,label:prize.label}:false;
+  },openShop:()=>get("[data-solo-shop]")?.showModal()}):null;
+  get("[data-open-prize-wheel]")?.addEventListener("click",()=>{if(!blocked()){wheel?.open();render();}});
   const pause=get("[data-solo-pause]"), resume=get("[data-solo-resume]"), pauseDialog=get("[data-solo-pause-dialog]");
   pause?.addEventListener("click",()=>order("pause",{}));
   pauseDialog?.addEventListener("cancel",event=>{if(current.paused)event.preventDefault();});
@@ -333,6 +344,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     text(get("[data-rally-march]"),march?(march.returnsAt?"Returning":"Marching")+" · "+durationLabel(Math.max(0,Math.ceil(((march.returnsAt??march.arrivesAt)-t)/1000))):"No active march from this city.");
     queues.render(state,t,{march,incoming:incoming()});
     operations.render(state,t);alliance.render();renderRelief(t);
+    wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,
+      price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize)?.label,blocked:blocked()});
   }
   apply(session.snapshot);render();
   const paint=setInterval(()=>{if(!root.ownerDocument.hidden)render();},500);

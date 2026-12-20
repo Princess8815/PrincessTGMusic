@@ -20,6 +20,8 @@ import {worldCity,worldDistance} from "../../script/axolotl-civilisation-world-m
 import {quoteMarchFood,spendMarchFood} from "../../script/axolotl-civilisation-march-food.mjs";
 import {soloGameTime,soloWallTime} from "../../script/axolotl-civilisation-solo-clock.mjs";
 import {advanceReliefAid,normalizeRelief,reliefOriginMatches} from "../../script/axolotl-civilisation-relief.mjs";
+import {restorePrizeWheel} from "../../script/axolotl-civilisation-prize-wheel.mjs";
+import {normalizeSoloItems} from "../../script/axolotl-civilisation-portable-shop.mjs";
 import {verifiedLocalDay,verifiedTimeZone,verifiedDayBoundary} from "./civilisation-verified-day.mjs";
 import {watchQuestEvents,questEvents} from "../../script/axolotl-civilisation-quests.mjs";
 import {DAILY_IDS} from "../../script/axolotl-civilisation-empire.mjs";
@@ -223,7 +225,7 @@ export function serializeVerifiedWorld(progress){
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
     active:progress.active.uid,settlement:progress.settlement,rivalMarch:progress.rivalMarch,
-    ai:progress.ai,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
@@ -247,6 +249,10 @@ export function advanceVerifiedWorld(record,now){
   mergeTech(cities);
   const progress={cities,ai,capacity:restored.cityCapacity,medals:record.empire?.medals?restored.medals:{...restored.medals,cross:record.crossMedals??0},
     daily:restored.daily,timeZone:verifiedTimeZone(record.timeZone)??"UTC",
+    prizeWheel:restorePrizeWheel(record.prizeWheel,verifiedLocalDay(now,verifiedTimeZone(record.timeZone)??"UTC")),
+    shopStock:{soloItems:normalizeSoloItems(record.shopStock?.soloItems),
+      tradeExpress:Number.isSafeInteger(record.shopStock?.tradeExpress)&&record.shopStock.tradeExpress>0?record.shopStock.tradeExpress:0,
+      dynamite:Number.isSafeInteger(record.shopStock?.dynamite)&&record.shopStock.dynamite>0?record.shopStock.dynamite:0},
     territory:restoreTerritoryHoldings(record.territory),
     relief:normalizeRelief(record.relief),
     questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},

@@ -1,6 +1,6 @@
 // Standalone transport for a fully authoritative Solo interface. It never sends local game state.
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
-  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],dailyClaim:["id"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],rivalTile:["x","y","kind","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
+  research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],dailyClaim:["id"],wheelSpin:[],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],relief:["targetId","resource","amount"],recall:[],dungeon:["level","troops"],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],rivalTile:["x","y","kind","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
   selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
   tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
@@ -22,7 +22,7 @@ function encodeArguments(command,args){
       if(!entries.length||!entries.every(([id,n])=>/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(id)&&Number.isSafeInteger(n)&&n>=0))return null;
       output[key]=Object.fromEntries(entries);
     }else if(["plot","index","qty","quantity","amount","slot","level","x","y","rate"].includes(key)||key==="id"&&command==="selectCity"){
-      if(!(Number.isSafeInteger(value)||(key==="index"&&value===null)))return null;
+      if(!(Number.isSafeInteger(value)||(key==="index"&&value===null)||(key==="slot"&&command==="train"&&value==="split")))return null;
       output[key]=value;
     }else if(key==="open"){
       if(typeof value!=="boolean")return null;

@@ -219,3 +219,22 @@ test("marching troops incur hourly upkeep and hunger still never kills Solo troo
   assert.equal(s.troops.warrior,300);
   assert.equal(s.expeditions.march.troops.warrior,300);
 });
+
+test("each classic troop rejects an order if any required research level is missing",()=>{
+ const requirements={worker:[1,{}],warrior:[1,{}],scout:[2,{informatics:1}],pikeman:[2,{militaryTradition:1}],
+  swordsman:[3,{ironWorking:1}],archer:[4,{archery:1}],cavalry:[5,{horsebackRiding:1}],
+  cataphract:[7,{horsebackRiding:5,ironWorking:5}],transporter:[6,{logistics:1,metalCasting:3}],
+  ballista:[9,{archery:6,metalCasting:5}],batteringRam:[9,{metalCasting:7,ironWorking:8}],catapult:[10,{metalCasting:10,archery:10}]};
+ for(const [unit,[barracks,research]] of Object.entries(requirements)){
+   assert.deepEqual([TROOP_BY_ID[unit].barracks,TROOP_BY_ID[unit].requires],[barracks,research]);
+   for(const [id,level] of Object.entries(research)){
+     const village=fresh({techLevels:{musterGrounds:barracks,garrisonNetwork:2}});
+     Object.assign(village.techLevels,research,{[id]:level-1});
+     const before=JSON.stringify(village);
+     assert.equal(startTraining(village,unit,1,"split",1000),false,unit+" should require "+id+" "+level);
+     assert.equal(JSON.stringify(village),before);
+     village.techLevels[id]=level;
+     assert.ok(startTraining(village,unit,1,"split",1000),unit+" should train at its full requirements");
+   }
+ }
+});
