@@ -35,5 +35,5 @@
 .civ-field-plus{font-size:clamp(.9rem,2.5vw,1.4rem);line-height:.9;font-weight:800;pointer-events:none}
 .civ .civ-field-grid .civ-field-tile:is(:hover,:focus-visible,[aria-pressed=true]){outline:none;background:#ffeab480!important}
 .civ .civ-field-grid .civ-field-tile[data-upgrading=true]:not([aria-pressed=true]):not(:hover):not(:focus-visible){background:repeating-linear-gradient(-45deg,#efc0788c 0 3px,transparent 3px 6px)!important}
-.civ-field-panel .civ-field-pages,.civ-field-panel .civ-field-inspector{box-sizing:border-box;width:min(100%,58rem);margin-inline:auto}
+.civ-field-panel .civ-field-pages{box-sizing:border-box;width:min(100%,58rem);margin-inline:auto}
 .civ-field-panel .civ-field-pages{justify-content:center}

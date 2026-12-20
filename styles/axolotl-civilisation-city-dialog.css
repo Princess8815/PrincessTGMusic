@@ -20,3 +20,10 @@
 .civ-building-choice button.ptg-theme-exempt{border-radius:.35rem;padding:.34rem .68rem;min-height:34px;border:1px solid #ad9bf0;color:#fff;background:#5c49a8;font:650 .8rem/1.15 system-ui,sans-serif}
 .civ-building-choice button.ptg-theme-exempt:disabled{background:#393b43;color:#c5c8d2;border-color:#777984;cursor:not-allowed}
 .civ-planner-inspector-actions{display:flex;flex-wrap:wrap;gap:.45rem}
+
+.civ-field-dialog{box-sizing:border-box;width:min(32rem,calc(100% - 2rem))}
+.civ-field-dialog [hidden]{display:none!important}
+.civ-field-dialog .civ-field-upgrade{padding:.42rem .7rem;min-height:37px;font-weight:650}
+.civ-field-models{z-index:3}
+.civ-field-model svg :is(polygon,path,line,ellipse,rect){pointer-events:visiblePainted;cursor:pointer}
+.civ-field-model .civ-field-level{pointer-events:auto;cursor:pointer}

@@ -12,8 +12,8 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=counts-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=medal-tiers-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=valley-board-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=building-list-1">
-<script type="module" src="../script/axolotl-civilisation.mjs?v=auto-conquest-1"></script>
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=field-popup-1">
+<script type="module" src="../script/axolotl-civilisation.mjs?v=field-popup-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -150,11 +150,18 @@
       <header class="civ-field-header"><div><h2>Resource Fields</h2><p>Select a plot to build, or a field to upgrade.</p></div><span data-field-page></span></header>
       <div class="civ-field-grid" data-field-grid role="group" aria-label="Resource field plots"></div>
       <nav class="civ-field-pages" aria-label="Resource field districts" hidden><button type="button" data-field-prev aria-label="Previous field district">‹</button><span data-field-district></span><button type="button" data-field-next aria-label="Next field district">›</button></nav>
-      <div class="civ-field-inspector" hidden>
-        <strong data-field-selected></strong><p data-field-details></p>
-        <div data-field-place class="civ-field-place"><button type="button" class="ptg-theme-exempt" data-place-kind="farm"></button><button type="button" class="ptg-theme-exempt" data-place-kind="woodcutter"></button><button type="button" class="ptg-theme-exempt" data-place-kind="quarry"></button><button type="button" class="ptg-theme-exempt" data-place-kind="ironMine"></button></div>
-        <button type="button" class="ptg-theme-exempt" data-field-upgrade hidden>Upgrade</button>
-      </div>
+      <dialog class="civ-building-dialog civ-field-dialog" aria-labelledby="civ-field-dialog-title" data-field-dialog>
+        <div class="civ-building-dialog-bar"><strong id="civ-field-dialog-title" data-field-selected></strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Close</button></form></div>
+        <p data-field-details></p>
+        <p class="civ-building-lock" data-field-upgrade-lock hidden></p>
+        <ul data-field-place class="civ-building-list" aria-label="Resource buildings">
+          <li class="civ-building-choice" data-field-choice="farm"><div><strong>Farm</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-farm" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="farm" aria-label="Build Farm" aria-describedby="civ-field-lock-farm">Build</button></li>
+          <li class="civ-building-choice" data-field-choice="woodcutter"><div><strong>Sawmill</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-woodcutter" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="woodcutter" aria-label="Build Sawmill" aria-describedby="civ-field-lock-woodcutter">Build</button></li>
+          <li class="civ-building-choice" data-field-choice="quarry"><div><strong>Quarry</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-quarry" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="quarry" aria-label="Build Quarry" aria-describedby="civ-field-lock-quarry">Build</button></li>
+          <li class="civ-building-choice" data-field-choice="ironMine"><div><strong>Iron Mine</strong><span class="civ-building-quote" data-field-price></span><span class="civ-building-lock" id="civ-field-lock-ironMine" data-field-lock hidden></span></div><button type="button" class="ptg-theme-exempt" data-place-kind="ironMine" aria-label="Build Iron Mine" aria-describedby="civ-field-lock-ironMine">Build</button></li>
+        </ul>
+        <button type="button" class="ptg-theme-exempt civ-field-upgrade" data-field-upgrade hidden>Upgrade</button>
+      </dialog>
     </div>
     <dialog id="storage-panel" class="civ-subpanel civ-building-dialog" aria-label="Warehouse">
     <div class="civ-building-dialog-bar"><strong>Warehouse</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Warehouse">Close</button></form></div>
