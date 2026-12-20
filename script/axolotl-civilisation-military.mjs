@@ -1,6 +1,6 @@
 
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=dungeons-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerHour, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=dungeons-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerSecond, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=upkeep-per-second-1";
 export {TROOPS};
 
 export function mountMilitary(root,{state,free,train,busy} = {}) {
@@ -95,11 +95,11 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
       button.setAttribute("aria-label",troop.name + ": " + count.textContent + " trained" + (missing.length ? ", locked" : ""));
       text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
         "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
-        "Upkeep "+fmt(item.food)+" food/h",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
+        "Upkeep "+fmt(item.food)+" food/s",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
       text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
-    if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerHour(village))+" food/h");
+    if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerSecond(village))+" food/s");
     text(barracks,"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
     const quantity = Number(input.value);

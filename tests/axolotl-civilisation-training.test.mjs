@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {restoreCivilisation,serializeCivilisation,nextPopulationBatch,advanceCivilisation,startTraining,setTaxRate,freePopulation,startBuilding,resourceCap,capacityForStorehouses,gather,resourceRates} from "../script/axolotl-civilisation-core.mjs";
-import {TROOP_BY_ID,trainingQuote,trainSeconds,troopCosts,armyFoodPerHour} from "../script/axolotl-civilisation-training.mjs";
+import {TROOP_BY_ID,trainingQuote,trainSeconds,troopCosts,armyFoodPerSecond} from "../script/axolotl-civilisation-training.mjs";
 import {techUnlocked, startResearch, researchQuote} from "../script/axolotl-civilisation-tech.mjs";
 
 import {itemOffer,emptyShop} from "../script/axolotl-civilisation-shop-core.mjs";
@@ -152,40 +152,37 @@ test("classic prices protect against unaffordable recruitment and charge exact m
   assert.equal(state.population,7);
 });
 
-test("only trained troops start charging hourly food upkeep",()=>{
+test("only trained troops start charging per-second food upkeep",()=>{
   const state=restoreCivilisation({economyVersion:6,resources:{food:100},techLevels:{musterGrounds:1,garrisonNetwork:1},
-    training:{1:{id:"worker",count:1,finishesAt:51000}}},1000);
-  assert.equal(armyFoodPerHour(state),0);
+    training:{1:{id:"warrior",count:1,finishesAt:51000}}},1000);
+  assert.equal(armyFoodPerSecond(state),0);
   advanceCivilisation(state,51000);
-  assert.equal(armyFoodPerHour(state),2);
+  assert.equal(armyFoodPerSecond(state),3);
   assert.equal(state.resources.food,100);
-  assert.equal(resourceRates(state).food,-2/3600);
-  advanceCivilisation(state,68000);
-  assert.equal(state.resources.food,100);
-  assert.equal(state.armyUpkeepCarry,34);
-  const loaded=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(state))),68000);
-  advanceCivilisation(loaded,69000);
-  assert.equal(loaded.resources.food,99.99);
-  assert.equal(loaded.armyUpkeepCarry,0);
+  assert.equal(resourceRates(state).food,-3);
+  advanceCivilisation(state,53000);
+  assert.equal(state.resources.food,94);
+  const loaded=restoreCivilisation(JSON.parse(JSON.stringify(serializeCivilisation(state))),53000);
+  advanceCivilisation(loaded,54000);
+  assert.equal(loaded.resources.food,91);
 });
-test("active and capped offline play charge the same combined food upkeep",()=>{
+test("active and capped offline play charge the same combined per-second food upkeep",()=>{
   const at=1000;
-  const seed={economyVersion:6,resources:{food:100},troops:{warrior:4,archer:2,worker:1}};
+  const seed={economyVersion:6,buildings:{storehouse:100},resources:{food:300000},troops:{warrior:4,archer:2,worker:1}};
   const offline=restoreCivilisation(seed,at);
   const active=restoreCivilisation(seed,at);
-  assert.equal(armyFoodPerHour(offline),32);
+  assert.equal(armyFoodPerSecond(offline),32);
   for(let i=1;i<=7200;i++) advanceCivilisation(active,at+i*1000);
   advanceCivilisation(offline,at+3*3600000);
-  assert.equal(active.resources.food,36);
-  assert.equal(offline.resources.food,36);
-  assert.equal(offline.armyUpkeepCarry,active.armyUpkeepCarry);
+  assert.equal(active.resources.food,69600);
+  assert.equal(offline.resources.food,69600);
   advanceCivilisation(offline,at+3*3600000);
-  assert.equal(offline.resources.food,36);
+  assert.equal(offline.resources.food,69600);
 });
 test("army upkeep adds to villager consumption without changing gross farm production",()=>{
   const state=restoreCivilisation({economyVersion:6,huts:2,population:2,
-    buildings:{farm:1},workers:{farm:1},resources:{food:100},troops:{warrior:12}},1000);
-  assert.equal(resourceRates(state).food,-.91);
+    buildings:{farm:1},workers:{farm:1},resources:{food:100},troops:{warrior:2}},1000);
+  assert.equal(resourceRates(state).food,-6.9);
   advanceCivilisation(state,2000);
-  assert.equal(state.resources.food,99.09);
+  assert.equal(state.resources.food,93.10);
 });

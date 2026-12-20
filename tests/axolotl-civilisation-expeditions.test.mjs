@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {advanceCivilisation,restoreCivilisation,serializeCivilisation,resourceCap,gather,startBuilding,buildingQuote} from "../script/axolotl-civilisation-core.mjs";
 import {DUNGEONS,dispatchDungeon,dungeonStatus,marchCapacity,startFort,fortQuote,wallSpace,usedWallSpace} from "../script/axolotl-civilisation-expeditions.mjs";
-import {armyFoodPerHour} from "../script/axolotl-civilisation-training.mjs";
+import {armyFoodPerSecond} from "../script/axolotl-civilisation-training.mjs";
 import {techUnlocked,landLimit,startResearch,acquireLand} from "../script/axolotl-civilisation-tech.mjs";
 const at=1_000_000;
 const seed = opts => restoreCivilisation({
@@ -21,7 +21,7 @@ test("opening dungeon has two ordinary Warriors, and a march reserves attackers 
   assert.equal(dispatchDungeon(state,2,{warrior:1},at),false);
   assert.equal(dispatchDungeon(state,1,{warrior:4},at),true);
   assert.equal(state.troops.warrior,8);
-  assert.equal(armyFoodPerHour(state),36);
+  assert.equal(armyFoodPerSecond(state),36);
   assert.equal(dispatchDungeon(state,1,{warrior:4},at),false);
   advanceCivilisation(state,at+59_999);
   assert.equal(state.expeditions.lastBattle,null);
