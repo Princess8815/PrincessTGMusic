@@ -148,7 +148,9 @@ test("already-hired heroes keep their roles and experience when their Inn no lon
  assert.equal(heroCapacity(s),1);
  assert.equal(s.heroes.reed.role,"mayor");
  assert.equal(s.heroes.reed.xp,400);
- assert.equal(s.heroes.ink.role,"military");
+ assert.equal(s.heroes.ink.role,"idle");
+ assert.equal(s.heroes.ink.xp,225);
+ assert.equal(assignHero(s,"ink","military"),false);
  assert.equal(s.buildings.tavern,2);
  assert.equal(hireHero(s,"lotus"),false);
  const before=constructionMillis(s,{seconds:20});

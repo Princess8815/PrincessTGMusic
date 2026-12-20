@@ -19,7 +19,7 @@ export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gol
 export const GATHER_IDS = Object.freeze(RESOURCE_IDS.slice(0, 4));
 export const LAND_CAP = 100;
 
-import {restoreHeroes,mayorStat,mayorTimeFactor,awardHeroXp,mayorId,heroLevel,heroJobMillis} from "./axolotl-civilisation-heroes.mjs";
+import {restoreHeroes,mayorStat,mayorTimeFactor,awardHeroXp,mayorId,heroLevel,heroJobMillis} from "./axolotl-civilisation-heroes.mjs?v=attack-commanders-1";
 const LEGACY_ECONOMY_VERSION = 5;
 const ECONOMY_VERSION = 6;
 const HERO_ECONOMY_VERSION = 7;

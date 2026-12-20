@@ -82,7 +82,7 @@ export function raidLootFact(event){
 }
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -159,7 +159,22 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   const heroPicker=el("label","civ-exp-hero","Commander ");
   const heroSelect=el("select");
   heroPicker.append(heroSelect);
-  let eligibleKey="";
+  const refreshCommanders=(picker,select,shown=true)=>{
+    const eligible=HERO_IDS.filter(id=>canLeadArmy(state,id)&&!heroAway?.(id));
+    const key=eligible.map(id=>id+":"+heroStats(state,id).level+":"+(heroName?.(id)??HEROES[id].name)).join(",");
+    if(select.dataset.roster!==key){
+      const prior=select.value;
+      select.replaceChildren(...["",...eligible].map(id=>{
+        const option=el("option","",id?(heroName?.(id)??HEROES[id].name)+" (Lv "+heroStats(state,id).level+")":"No hero");
+        option.value=id;return option;
+      }));
+      if(eligible.includes(prior))select.value=prior;
+      select.dataset.roster=key;
+    }
+    picker.hidden=!shown||!eligible.length;
+    if(!shown)select.value="";
+    select.disabled=picker.hidden||canSend?.()===false;
+  };
   const total=el("p","civ-exp-order-total");
   const travel=el("p","civ-exp-muted");
   const projectedCargo=el("p","civ-exp-muted");
@@ -168,7 +183,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   const reset=button("Clear selection");
   reset.addEventListener("click",()=>{
     for(const {input} of fields.values()) input.value="0";
-    error="";update();
+    heroSelect.value="";error="";update();
   });
   const dispatch=button("Send army","civ-exp-button civ-exp-primary");
   dispatch.type="submit";
@@ -183,7 +198,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const troops=picked();
     const tile=raidCity??nearestDungeonSite(state,selected,currentTime,cityTile?.());
     if(!tile || !send?.(tile.level,troops,heroSelect.value,tile)) error="The army could not leave. Check your troops and try again.";
-    else {error="";for(const {input} of fields.values()) input.value="0";}
+    else {error="";heroSelect.value="";for(const {input} of fields.values()) input.value="0";}
     update();
   });
   const marchStatus=el("p","civ-exp-banner");
@@ -292,7 +307,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const origin=anchor??mapGrid.querySelector('[data-world-x="'+popupTile.x+'"][data-world-y="'+popupTile.y+'"]')??mapGrid;
     const rect=origin.getBoundingClientRect();
     popupPoint=event?.detail>0?{x:event.clientX,y:event.clientY}:{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
-    popupMode="";inspector.hidden=false;
+    popupMode="";mapHero.value="";inspector.hidden=false;
     if(inspector.showPopover&&!inspector.matches(":popover-open"))inspector.showPopover();
     updateMap();placePopup();
     if(event?.detail===0)popupClose.focus({preventScroll:true});
@@ -328,6 +343,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const input=el("input");input.type="number";input.min="0";input.step="1";input.value="0";input.inputMode="numeric";
     const available=el("small");label.append(input,available);gatherUnits.append(label);return [troop.id,{label,input,available}];
   }));
+  const mapHeroLabel=el("label","civ-exp-hero","Commander "),mapHero=el("select");
+  mapHero.setAttribute("data-attack-commander","");mapHeroLabel.append(mapHero);
   const gatherHint=el("p","civ-exp-muted");
   const gatherButton=button("Send gathering team","civ-exp-button civ-exp-primary");gatherButton.type="submit";
   const gatherReset=button("Clear team");
@@ -335,7 +352,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
   let gatherError="";
   const resourceTeam=()=>Object.fromEntries([...resourceInputs].flatMap(([id,{input}])=>Number(input.value)>0?[[id,Number(input.value)]]:[]));
   function clearGatherTeam(){
-    for(const {input} of resourceInputs.values())input.value="0";gatherError="";
+    for(const {input} of resourceInputs.values())input.value="0";mapHero.value="";gatherError="";
   }
   gatherReset.addEventListener("click",()=>{clearGatherTeam();updateMap();});
   gatherForm.addEventListener("input",()=>{gatherError="";updateMap();});
@@ -343,12 +360,12 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     event.preventDefault();
     if(gatherButton.disabled||!selectedSite)return;
     const sendTeam=selectedSite.kind==="rival-city"||selectedSite.valley&&!selectedSite.valley.holding?.owner?fightRival:gatherResource;
-    if(sendTeam?.(selectedSite,resourceTeam())){clearGatherTeam();closeTilePopup(true);}
+    if(sendTeam?.(selectedSite,resourceTeam(),sendTeam===fightRival?mapHero.value:"")){clearGatherTeam();closeTilePopup(true);}
     else gatherError="Could not send the team. Check whether your troops are available.";
     updateMap();
   });
   const gatherHeading=el("h2","","Gather resources"), gatherDescription=el("p","civ-exp-muted","");
-  gatherForm.append(gatherHeading,gatherDescription,gatherUnits,gatherHint,gatherActions);
+  gatherForm.append(gatherHeading,gatherDescription,mapHeroLabel,gatherUnits,gatherHint,gatherActions);
   const flagLabel={neutral:"Neutral",ally:"Ally",enemy:"Enemy",barbarian:"Barbarian city",dungeon:"Dungeon",ancient:"Ancient city",capital:"Ancient Capital"};
   const makeFlag=kind=>{
     const flag=el("span","civ-map-flag");flag.dataset.mapFlag=kind;flag.setAttribute("aria-hidden","true");return flag;
@@ -843,6 +860,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     if(!attackTile.hidden)gatherForm.hidden=popupMode!=="attack";
     attackTile.setAttribute("aria-expanded",String(!attackTile.hidden&&!gatherForm.hidden));
     popupActions.hidden=attackTile.hidden&&scoutTile.hidden;
+    refreshCommanders(mapHeroLabel,mapHero,!gatherForm.hidden&&!!(rival||landBattle));
     txt(gatherHeading,landBattle?"Conquer valley":selectedSite?.historic?"Attack Ancient City":rival?"Attack rival city":"Gather resources");
     txt(gatherButton,landBattle?"Conquer valley":rival?"Send army":"Send gathering team");
     txt(gatherDescription,landBattle?"Defeat the garrison to add its production bonus to this city. Surviving troops return after the battle.":selectedSite?.historic?"Repeated assaults can weaken the garrison and lower loyalty. An open city slot is needed to claim it.":rival?"An attack may provoke the rival’s alliance. Surviving troops return after the battle.":
@@ -970,20 +988,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,g
     const dungeonTile=DUNGEON_TILES[stage.level-1];
     const current=target ? expeditionSiteStatus(state,target,currentTime) : dungeonTile ? dungeonSiteStatus(state,dungeonTile,currentTime) : dungeonStatus(state,stage.level,currentTime);
     const march=exp.march;
-    const eligible=HERO_IDS.filter(id=>canLeadArmy(state,id));
-    const key=eligible.map(id=>id+":"+heroStats(state,id).level).join(",");
-    if(heroSelect.options.length===0 || key!==eligibleKey){
-      const prior=heroSelect.value;
-      const options=["",...eligible].map(id=>{
-        const option=el("option","",id?HEROES[id].name+" (Lv "+heroStats(state,id).level+")":"No hero");
-        option.value=id;return option;
-      });
-      heroSelect.replaceChildren(...options);
-      if(eligible.includes(prior))heroSelect.value=prior;
-      eligibleKey=key;
-    }
-    heroPicker.hidden=!eligible.length;
-    heroSelect.disabled=!!march;
+    refreshCommanders(heroPicker,heroSelect);
+    heroSelect.disabled=heroSelect.disabled||!!march;
     txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
     txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"This dungeon is fully looted."+(current.readyAt>currentTime?" Restocks in "+restockClock(current.readyAt-currentTime)+".":""):raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Dungeon site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));

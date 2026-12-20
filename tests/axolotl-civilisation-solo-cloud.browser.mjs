@@ -323,7 +323,7 @@ try {
  await ready(mudgate+'.textContent==="Restocking 4:59"');
  await v("window.ts+=299_000");
  await ready(mudgate+'.textContent==="Ready"');
- await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(sessionStorage.goldFixture==='pending'){sessionStorage.goldFixture='done';const key="+JSON.stringify(key)+";const game=JSON.parse(localStorage.getItem(key));Object.assign(game.capital,{population:1000,taxRate:10,loyalty:{value:90,grievance:0,seconds:0},lastTickAt:game.savedAt});game.capital.resources.gold=90000;game.capital.buildings.tavern=1;game.capital.city.base.tavern=1;game.capital.city.levels.feastingHall=1;localStorage.setItem(key,JSON.stringify(game));}"});
+ await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(sessionStorage.goldFixture==='pending'){sessionStorage.goldFixture='done';const key="+JSON.stringify(key)+";const game=JSON.parse(localStorage.getItem(key));Object.assign(game.capital,{population:1000,taxRate:10,loyalty:{value:90,grievance:0,seconds:0},lastTickAt:game.savedAt});game.capital.resources.gold=90000;game.capital.resources.food=500000;game.capital.troops.warrior=60;game.capital.buildings.rallyStation=1;game.capital.city.base.rallyStation=1;game.capital.buildings.tavern=1;game.capital.city.base.tavern=1;game.capital.city.levels.feastingHall=1;localStorage.setItem(key,JSON.stringify(game));}"});
  await v('sessionStorage.goldFixture="pending"');
  await c("Page.navigate",{url:city});
  await ready('document.querySelector("[data-rate=gold]")?.textContent==="+100/h"');
@@ -342,6 +342,19 @@ try {
  const replacement=await v(recruits);assert.equal(replacement[0],first[0]);assert.equal(replacement[2],first[2]);
  await v("window.ts+=300000");
  await ready("JSON.stringify("+recruits+")!=="+JSON.stringify(JSON.stringify(replacement))+"&&"+recruits+".length===3");
+ assert.deepEqual(await v('[...document.querySelector("#tavern-panel [data-civ-heroes] select").options].map(option=>option.textContent)'),["Unassigned","Mayor"]);
+ await v('document.querySelector("#tavern-panel").close();window.confirm=()=>true;');
+ await click("[data-civ-view=map]");
+ await v('(()=>{const p=document.querySelector(".civ-exp-map-legend select");p.value="ancient-18-1";p.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ await ready('document.querySelector("#civ-map-tile-title").textContent==="Ancient Capital"');
+ await click(".civ-map-tile-actions button:first-child");
+ await ready('!document.querySelector("[data-attack-commander]").parentElement.hidden && document.querySelector("[data-attack-commander]").options.length===2');
+ await v('(()=>{const f=document.querySelector("[data-attack-commander]").closest("form");const unit=f.querySelectorAll("input")[1];unit.value="2";f.querySelector("[data-attack-commander]").value='+JSON.stringify(first[1])+';unit.dispatchEvent(new Event("input",{bubbles:true}));})()');
+ assert.ok(await v('!document.querySelector("form:has([data-attack-commander]) button[type=submit]").disabled'),await v('document.querySelector("[data-attack-commander]").closest("form").textContent'));
+ await click("form:has([data-attack-commander]) button[type=submit]");
+ await ready('Object.values(JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).rivalMarches??{}).some(order=>order.hero==='+JSON.stringify(first[1])+')');
+ assert.ok(await v('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')).capital.heroes['+JSON.stringify(first[1])+'].role==="idle"'));
+ console.log("A hero selected on a map attack marched while remaining Unassigned in the city roster.");
  console.log("Inn shows only three recruits, fills a hire vacancy, and rotates after five minutes.");
  console.log("Gold counter shows hourly taxes and the existing 1 trillion capacity.");
  console.log("Mudgate shows its own countdown and returns to Ready on restock.");

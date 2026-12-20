@@ -86,7 +86,7 @@ export function restoreHeroes(saved, tavern) {
     const item = saved?.[id];
     if (!item || !Number.isSafeInteger(item.xp) || !roles.includes(item.role)) continue;
     const xp=Math.max(0,item.xp), level=heroLevel(xp);
-    const role=item.role==="mayor"&&Object.values(heroes).some(h=>h.role==="mayor")?"idle":item.role;
+    const role=item.role==="mayor"&&!Object.values(heroes).some(h=>h.role==="mayor")?"mayor":"idle";
     // Old heroes retain all stats already earned. New heroes spend one point per earned level.
     const row={xp,role};
     if(Number.isInteger(item.baseLevel)&&item.baseLevel>=1&&item.baseLevel<=level){
@@ -117,7 +117,7 @@ export function hireHero(state,id,scope="",options) {
   return true;
 }
 export function assignHero(state,id,role) {
-  if (!HERO_IDS.includes(id) || !["idle","mayor","military"].includes(role) || !state.heroes[id] ||
+  if (!HERO_IDS.includes(id) || !["idle","mayor"].includes(role) || !state.heroes[id] ||
       state.heroes[id].role === role || state.expeditions?.march?.hero === id) return false;
   if (role==="mayor") for (const row of Object.values(state.heroes)) if(row.role==="mayor") row.role="idle";
   state.heroes[id].role=role;
