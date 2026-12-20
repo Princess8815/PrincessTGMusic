@@ -28,7 +28,12 @@ const hallU=COURTYARD_LINES[hallCol],hallV=COURTYARD_LINES[hallRow];
 export const HALL_PLAZA=Object.freeze({width:LOT_WIDTH,depth:LOT_WIDTH});
 const [hallX,hallY]=point(hallU,hallV);
 export const TOWN_HALL_SITE=Object.freeze({x:hallU,y:hallV,px:hallX,py:hallY});
-const spots=[];
+// Rear blocks use seven building plots apiece. The front blocks have all nine.
+export const TOWN_WALL_RESERVES=Object.freeze([[0,0],[1,0],[3,0],[hallCol,hallRow]].map(Object.freeze));
+const reserved=new Set(TOWN_WALL_RESERVES.map(([col,row])=>col+","+row));
+const vacant=[];
+const rebuilt=new Set();
+const cells=[];
 for(let r=0;r<6;r++)for(let c=0;c<6;c++){
   if((r===0||r===5)&&(c===0||c===5))continue;
   // Only scenery coordinates change; the same 32 plot ids keep their buildings.
@@ -36,11 +41,20 @@ for(let r=0;r<6;r++)for(let c=0;c<6;c++){
   if(c===hallCol&&r===hallRow){col=0;row=0;}
   if(c===hallCol-1&&r===hallRow){col=0;row=5;}
   if(c===hallCol&&r===hallRow+1){col=5;row=0;}
+  const key=col+","+row;
+  cells.push(reserved.has(key)?null:[col,row]);
+  if(!reserved.has(key))rebuilt.add(key);
+}
+for(let row=0;row<6;row++)for(let col=0;col<6;col++){
+  const key=col+","+row;
+  if(!reserved.has(key)&&!rebuilt.has(key))vacant.push([col,row]);
+}
+export const TOWN_SITES=Object.freeze(cells.map(cell=>{
+  const [col,row]=cell??vacant.shift();
   const x=COURTYARD_LINES[col],y=COURTYARD_LINES[row];
   const [px,py]=point(x,y);
-  spots.push(Object.freeze({x,y,px,py}));
-}
-export const TOWN_SITES=Object.freeze(spots);
+  return Object.freeze({x,y,px,py,col,row});
+}));
 export function directionalTownSite(index,key){
   const a=TOWN_SITES[index];
   if(!a)return -1;
@@ -115,6 +129,15 @@ export function makeTownScene(doc){
   const back=layer();
   wall(doc,back,.14,.14,7.65,.22);wall(doc,back,.14,.14,.22,7.65);
   tower(doc,back,.04,.04);tower(doc,back,7.48,.05);tower(doc,back,.05,7.48);
+  for(const [col,row] of TOWN_WALL_RESERVES){
+    if(col===hallCol&&row===hallRow)continue;
+    const x=COURTYARD_LINES[col],y=COURTYARD_LINES[row];
+    // Stone aprons connect the reserved spaces to the back wall, not to the lot grid.
+    tile(doc,back,x-.30,.34,.60,y-.06,0,"#a9a493","#928975");
+    solid(doc,back,x-.22,.34,.44,.78,12,stone);
+    solid(doc,back,x-.26,y-.22,.52,.47,12,pillar);
+    for(const off of [-.23,0,.19])solid(doc,back,x+off,y-.22,.09,.10,4,pillar,12);
+  }
   for(const [i,[u,v]] of [[.66,2.15],[.66,4.2],[.66,6.5],[2.15,.67],[4.05,.67],[6.15,.67],[.68,.69],[1.64,.69],[7.23,4.8],[5.76,7.25]].entries())tree(doc,back,u,v,i);
   const front=layer();
   wall(doc,front,7.67,.37,.20,7.36);

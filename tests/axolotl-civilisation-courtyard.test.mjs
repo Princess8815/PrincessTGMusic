@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {COURTYARD_LINES as line,TOWN_HALL_SITE as hall,TOWN_SITES as sites,HALL_PLAZA,LOT_WIDTH,directionalTownSite} from "../script/axolotl-civilisation-city-isometric.mjs";
+import {COURTYARD_LINES as line,TOWN_HALL_SITE as hall,TOWN_SITES as sites,HALL_PLAZA,LOT_WIDTH,TOWN_WALL_RESERVES,directionalTownSite} from "../script/axolotl-civilisation-city-isometric.mjs";
 
 test("Town Hall and all 32 plots snap to the same courtyard lines without overlap",()=>{
   assert.equal(sites.length,32);
@@ -14,6 +14,11 @@ test("Town Hall and all 32 plots snap to the same courtyard lines without overla
   }
   assert.deepEqual([sites[6].x,sites[6].y],[line[0],line[5]]);
   assert.deepEqual([sites[13].x,sites[13].y],[line[5],line[0]]);
-  assert.equal(sites.filter(p=>p.x===line[5]&&p.y===line[5]).length,0);
+  const quadrants=[0,0,0,0];
+  for(const {row,col} of sites)quadrants[Number(row>=3)*2+Number(col>=3)]++;
+  assert.deepEqual(quadrants,[7,7,9,9]);
+  assert.equal(TOWN_WALL_RESERVES.length,4);
+  assert.ok(TOWN_WALL_RESERVES.every(([c,r])=>!sites.some(s=>s.col===c&&s.row===r)));
+  assert.equal(sites.filter(p=>p.x===line[5]&&p.y===line[5]).length,1);
   assert.ok(directionalTownSite(6,"ArrowRight")>=0);
 });
