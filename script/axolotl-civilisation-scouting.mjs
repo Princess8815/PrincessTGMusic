@@ -30,6 +30,7 @@ function estimate(n,mode){
 // Quantity bands recorded by Classic players (Guides For Evony, October 2009).
 const bands=[[1,24,"Few"],[25,49,"Pack"],[50,99,"Lots"],[100,249,"Horde"],[250,499,"Throng"],[500,999,"Swarm"],
   [1000,2499,"Zounds"],[2500,4999,"Legion"],[5000,9999,"Bulk"],[10000,20_000_000,"Giga"]];
+export const classicScoutBandUpper=band=>bands.find(([, ,label])=>label===band)?.[1]??0;
 function classicScoutIntel(roster,level,details){
   const exact=level>=10;
   const troops=ids.flatMap(id=>{
@@ -86,6 +87,6 @@ export function resolveScouting({attackers,defenders,attackerInformatics,defende
   return {
     attackerSurvivors,defenderSurvivors,attackerLosses,defenderLosses,
     attackReport:{sent,lost:attackerLosses,survived:attackerSurvivors,disclosed,intel},
-    defenseReport:attackerSurvivors?null:{sent,eliminated:attackerLosses,defending,lost:defenderLosses,survived:defenderSurvivors},
+    defenseReport:{sent,eliminated:attackerLosses,defending,lost:defenderLosses,survived:defenderSurvivors},
   };
 }

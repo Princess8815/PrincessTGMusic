@@ -26,24 +26,24 @@ test("the attacker always gets an attempt report, but must remove at least ten p
   assert.equal(fractions.attackReport.intel,null);
 });
 
-test("only Scouts fall, and a defending report appears only on complete interception",()=>{
+test("only Scouts fall, and the defender gets a report whether or not enemy Scouts escape",()=>{
   const defenders={scout:5,warrior:700,catapult:90};
   const escape=resolveScouting({attackers:{scout:6},defenders,attackerInformatics:3,defenderInformatics:3});
   assert.equal(escape.attackerSurvivors,1);
   assert.equal(escape.defenderSurvivors,0);
-  assert.equal(escape.defenseReport,null);
+  assert.deepEqual(escape.defenseReport,{sent:6,eliminated:5,defending:5,lost:5,survived:0});
   assert.deepEqual(defenders,{scout:5,warrior:700,catapult:90});
   const stopped=resolveScouting({attackers:{scout:5},defenders,attackerInformatics:3,defenderInformatics:3});
   assert.deepEqual(stopped.defenseReport,{sent:5,eliminated:5,defending:5,lost:5,survived:0});
   const asym=resolveScouting({attackers:{scout:5},defenders,attackerInformatics:10,defenderInformatics:0});
   assert.ok(asym.attackerSurvivors>0);
-  assert.equal(asym.defenseReport,null);
+  assert.equal(asym.defenseReport.eliminated,5-asym.attackerSurvivors);
 });
 
 test("undefended scouting reads visible troop types, with only Informatics ten exposing exact numbers",()=>{
   const defenders={archer:217,worker:4};
   const scout=level=>resolveScouting({attackers:{scout:2},defenders,attackerInformatics:level});
-  assert.equal(scout(1).defenseReport,null);
+  assert.deepEqual(scout(1).defenseReport,{sent:2,eliminated:0,defending:0,lost:0,survived:0});
   assert.deepEqual(scout(1).attackReport.intel,{level:1,mode:"presence",troops:[{id:"worker"},{id:"archer"}]});
   assert.deepEqual(scout(3).attackReport.intel.troops[1],{id:"archer",min:100,max:999});
   assert.deepEqual(scout(6).attackReport.intel.troops[1],{id:"archer",min:210,max:219});

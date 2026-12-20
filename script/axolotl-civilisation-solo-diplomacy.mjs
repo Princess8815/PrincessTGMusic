@@ -1,4 +1,4 @@
-import {soloAllianceCapacity,soloJoinRequirement} from "./axolotl-civilisation-solo-ai.mjs?v=beginner-truce-2";
+import {soloAllianceCapacity,soloJoinRequirement} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
 
 export function mountSoloAlliance(root,{state,stats,cities,action}){
   const doc=root.ownerDocument, button=doc.querySelector("[data-solo-alliance]"), dialog=root.querySelector("[data-solo-alliance-dialog]");

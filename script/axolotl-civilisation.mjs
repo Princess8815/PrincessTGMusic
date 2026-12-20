@@ -4,12 +4,12 @@ import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyBattle,recordHeroLoyaltyRecruit} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=2";
-import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=classic-2";
+import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=rival-recon-1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=1";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
-import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=beginner-truce-2";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=beginner-truce-2";
+import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=rival-recon-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=rival-recon-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=market-wheel-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs";
@@ -361,22 +361,27 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   let scoutCasualties=false;
   function resolveNpcScout(order,target){
     const slot=roster().find(c=>String(cityId(c))===String(target.id));
-    if(!slot)return {enemyWiped:false};
+    if(!slot)return null;
     const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
     if(slot.id===realm.active)advanceCity(order.arrivesAt);
     else advanceCivilisation(updateValleyRates(city,slot),order.arrivesAt,{unlimitedOffline:true});
     const rival=ai.rivals.find(row=>row.id===order.attacker);
     const result=resolveScouting({attackers:order.troops,defenders:city.troops,
       attackerInformatics:Math.min(10,Math.floor((rival?.tier??1)/2)),classic:true,gatesOpen:city.gatesOpen!==false,
+      details:{wallHp:wallDurability(city),forts:city.expeditions.forts,tech:city.techLevels},
       attackerTech:rival?soloRivalDefense(ai,rival.id,{at:order.arrivesAt})?.tech:{},defenderTech:city.techLevels,defenderHeroAttack:mayorStat(city,"attack")});
-    if(!result)return {enemyWiped:false};
+    if(!result)return null;
     if(result.defenderLosses>0){
       city.troops.scout=result.defenderSurvivors;scoutCasualties=true;
       if(slot.id!==realm.active){if(slot.id===1)capitalRaw=pack(city);else realm.cities[slot.id-2].state=pack(city);}
     }
-    return {enemyLosses:result.attackerLosses,enemyWiped:!!result.defenseReport,
-      facts:result.defenseReport?[{label:"Enemy Scouts eliminated",value:displayNum(result.attackerLosses)},
-        {label:"Your Scout losses",value:displayNum(result.defenderLosses)}]:[]};
+    const defense=result.defenseReport;
+    return {enemyLosses:defense.eliminated,enemyWiped:result.attackerSurvivors===0,
+      intel:result.attackReport.intel,wallLevel:wallLevel(city),
+      facts:[{label:"Enemy Scouts sent",value:displayNum(defense.sent)},
+        {label:"Enemy Scouts eliminated",value:displayNum(defense.eliminated)},
+        {label:"Enemy Scouts escaped",value:displayNum(result.attackerSurvivors)},
+        {label:"Your Scout losses",value:displayNum(defense.lost)}]};
   }
   const battleLosses=(before,after)=>Object.fromEntries(Object.entries(before??{}).flatMap(([id,count])=>{
     const lost=Math.max(0,count-(after?.[id]??0));return lost?[[id,lost]]:[];
@@ -928,6 +933,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const horizon=Math.min(time,...due,hallDeadline<=ai.updatedAt?Infinity:hallDeadline);
     const wasCatchingUp=catchingUp();
     scoutCasualties=false;
+    const scoutsBefore=ai.scouts.map(order=>order.id).join();
     const events=advanceSoloAi(ai,horizon,{cities:aiCities(),stats:aiStats(),resolveRaid:resolveNpcRaid,resolveScout:resolveNpcScout,loseCity:(id,order)=>ai.difficulty==="easy"?false:loseSoloCity(id,order)});
     if(events?.length)empireNotice=events.at(-1).message??empireNotice;
     if(ai.gameOver){retainCampaign(true);return true;}
@@ -940,7 +946,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const marches=runRivalMarches(deliveredAt), settled=runSettlement(deliveredAt), transferred=processMayorTransfers(deliveredAt), traded=runMarketDeliveries(deliveredAt), relieved=runRelief(deliveredAt);
     const newCityKnowledge=knownCityCount!==realm.cities.length||settled?publishSharedResearch():false;
     const unprotected=hallDeadline<=deliveredAt&&endSoloProtection(ai,"townHall",hallDeadline);
-    if(relieved||traded||learned||newCityKnowledge||unlockedBefore||unprotected||marches||backgroundMarches||settled||transferred||scoutCasualties||events?.length||wasCatchingUp&&!catchingUp())retainCampaign(true);
+    if(scoutsBefore!==ai.scouts.map(order=>order.id).join()||relieved||traded||learned||newCityKnowledge||unlockedBefore||unprotected||marches||backgroundMarches||settled||transferred||scoutCasualties||events?.length||wasCatchingUp&&!catchingUp())retainCampaign(true);
     return advanced||relieved||traded||learned||newCityKnowledge||marches||backgroundMarches||settled||transferred||scoutCasualties||unlockedBefore||unprotected||!!events?.length;
   }
   function advanceForOrder(time){

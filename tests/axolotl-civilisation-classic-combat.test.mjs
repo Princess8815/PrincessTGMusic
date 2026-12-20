@@ -28,7 +28,7 @@ test("a closed gate preserves the city's scouts; low Informatics bands and level
  const low=resolveScouting({...args,attackerInformatics:1});
  assert.equal(low.attackerSurvivors,1);
  assert.equal(low.defenderLosses,0);
- assert.equal(low.defenseReport,null);
+ assert.deepEqual(low.defenseReport,{sent:1,eliminated:0,defending:0,lost:0,survived:0});
  assert.deepEqual(low.attackReport.intel.troops.find(t=>t.id==="archer"),{id:"archer",min:250,max:499,band:"Throng"});
  assert.equal(low.attackReport.intel.wallHp,undefined);
  const high=resolveScouting({...args,attackerInformatics:10}).attackReport.intel;

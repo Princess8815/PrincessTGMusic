@@ -6,6 +6,7 @@ import {createSoloAi,recordSoloScoutReport,loseRivalScouts,endSoloProtection,sol
 const min=60000, started=1_000_000;
 const one={id:1,name:"Pond City",region:0,x:16,y:16},two={id:2,name:"River City",region:0,x:24,y:23};
 const game=id=>restoreSoloAi({startedAt:started,protectionEndedBy:"townHall",protectionEndedAt:started},id,started);
+const undefended=()=>({intel:{level:5,troops:[]},wallLevel:0});
 
 test("existing Solo saves default to Normal and all modes grow civic rivals at the specified speeds",()=>{
   assert.equal(restoreSoloAi({},undefined,started).difficulty,"normal");
@@ -31,13 +32,16 @@ test("Easy issues a persistent warning and raids only, even if every assault win
   const ai=game("easy"), calls=[];
   advanceSoloAi(ai,started+50*min,{cities:[one],resolveRaid:()=>calls.push(1)});
   assert.equal(calls.length,0,"the player has time to respond");
+  const scout=ai.scouts[0];assert.ok(scout);
+  assert.equal(ai.incoming.length,0);
+  advanceSoloAi(ai,scout.arrivesAt,{cities:[one],resolveScout:undefended});
   const warning=ai.incoming[0];
   assert.equal(warning.kind,"raid");
-  assert.ok(warning.arrivesAt>started+50*min);
+  assert.ok(warning.arrivesAt>scout.arrivesAt);
   assert.equal(ai.events.find(e=>e.type==="incoming").cityId,one.id);
-  const restored=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,started+51*min);
+  const restored=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,scout.arrivesAt);
   const attacked=[];
-  for(let t=1;t<=5;t++)advanceSoloAi(restored,started+t*60*min,{cities:[one],resolveRaid:order=>{attacked.push(order.kind);return {won:true};},loseCity:()=>assert.fail("Easy must not capture cities")});
+  for(let t=1;t<=5;t++)advanceSoloAi(restored,started+t*60*min,{cities:[one],resolveScout:undefended,resolveRaid:order=>{attacked.push(order.kind);return {won:true};},loseCity:()=>assert.fail("Easy must not capture cities")});
   assert.ok(attacked.length>1);
   assert.ok(attacked.every(kind=>kind==="raid"));
   assert.equal(restored.gameOver,false);
@@ -106,18 +110,25 @@ test("attacking a member can trigger a separate alliance retaliation, respecting
  for(const difficulty of ["peaceful","easy","normal","hard"]){
    const ai=game(difficulty);
    ai.seed=0;
+   for(const id of ai.alliances.find(a=>a.id==="reed-pact").members.filter(id=>id!=="rival-1")){
+     const rival=ai.rivals.find(r=>r.id===id);rival.power=1800;rival.tier=4;
+   }
    const before=soloRivalDefense(ai,"rival-1");
    assert.ok(before.troops.warrior>0);assert.equal(before.wallHp,0);
    const attack=soloRivalAttack(ai,"rival-1",{cityId:one.id,cityName:one.name,now:started+min,won:true,defendersRemaining:{}});
    assert.equal(attack.ok,true);
    assert.ok(ai.rivals[0].power<24);
    if(difficulty==="peaceful"){assert.equal(attack.retaliation,null);continue;}
-   const order=attack.retaliation;
-   assert.ok(order.reaction&&order.attacker!=="rival-1");
-   assert.ok(ai.alliances.find(a=>a.id==="reed-pact").members.includes(order.attacker));
-   assert.equal(order.cityId,one.id);
-   assert.equal(order.arrivesAt>started+min,true);
-   assert.equal(restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,started+min).incoming[0].reaction,true);
+   const scout=attack.retaliation;
+   assert.ok(scout.reaction&&scout.attacker!=="rival-1");
+   assert.ok(ai.alliances.find(a=>a.id==="reed-pact").members.includes(scout.attacker));
+   assert.equal(scout.cityId,one.id);
+   assert.equal(ai.incoming.length,0);
+   const restored=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,started+min);
+   assert.equal(restored.scouts[0].reaction,true);
+   advanceSoloAi(restored,scout.arrivesAt,{cities:[one],resolveScout:undefended});
+   const order=restored.incoming[0];
+   assert.equal(order.reaction,true);assert.equal(order.attacker,scout.attacker);
    if(difficulty==="easy")assert.equal(order.kind,"raid");
    if(difficulty==="hard")assert.equal(order.kind,"siege");
  }
@@ -132,14 +143,20 @@ test("auto and manual reinforcements come only from actual alliance members",()=
    member.allianceId=a.id;
    for(const id of a.members.slice(1))ai.rivals.find(r=>r.id===id).readyAt=started+24*60*min;
    ai.playerAlliance=a.id;
-   ai.seed=1972; // First and second seeded draws both permit a response.
+   a.wars.push("reed-pact");
+   for(const id of ai.alliances.find(x=>x.id==="reed-pact").members.filter(id=>id!=="rival-1")){
+     const rival=ai.rivals.find(r=>r.id===id);rival.power=1800;rival.tier=4;
+   }
+   ai.seed=0;
    const attacked=soloRivalAttack(ai,"rival-1",{cityId:one.id,now:started+min,won:false});
    assert.ok(attacked.retaliation);
-   assert.ok(attacked.retaliation.support.warrior>0);
+   advanceSoloAi(ai,attacked.retaliation.arrivesAt,{cities:[one],resolveScout:undefended});
+   const march=ai.incoming.find(order=>order.reaction);
+   assert.ok(march.support.warrior>0);
    assert.ok(member.readyAt>started+min);
    const sent=ai.events.find(e=>e.type==="plan");
    assert.match(sent.message,new RegExp(member.name));
-   assert.ok(!soloAllianceAction(ai,"defend",{id:attacked.retaliation.id},{now:started+min}).ok);
+   assert.ok(!soloAllianceAction(ai,"defend",{id:march.id},{now:attacked.retaliation.arrivesAt}).ok);
  }
 });
 
@@ -287,7 +304,7 @@ test("reaching Town Hall 5 in any owned city or launching an attack permanently 
  protectedCatchup(ai,completedAt,{cities:[one,{...two,state:{buildings:{townHall:5}}}]});
  assert.equal(soloProtectionActive(ai),false);
  assert.equal(ai.protectionEndedAt,completedAt);
- assert.equal(ai.incoming[0].issuedAt,completedAt);
+ assert.equal(ai.incoming.length,0,"reaching Town Hall 5 allows reconnaissance, not a blind attack");
  const saved=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",completedAt);
  assert.equal(soloProtectionActive(saved),false);
  assert.equal(saved.protectionEndedBy,"townHall");
@@ -331,19 +348,19 @@ test("protected saves discard pending raids, spy missions and alerts without era
 
 function readyCovert(ai){
  ai.seed=1972;
- ai.nextAttack=started+min;ai.nextScout=started;
+ ai.nextAttack=started+min;
  ai.nextTick=ai.nextAlliance=ai.nextPlan=started+30*min;
  const rival=ai.rivals[0];rival.power=900;rival.tier=3;
  return ai;
 }
-test("covert Scout-only missions replace a regular march, replay at exact arrival, and report only full interception",()=>{
+test("covert Scout-only missions precede a march, replay at exact arrival, and report every scouting attempt",()=>{
  const source=readyCovert(game("normal")), time=started+min;
  advanceSoloAi(source,time,{cities:[one]});
  assert.equal(source.incoming.length,0);assert.equal(source.events.length,0);
  assert.equal(source.scouts.length,1);
  const order=source.scouts[0];
  assert.equal(order.kind,"scout");assert.deepEqual(Object.keys(order.troops),["scout"]);
- assert.ok(order.arrivesAt>time);assert.ok(source.nextScout-time>=4*60*min);
+ assert.ok(order.arrivesAt>time);assert.equal(order.issuedAt,time);
  const facts=[{label:"Scouts stopped",value:String(order.troops.scout)}];
  for(const enemyWiped of [false,true]){
    const copy=restoreSoloAi(JSON.parse(JSON.stringify(source)),"normal",time);
@@ -355,12 +372,11 @@ test("covert Scout-only missions replace a regular march, replay at exact arriva
    }});
    assert.equal(calls,1);assert.equal(copy.scouts.length,0);assert.equal(copy.incoming.length,0);
    advanceSoloAi(copy,order.arrivesAt+1,{cities:[one],resolveScout:()=>assert.fail("Already replayed")});
-   assert.equal(copy.events.length,Number(enemyWiped));
-   if(enemyWiped){
-     const report=copy.events[0];assert.equal(report.type,"scoutDefense");assert.equal(report.at,order.arrivesAt);
-     assert.deepEqual(report.facts,facts);
-     assert.equal(copy.rivals[0].scoutDamage,order.troops.scout);
-   }
+   assert.equal(copy.events.length,1);
+   const report=copy.events[0];assert.equal(report.type,"scoutDefense");assert.equal(report.at,order.arrivesAt);
+   assert.deepEqual(report.facts,facts);
+   assert.equal(report.won,enemyWiped);
+   assert.equal(copy.rivals[0].scoutDamage,enemyWiped?order.troops.scout:0);
  }
 });
 test("protected Normal and Peaceful never schedule hostile scouting",()=>{
@@ -436,4 +452,52 @@ test("Easy replays old siege orders without allowing conquest or displaying sieg
  assert.equal(restored.gameOver,false);
  assert.equal(restored.events.filter(e=>e.type==="raid").length,3);
  assert.ok(restored.events.every(e=>e.type!=="lost"&&e.type!=="siege"));
+});
+test("favorable intel produces a real army only after the same rival scouts that city",()=>{
+ const ai=readyCovert(game("normal")), at=started+min;
+ advanceSoloAi(ai,at,{cities:[one]});
+ assert.equal(ai.incoming.length,0);
+ const scout=ai.scouts[0];
+ const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),"normal",at);
+ assert.equal(copy.scouts[0].attackKind,scout.attackKind);
+ advanceSoloAi(copy,scout.arrivesAt-1,{cities:[one],resolveScout:()=>assert.fail("scout still traveling")});
+ assert.equal(copy.incoming.length,0);
+ advanceSoloAi(copy,scout.arrivesAt,{cities:[one],resolveScout:undefended});
+ assert.equal(copy.incoming.length,1);
+ assert.equal(copy.incoming[0].issuedAt,scout.arrivesAt);
+ assert.equal(copy.incoming[0].attacker,scout.attacker);
+ assert.equal(copy.incoming[0].cityId,scout.cityId);
+ assert.ok(Object.values(copy.incoming[0].troops).reduce((a,b)=>a+b)>=8);
+ advanceSoloAi(copy,scout.arrivesAt+1,{cities:[one],resolveScout:()=>assert.fail("no duplicate scout")});
+ assert.equal(copy.incoming.length,1);
+});
+
+test("no runner, strong troops, fortifications and tiny armies all stop a raid",()=>{
+ const at=started+min;
+ for(const outcome of [
+   {enemyWiped:true,enemyLosses:10},
+   {enemyWiped:false,intel:null},
+   {intel:{level:4,troops:[{id:"archer",min:100,max:249}]},wallLevel:0},
+   {intel:{level:3,troops:[]},wallLevel:6},
+   {intel:{level:8,troops:[],wallHp:4000,fortifications:[{id:"archerTower",band:"Horde"}]},wallLevel:2}
+ ]){
+   const a=readyCovert(game("normal"));
+   advanceSoloAi(a,at,{cities:[one]});
+   assert.equal(a.scouts.length,1);
+   advanceSoloAi(a,a.scouts[0].arrivesAt,{cities:[one],resolveScout:()=>outcome});
+   assert.equal(a.incoming.length,0,JSON.stringify(outcome));
+ }
+ const small=readyCovert(game("normal"));
+ for(const rival of small.rivals){rival.tier=2;rival.power=90;}
+ advanceSoloAi(small,at,{cities:[one],resolveScout:undefended});
+ assert.equal(small.scouts.length,0);assert.equal(small.incoming.length,0);
+});
+
+test("restoring a save cancels old two-troop marches without deleting past battles",()=>{
+ const ai=game("normal");
+ ai.incoming.push({id:"too-small",attacker:"rival-1",cityId:one.id,kind:"raid",issuedAt:started,arrivesAt:started+min,troops:{warrior:2}});
+ ai.events.push({id:"old-warning",type:"incoming",orderId:"too-small"},{id:"past-battle",type:"raid",loot:3});
+ const restored=restoreSoloAi(ai,"normal",started);
+ assert.equal(restored.incoming.length,0);
+ assert.deepEqual(restored.events.map(e=>e.id),["past-battle"]);
 });
