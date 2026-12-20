@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSoloAi,restoreSoloAi,advanceSoloAi,endSoloProtection} from "../script/axolotl-civilisation-solo-ai.mjs";
+import {createSoloAi,restoreSoloAi,advanceSoloAi,endSoloProtection,recordSoloScoutReport,soloProtectionActive} from "../script/axolotl-civilisation-solo-ai.mjs";
 import {startNpcWorld,npcCities,npcCityAt,npcCityCount,npcSlotOpen,npcSiegeVictory,transferNpcCity,nextNpcWorldStep} from "../script/axolotl-civilisation-npc-world.mjs";
+import {npcConstructionRate} from "../script/axolotl-civilisation-npc-pacing.mjs";
 import {BARBARIAN_TILES,resourceTile} from "../script/axolotl-civilisation-world-map.mjs";
 import {abandonedCity} from "../script/axolotl-civilisation-abandoned.mjs";
 
@@ -120,4 +121,78 @@ test("Autonomous Barbarian expeditions finish a siege and cannot seize a reserve
     nextNpcWorldStep(ai,at+i*15*minute,policy,()=>{});
   }
   assert.equal(npcCityAt(ai,target)?.owner,leader.id);
+});
+
+test("each NPC keeps a distinct pace and reload does not reroll growth",()=>{
+  const early=createSoloAi("easy",at), normal=createSoloAi("normal",at);
+  assert.equal(new Set(early.rivals.map(r=>npcConstructionRate(r.id))).size,early.rivals.length);
+  const now=at+90*minute;
+  advanceSoloAi(early,now);advanceSoloAi(normal,now);
+  assert.ok(early.rivals.every((r,i)=>r.power<normal.rivals[i].power));
+  assert.ok(early.rivals.reduce((n,r)=>n+r.power,0)/early.rivals.length>45);
+  assert.ok(new Set(early.rivals.map(r=>r.power)).size>=15);
+  const copy=restoreSoloAi(JSON.parse(JSON.stringify(early)),undefined,now);
+  advanceSoloAi(early,now+90*minute);advanceSoloAi(copy,now+90*minute);
+  assert.deepEqual(copy.rivals.map(r=>[r.power,r.tier]),early.rivals.map(r=>[r.power,r.tier]));
+});
+
+test("a civic NPC siege is blocked during shared truce, but qualifying attacks lift it and PvE remains open",()=>{
+  for(const difficulty of ["easy","normal","hard"]){
+    const ai=createSoloAi(difficulty,at),[a,,b]=ai.rivals;
+    powerUp(a);
+    const target=position(b);
+    const pve={...BARBARIAN_TILES.find(t=>t.level===1),region:1,name:"Barbarian City"};
+    const prior=b.power;
+    const initial=advanceSoloAi(ai,at+minute,{territory:empty});
+    assert.ok(b.power>=prior);
+    assert.ok(!initial.some(e=>e.type==="war"));
+    assert.ok(recordSoloScoutReport(ai,"scoutAttack",{at:at+minute,cityId:1,message:"Recon completed",targetId:b.id}));
+    const later=at+2*minute;
+    assert.deepEqual(npcSiegeVictory(ai,a.id,target,later),{loyalty:100,captured:false});
+    assert.deepEqual(npcSiegeVictory(ai,a.id,pve,later),{loyalty:80,captured:false});
+    const restored=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,later);
+    assert.ok(soloProtectionActive(restored));
+    endSoloProtection(ai,"attack",later);
+    assert.deepEqual(npcSiegeVictory(ai,a.id,target,later),{loyalty:80,captured:false});
+  }
+});
+
+test("autonomous civic alliance war cannot schedule or resolve attacks during the beginner truce, even after the Normal 72h clock",()=>{
+  for(const difficulty of ["easy","normal","hard"]){
+    const ai=createSoloAi(difficulty,at),[a,,b]=ai.rivals;
+    powerUp(a);
+    const source=ai.alliances.find(x=>x.id===a.allianceId);
+    const victim=ai.alliances.find(x=>x.id===b.allianceId);
+    victim.members=[b.id];
+    source.wars=[victim.id];
+    ai.nextPlan=at+minute;
+    ai.plans=[{id:"previous",source:source.id,target:victim.id,rival:a.id,arrivesAt:at+minute,power:10000}];
+    const age=72*60*minute;
+    const last=at+5*minute;
+    const territory={...empty,wallTime:t=>t+age};
+    const reports=advanceSoloAi(ai,last,{territory});
+    assert.equal(npcCityAt(ai,position(b)).loyalty,100);
+    assert.equal(ai.plans.length,0);
+    assert.ok(!reports.some(e=>e.type==="war"||e.type==="plan"));
+    endSoloProtection(ai,"townHall",last);
+    advanceSoloAi(ai,last+minute,{territory});
+    assert.ok(ai.plans.some(p=>p.source===source.id));
+  }
+});
+
+test("new NPC outposts use their owner's own build cadence and retain next upgrade across reload",()=>{
+  const ai=createSoloAi("hard",at),[a,b]=ai.rivals;
+  powerUp(a);powerUp(b);
+  const [one,two]=BARBARIAN_TILES.filter(t=>t.level<=3).slice(0,2).map(p=>({...p,region:1}));
+  assert.ok(transferNpcCity(ai,a.id,one,at));
+  assert.ok(transferNpcCity(ai,b.id,two,at));
+  const oneDue=npcCityAt(ai,one).nextBuildAt,twoDue=npcCityAt(ai,two).nextBuildAt;
+  assert.notEqual(oneDue,twoDue);
+  const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,at+minute);
+  assert.equal(npcCityAt(copy,one).nextBuildAt,oneDue);
+  assert.equal(npcCityAt(copy,two).nextBuildAt,twoDue);
+  const earlier=oneDue<twoDue?one:two,later=oneDue<twoDue?two:one;
+  nextNpcWorldStep(copy,Math.min(oneDue,twoDue),empty,()=>{});
+  assert.equal(npcCityAt(copy,earlier).level,earlier.level+1);
+  assert.equal(npcCityAt(copy,later).level,later.level);
 });

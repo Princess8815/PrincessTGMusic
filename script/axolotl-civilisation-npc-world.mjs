@@ -1,3 +1,4 @@
+import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs";
 import {BARBARIAN_TILES,battleTile,resourceTile,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
@@ -7,6 +8,7 @@ const key=({region=1,x,y})=>region+"-"+x+"-"+y;
 const clamp=(n,a,b,d)=>Number.isSafeInteger(n)?Math.max(a,Math.min(n,b)):d;
 const safePoint=p=>worldCoordinate(p?.x)&&worldCoordinate(p?.y)&&Number.isSafeInteger(p?.region)&&p.region>0;
 const rank=r=>Math.min(10,r?.tier??1);
+const buildInterval=id=>Math.ceil(6*60*MINUTE*10000/npcConstructionRate(id));
 const idOf=p=>"npc-city-"+key(p);
 const same=(p,q)=>key(p)===key(q);
 const dummy={worldX:-1,worldY:-1};
@@ -81,7 +83,7 @@ export function transferNpcCity(ai,id,site,at){
   const {region,x,y}=site, plainLevel=plain(site)?clamp(site.plainLevel,1,10,0):0;
   const world=startNpcWorld(ai);world.revision++;
   world.sites[key(site)]={region,x,y,owner:id,level:clamp(site.level,1,40,1),plainLevel,
-    origin:site.origin,name:site.name||owner.name+" Outpost",nextBuildAt:at+6*60*MINUTE,loyalty:100,loyaltyAt:at};
+    origin:site.origin,name:site.name||owner.name+" Outpost",nextBuildAt:at+buildInterval(id),loyalty:100,loyaltyAt:at};
   return true;
 }
 const loyaltyAt=(site,at)=>site.loyalty===0?0:Math.min(100,site.loyalty+Math.floor(Math.max(0,at-site.loyaltyAt)/REGEN));
@@ -89,6 +91,7 @@ export function npcSiegeVictory(ai,id,target,at){
   if(!safePoint(target)||!npcCityCount(ai,id))return {loyalty:null,captured:false};
   const city=npcCityAt(ai,target), current=city??startNpcWorld(ai).sites[key(target)];
   if(city?.owner===id)return {loyalty:null,captured:false};
+  if(city&&ai.protectionActive===true)return {loyalty:loyaltyAt(city,at),captured:false};
   const loyalty=Math.max(0,(current?loyaltyAt(current,at):100)-LOYALTY_HIT);
   if(loyalty===0&&transferNpcCity(ai,id,city??target,at))return {loyalty,captured:true};
   const base=current??{region:target.region,x:target.x,y:target.y,owner:null,level:target.level,name:target.name,plainLevel:target.plainLevel??0,barbarian:true};
@@ -107,7 +110,7 @@ export function nextNpcWorldStep(ai,at,context,notify){
   for(const site of Object.values(world.sites)){
     const owner=byId(ai,site.owner);
     if(!owner||!site.nextBuildAt||site.nextBuildAt>at||site.level>=rank(owner)||taken.has(key(site)))continue;
-    site.level++;world.revision++;site.nextBuildAt=at+6*60*MINUTE;
+    site.level++;world.revision++;site.nextBuildAt=at+buildInterval(owner.id);
   }
   const abandoned=context.barbarians(), abandonedKeys=new Set(abandoned.map(key));
   const cities=npcCities(ai);
