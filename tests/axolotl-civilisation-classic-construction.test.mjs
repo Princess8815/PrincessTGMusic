@@ -41,7 +41,9 @@ test("quotes use the target level in classic Solo without changing costs, legacy
   assert.equal(cityBuildQuote(city({house:1}),2,"house").seconds,150);
   assert.equal(cityBuildQuote(city({house:10}),2,"house").seconds,219.9);
   assert.equal(cityBuildQuote(solo,3,"storehouse").seconds,600);
-  assert.equal(cityBuildQuote(solo,3,"school").seconds,cityBuildQuote(old,3,"school").seconds);
+  assert.equal(cityBuildQuote(solo,3,"school").seconds,600);
+  assert.notEqual(cityBuildQuote(old,3,"school").seconds,600);
+  assert.deepEqual(cityBuildQuote(solo,3,"school").costs,cityBuildQuote(old,3,"school").costs);
   assert.equal(plotQuote(solo,"farm",0).seconds,120);
   for(const [id,base] of Object.entries({farm:30,woodcutter:45,quarry:60,ironMine:90})){
     assert.equal(plotQuote(solo,id).seconds,base);
@@ -81,4 +83,16 @@ test("construction quotes display hours, minutes and seconds rather than raw sec
   assert.equal(describeCost({costs:{wood:20},seconds:12205}),"20 wood · 3h 23m 25s");
   assert.equal(describeCost({costs:{},seconds:461170}),"5d 8h 6m 10s");
   assert.equal(describeCost({costs:{},seconds:0,instant:true}),"Instant");
+});
+
+test("Academy construction uses the new curve without changing an existing Academy order",()=>{
+ const solo=city();
+ assert.equal(seconds("school",1),600);
+ assert.equal(seconds("school",2),1200);
+ assert.equal(seconds("school",3),2400);
+ assert.ok(startCityBuilding(solo,3,"school",now,null,{recordTiming:true}));
+ assert.equal(solo.construction.finishesAt,now+600000);
+ const saved=serializeCivilisation(solo), order={...saved.construction,finishesAt:now+15000};
+ assert.equal(restoreCivilisation({...saved,construction:order},now+1000,opts).construction.finishesAt,now+15000);
+ assert.equal(restoreCivilisation(saved,now+1000,opts).construction.finishesAt,now+600000);
 });
