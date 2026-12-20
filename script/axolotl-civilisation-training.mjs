@@ -28,6 +28,7 @@ export const TROOPS = Object.freeze([
 
 
 export const TROOP_BY_ID = Object.freeze(Object.fromEntries(TROOPS.map(troop => [troop.id,troop])));
+export const armyFoodPerHour = state => TROOPS.reduce((rate,troop) => rate + (state.troops?.[troop.id] ?? 0) * troop.food,0);
 export const barracksCount = state => state.techLevels.garrisonNetwork ?? 0;
 export const barracksLevel = state => state.techLevels.musterGrounds ?? 0;
 export const availableTrainingSlots = state => Array.from({length:barracksCount(state)},(_,i)=>i+1)

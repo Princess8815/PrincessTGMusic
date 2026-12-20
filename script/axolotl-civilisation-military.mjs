@@ -1,6 +1,6 @@
 
 import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=military-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=storage-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyFoodPerHour, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=upkeep-1";
 export {TROOPS};
 
 export function mountMilitary(root,{state,free,train,busy} = {}) {
@@ -25,6 +25,7 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
   const note = form.querySelector("[data-training-note]");
   const queues = form.querySelector("[data-training-queues]");
   const barracks = root.querySelector("[data-barracks-status]");
+  const upkeep = root.querySelector("[data-army-upkeep]");
   let chosen = TROOPS[0].id, clock = 0, queueOptions = "";
   const cards = TROOPS.map(troop => {
     const cell = el("div");
@@ -94,10 +95,11 @@ export function mountMilitary(root,{state,free,train,busy} = {}) {
       button.setAttribute("aria-label",troop.name + ": " + count.textContent + " trained" + (missing.length ? ", locked" : ""));
       text(stats,[item.role,"Attack "+fmt(item.attack),"Defense "+fmt(item.defense),"HP "+fmt(item.hp),
         "Speed "+fmt(item.speed),"Range "+fmt(item.range),"Load "+fmt(item.load),
-        "Food upkeep "+fmt(item.food)+" (combat stat)",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
+        "Upkeep "+fmt(item.food)+" food/h",trainSeconds(village,troop)+"s per troop",item.population+" free pop"].join(" · "));
       text(requirements,"Per troop: "+costLabel(troop,1)+" · "+(missing.length?"Requires "+missing.join(", "):"Unlocked"));
     }
     const troop = TROOP_BY_ID[chosen];
+    if (upkeep) text(upkeep,"Army upkeep: "+fmt(armyFoodPerHour(village))+" food/h");
     text(barracks,"Barracks level "+barracksLevel(village)+"/10 · "+count+"/10 training queues");
     text(heading,"Train "+troop.name);
     const quantity = Number(input.value);

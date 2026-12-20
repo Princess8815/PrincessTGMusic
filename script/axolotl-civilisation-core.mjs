@@ -1,5 +1,5 @@
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1";
-import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=storage-1';
+import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerHour, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=upkeep-1';
 import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=military-1";
 
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses} from "./axolotl-civilisation-storage.mjs";
@@ -11,6 +11,7 @@ export const LAND_CAP = 100;
 const LEGACY_ECONOMY_VERSION = 5;
 const ECONOMY_VERSION = 6;
 const MAX_BUILDINGS = 1000;
+const UPKEEP_TICKS_PER_CENT = 36; // 3600 seconds per hour / 100 cents per food.
 const WORK_RATE = 110; // Hundredths of a resource per worker per second.
 const GROWTH_INTERVAL = 60;
 export const OFFLINE_ECONOMY_LIMIT_MS = 2 * 60 * 60 * 1000;
@@ -157,7 +158,11 @@ function resourceRateUnits(state) {
   }
   return rates;
 }
-export const resourceRates = state => Object.fromEntries(Object.entries(resourceRateUnits(state)).map(([id, rate]) => [id, rate / 100]));
+export const resourceRates = state => {
+  const rates = Object.fromEntries(Object.entries(resourceRateUnits(state)).map(([id, rate]) => [id, rate / 100]));
+  rates.food -= armyFoodPerHour(state) / 3600;
+  return rates;
+};
 
 export function restoreCivilisation(saved, now) {
   const huts = clampInt(saved?.huts, MAX_BUILDINGS);
@@ -207,6 +212,7 @@ export function restoreCivilisation(saved, now) {
     lossSeed: clampInt(saved?.lossSeed, 0xffffffff, DEFAULT_LOSS_SEED),
     lastTickAt,
     populationTrend: 0,
+    armyUpkeepCarry: clampInt(saved?.armyUpkeepCarry, UPKEEP_TICKS_PER_CENT - 1),
     troops: Object.fromEntries(TROOPS.map(({id}) => [id,clampInt(saved?.troops?.[id],TROOP_MAX)])),
     training: {},
   };
@@ -233,14 +239,21 @@ export function serializeCivilisation(state) {
     state.economyVersion = ECONOMY_VERSION; // Never downgrade an upgraded cloud village.
     return state;
   }
-  const {troops,training,populationTrend,techLevels,buildings,...legacy} = state;
+  const {troops,training,populationTrend,armyUpkeepCarry,techLevels,buildings,...legacy} = state;
   const {storehouse,...legacyBuildings} = buildings;
   return {...legacy,buildings:legacyBuildings,techLevels:Object.fromEntries(Object.entries(techLevels).filter(([id])=>!EXTENDED_TECH_IDS.includes(id)))};
 }
 
-function simulateSecond(state) {
+function simulateSecond(state, armyUpkeep) {
   let changed = false;
   const rates = resourceRateUnits(state), cap = resourceCap(state);
+  if (armyUpkeep) {
+    const accumulated = state.armyUpkeepCarry + armyUpkeep;
+    rates.food -= Math.floor(accumulated / UPKEEP_TICKS_PER_CENT);
+    const carry = accumulated % UPKEEP_TICKS_PER_CENT;
+    changed = carry !== state.armyUpkeepCarry;
+    state.armyUpkeepCarry = carry;
+  }
   for (const id of RESOURCE_IDS) {
     if (rates[id] === 0) continue;
     const next = stock(hundredths(state.resources[id]) + rates[id],cap);
@@ -281,12 +294,13 @@ function accrueTechPoints(state, seconds) {
 
 function simulateSeconds(state, count) {
   let changed = false;
+  const armyUpkeep = armyFoodPerHour(state);
   // Offline, a settled village or a repeating hunger/growth cycle can skip
   // identical ticks without changing stock, assignments or population.
   const seen = count > 120 ? new Map() : null;
   for (let i = 0; i < count; i++) {
     if (seen && seen.size < 10000) {
-      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed,
+      const key = [state.population, state.growthSeconds, state.populationTrend, state.starvationCarry, state.lossSeed, state.armyUpkeepCarry,
         ...RESOURCE_IDS.map(id => state.resources[id]), ...JOB_IDS.map(id => state.workers[id])].join(",");
       const previous = seen.get(key);
       if (previous !== undefined) {
@@ -301,7 +315,7 @@ function simulateSeconds(state, count) {
     }
     // Award this second's output before applying any deaths.
     const granted = accrueTechPoints(state, 1);
-    if (!simulateSecond(state)) {
+    if (!simulateSecond(state,armyUpkeep)) {
       changed = accrueTechPoints(state, count - i - 1) || granted || changed;
       break;
     }

@@ -922,8 +922,9 @@ service cloud.firestore {
           'growthSeconds','starvationCarry','lossSeed','lastTickAt',
           'techLevels','acquiredLand','research','techPoints'
         ];
-        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training']) : base)
+        return s is map && s.keys().hasOnly(v6 ? base.concat(['populationTrend','troops','training','armyUpkeepCarry']) : base)
           && (!v6 || (s.populationTrend is int && s.populationTrend in [-1,0,1]
+            && (!s.keys().hasAny(['armyUpkeepCarry']) || (s.armyUpkeepCarry is int && s.armyUpkeepCarry >= 0 && s.armyUpkeepCarry < 36))
             && validRoster(s.troops) && (tech.garrisonNetwork == 0 || tech.musterGrounds > 0)
             && validTraining(s.training, tech.garrisonNetwork)))
           && (v5 || s.economyVersion == 4) && s.landCostVersion == 2

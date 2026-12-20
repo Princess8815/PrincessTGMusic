@@ -4,11 +4,12 @@ import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=storage-1
 import {mountResearchTree,buildExtraTrees} from "./axolotl-civilisation-tree.mjs?v=military-1";
 import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=military-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=military-1";
-import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=storage-1";
+import {armyFoodPerHour} from "./axolotl-civilisation-training.mjs?v=upkeep-1";
+import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=upkeep-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=military-1";
 
-import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=storage-1";
-export * from "./axolotl-civilisation-core.mjs?v=storage-1";
+import {resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis} from "./axolotl-civilisation-core.mjs?v=upkeep-1";
+export * from "./axolotl-civilisation-core.mjs?v=upkeep-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, now = Date.now) {
   let saved;
@@ -137,7 +138,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       disable(buttons.get(id), saves.isLoading() || count >= cap);
       const rateField = rates.get(id);
       if (rateField) {
-        text(rateField, (rate > 0 ? "+" : "") + displayNum(rate) + "/s");
+        const precise = rate !== 0 && Math.abs(rate) < .01 ? rate.toFixed(5) : displayNum(rate);
+        text(rateField, (rate > 0 ? "+" : "") + precise + "/s");
+        if (id === "food") rateField.title = "Net food rate, including "+displayNum(armyFoodPerHour(state))+" food/h in army upkeep";
         rateField.dataset.sign = rate > 0 ? "positive" : rate < 0 ? "negative" : "neutral";
       }
     }
