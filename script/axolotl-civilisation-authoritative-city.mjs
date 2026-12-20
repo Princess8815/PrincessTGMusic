@@ -1,6 +1,6 @@
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {TECH,canResearch,durationLabel,techRequirements} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
+import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
 import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
@@ -15,7 +15,7 @@ import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs";
 import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs";
 import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=normal-prestige-1";
-import {buildExtraTrees,mountResearchTree} from "./axolotl-civilisation-tree.mjs";
+import {buildExtraTrees,mountResearchTree,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=research-req-1";
 import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {cityLoyaltyQuote} from "./axolotl-civilisation-loyalty.mjs";
@@ -119,9 +119,10 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   },place:args=>blocked()?false:exchange(()=>session.command("marketOrder",args)),
     express:id=>blocked()?false:exchange(()=>session.command("tradeExpress",{id}))});
   buildExtraTrees(root,TECH,techRequirements);
+  mountResearchPrerequisites(root);
   const researchTrees=[...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const researchButtons=[...root.querySelectorAll("[data-tech]")];
-  for(const button of researchButtons)button.addEventListener("click",()=>order("research",{id:button.dataset.tech}));
+  for(const button of researchButtons)button.addEventListener("click",()=>{if(button.getAttribute("aria-disabled")!=="true")order("research",{id:button.dataset.tech});});
   function open(id){
     const key={townHall:"management",school:"tech",walls:"defenses",workshop:"defenses",rallyStation:"defenses",barracks:"military",
       hospital:"military",reliefStation:"relief",storehouse:"storage",tavern:"tavern",feastingHall:"tavern",marketplace:"marketplace"}[id];
@@ -409,11 +410,20 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     }
     const marketState=availableMarket();market.render({level:marketState.level,slots:marketState.level,shipments:marketState.orders,offers:marketState.offers,
       now:t,stock:state.resources,cap:MARKET_ORDER_CAP,expressItems:current.shopStock.tradeExpress,blocked:blocked()});
-    for(const button of researchButtons){const id=button.dataset.tech;
-      button.disabled=blocked()||!canResearch(state,id);
+    for(const button of researchButtons){
+      const id=button.dataset.tech,info=TECH[id],quote=researchQuote(state,id);
+      const active=state.research?.id===id, buildAllowed=techUnlocked(state,id);
+      button.setAttribute("aria-disabled",String(blocked()||!canResearch(state,id)));
+      button.dataset.inProgress=String(active);
+      text(get("[data-tech-label="+id+"]"),info.label);
       text(get("[data-tech-rank="+id+"]"),String(state.techLevels[id]??0));
+      const seconds=quote?Math.ceil(timedJobDuration({boostUntil:current.shopStock.soloBoostUntil},t,researchMillis(state,quote))/1000):0;
+      const detail=active?durationLabel(Math.max(0,Math.ceil((state.research.finishesAt-t)/1000)))+" left":
+        !buildAllowed?"Requires "+researchRequirementLabel(state,id):!quote?"Max level":
+        Object.entries(quote.costs??{}).map(([key,amount])=>amount.toLocaleString("en-US")+" "+key).join(" · ")+" · "+(seconds?durationLabel(seconds):"Instant");
+      text(get("[data-tech-info="+id+"]"),info.description+" · "+detail);
     }
-    for(const tree of researchTrees)tree.render?.(state);
+    for(const tree of researchTrees)tree.update();
     if(current.expansion?.cities.length){
       const source=current.expansion, index=source.cities.findIndex(row=>row.uid===source.active)+1;
       const projected={cities:source.cities.slice(1),active:index,cityCapacity:source.unlock.capacity,medals:current.medals,

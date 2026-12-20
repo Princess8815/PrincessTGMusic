@@ -1,3 +1,23 @@
+import {TECH,techRequirements} from "./axolotl-civilisation-tech.mjs?v=build-time-label-1";
+export function researchPrerequisites(id){
+  if(!Object.hasOwn(TECH,id))return "";
+  return "Requires "+["Academy Lv "+Math.max(1,TECH[id].academy??0),
+    ...Object.entries(techRequirements(id)).map(([key,n])=>TECH[key].label+" Lv "+n)].join(" · ");
+}
+export function mountResearchPrerequisites(root){
+  const note=root.querySelector("[data-research-prerequisites]");
+  if(!note)return;
+  function update(event){
+    const id=event.target?.closest?.("[data-tech]")?.dataset.tech;
+    const requirements=researchPrerequisites(id);
+    if(requirements)note.textContent=TECH[id].label+": "+requirements+".";
+  }
+  const panel=note.closest("dialog")??root;
+  panel.addEventListener("focusin",update);
+  panel.addEventListener("pointerover",update);
+  panel.addEventListener("pointerup",event=>{if(event.pointerType==="touch")update(event);});
+  panel.addEventListener("click",update);
+}
 export function mountResearchTree(root) {
   const viewport = root.querySelector?.("[data-tech-viewport]");
   if (!viewport) return {update() {}};
