@@ -1,5 +1,6 @@
-import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=saved-city-migration-1";
-import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=infinity-dungeon-1";
+import {marchRefreshDue} from "./axolotl-civilisation-march-clock.mjs";
+import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=march-sync-1";
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=march-sync-1";
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
@@ -8,8 +9,8 @@ import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resourc
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
-import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=dungeon-queues-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=infinity-reports-1";
+import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=march-sync-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=march-sync-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -49,7 +50,7 @@ const mounted=new WeakSet();
 
 /** Uses the original city markup, but never runs the local simulation or snapshot-save code.
  * This entry is injected by the isolated browser fixture until menu parity is complete. */
-export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
+export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monotonicNow=realNow===Date.now?()=>performance.now():realNow}){
   if(mounted.has(root)||!session?.snapshot?.campaign)throw Error("An authoritative city must be loaded before mounting.");
   mounted.add(root);
   const get=selector=>root.querySelector(selector);
@@ -58,14 +59,14 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   text(get("[data-verified-rankings] > p"),"Publish verified Prestige earned across your cities on your campaign's difficulty board.");
   const status=get("[data-solo-account-status]");
 
-  let current=null,state=null,received=0,serverReading=0,busy=false,closed=false;
+  let current=null,state=null,received=0,lastRefresh=-Infinity,serverReading=0,busy=false,closed=false;
   const limits=()=>({scripts:current?.builderScripts??0,recordTiming:true});
   const gameControls=get("[data-mobile-game-toggle]");
   gameControls?.addEventListener("click",()=>gameControls.setAttribute("aria-expanded",String(gameControls.getAttribute("aria-expanded")!=="true")));
-  const now=()=>current.gameNow+(current.paused||current.catchingUp?0:Math.max(0,realNow()-received));
+  const now=()=>current.gameNow+(current.paused||current.catchingUp?0:Math.max(0,Math.floor(monotonicNow()-received)));
   function apply(response){
     if(!response.campaign)throw Error("No verified city was returned.");
-    current=response.campaign;received=realNow();serverReading=response.serverNow??received;
+    current=response.campaign;received=monotonicNow();serverReading=response.serverNow??realNow();
     text(get("[data-quest-daily]")?.parentElement.querySelector("h2 + p"),"Resets at midnight ("+(current.timeZone??"UTC")+"). Your highest Town Hall determines how many tasks you get. At Town Hall 9 or higher, claim every daily task for one Builder’s Script.");
     state=restoreCivilisation(current.city,current.gameNow,options);
     state.territoryRates=territoryBonuses(current.territory?.holdings,current.expansion?.active);
@@ -77,7 +78,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
   const blocked=()=>closed||busy||session.awaitingConfirmation||current.paused||current.catchingUp||current.world?.gameOver;
   async function exchange(operation){
     if(busy||closed)return false;
-    busy=true;render();
+    busy=true;lastRefresh=monotonicNow();render();
     try{
       const response=await operation();
       if(closed)return false;
@@ -484,24 +485,35 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now}){
     }
     rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);
     grid.update(state,t);plot.refresh();fields.render(state,t,blocked());refreshTeardown();
-    const march=recallable();
+    const march=dungeonQueueMarch(recallable(),current.infinity?.waves,active?.uid,t,{awaitServer:true});
     text(get("[data-rally-status]"),"Level "+cityLevel(state,"rallyStation")+"/10 · "+marchCapacity(state).toLocaleString("en-US")+" troops per march");
-    if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation});
+    if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation,awaitServer:true});
     const threats=incoming();
     queues.render(state,t,{march,incoming:threats,dungeonIncoming:threats.filter(order=>order.cityId===active?.uid),
-      dungeonMarch:dungeonQueueMarch(march,current.infinity?.waves,active?.uid,t)});
+      dungeonMarch:march,awaitServer:true});
     sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();
     if(current.victory)text(get("[data-solo-objective]"),"Solo campaign won");
     inventory.render(current.shopStock.soloItems,blocked(),current.infinity?.crates);
-    infinity.render({state,infinity:current.infinity?{...current.infinity,migratedSavedCity:current.migratedSavedCity}:null,now:t,realNow:serverReading+Math.max(0,realNow()-received),blocked:blocked()});
+    infinity.render({state,infinity:current.infinity?{...current.infinity,migratedSavedCity:current.migratedSavedCity}:null,now:t,realNow:serverReading+Math.max(0,Math.floor(monotonicNow()-received)),blocked:blocked()});
     if(shop?.open)for(const control of purchases)control.refresh();
     wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,
       price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize)?.label,blocked:blocked()});
   }
   apply(session.snapshot);render();
-  const paint=setInterval(()=>{if(!root.ownerDocument.hidden)render();},500);
-  const refreshTimer=setInterval(()=>{if(!root.ownerDocument.hidden&&!session.awaitingConfirmation)void exchange(()=>session.read());},15_000);
-  return {refresh:()=>exchange(()=>session.read()),close(){closed=true;clearInterval(paint);clearInterval(refreshTimer);sound.destroy();rank.connect(null);session.close();}};
+  lastRefresh=monotonicNow();
+  const document=root.ownerDocument;
+  function refreshForVisibility(){
+    if(!document.hidden&&!busy&&!closed&&!session.awaitingConfirmation&&monotonicNow()-lastRefresh>=2_000)
+      void exchange(()=>session.read());
+  }
+  document.addEventListener("visibilitychange",refreshForVisibility);
+  const paint=setInterval(()=>{
+    if(document.hidden||closed)return;
+    render();
+    if(!busy&&!session.awaitingConfirmation&&marchRefreshDue(marchOverview(),now(),monotonicNow()-lastRefresh,current))
+      void exchange(()=>session.read());
+  },500);
+  return {refresh:()=>exchange(()=>session.read()),close(){closed=true;clearInterval(paint);document.removeEventListener("visibilitychange",refreshForVisibility);sound.destroy();rank.connect(null);session.close();}};
 }

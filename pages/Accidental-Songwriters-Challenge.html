@@ -9,7 +9,7 @@
 
   <link rel="stylesheet" href="../styles/styles.css" />
   <link rel="stylesheet" href="../styles/author.css" />
-  <link rel="stylesheet" href="../styles/challenge.css" />
+  <link rel="stylesheet" href="../styles/challenge.css?v=stripe-challenges-1" />
   <link rel="stylesheet" href="../styles/auth.css" />
 
   <link
@@ -20,7 +20,7 @@
 
   <script type="module" src="../script/auth.js"></script>
   <script src="../script/genres.js" defer></script>
-  <script type="module" src="../script/form.js"></script>
+  <script type="module" src="../script/form.js?v=stripe-challenges-1"></script>
 
   <!-- Navigation remains available even while account services initialize. -->
   <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
@@ -60,19 +60,12 @@
         <strong>
           THIS CHALLENGE COSTS A MINIMUM OF
           <span class="challenge-price"></span>.
-          PAYMENT IS ACCEPTED THROUGH CASH APP ONLY.
+          PAYMENT IS THROUGH STRIPE.
         </strong>
       </p>
 
       <p>
-        After submitting your answers, you will receive a
-        four-digit payment verification code.
-
-        Send at least
-        <span class="challenge-price"></span>
-        to <strong class="cashapp-name"></strong>
-        using Cash App, and include your four-digit code
-        in the payment note.
+        Submit your answers first. The confirmation page will link you to secure Stripe checkout and match the payment to your answers.
       </p>
 
       <p>
@@ -94,6 +87,7 @@
         id="songwriter-form"
         class="challenge-form"
         data-price="10"
+        data-payment-kind="accidental"
         data-storage-key="princesstg-song-challenge"
         data-back-url="../index.html"
         data-back-label="Back to Music"
@@ -110,7 +104,7 @@
         <input
           type="hidden"
           id="payment-code-input"
-          name="Payment Verification Code"
+          name="Payment Reference"
         />
 
         <!-- PARTICIPANT NAME -->
@@ -457,13 +451,11 @@
           <li>
             The minimum payment is
             <span class="challenge-price"></span>
-            through Cash App.
+            through Stripe.
           </li>
 
           <li>
-            Your payment verification code
-            must be included in your
-            Cash App payment note.
+            Pay using the Stripe button shown after submission. Your payment reference is attached automatically.
           </li>
 
           <li>

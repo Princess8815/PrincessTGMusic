@@ -1,3 +1,4 @@
+import {marchCountdown} from "./axolotl-civilisation-march-clock.mjs";
 import {createDungeonLoadouts,mountDungeonLoadouts} from "./axolotl-civilisation-dungeon-loadouts.mjs?v=dungeon-presets-1";
 import {mountAutoDungeonControl} from "./axolotl-civilisation-auto-dungeon-ui.mjs?v=auto-dungeon-reports-1";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
@@ -570,7 +571,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
       }
       row.point=info.point;row.locate.hidden=!row.point;
       txt(row.title,info.title);txt(row.route,info.route);
-      txt(row.timer,Number.isFinite(info.due)?(id==="returning"?"Home in ":"Arrives in ")+secondsLabel(info.due-currentTime):"");
+      txt(row.timer,Number.isFinite(info.due)?marchCountdown(order,currentTime):"");
       const troopsKey=JSON.stringify(info.troops);
       if(troopsKey!==row.troopsKey){row.troopsKey=troopsKey;row.list.replaceChildren(...info.troops.map(value=>el("p","",value)));}
       keys.push(row.node);
@@ -1056,9 +1057,8 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     marchStatus.hidden=!march;
     if(march) {
       const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));
-      const route=(march.returnsAt?"Returning from ":"Marching to ")+(march.kind==="resource"?"resource valley Level ":cityMarch?"Barbarian City Level ":"Level "), due=march.returnsAt ?? march.arrivesAt;
-      const destination=march.returnsAt?" · Home in ":" · Arrives in ";
-      txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+(march.wounded?" · "+format(count(march.wounded))+" wounded":"")+destination+secondsLabel(due-currentTime)+
+      const route=(march.returnsAt?"Returning from ":"Marching to ")+(march.kind==="resource"?"resource valley Level ":cityMarch?"Barbarian City Level ":"Level ");
+      txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+(march.wounded?" · "+format(count(march.wounded))+" wounded":"")+" · "+marchCountdown(march,currentTime)+
         (march.hero?" · Commander: "+HEROES[march.hero].name:""));
     }
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);

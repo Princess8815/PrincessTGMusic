@@ -1,3 +1,4 @@
+import {marchTime} from "./axolotl-civilisation-march-clock.mjs";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {cityBuildQuote,buildingQuote,constructionMillis,owned} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
@@ -11,12 +12,12 @@ const count=roster=>Object.values(roster??{}).reduce((sum,qty)=>sum+qty,0);
 const remaining=(job,now)=>durationLabel(Math.max(0,Math.ceil((job-now)/1000)));
 const idle=(kind,detail)=>({kind,idle:true,label:"Idle",detail,time:""});
 
-export function dungeonQueueMarch(ordinary,waves,cityId,now){
+export function dungeonQueueMarch(ordinary,waves,cityId,now,{awaitServer=false}={}){
   if(ordinary||cityId==null)return ordinary;
   let earliest;
   for(const wave of waves??[]){
     const due=wave.returnsAt??wave.arrivesAt;
-    if(wave.cityId!==cityId||!Number.isFinite(due)||due<=now)continue;
+    if(wave.cityId!==cityId||!Number.isFinite(due)||!awaitServer&&due<=now)continue;
     if(!earliest||due<(earliest.returnsAt??earliest.arrivesAt))earliest=wave;
   }
   return earliest?{...earliest,name:"Infinity Dungeon floor "+n.format(earliest.level),queueId:"infinity:"+earliest.id}:undefined;
@@ -50,7 +51,7 @@ export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
     const label=march.name??(target?.kind==="barbarian"?BARBARIAN_CITIES[target.level-1]?.name:valley?valley.label+" gathering":DUNGEONS[march.level-1]?.name);
     const troops=count(march.troops), wounded=count(march.wounded);
     marching={kind:"march",label:label??"Army march",heading:returned?"Returning":"Marching",detail:(returned?"Returning":"Outbound")+" · "+n.format(troops)+" troop"+(troops===1?"":"s")+(wounded?" · "+n.format(wounded)+" wounded":""),
-      time:remaining(march.returnsAt??march.arrivesAt,now)};
+      time:marchTime(march,now)};
   }
   marching.note=cap?"Rally Station Lv "+level+" · "+n.format(cap)+" per march"+(stationed>ready?" · "+n.format(stationed)+" at home":""):"Rally Station not built";
   return [building,research,marching];
@@ -80,9 +81,9 @@ export function queueTiming(state,kind,{march=state.expeditions?.march}={}){
   return null;
 }
 
-export function incomingQueueRows(incoming,now){
-  return (incoming??[]).filter(order=>order.kind!=="scout"&&order.kind!=="spy"&&order.arrivesAt>now)
-    .map(order=>({id:String(order.id),from:order.attackerName||"Enemy army",to:order.cityName||"Your city",time:remaining(order.arrivesAt,now)}));
+export function incomingQueueRows(incoming,now,{awaitServer=false}={}){
+  return (incoming??[]).filter(order=>order.kind!=="scout"&&order.kind!=="spy"&&!order.covert&&Number.isFinite(order.arrivesAt)&&(awaitServer||order.arrivesAt>now))
+    .map(order=>({id:String(order.id),from:order.attackerName||"Enemy army",to:order.cityName||"Your city",time:marchTime(order,now)}));
 }
 
 function setLayoutValue(node,name,value){
@@ -176,7 +177,7 @@ function mountQueuePanel(panel,doc,schedulePlacement=()=>{}){
   return {render(state,time,movements={}){
     if(state!==previousState){trackers.clear();previousState=state;}
     const rows=cityQueueRows(state,time,movements);
-    drawIncoming(incomingQueueRows(movements.incoming,time));
+    drawIncoming(incomingQueueRows(movements.incoming,time,movements));
     schedulePlacement();
     for(const row of rows){
       const node=panel.querySelector('[data-city-queue="'+row.kind+'"]');

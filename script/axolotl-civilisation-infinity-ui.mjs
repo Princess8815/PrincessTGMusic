@@ -1,3 +1,4 @@
+import {marchCountdown} from "./axolotl-civilisation-march-clock.mjs";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -14,10 +15,6 @@ const weeklyCountdown = ms => {
   if(!mins)return "Reset due";
   const days=Math.floor(mins/1440),hours=Math.floor((mins%1440)/60),remainder=mins%60;
   return "Resets in "+[days?days+"d":"",hours?hours+"h":"",remainder?remainder+"m":""].filter(Boolean).join(" ");
-};
-const flightEta = ms => {
-  const seconds=Math.max(0,Math.ceil(ms/1000)), minutes=Math.floor(seconds/60);
-  return minutes?minutes+"m "+seconds%60+"s":seconds+"s";
 };
 const reward = bonus => {
   if(typeof bonus==="string")return bonus;
@@ -116,14 +113,12 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
     const nextWaves=[];
     const seen=new Set();
     for(const [i,wave] of (infinity.waves??[]).entries()){
-      const due=wave.returnsAt??wave.arrivesAt;
       const key=wave.id??i;
       seen.add(key);
       const li=waveNodes.get(key)??make("li");
       waveNodes.set(key,li);
-      const countdown=wave.returnsAt?"Home in ":"Arrives in ";
       text(li,[wave.cityName??"Your city","Floor "+number(wave.level),number(total(wave.troops))+" troops",
-        due<=now?"Resolving…":countdown+flightEta(due-now)].join(" · "));
+        marchCountdown(wave,now)].join(" · "));
       nextWaves.push(li);
     }
     for(const key of waveNodes.keys())if(!seen.has(key))waveNodes.delete(key);
