@@ -54,22 +54,29 @@ function lineup(station,presentation){
  const intros=new Map();
  for(const song of tracks){const dj=presentation.dj?.[song.track.path];const row=dj?.announcement?rows([dj])[0]:null;if(row)intros.set(song.track.path,row);}
  const promos=shuffle(rows(presentation.ads).filter(x=>x.track.ad),station.id+":ads");
+ // Station-exclusive commercials run once per pass through the full song lineup.
+ const rotationAds=rows(presentation.rotationAds).filter(x=>x.track.ad);
  const feature=presentation.featuredPromo?.ad?rows([presentation.featuredPromo])[0]:null;
  const releasePromo=presentation.releasePromo?.ad?rows([presentation.releasePromo])[0]:null;
  const breaksEnabled=promos.length>0||!!feature||!!releasePromo;
  const repeats=tracks.length&&breaksEnabled?TRACKS_PER_BREAK/gcd(TRACKS_PER_BREAK,tracks.length):1;
  const breaks=Array.from({length:breaksEnabled?tracks.length*repeats/TRACKS_PER_BREAK:0},(_,i)=>promos[i%promos.length]);
- const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+(feature?.duration??0)+(releasePromo?.duration??0),0);
- const result={presentation,tracks,stationId,intros,breaks,feature,releasePromo,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
+ const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+(feature?.duration??0)+(releasePromo?.duration??0),0)+rotationAds.reduce((n,t)=>n+t.duration,0)*repeats;
+ const result={presentation,tracks,stationId,intros,breaks,feature,releasePromo,rotationAds,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
 }
 function cycleRows(schedule,stationId,cycle){
  if(schedule.cycle===cycle)return schedule.slots;
- const {tracks,repeats,stationId:ident,intros,breaks,feature,releasePromo}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
+ const {tracks,repeats,stationId:ident,intros,breaks,feature,releasePromo,rotationAds}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
  let cursor=0,count=0;
  const add=row=>{if(row){out.push({...row,from:cursor,until:cursor+row.duration});cursor+=row.duration;}};
  for(let pass=0;pass<repeats;pass++){
   const order=shuffle(tracks,stationId+":song:"+cycle+":"+pass);
-  for(const t of order){add(ident);add(intros.get(t.track.path));add(t);if(++count%TRACKS_PER_BREAK===0){add(feature);add(releasePromo);add(spots[count/TRACKS_PER_BREAK-1]);}}
+  const adAfter=Math.max(1,Math.ceil(order.length/2));
+  for(const [index,t] of order.entries()){
+   add(ident);add(intros.get(t.track.path));add(t);
+   if(++count%TRACKS_PER_BREAK===0){add(feature);add(releasePromo);add(spots[count/TRACKS_PER_BREAK-1]);}
+   if(index+1===adAfter)for(const ad of rotationAds)add(ad);
+  }
  }
  schedule.cycle=cycle;schedule.slots=out;return out;
 }

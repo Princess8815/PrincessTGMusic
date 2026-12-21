@@ -1,0 +1,204 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assemble,createRadioApi} from './worker.mjs';
+import {buildFixedRadioStations,YEAR_ALBUM_PATHS} from '../../rpg/script/radio-catalog.js';
+import {radioMusicSlot,yearAlbumPromoPhase,YEAR_ALBUM_PREMIERE} from '../../rpg/script/radio-music-clock.js';
+import {episode2PromoActive} from '../../rpg/script/radio-program.js';
+import {RADIO_ADS,RADIO_STATION_IDS,STARLIGHT_EP2_PROMO,YEAR_ALBUM_PROMOS} from '../../rpg/script/radio-ads.js';
+import {RADIO_DJ} from '../../rpg/script/radio-dj.js';
+import {assignedStationPresentation,STATION_AD_CATALOG,SHARED_ROTATION_SPOT,stationPresentation} from '../../rpg/script/radio-station-ads.js';
+
+const BASE='https://princesstg-creations.com/api/radio/v1/';
+const STORAGE='https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/';
+const now=Date.UTC(2026,11,21,15,20,12);
+const url=path=>STORAGE+encodeURIComponent(path)+'?alt=media';
+const f=value=>typeof value==='boolean'?{booleanValue:value}:typeof value==='number'?{doubleValue:value}:typeof value==='string'?{stringValue:value}:Array.isArray(value)?{arrayValue:{values:value.map(f)}}:{mapValue:{fields:fields(value)}};
+function fields(value){return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,f(v)]));}
+const document=(id,row)=>({name:'projects/music-and-poetry/databases/(default)/documents/songs/'+id,fields:fields(row)});
+function song(title,genres,extra={}){return {title,path:'audio/'+title+'.mp3',durationSeconds:60,genres,...extra};}
+function fixture(){
+  const mix=[
+    song('Drive',['Pop Rock']),song('North Star',['Cinematic']),
+    song('Hush',['Industrial Metal']),song('Réserve',['Jazz']),
+    song('No stream',['Pop']),song('Unmatched stream',['Pop']),
+    song('Upcoming',['Metal'],{releaseDate:'2026-12-22'}),
+    song('Not dated',['Rock'],{releaseDate:'tbd'}),
+    song('Fiction',['Pop'],{public:false}),song('Clipped',['Metal']),
+    song('Members vault',['Jazz']),song('Private box',['Pop']),song('Radio off',['Pop']),
+    song('Reassigned',['Rock'])
+  ];
+  const [drive,star,hush,reserve,noStream,bad,upcoming,tbd,fiction,clipped,paid,privateBox,off,reassigned]=mix;
+  const index=[...mix].filter(x=>x!==noStream).map(x=>document(x.title,{path:x.path,url:url(x===bad?'audio/Other.mp3':x.path)}));
+  index.push(document('Index-only',{path:'audio/Index-only.mp3',url:url('audio/Index-only.mp3')}));
+  index.find(x=>x.fields.path.stringValue===clipped.path).fields.url.stringValue=url(clipped.path)+'&secret=abc';
+  index.find(x=>x.fields.path.stringValue===privateBox.path).fields.restricted={booleanValue:true};
+  const songs=[
+    document('members-vault',{file:paid.path,memberOnly:true}),
+    document('radio-off',{file:off.path}),
+    document('reassigned',{file:reassigned.path,title:'Reassigned',genres:['Rock']}),
+    document('same-track-is-restricted',{file:paid.path,public:true})
+  ];
+  const settings={'radio-off':{mode:'off'},reassigned:{mode:'station',id:'custom',name:'PTG Test Special',durationSeconds:73}};
+  return {lineup:{version:1,tracks:mix},index,songs,settings};
+}
+function upstream(data=fixture()){
+  const calls=[];let unavailable=false;
+  return {calls,down(){unavailable=true;},async fetcher(raw,init){
+    const u=new URL(raw);calls.push({u,init});
+    assert.equal(init.method,'GET');
+    assert.equal(init.credentials,'omit');
+    assert.equal(init.redirect,'manual');
+    if(unavailable)return new Response(null,{status:502});
+    if(u.pathname==='/rpg/json/radio-lineup.json')return Response.json(data.lineup);
+    if(u.pathname.endsWith('/audioIndex')){
+      assert.deepEqual(u.searchParams.getAll('mask.fieldPaths').slice(0,2),['path','url']);
+      return Response.json(u.searchParams.has('pageToken')?{documents:data.index.slice(6)}:{documents:data.index.slice(0,6),nextPageToken:'two'});
+    }
+    if(u.pathname.endsWith('/songs')){
+      assert.equal(u.searchParams.getAll('mask.fieldPaths').includes('lyrics'),false);
+      assert.equal(u.searchParams.getAll('mask.fieldPaths').includes('submittedBy'),false);
+      return Response.json({documents:data.songs});
+    }
+    if(u.pathname.endsWith('/enums/rpgRadioStations')){
+      assert.deepEqual(u.searchParams.getAll('mask.fieldPaths'),['songs','names']);
+      return Response.json({fields:fields({songs:data.settings,unrelated:'do not return this'})});
+    }
+    assert.fail('Unexpected upstream URL: '+u);
+  }};
+}
+const call=(api,route,method='GET')=>api(new Request(BASE+route,{method}));
+
+test('intersects the curated releases and exact public audio paths and fails closed on restricted data',()=>{
+ const data=assemble(fixture(),now);
+ assert.deepEqual(data.tracks.map(t=>t.title),['Drive','Hush','North Star','Reassigned','Réserve']);
+ assert.ok(data.stations.has('harbor-drive'));
+ assert.ok(data.stations.has('summit-sessions'));
+ assert.ok(data.stations.has('grandtour-afterhours'));
+ const custom=[...data.stations.values()].find(x=>x.name==='PTG Test Special');
+ assert.deepEqual(custom.tracks.map(t=>[t.title,t.durationSeconds]),[['Reassigned',73]]);
+ assert.equal(data.stations.get('rock').tracks.some(t=>t.id==='Reassigned'),false);
+});
+test('only v1 fixed reads and open CORS, with no caller-controlled upstream URLs',async()=>{
+ const u=upstream(),api=createRadioApi({fetcher:u.fetcher,clock:()=>now});
+ let r=await call(api,'stations','OPTIONS');assert.equal(r.status,204);assert.equal(r.headers.get('access-control-allow-origin'),'*');
+ r=await call(api,'stations','POST');assert.equal(r.status,405);assert.equal(r.headers.get('allow'),'GET, HEAD, OPTIONS');
+ r=await call(api,'proxy?url=https://evil.example');assert.equal(r.status,404);
+ r=await call(api,'stations?station=https://evil.example');assert.equal(r.status,400);assert.equal(u.calls.length,0);
+ r=await call(api,'stations','HEAD');assert.equal(r.status,200);assert.equal(await r.text(),'');
+ assert.equal(u.calls.length,5,'four sources with one index continuation');
+ r=await call(api,'stations');assert.equal(r.status,200);
+ assert.equal(u.calls.length,5,'same snapshot reused');
+ const json=await r.json();
+ assert.equal(json.version,1);assert.equal(json.stations.find(s=>s.id==='mix').trackCount,5);
+ assert.equal(json.stations.find(s=>s.id==='grandtour-afterhours').trackCount,2);
+});
+test('catalogue searches diacritic-insensitively, paginates, and only returns projected public metadata',async()=>{
+ const u=upstream(),api=createRadioApi({fetcher:u.fetcher,clock:()=>now});
+ let r=await call(api,'catalogue?q=reserve');assert.equal(r.status,200);const matched=await r.json();
+ assert.deepEqual(matched.tracks,[{id:'Réserve',title:'Réserve',artist:'PrincessTG',genres:['Jazz'],durationSeconds:60,audioUrl:url('audio/Réserve.mp3')}]);
+ r=await call(api,'catalogue?station=grandtour-afterhours&limit=1&offset=1');const page=await r.json();
+ assert.deepEqual([page.total,page.limit,page.offset,page.tracks[0].title],[2,1,1,'Réserve']);
+ assert.equal((await call(api,'catalogue?station=missing')).status,404);
+});
+test('independent radios share the same clock and advance exactly at a slot boundary',async()=>{
+ const u=upstream();let time=now;
+ const left=createRadioApi({fetcher:u.fetcher,clock:()=>time}),right=createRadioApi({fetcher:u.fetcher,clock:()=>time});
+ const r=await call(left,'now-playing?station=grandtour-afterhours'),x=await r.json();
+ assert.equal(r.headers.get('cache-control'),'no-store');
+ assert.deepEqual(await (await call(right,'now-playing?station=grandtour-afterhours')).json(),x);
+ assert.equal(x.serverTimeMs,time);assert.ok(x.slot.startMs<=time&&x.slot.endMs>time);
+ assert.equal(x.slot.offsetSeconds,(time-x.slot.startMs)/1000);
+ time=x.slot.endMs;
+ const y=await (await call(right,'now-playing?station=grandtour-afterhours')).json();
+ assert.equal(y.slot.startMs,time);assert.equal(y.slot.offsetSeconds,0);assert.notEqual(x.slot.id,y.slot.id);
+});
+test('Starlight plays Episode 2 only during its four Central airtimes and never lists it in the catalogue',async()=>{
+ const u=upstream(),first=Date.UTC(2027,0,1,6);let time=first-1;
+ const api=createRadioApi({fetcher:u.fetcher,clock:()=>time});
+ const playing=async()=>{const r=await call(api,'now-playing?station=starlight-radio');assert.equal(r.status,200);return r.json();};
+ assert.notEqual((await playing()).track?.id,'starlight-show-ep-2');
+ assert.equal((await playing()).slot.endMs,first);
+ for(const hours of [0,6,12,18]){
+  const start=first+hours*3_600_000;
+  time=start;const live=await playing();
+  assert.equal(live.track.id,'starlight-show-ep-2');assert.equal(live.slot.startMs,start);assert.equal(live.slot.offsetSeconds,0);
+  time=start+12_500;assert.equal((await playing()).slot.offsetSeconds,12.5);
+  const catalogue=await (await call(api,'catalogue?station=starlight-radio&q=episode')).json();assert.equal(catalogue.total,0);
+  time=live.slot.endMs;assert.notEqual((await playing()).track?.id,'starlight-show-ep-2');
+ }
+});
+test('reuses RPG music, station IDs, DJ, ads, and premiere clock without publishing unavailable audio',async()=>{
+ const data={lineup:{version:1,tracks:[
+   song('100 Voices',['Rock']),song('377 New Problems',['Rock']),song('7 Languages',['Rock']),
+   song('Fourth',['Rock']),song('Private',['Rock']),
+   ...YEAR_ALBUM_PATHS.map(path=>({path,title:path.slice(6,-4),durationSeconds:60,genres:['Holiday'],releaseDate:'2027-01-01'}))
+ ]},songs:[],settings:{},index:[]};
+ data.index=data.lineup.tracks.map(t=>document(t.title,{path:t.path,url:url(t.path),...(t.title==='Private'?{private:true}:{})}));
+ let time=now;
+ const api=createRadioApi({fetcher:upstream(data).fetcher,clock:()=>time});
+ const rock=buildFixedRadioStations(data.lineup,{today:'2026-12-21'}).find(s=>s.id==='rock');
+ const kinds=new Set();
+ for(let i=0;i<80;i++){
+   const pr={ads:RADIO_ADS,ids:RADIO_STATION_IDS,dj:RADIO_DJ,releasePromo:YEAR_ALBUM_PROMOS[yearAlbumPromoPhase(time)],...(episode2PromoActive(time)?{featuredPromo:STARLIGHT_EP2_PROMO}:{})};
+   const expected=radioMusicSlot(rock,time,stationPresentation(rock.id,pr));
+   const actual=await (await call(api,'now-playing?station=rock')).json();
+   assert.equal(actual.slot.id,expected.key);assert.equal(actual.slot.startMs,expected.start);assert.equal(actual.slot.endMs,expected.end);
+   assert.equal(actual.slot.offsetSeconds,expected.offsetSeconds);
+   if(expected.track.title==='Private'){assert.equal(actual.track,null);assert.equal(actual.unavailable,true);kinds.add('gap');}
+   else {assert.equal(actual.track.title,expected.track.title);kinds.add(actual.track.kind??'song');}
+   time=actual.slot.endMs;
+ }
+ assert.deepEqual([...kinds].sort(),['break','gap','intro','song','station-id']);
+ time=YEAR_ALBUM_PREMIERE+14_000;
+ const premiere=await (await call(api,'now-playing?station=holiday')).json();
+ assert.equal(premiere.track.title,'January');assert.equal(premiere.slot.offsetSeconds,14);
+ const catalog=await (await call(api,'catalogue?station=holiday&q=January')).json();assert.ok(!catalog.tracks?.length,'advance listens are not listed on demand');
+});
+test('an authored ad is limited to its single shared or exclusive station',()=>{
+ const pop={station:'custom-ptg-pop-7hj3ud',file:'ad-pop-test.mp3',title:'Pop Test',durationSeconds:2};
+ const drive={station:'harbor-drive',file:'ad-drive-test.mp3',title:'Drive Test',durationSeconds:3};
+ const present=assignedStationPresentation([pop,drive]),base={ads:[]};
+ assert.equal(present('custom-ptg-pop-7hj3ud',base).rotationAds[0].title,pop.title);
+ assert.equal(present('harbor-drive').rotationAds[0].title,drive.title);
+ for(const id of ['mix','custom-ptg-rock-1xyhkn3','custom-ptg-metal-wcgyg5','summit-sessions','grandtour-afterhours','starlight-radio'])assert.equal(present(id,base),base);
+ assert.equal(present(pop.station,base),present(pop.station,base));
+ assert.throws(()=>assignedStationPresentation([pop,{...pop,station:drive.station}]),/duplicate/);
+});
+test('drops an expired snapshot when upstream becomes unavailable',async()=>{
+ const u=upstream();let time=now;
+ const api=createRadioApi({fetcher:u.fetcher,clock:()=>time});
+ assert.equal((await call(api,'stations')).status,200);
+ u.down();time+=61_000;
+ const response=await call(api,'catalogue');assert.equal(response.status,503);
+ assert.deepEqual(await response.json(),{error:'Radio catalogue temporarily unavailable'});
+});
+
+test('exclusive or shared ad airs exactly once per full song pass on every station',()=>{
+ const tracks=Array.from({length:10},(_,i)=>({path:'audio/Track-'+i+'.mp3',durationSeconds:60+i}));
+ const ptgFiles=new Set(STATION_AD_CATALOG.map(ad=>'/rpg/assets/radio/'+ad.file));
+ assert.equal(ptgFiles.size,3);
+ const legacy={path:'/rpg/assets/radio/ad-existing.mp3',durationSeconds:7,ad:true};
+ const base={ads:[legacy,{...SHARED_ROTATION_SPOT,path:'https://princesstg-creations.com'+SHARED_ROTATION_SPOT.path}]};
+ for(const id of [...STATION_AD_CATALOG.map(ad=>ad.station),'mix','starlight-radio','harbor-drive','summit-sessions','grandtour-afterhours']){
+  const station={id,tracks};
+  const assignment=STATION_AD_CATALOG.find(row=>row.station===id);
+  const expected=assignment?{path:'/rpg/assets/radio/'+assignment.file,durationSeconds:assignment.durationSeconds}:SHARED_ROTATION_SPOT;
+  let cursor=Date.UTC(2026,11,16),played=0,spots=0,ordinary=0;
+  for(let i=0;played<40||spots<4;i++){
+   assert.ok(i<100,'must never skip a pass');
+   const slot=radioMusicSlot(station,cursor,stationPresentation(id,base));
+   assert.equal(slot.start,cursor);
+   assert.ok(slot.end>cursor);
+   if(ptgFiles.has(slot.track.path)||slot.track.path===SHARED_ROTATION_SPOT.path){
+    assert.equal(slot.track.path,expected.path);
+    assert.equal(played,5+10*spots);
+    assert.equal(slot.end-slot.start,Math.round(expected.durationSeconds*1000));
+    spots++;
+   }else if(slot.track.path===legacy.path){ordinary++;}
+   else played++;
+   cursor=slot.end;
+  }
+  assert.equal(spots,4);
+  assert.equal(ordinary,9);
+ }
+});
