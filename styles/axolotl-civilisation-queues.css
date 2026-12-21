@@ -71,11 +71,16 @@
 @container dungeon-workspace (max-width:32rem){
   .civ-dungeon-queues .civ-queue-heading{flex-wrap:wrap;white-space:normal}
 }
-@container dungeon-workspace (min-width:57rem){
-  .civ-dungeon-workspace{max-width:83rem;grid-template-columns:minmax(0,70rem) clamp(9rem,14cqi,11.75rem);gap:1rem}
-  .civ-dungeon-workspace > .civ-exp-content{grid-area:1 / 1}
-  .civ-dungeon-queues{grid-area:1 / 2;position:sticky;top:0;margin-top:.2rem}
-  .civ-dungeon-queues ul{grid-template-columns:minmax(0,1fr)}
+/* Keep the selected-city rail in view while scrolling Dungeon, including at
+   common laptop sizes with the PrincessTG sidebar consuming viewport width. */
+@media (min-width:851px){
+  @container dungeon-workspace (min-width:33rem){
+    .civ-dungeon-workspace{max-width:83rem;grid-template-columns:minmax(0,70rem) clamp(7.25rem,16cqi,11.75rem);gap:clamp(.55rem,1.35cqi,1rem)}
+    .civ-dungeon-workspace > .civ-exp-content{grid-area:1 / 1}
+    .civ-dungeon-queues{grid-area:1 / 2;position:sticky;top:.45rem;margin-top:.2rem}
+    .civ-dungeon-queues ul{grid-template-columns:minmax(0,1fr)}
+    .civ-dungeon-queues .civ-queue-heading{flex-wrap:wrap;white-space:normal}
+  }
 }
 @container dungeon-workspace (min-width:95.5rem){
   .civ-dungeon-workspace{max-width:95.5rem;grid-template-columns:11.75rem minmax(0,70rem) 11.75rem}

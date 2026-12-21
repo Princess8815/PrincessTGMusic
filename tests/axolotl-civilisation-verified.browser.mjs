@@ -275,6 +275,13 @@ try {
     await click("[data-civ-view=city]");
     await ready(`document.querySelector("[data-city-queues]").getBoundingClientRect().width>0 && !document.querySelector("[data-dungeon-queues]").getBoundingClientRect().width`);
     await click("[data-civ-view=dungeon]");
+    await c("Emulation.setDeviceMetricsOverride",{width:1280,height:672,deviceScaleFactor:1,mobile:false});
+    await v('document.body.style.setProperty("--civ-shell-left","300px")');
+    await ready(`(()=>{const rail=document.querySelector("[data-dungeon-queues]"),content=document.querySelector("#civ-dungeon-view .civ-exp-content");return getComputedStyle(rail).position==="sticky"&&rail.getBoundingClientRect().left>content.getBoundingClientRect().right;})()`);
+    const pinned=await v(`(()=>{const view=document.querySelector("#civ-dungeon-view"),rail=document.querySelector("[data-dungeon-queues]"); view.scrollTop=450;
+      const a=view.getBoundingClientRect(),b=rail.getBoundingClientRect();return {scroll:view.scrollTop,offset:b.top-a.top,right:b.right,screen:innerWidth,count:rail.querySelectorAll("[data-city-queue]").length,position:getComputedStyle(rail).position,dh:document.documentElement.scrollHeight,sh:view.scrollHeight,ch:view.clientHeight,pad:getComputedStyle(view).paddingTop};})()`);
+    assert.ok(pinned.scroll>100&&pinned.offset>=0&&pinned.offset<34&&pinned.right<=pinned.screen&&pinned.count===3,JSON.stringify(pinned));
+    await v('document.body.style.removeProperty("--civ-shell-left")');
     assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).revision,lastRevision);
   }
   await click(last);
