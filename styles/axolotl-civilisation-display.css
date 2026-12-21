@@ -1,0 +1,144 @@
+/* Desktop game focus. The normal PrincessTG layout is unchanged outside this mode. */
+.civ-world-header > .civ-display-tools[hidden]{display:none!important}
+.civ-display-tools{justify-self:end}
+.civ-display-tools button{
+  color:#f8f3ff;background:#3c3162;border:1px solid #8271b5;border-radius:.48rem;
+  min-height:36px;padding:.3rem .57rem;display:inline-flex;gap:.34rem;align-items:center;
+  font:650 .82rem/1.15 system-ui,sans-serif;cursor:pointer;white-space:nowrap
+}
+.civ-display-tools button:hover{background:#544280;border-color:#b6a5ef}
+.civ-display-tools button:focus-visible{outline:2px solid #ecd9ff;outline-offset:2px}
+.civ-display-tools svg{width:1em;height:1em;flex:none}
+.civ-display-tools [role=status]:empty{display:none}
+.civ-display-tools [role=status]{
+  position:absolute;top:100%;right:.6rem;max-width:min(23rem,90vw);margin:0;padding:.5rem .7rem;
+  background:#25203e;color:#fff4fb;border:1px solid #7568a4;border-radius:.35rem;
+  font:.8rem/1.35 system-ui,sans-serif
+}
+@media(max-width:850px){.civ-display-tools{display:none}}
+@media(min-width:1051px){
+  .civ-world-header:has(.civ-display-tools:not([hidden])){grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,auto) auto}
+}
+@media(851px <= width <= 1050px){
+  .civ-world-header:has(.civ-display-tools:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,auto) auto}
+}
+body.civ-world-page:fullscreen{
+  --civ-shell-top:0px;--civ-shell-left:0px;
+  box-sizing:border-box;margin:0;padding:0;overflow:hidden;background:var(--ptg-tertiary,#111827)
+}
+body.civ-world-page:fullscreen > :is(.ptg-sidebar,.ptg-mobile-topbar,.ptg-global-footer,.civ-world-spacer){
+  display:none!important
+}
+.civ-world-page:fullscreen::backdrop{background:var(--ptg-tertiary,#111827)}
+.civ-world-page:fullscreen .civ-display-tools{display:block}
+.civ-world-page:fullscreen .civ-world-header{gap:.32rem .65rem;padding:.36rem .85rem}
+.civ-world-page:fullscreen .civ-world-header [data-civ-world] :is([data-civ-view],[data-solo-alliance]){
+  min-height:34px;padding:.36rem .6rem
+}
+.civ-world-page:fullscreen #civilisation{
+  position:fixed;inset:var(--civ-toolbar-height) 0 0;max-width:none;margin:0;padding:.5rem clamp(.5rem,1.25vw,1.35rem);
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.3rem;min-width:0;min-height:0
+}
+.civ-world-page:fullscreen #civilisation:not([data-civ-world-view=city]) > .civ-city-heading{display:none}
+.civ-world-page:fullscreen .civ-city-heading{
+  max-width:76rem;width:100%;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);
+  align-items:center;gap:.18rem .85rem
+}
+.civ-world-page:fullscreen .civ-city-heading .civ-city-shortcuts{
+  display:flex;gap:.28rem;margin:0;grid-row:1;grid-column:1
+}
+.civ-world-page:fullscreen .civ-city-shortcuts :is(.civ-cart-link,.civ-radio-link){
+  width:2.2rem;height:2.2rem;flex:none
+}
+.civ-world-page:fullscreen .civ-city-shortcuts .civ-back-server{min-height:32px;padding:.23rem .48rem}
+.civ-world-page:fullscreen .civ-city-heading h1{
+  justify-content:end;font-size:clamp(1rem,2vw,1.55rem);margin:0;grid-row:1;grid-column:2
+}
+.civ-world-page:fullscreen .civ-city-heading :is(.civ-player-counts,.civ-city-server,.civ-save-row){grid-column:1/-1}
+.civ-world-page:fullscreen .civ-city-server{margin:0;font-size:.79rem}
+.civ-world-page:fullscreen .civ-save-row{gap:.18rem .55rem;margin:.1rem 0 .18rem;font-size:.75rem}
+.civ-world-page:fullscreen .civ-save-row > button{min-height:28px;padding:.15rem .48rem}
+.civ-world-page:fullscreen .civ-save-row > :is(span,output):empty{display:none}
+.civ-world-page:fullscreen .civ-controller-hint{grid-row:3;margin:0}
+.civ-world-page:fullscreen #civ-city-view{grid-row:2;min-width:0;min-height:0}
+.civ-world-page:fullscreen .civ-city-desk{
+  display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:clamp(7.5rem,15cqi,12rem) minmax(0,85rem) clamp(7.5rem,15cqi,12rem);
+  height:100%;max-width:none;gap:0 clamp(.3rem,1cqi,.85rem);align-items:stretch
+}
+.civ-world-page:fullscreen .civ-city-desk > .civ-tabs{grid-area:1/2;margin:0}
+.civ-world-page:fullscreen .civ-city-desk > :is(.civ-village,.civ-prestige){
+  grid-area:2/2;min-height:0;min-width:0;margin:0;overflow:auto;overscroll-behavior:contain
+}
+.civ-world-page:fullscreen .civ-city-desk > .civ-village:not([hidden]){
+  display:flex;flex-direction:column;flex-wrap:nowrap;gap:.3rem
+}
+.civ-world-page:fullscreen .civ-village > :is(.civ-subtabs,.civ-starter-strip){flex:none;margin:0}
+.civ-world-page:fullscreen .civ-city-desk > :is(.civ-city-resources,.civ-city-queues){
+  align-self:start;box-sizing:border-box;max-height:100%;min-width:0;margin:0;overflow:auto;overscroll-behavior:contain
+}
+.civ-world-page:fullscreen .civ-city-desk > .civ-city-resources{grid-area:2/1;padding:.35rem .42rem .42rem}
+.civ-world-page:fullscreen .civ-city-desk > .civ-city-queues{grid-area:2/3}
+.civ-world-page:fullscreen .civ-city-desk :is(.civ-city-queues ul,.civ-city-resources .civ-counts){
+  grid-template-columns:minmax(0,1fr)
+}
+.civ-world-page:fullscreen .civ-city-desk .civ-queue-heading{white-space:normal;flex-wrap:wrap}
+.civ-world-page:fullscreen :is(#city-grid-panel,#resources-panel):not([hidden]){
+  display:flex;flex:1 0 9.5rem;flex-direction:column;flex-wrap:nowrap;min-height:0;min-width:0;gap:.3rem
+}
+.civ-world-page:fullscreen #city-grid-panel > .civ-planner{
+  display:flex;flex:1;flex-direction:column;min-height:0;gap:.3rem
+}
+/* The available height sizes the drawing, including its tile hitboxes, without cropping. */
+.civ-world-page:fullscreen :is(.civ-city-board-stage,.civ-field-board-stage){
+  flex:1;min-height:0;width:100%;container-type:size;display:grid;justify-items:center;align-items:start
+}
+.civ-world-page:fullscreen :is(.civ-planner .civ-planner-board,.civ .civ-field-grid){
+  width:min(100%,82rem,160cqh)
+}
+.civ-world-page:fullscreen #resources-panel :is(.civ-field-header,.civ-field-pages){flex:none}
+.civ-world-page:fullscreen .civ-starter-strip h2{white-space:normal;overflow-wrap:anywhere}
+.civ-world-page:fullscreen [data-civ-view-panel]:not([data-civ-view-panel=city]):not([hidden]){
+  padding:.7rem clamp(.65rem,2vw,2rem) 1rem;scrollbar-width:thin
+}
+.civ-world-page:fullscreen .civ-exp-intro{margin:0 0 .65rem}
+.civ-world-page:fullscreen .civ-exp-intro h1{font-size:clamp(1.55rem,3.5vw,2.2rem);margin:0 0 .3rem}
+.civ-world-page:fullscreen #civ-map-view .civ-exp-content{
+  display:flex;flex-direction:column;height:100%;max-width:76rem
+}
+.civ-world-page:fullscreen #civ-map-view .civ-exp-mapcard{
+  display:grid;grid-template-columns:minmax(11rem,.63fr) minmax(0,2fr);gap:.75rem;
+  flex:1 0 16rem;min-height:0;max-width:none;padding:.5rem .65rem
+}
+.civ-world-page:fullscreen #civ-map-view .civ-exp-map-legend{
+  min-width:0;align-self:start;display:grid;justify-content:stretch;justify-items:start;
+  align-content:start;gap:.42rem;max-height:100%;overflow:auto;overscroll-behavior:contain
+}
+.civ-world-page:fullscreen #civ-map-view .civ-exp-map-legend > p{margin:.15rem 0}
+.civ-world-page:fullscreen .civ-map-board-stage{
+  container-type:size;min-width:0;min-height:0;display:grid;align-items:start;justify-items:center
+}
+.civ-world-page:fullscreen #civ-map-view .civ-exp-world-grid{
+  box-sizing:border-box;max-height:none;width:min(100%,100cqh)
+}
+@media(max-width:39rem){
+  .civ-world-page:fullscreen #civ-map-view .civ-exp-mapcard{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex-basis:21rem
+  }
+  .civ-world-page:fullscreen #civ-map-view .civ-exp-map-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:64rem){
+  .civ-world-page:fullscreen .civ-city-resources .civ-counts :is(dt,dd:not(.civ-growth)){white-space:normal}
+}
+@media (max-width:39rem){
+  .civ-world-page:fullscreen .civ-city-desk{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto}
+  .civ-world-page:fullscreen .civ-city-desk > :is(.civ-tabs,.civ-village,.civ-prestige,.civ-city-resources,.civ-city-queues){grid-column:1}
+  .civ-world-page:fullscreen .civ-city-desk > .civ-city-queues{grid-row:3;max-height:14dvh}
+  .civ-world-page:fullscreen .civ-city-desk > .civ-city-resources{grid-row:4;max-height:20dvh}
+  .civ-world-page:fullscreen .civ-city-desk :is(.civ-city-queues ul,.civ-city-resources .civ-counts){
+    grid-template-columns:repeat(3,minmax(0,1fr))
+  }
+}
+@media (max-height:35rem){
+  .civ-world-page:fullscreen .civ-city-heading h1{font-size:1rem}
+  .civ-world-page:fullscreen #civilisation{padding-block:.25rem}
+}

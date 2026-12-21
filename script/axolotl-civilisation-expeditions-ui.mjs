@@ -473,7 +473,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   });
   mapLegend.append(compass,directory,lookup,mapPosition);
   if(rivalCities)mapLegend.append(flagKey);
-  mapBox.append(mapLegend,mapGrid,inspector);
+  const mapStage=el("div","civ-map-board-stage");
+  mapStage.append(mapGrid);
+  mapBox.append(mapLegend,mapStage,inspector);
   mapContent.append(mapIntro,mapBox,mapRaid);panels.map.append(mapContent);
 
   const reportIntro=el("header","civ-exp-intro");

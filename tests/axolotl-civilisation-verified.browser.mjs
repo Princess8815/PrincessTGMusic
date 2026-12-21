@@ -91,7 +91,91 @@ try {
 
 
 
- if(process.env.CIV_MIGRATION_SMOKE==="1"){
+ if(process.env.CIV_FULLSCREEN_SMOKE==="1"){
+  await c("Page.bringToFront"); await c("Emulation.setFocusEmulationEnabled",{enabled:true});
+  const toggle="[data-civ-display-tools] button";
+  const revision=()=>JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).revision;
+  const bounds=(...selectors)=>v(`(()=>{const q=s=>document.querySelector(s), rect=s=>{const e=q(s),r=e.getBoundingClientRect();return {l:r.left,t:r.top,w:r.width,h:r.height,r:r.right,b:r.bottom,client:e.clientHeight,scroll:e.scrollHeight}};
+    return {w:innerWidth,h:innerHeight,page:document.scrollingElement.scrollHeight,screen:document.fullscreenElement===document.body,nodes:Object.fromEntries(${JSON.stringify(selectors)}.map(s=>[s,rect(s)]))};})()`);
+  async function trustedClick(selector){
+   const {nodes:{[selector]:{l,t,w,h}}}=await bounds(selector);
+   assert.ok(w&&h,`${selector} is visible`);
+   const pointer={x:l+w/2,y:t+h/2,button:"left",clickCount:1};
+   await c("Input.dispatchMouseEvent",{...pointer,type:"mousePressed"});
+   await c("Input.dispatchMouseEvent",{...pointer,type:"mouseReleased"});
+  }
+  const visible=(box,b,label)=>{
+    assert.ok(b?.h>0&&b.w>0&&b.l>=-1&&b.t>=-1&&b.r<=box.w+1&&b.b<=box.h+1,`${label} outside ${box.w}x${box.h}: ${JSON.stringify(b)}`);
+  };
+  await c("Page.navigate",{url:title});
+  await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
+  await v('document.querySelector("[data-solo-difficulty]").value="easy"');
+  await click("[data-solo-new] button[type=submit]");
+  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+  const initialRevision=revision();
+  for(const [width,height] of [[1920,1080],[1366,768],[1024,600]]){
+   await c("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+   await ready("innerWidth==="+width);
+   assert.ok(await v('document.querySelector(".ptg-sidebar").checkVisibility()'),"outside fullscreen, site navigation remains");
+   await trustedClick(toggle);
+   await ready(`document.fullscreenElement===document.body && document.querySelector(${JSON.stringify(toggle)}).getAttribute("aria-pressed")==="true"`);
+   assert.equal(await v(`document.querySelector(${JSON.stringify(toggle)}).textContent.trim()`),"Exit fullscreen");
+   const cityNodes=[".civ-world-header",toggle,".civ-city-shortcuts",".civ-save-row",".civ-planner-board","[data-city-resources]","[data-city-queues]"];
+   await pause(170);
+   const actual=await bounds(...cityNodes);
+   if(process.env.CIV_FULLSCREEN_SCREENSHOTS){const shot=await c("Page.captureScreenshot",{format:"png"});fs.writeFileSync(path.join(process.env.CIV_FULLSCREEN_SCREENSHOTS,`civ-fullscreen-${width}x${height}.png`),Buffer.from(shot.data,"base64"));}
+   assert.ok(actual.page<=actual.h+1,"No document-level scroll in fullscreen");
+   for(const s of cityNodes)visible(actual,actual.nodes[s],s);
+   assert.ok(actual.nodes["[data-city-resources]"].r<=actual.nodes[".civ-planner-board"].l+1&&actual.nodes["[data-city-queues]"].l>=actual.nodes[".civ-planner-board"].r-1,"City has real side rails");
+   assert.ok(Math.abs(actual.nodes[".civ-planner-board"].w/actual.nodes[".civ-planner-board"].h-1.6)<.015,"City art and targets keep their aspect ratio");
+   await click("#resources-tab");
+   const fields=await bounds(".civ-field-grid");
+   visible(fields,fields.nodes[".civ-field-grid"],"Resource Fields board");
+   assert.ok(Math.abs(fields.nodes[".civ-field-grid"].w/fields.nodes[".civ-field-grid"].h-1.6)<.015);
+   await click("#city-grid-tab");
+   await click("[data-army-inventory-open]");
+   await ready('document.querySelector("[data-army-inventory]").open');
+   await click("[data-army-inventory-close]");
+   assert.ok(await v('document.querySelector("[data-army-inventory]").open===false'));
+   for(const area of ["map","dungeon","reports","quests"]){
+    await click("[data-civ-view="+area+"]");
+    const selector="#civ-"+area+"-view";
+    const frame=await bounds(selector,toggle,...area==="map"?[".civ-exp-world-grid"]:[]);
+    visible(frame,frame.nodes[selector],area+" view");
+    visible(frame,frame.nodes[toggle],"Exit remains available in "+area);
+    assert.ok(frame.page<=frame.h+1);
+    if(area==="map")visible(frame,frame.nodes[".civ-exp-world-grid"],"world map grid");
+    if(area==="quests")assert.ok(await v('getComputedStyle(document.querySelector("#civ-quests-view")).overflowY==="auto"'),"long lists scroll inside the current view");
+   }
+   await click("[data-civ-view=city]");
+   await trustedClick(toggle);
+   await ready(`document.fullscreenElement===null && document.querySelector(${JSON.stringify(toggle)}).getAttribute("aria-pressed")==="false"`);
+   assert.equal(await v(`document.querySelector(${JSON.stringify(toggle)}).textContent.trim()`),"Fullscreen");
+   console.log(`Fullscreen ${width}x${height} (measured ${actual.w}x${actual.h}): city, fields, map, queues, controls and in-game tabs passed.`);
+  }
+  assert.equal(revision(),initialRevision,"Display mode and navigation did not alter the saved campaign");
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await c("Emulation.setTouchEmulationEnabled",{enabled:true});
+  await c("Page.reload");
+  await ready('document.querySelector("#civilisation")?.hidden===false && document.querySelector("[data-city-grid] [data-plan-cell]")');
+  assert.equal(await v(`document.querySelector(${JSON.stringify(toggle)}).checkVisibility()`),false,"Desktop button does not change the mobile toolbar");
+  assert.ok(await v('document.querySelector(".civ-planner-board").getBoundingClientRect().right<=390&&getComputedStyle(document.querySelector("#civilisation")).position!=="fixed"'),"mobile keeps the existing board and document flow");
+  console.log("390px mobile and ordinary desktop presentation unchanged; fullscreen did not write the campaign.");
+  await c("Emulation.setDeviceMetricsOverride",{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+  await c("Emulation.setTouchEmulationEnabled",{enabled:false});
+  const local=freshCampaign("normal",serverClock);local.capital.prestige=321;
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:`if(location.hostname==="localhost")localStorage.setItem("ptg:axolotl-civilisation:resources:v1:campaign", ${JSON.stringify(encodeSoloFile(local))});`});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});
+  await ready('document.querySelector("[data-city-grid] [data-plan-cell]") && document.querySelector("[data-village=prestige]").textContent.includes("321")');
+  await trustedClick(toggle);
+  await ready(`document.fullscreenElement===document.body && document.querySelector(${JSON.stringify(toggle)}).getAttribute("aria-pressed")==="true"`);
+  const localView=await bounds(".civ-planner-board","[data-city-resources]","[data-city-queues]");
+  for (const s in localView.nodes)visible(localView,localView.nodes[s],"Offline Solo "+s);
+  await v("document.exitFullscreen()");
+  await ready(`document.fullscreenElement===null && document.querySelector(${JSON.stringify(toggle)}).getAttribute("aria-pressed")==="false"`);
+  assert.match(await v('document.querySelector("[data-village=prestige]").textContent'),/321/);
+  console.log("Offline Solo 1280×720 also fits; external fullscreen exit restores the button label.");
+ } else if(process.env.CIV_MIGRATION_SMOKE==="1"){
   const header="users/alice/civilisationSoloBackups/continue";
   const legacy=freshCampaign("easy",serverClock);
   legacy.capital.prestige=838;legacy.capital.troops.warrior=27;

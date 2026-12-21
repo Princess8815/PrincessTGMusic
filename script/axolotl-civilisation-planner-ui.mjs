@@ -72,7 +72,9 @@ export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
   });
   const feedback=el("p","civ-planner-feedback");
   feedback.setAttribute("role","status");
-  panel.append(controls,help,board,feedback);
+  const stage=el("div","civ-city-board-stage");
+  stage.append(board);
+  panel.append(controls,help,stage,feedback);
   host.append(panel);
   function planNow(){return normalizeTownPlan(read());}
   function choose(index){

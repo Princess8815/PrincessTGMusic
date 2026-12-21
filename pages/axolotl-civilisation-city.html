@@ -19,8 +19,10 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=embassy-close-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-display.css?v=fullscreen-1">
+<script type="module" src="../script/axolotl-civilisation-display.mjs?v=fullscreen-1"></script>
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=march-sync-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=fullscreen-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -47,6 +49,10 @@
     <span class="civ-empire-status" data-empire-status role="status"></span>
   </section>
   <div id="auth-container"></div>
+  <div class="civ-display-tools" data-civ-display-tools hidden>
+    <button type="button" class="ptg-theme-exempt" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4"/></svg><span>Fullscreen</span></button>
+    <p role="status"></p>
+  </div>
 </header>
 <div class="civ-world-spacer" aria-hidden="true"></div>
 <section class="civ civ-panel" data-firebase-solo-gate hidden aria-labelledby="civ-firebase-solo-title"><h1 id="civ-firebase-solo-title">Solo campaign</h1><p data-firebase-solo-message role="status"></p><button type="button" class="ptg-theme-exempt">Retry</button> <a href="axolotl-civilisation.html?solo=1">Solo Menu</a></section>
@@ -246,7 +252,7 @@
     <div id="city-grid-panel" class="civ-subpanel" role="tabpanel" aria-labelledby="city-grid-tab" data-city-grid></div>
     <div id="resources-panel" class="civ-subpanel civ-field-panel" role="tabpanel" aria-labelledby="resources-tab" data-resource-fields hidden>
       <header class="civ-field-header"><div><h2>Resource Fields</h2><p>Select a plot to build, or a field to upgrade.</p></div><span data-field-page></span></header>
-      <div class="civ-field-grid" data-field-grid role="group" aria-label="Resource field plots"></div>
+      <div class="civ-field-board-stage"><div class="civ-field-grid" data-field-grid role="group" aria-label="Resource field plots"></div></div>
       <nav class="civ-field-pages" aria-label="Resource field districts" hidden><button type="button" data-field-prev aria-label="Previous field district">‹</button><span data-field-district></span><button type="button" data-field-next aria-label="Next field district">›</button></nav>
       <dialog class="civ-building-dialog civ-field-dialog" aria-labelledby="civ-field-dialog-title" data-field-dialog>
         <div class="civ-building-dialog-bar"><strong id="civ-field-dialog-title" data-field-selected></strong><form method="dialog"><button class="ptg-theme-exempt" autofocus>Close</button></form></div>
