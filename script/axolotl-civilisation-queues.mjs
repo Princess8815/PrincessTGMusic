@@ -98,7 +98,7 @@ export function mountCityQueues(root){
   if(!panel||!root.ownerDocument)return {render(){}};
   const parent=panel.parentElement, view=root.ownerDocument.defaultView;
   const doc=root.ownerDocument, cityView=parent.parentElement;
-  const surfaces="#city-grid-panel:not([hidden]) .civ-planner-board, #resources-panel:not([hidden]) .civ-field-grid, #prestige-panel:not([hidden])";
+  const surfaces="#city-grid-panel:not([hidden]) .civ-planner-board, #resources-panel:not([hidden]) .civ-field-grid, #prestige-panel:not([hidden]), #army-panel:not([hidden])";
   const drawPlacement=()=>{
     if(cityView.hidden)return;
     const surface=[...parent.querySelectorAll(surfaces)].find(node=>node.getClientRects().length);
@@ -112,31 +112,30 @@ export function mountCityQueues(root){
   };
   if(view?.ResizeObserver){
     const observer=new view.ResizeObserver(schedulePlacement);
-    for(const element of [parent,cityView,...parent.querySelectorAll("#village-panel, #city-grid-panel, #resources-panel, #prestige-panel, .civ-starter-strip, .civ-tabs")])observer.observe(element);
+    for(const element of [parent,cityView,...parent.querySelectorAll("#village-panel, #city-grid-panel, #resources-panel, #prestige-panel, #army-panel, .civ-starter-strip, .civ-tabs")])observer.observe(element);
   }
   view?.addEventListener("resize",schedulePlacement,{passive:true});
   parent.addEventListener("click",schedulePlacement);
   drawPlacement();
-  const dungeon=root.querySelector("[data-dungeon-workspace]");
-  let dungeonQueues=null;
-  if(dungeon){
-    const rail=panel.cloneNode(true);
+  const otherQueues=[];
+  for(const workspace of root.querySelectorAll("[data-queue-workspace]")){
+    const viewName=workspace.dataset.queueWorkspace, rail=panel.cloneNode(true);
     rail.removeAttribute("data-city-queues");
-    rail.dataset.dungeonQueues="";
-    rail.classList.add("civ-dungeon-queues");
+    rail.dataset.selectedCityQueues=viewName;
+    if(viewName==="dungeon")rail.dataset.dungeonQueues="";
+    rail.classList.add("civ-selected-city-queues");
     rail.setAttribute("aria-label","Selected city queues");
-    for(const node of rail.querySelectorAll("[id]"))node.id+="--dungeon";
+    for(const node of rail.querySelectorAll("[id]"))node.id+="--"+viewName;
     for(const node of rail.querySelectorAll("[aria-describedby]")){
-      node.setAttribute("aria-describedby",node.getAttribute("aria-describedby").split(/\s+/).map(id=>id+"--dungeon").join(" "));
+      node.setAttribute("aria-describedby",node.getAttribute("aria-describedby").split(/\s+/).map(id=>id+"--"+viewName).join(" "));
     }
-    dungeon.append(rail);
-    dungeonQueues=mountQueuePanel(rail,doc);
+    workspace.append(rail);otherQueues.push(mountQueuePanel(rail,doc));
   }
   const cityQueues=mountQueuePanel(panel,doc,schedulePlacement);
   return {render(state,time,movements={}){
     cityQueues.render(state,time,movements);
-    dungeonQueues?.render(state,time,{...movements,march:movements.dungeonMarch??movements.march,
-      incoming:movements.dungeonIncoming??movements.incoming});
+    const selected={...movements,march:movements.dungeonMarch??movements.march,incoming:movements.dungeonIncoming??movements.incoming};
+    for(const rail of otherQueues)rail.render(state,time,selected);
   }};
 }
 function mountQueuePanel(panel,doc,schedulePlacement=()=>{}){

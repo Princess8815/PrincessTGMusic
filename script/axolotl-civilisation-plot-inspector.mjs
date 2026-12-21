@@ -1,6 +1,7 @@
 import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {CITY_WALL_INDEX,HOUSE_CAPACITY} from "./axolotl-civilisation-city-plots.mjs";
+import {isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs";
 const UNLISTED=new Set(["townHall","researchFacility","walls"]);
 const UTILITIES=new Set(["marketplace","reliefStation","townHall","barracks","hospital","tavern","feastingHall","walls","rallyStation","workshop","school","storehouse"]);
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
@@ -78,9 +79,11 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardo
     text(title,info?.label??"Build on this tile");
     chooser.hidden=Boolean(id);
     actions.hidden=!id;details.hidden=!id;price.hidden=!id;reason.hidden=!id;
+    const housing=getHousing?.();
     if(!id){
       for(const {id,row,summary,cost,lock,action} of rows){
-        if(id==="house")text(summary,houseCapacityHelp(0,getHousing?.()));
+        if(housing?.capacityForLevel&&isRemovedSoloHousing(id)){row.hidden=true;action.disabled=true;continue;}
+        if(id==="house")text(summary,houseCapacityHelp(0,housing));
         const q=quote(index,id), available=Boolean(q?.allowed), label=describeBlocks(q);
         row.hidden=q?.alreadyBuilt===true;
         row.dataset.available=String(available);
@@ -90,7 +93,7 @@ export function mountPlotInspector(root,{catalog,getPlot,quote,build,open,teardo
       }
       return;
     }
-    text(details,id==="house"?houseCapacityHelp(row.level??0,getHousing?.()):info?.description??"");
+    text(details,id==="house"?houseCapacityHelp(row.level??0,housing):info?.description??"");
     manage.hidden=!UTILITIES.has(row.id);
     demolish.hidden=!teardown||!row.id||(row.id==="townHall"&&row.level<=1)||Boolean(row.pending);
     text(manage,"Open "+(info?.label??"building"));

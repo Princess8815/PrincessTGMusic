@@ -1,0 +1,24 @@
+.civ-army[hidden]{display:none!important}
+.civ-army h2{margin:0;color:#f7d481}
+.civ-army h2 output{margin-inline-start:.42em;font-variant-numeric:tabular-nums}
+.civ-army p{margin:.4rem 0 .65rem;color:#d9e3f1;font-size:.9rem}
+.civ-army-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.34rem;margin:.15rem 0 0}
+.civ-army-roster>div{display:flex;justify-content:space-between;gap:.25rem;align-items:baseline;padding:.37rem .52rem;
+  min-width:0;border:1px solid #445471;border-inline-start:3px solid var(--army-role,#edabd3);border-radius:.37rem;background:#192435}
+.civ-army-roster [data-army-role=infantry]{--army-role:#9bc3ed}
+.civ-army-roster [data-army-role=ranged]{--army-role:#a8dfab}
+.civ-army-roster [data-army-role=mounted]{--army-role:#f4d69a}
+.civ-army-roster [data-army-role=siege]{--army-role:#cbaef8}
+.civ-army-roster dt{overflow-wrap:anywhere}
+.civ-army-roster dd{margin:0;color:#ffda91;font-weight:720;font-variant-numeric:tabular-nums}
+.civ-army-roster [data-empty=true] dd{color:#aab9cf}
+@container city-workspace (min-width:38rem){
+  .civ-city-desk > .civ-army{grid-area:2 / 2;min-width:0}
+}
+.civ-world-page:fullscreen .civ-city-desk > .civ-army{grid-area:2 / 2;min-height:0;min-width:0;margin:0;overflow:auto;overscroll-behavior:contain}
+@media (max-width:39rem){
+  .civ-world-page:fullscreen .civ-city-desk > .civ-army{grid-column:1}
+}
+@media(max-width:420px){
+  .civ-army-roster>div{font-size:.86rem;padding:.33rem .37rem}
+}

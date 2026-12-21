@@ -48,7 +48,7 @@ function normalizedSnapshot(snapshot){
   const {savedAt,difficulty="normal",capital,empire,ai}=snapshot,gameOver=snapshot.gameOver===true;
   if(!int(savedAt,0,8.64e15)||!DIFFICULTIES.includes(difficulty)||!(record(capital)||(capital===null&&gameOver))||!record(empire)||!record(ai))throw invalid();
   const {id,reports,attacksWon,rivalMarches,settlement,ancients,victory,territory,abandoned,worldVersion}=snapshot;
-  for(const key of ["marketplaces","marketReports","prizeWheel","reliefAid"])if(snapshot[key]!==undefined&&!record(snapshot[key]))throw invalid();
+  for(const key of ["marketplaces","marketReports","prizeWheel","reliefAid","cityTransfers"])if(snapshot[key]!==undefined&&!record(snapshot[key]))throw invalid();
   if(abandoned!==undefined&&!record(abandoned))throw invalid();
   if(territory!==undefined&&!record(territory))throw invalid();
   if(ancients!==undefined&&!record(ancients))throw invalid();
@@ -67,7 +67,7 @@ function normalizedSnapshot(snapshot){
   const clock=normalizeSoloClock(snapshot.clock,savedAt);
   const auto=restoreAutoDungeon(snapshot.autoDungeon);
   const autoDungeon=auto&&int(snapshot.autoDungeon?.origin,1)?{...auto,origin:snapshot.autoDungeon.origin}:null;
-  return {savedAt,difficulty,capital,empire,ai,...Object.fromEntries(["marketplaces","marketReports","prizeWheel","reliefAid"].filter(k=>snapshot[k]!==undefined).map(k=>[k,snapshot[k]])),...(clock?{clock}:{}),...(autoDungeon?{autoDungeon}:{}),...(sharedResearch?{sharedResearch}:{}),...(Object.keys(heroLoyalty).length?{heroLoyalty}:{}),...(mayorCaptives.length?{mayorCaptives}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
+  return {savedAt,difficulty,capital,empire,ai,...Object.fromEntries(["marketplaces","marketReports","prizeWheel","reliefAid","cityTransfers"].filter(k=>snapshot[k]!==undefined).map(k=>[k,snapshot[k]])),...(clock?{clock}:{}),...(autoDungeon?{autoDungeon}:{}),...(sharedResearch?{sharedResearch}:{}),...(Object.keys(heroLoyalty).length?{heroLoyalty}:{}),...(mayorCaptives.length?{mayorCaptives}:{}),...(gameOver?{gameOver:true}:{}),...(snapshot.home!==undefined?{home:homeOf(snapshot.home)}:{}),
     ...(id!==undefined?{id}:{}),...(reports!==undefined?{reports}:{}),...(attacksWon!==undefined?{attacksWon}:{}),...(rivalMarches!==undefined?{rivalMarches}:{}),...(settlement!==undefined?{settlement}:{}),...(ancients!==undefined?{ancients}:{}),...(victory!==undefined?{victory}:{}),...(territory!==undefined?{territory}:{}),...(abandoned!==undefined?{abandoned}:{}),...(worldVersion===2?{worldVersion}:{})};
 }
 function checkSize(text){

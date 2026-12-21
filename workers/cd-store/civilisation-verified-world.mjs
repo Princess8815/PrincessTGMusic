@@ -8,6 +8,7 @@ import {resolveScouting} from "../../script/axolotl-civilisation-scouting.mjs";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "../../script/axolotl-civilisation-abandoned.mjs";
 import {conquestCheck,inheritBarbarianCity} from "../../script/axolotl-civilisation-conquest.mjs";
 import {observeMedals} from "../../script/axolotl-civilisation-empire.mjs";
+import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,cityTransferInvolves} from "../../script/axolotl-civilisation-city-transfers.mjs";
 import {wallLevel,wallDurability,restoreExpeditions,lootCapacity,splitLoot,marchCapacity,nearestDungeonSite,dispatchDungeon} from "../../script/axolotl-civilisation-expeditions.mjs";
 import {admitWounded,splitCasualties,recoveryPercent} from "../../script/axolotl-civilisation-hospital.mjs";
 import {applyCityRaidGrievance} from "../../script/axolotl-civilisation-loyalty.mjs";
@@ -320,6 +321,7 @@ export function issueVerifiedAbandonedMarch(progress,place,{x,y,hero,troops,kind
 }
 export function moveVerifiedCity(progress,id,selection){
   const city=progress.active,uid=city.uid;
+  if(cityTransferInvolves(progress.cityTransfers,uid))return {error:"Wait for the active resource transport before moving this city."};
   if(!(progress.shopStock.soloItems[id]>0))return {error:"You don’t own that teleport."};
   if(city.ancient||city.npc||city.state.expeditions.march||progress.settlement||Object.keys(progress.rivalMarches).length||
     progress.ai.incoming.some(order=>order.cityId===uid)||Object.values(progress.territory).some(row=>row.owner===uid)||
@@ -381,7 +383,7 @@ export function serializeVerifiedWorld(progress){
       cityCapacity:progress.capacity,medals:progress.medals,claims:progress.questBook.claims,
       dungeonClears:progress.questBook.dungeonClears,builderScripts:progress.questBook.builderScripts,daily:progress.daily},
     active:progress.active.uid,autoDungeon:progress.autoDungeon,settlement:progress.settlement,rivalMarch:null,rivalMarches:progress.rivalMarches,
-    ai:progress.ai,abandoned:progress.abandoned,mayorCaptives:progress.mayorCaptives,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
+    ai:progress.ai,abandoned:progress.abandoned,mayorCaptives:progress.mayorCaptives,medalSight:progress.medalSight,ancients:progress.ancients,victory:progress.victory,prizeWheel:progress.prizeWheel,shopStock:progress.shopStock,territory:progress.territory,relief:progress.relief,cityTransfers:progress.cityTransfers,heroLoyalty:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.heroLoyalty,String(city.uid)))
       .map(city=>[String(city.uid),progress.heroLoyalty[String(city.uid)]])),markets:Object.fromEntries(progress.cities.filter(city=>Object.hasOwn(progress.markets,String(city.uid)))
       .map(city=>[String(city.uid),progress.markets[String(city.uid)]]))};
 }
@@ -419,7 +421,7 @@ export function advanceVerifiedWorld(record,now){
       portableShopReceipts:normalizePortableCampaignReceipts(record.shopStock?.portableShopReceipts),
       dynamite:Number.isSafeInteger(record.shopStock?.dynamite)&&record.shopStock.dynamite>0?record.shopStock.dynamite:0},
     territory:restoreTerritoryHoldings(record.territory),
-    relief:normalizeRelief(record.relief),
+    relief:normalizeRelief(record.relief),cityTransfers:restoreCityTransfers(record.cityTransfers),
     questBook:{claims:restored.claims,dungeonClears:restored.dungeonClears??[],builderScripts:restored.builderScripts},
     heroLoyalty:Object.assign(Object.create(null),record.heroLoyalty??{}),
     mayorCaptives:restoreMayorCaptives(record.mayorCaptives),
@@ -454,6 +456,7 @@ export function advanceVerifiedWorld(record,now){
       deliverVerifiedMarket(progress,city,when);
     }
     mergeTech(cities);
+    advanceCityTransfers(progress.cityTransfers,when,id=>cities.find(city=>city.uid===id)?.state,id=>cities.some(city=>city.uid===id));
     advanceVerifiedMayors(progress,when);
     advanceReliefAid({relief:progress.relief,ai,now:when,getCity:(id,order)=>cities.find(city=>city.uid===id&&reliefOriginMatches({...city,id},order))?.state});
   };
@@ -514,17 +517,18 @@ export function advanceVerifiedWorld(record,now){
     const marchDue=pending[0]?.due??Infinity;
     const settleDue=progress.settlement?Math.max(ai.updatedAt,progress.settlement.returnsAt??progress.settlement.arrivesAt):Infinity;
     const marketDue=nextVerifiedMarketDelivery(progress,ai.updatedAt);
+    const transferDue=nextCityTransfer(progress.cityTransfers,ai.updatedAt);
     const expeditionDue=Math.min(Infinity,...cities.map(({state})=>{const march=state.expeditions.march;return march?Math.max(ai.updatedAt,march.returnsAt??march.arrivesAt):Infinity;}));
     const reliefDue=Math.min(Infinity,...progress.relief.orders.filter(row=>!row.refundPending&&row.arrivesAt>ai.updatedAt).map(row=>row.arrivesAt));
     const currentWall=soloWallTime(record.clock,ai.updatedAt), targetWall=soloWallTime(record.clock,target);
     const boundary=verifiedDayBoundary(currentWall,targetWall,progress.timeZone);
     const dayDue=Number.isFinite(boundary)?Math.max(ai.updatedAt+1,soloGameTime(record.clock,boundary)-1):Infinity;
     const autoDue=Math.max(ai.updatedAt,autoDungeonDue(progress.autoDungeon));
-    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue,expeditionDue,autoDue);
+    const next=Math.min(target,hallDue,researchDue,marchDue,settleDue,marketDue,reliefDue,dayDue,expeditionDue,autoDue,transferDue);
     if(ai.updatedAt<next)step(next);
-    else if(researchDue<=ai.updatedAt||expeditionDue<=ai.updatedAt)settle(ai.updatedAt);
+    else if(researchDue<=ai.updatedAt||expeditionDue<=ai.updatedAt||transferDue<=ai.updatedAt||progress.cityTransfers.orders.some(row=>row.waiting))settle(ai.updatedAt);
     if(ai.updatedAt<next||ai.gameOver)break;
-    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt||dayDue<=ai.updatedAt||expeditionDue<=ai.updatedAt;
+    let changed=researchDue<=ai.updatedAt||marketDue<=ai.updatedAt||reliefDue<=ai.updatedAt||dayDue<=ai.updatedAt||expeditionDue<=ai.updatedAt||transferDue<=ai.updatedAt;
     if(hallDue<=ai.updatedAt&&verifiedTotals(cities).townHall>=5){endSoloProtection(ai,"townHall",ai.updatedAt);changed=true;}
     for(const {march,due} of pending){
       if(due>ai.updatedAt)break;

@@ -14,15 +14,16 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=market-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=rally-marches-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=dungeon-queues-2">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=selected-city-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=embassy-close-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-mobile.css?v=1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-action-states.css?v=1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-display.css?v=fullscreen-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-display.css?v=selected-city-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-home-army.css?v=1">
 <script type="module" src="../script/axolotl-civilisation-display.mjs?v=fullscreen-1"></script>
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=fullscreen-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=city-controls-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -238,6 +239,7 @@
   <div class="civ-tabs" data-civ-tabs role="tablist" aria-label="Civilisation">
     <button type="button" id="village-tab" role="tab" aria-selected="true" aria-controls="village-panel">Village</button>
     <button type="button" id="prestige-tab" role="tab" aria-selected="false" aria-controls="prestige-panel" tabindex="-1">Prestige</button>
+    <button type="button" id="army-tab" role="tab" aria-selected="false" aria-controls="army-panel" tabindex="-1">Army</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
     <div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
@@ -452,6 +454,11 @@
     </table>
     </div>
   </section>
+  <section id="army-panel" class="civ-panel civ-army" data-home-army role="tabpanel" aria-labelledby="army-tab" tabindex="0" hidden>
+    <h2>Army in this city <output data-home-army-total>0</output></h2>
+    <p>Troops on marches and in training are not included.</p>
+    <dl class="civ-army-roster" data-home-army-roster></dl>
+  </section>
   <aside class="civ-city-queues" aria-label="City queues" data-city-queues>
     <ul>
       <li data-city-queue="building" data-idle="true" aria-describedby="civ-building-queue-details">
@@ -485,14 +492,14 @@
   </aside>
   </div>
   </div>
-  <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden></div>
+  <div id="civ-map-view" data-civ-view-panel="map" role="tabpanel" aria-labelledby="civ-view-map" hidden><div class="civ-queue-workspace" data-queue-workspace="map"></div></div>
   <div id="civ-dungeon-view" data-civ-view-panel="dungeon" role="tabpanel" aria-labelledby="civ-view-dungeon" hidden>
-    <div class="civ-dungeon-workspace" data-dungeon-workspace></div>
+    <div class="civ-queue-workspace" data-dungeon-workspace data-queue-workspace="dungeon"></div>
   </div>
-  <div id="civ-reports-view" data-civ-view-panel="reports" role="tabpanel" aria-labelledby="civ-view-reports" hidden></div>
+  <div id="civ-reports-view" data-civ-view-panel="reports" role="tabpanel" aria-labelledby="civ-view-reports" hidden><div class="civ-queue-workspace" data-queue-workspace="reports"></div></div>
 
   <div id="civ-quests-view" data-civ-view-panel="quests" role="tabpanel" aria-labelledby="civ-view-quests" hidden>
-    <div class="civ-exp-content civ-quests">
+    <div class="civ-queue-workspace" data-queue-workspace="quests"><div class="civ-exp-content civ-quests">
       <header class="civ-exp-intro"><span class="civ-exp-eyebrow">Your next steps</span><h1>Quests</h1><p>Build a thriving first city, then found your second. Later medals are rare rewards from defeating barbarian garrisons and bringing resources home from map tiles.</p></header>
       <section class="civ-exp-card civ-quest-guide" data-quest-guide aria-label="Brook's quick tutorial">
         <div class="civ-guide-art" data-guide-art></div>
@@ -520,7 +527,7 @@
           <details class="civ-exp-card civ-medal-case"><summary>Milestones <span data-achievement-count="milestone"></span></summary><ul data-achievement-list="milestone"></ul></details>
         </div>
       </section>
-    </div>
+    </div></div>
   </div>
   <p class="civ-controller-hint" data-controller-hint hidden>D-pad / left stick: Move · A: Select · B: Back to tabs · LB / RB: Switch tabs</p>
 </main>

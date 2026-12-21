@@ -1,16 +1,20 @@
 import {marchRefreshDue} from "./axolotl-civilisation-march-clock.mjs";
 import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=march-sync-1";
-import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=march-sync-1";
-import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
+import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs";
+import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs";
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-transfer-1";
+import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
 import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-housing-ui-1";
+import {soloHouseCapacity} from "./axolotl-civilisation-solo-housing.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
-import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=march-sync-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=fullscreen-1";
+import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=selected-city-1";
+import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=selected-city-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
@@ -54,7 +58,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   if(mounted.has(root)||!session?.snapshot?.campaign)throw Error("An authoritative city must be loaded before mounting.");
   mounted.add(root);
   const get=selector=>root.querySelector(selector);
-  const rank=mountVerifiedRankings(root,{canPublish:true}), standings=mountCampaignStandings(root), queues=mountCityQueues(root);
+  const rank=mountVerifiedRankings(root,{canPublish:true}), standings=mountCampaignStandings(root), queues=mountCityQueues(root),homeArmy=mountHomeArmy(root);
   rank.connect(user);
   text(get("[data-verified-rankings] > p"),"Publish verified Prestige earned across your cities on your campaign's difficulty board.");
   const status=get("[data-solo-account-status]");
@@ -76,6 +80,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     if(current.migratedSavedCity&&rankPublish)text(rankPublish,"Publish saved-city score");
   }
   const blocked=()=>closed||busy||session.awaitingConfirmation||current.paused||current.catchingUp||current.world?.gameOver;
+  const growthDeadline=batch=>state.lastTickAt+batch.seconds*1000;
+  function growthDue(time){const batch=nextPopulationBatch(state);return !!batch&&growthDeadline(batch)<=time;}
   async function exchange(operation){
     if(busy||closed)return false;
     busy=true;lastRefresh=monotonicNow();render();
@@ -166,6 +172,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   });
   const buildDuration=q=>Math.ceil(timedJobDuration({boostUntil:current?.shopStock?.soloBoostUntil},now(),constructionMillis(state,q))/1000);
   const plot=mountPlotInspector(root,{catalog:CITY_CATALOG,getPlot:i=>cityPlot(state,i),
+    getHousing:()=>({capacityForLevel:soloHouseCapacity}),
     quote:(i,id)=>{
       const q=cityBuildQuote(state,i,id,limits());
       if(!q)return q;
@@ -267,6 +274,13 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
       const ok=await exchange(()=>session.command("diplomacy",{command,value:args.name??args.target??args.id??""}));
       return {ok,message:ok?"Order confirmed.":status?.textContent??"The server did not accept the order."};
     }});
+  const cityTransfer=mountCityTransfer(root,{
+    read:()=>({state,origin:activePlace(),cities:current?.expansion?.cities??[],orders:current?.cityTransfers??[],now:now(),blocked:blocked()}),
+    send:async args=>{
+      const ok=!blocked()&&await exchange(()=>session.command("cityTransfer",args));
+      return {ok,message:ok?"Transport sent. The troops will return after delivery.":status?.textContent??"The server did not accept the transport."};
+    },recall:async row=>({ok:!blocked()&&await exchange(()=>session.command("recallOrder",{cityId:row.origin,slot:4,arrivesAt:row.arrivesAt}))}),
+  });
   const reliefDialog=get("#relief-panel"),reliefForm=get("[data-relief-aid]");
   const reliefChoice=get("[data-relief-target]"),reliefResource=get("[data-relief-resource]"),reliefAmount=get("[data-relief-quantity]");
   let targetKey="",orderKey="";
@@ -405,6 +419,13 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     }
     text(get('[data-village="prestige"]'),"Prestige "+totals.prestige.toLocaleString("en-US"));
     text(get('[data-village="population"]'),state.population+" / "+populationLimit(state));
+    const growth=get('[data-village="growth"]'), batch=nextPopulationBatch(state);
+    if(growth){
+      const remaining=batch?Math.ceil((growthDeadline(batch)-t)/1000):0;
+      text(growth,batch?(batch.count>0?"Arriving +":"Leaving -")+Math.abs(batch.count)+
+        (remaining>0?" in "+durationLabel(remaining):" · Updating"):"Stable");
+      growth.dataset.sign=!batch?"neutral":batch.count>0?"positive":"negative";
+    }
     text(get('[data-village="free"]'),String(freePopulation(state)));
     const lv=townHallLevel(state), hall=cityBuildQuote(state,0,"townHall",limits()), hallTime=get("[data-town-build-time]");
     const pendingHall=state.construction?.id==="townHall"?state.construction:null, fieldUsed=fieldsUsed(state.buildings), fieldCap=fieldsAllowed(state);
@@ -483,15 +504,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
       empire.render({empire:projected,capital:state,totals,busy:blocked(),serverStarter:current.quest,serverOnly:true,
         expansion:{empire:projected,serverQuests:current.ageQuests,badges:current.achievements}});
     }
-    rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);
+    rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);homeArmy.render(state);
     grid.update(state,t);plot.refresh();fields.render(state,t,blocked());refreshTeardown();
-    const march=dungeonQueueMarch(recallable(),current.infinity?.waves,active?.uid,t,{awaitServer:true});
+    const march=dungeonQueueMarch(recallable()??cityTransferMarch({orders:current.cityTransfers??[]},active?.uid,current.expansion?.cities??[]),current.infinity?.waves,active?.uid,t,{awaitServer:true});
     text(get("[data-rally-status]"),"Level "+cityLevel(state,"rallyStation")+"/10 · "+marchCapacity(state).toLocaleString("en-US")+" troops per march");
     if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation,awaitServer:true});
     const threats=incoming();
     queues.render(state,t,{march,incoming:threats,dungeonIncoming:threats.filter(order=>order.cityId===active?.uid),
       dungeonMarch:march,awaitServer:true});
-    sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);
+    sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);cityTransfer.render();
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();
     if(current.victory)text(get("[data-solo-objective]"),"Solo campaign won");
@@ -512,8 +533,10 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   const paint=setInterval(()=>{
     if(document.hidden||closed)return;
     render();
-    if(!busy&&!session.awaitingConfirmation&&marchRefreshDue(marchOverview(),now(),monotonicNow()-lastRefresh,current))
+    const time=now(), elapsed=monotonicNow()-lastRefresh;
+    if(!busy&&!session.awaitingConfirmation&&(marchRefreshDue(marchOverview(),time,elapsed,current)||
+      (!current.paused&&!current.catchingUp&&!current.world?.gameOver&&elapsed>=2_000&&growthDue(time))))
       void exchange(()=>session.read());
   },500);
-  return {refresh:()=>exchange(()=>session.read()),close(){closed=true;clearInterval(paint);document.removeEventListener("visibilitychange",refreshForVisibility);sound.destroy();rank.connect(null);session.close();}};
+  return {refresh:()=>exchange(()=>session.read()),close(){closed=true;clearInterval(paint);document.removeEventListener("visibilitychange",refreshForVisibility);sound.destroy();cityTransfer.destroy();rank.connect(null);session.close();}};
 }

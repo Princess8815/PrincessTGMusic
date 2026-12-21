@@ -102,6 +102,12 @@ body.civ-world-page:fullscreen > :is(.ptg-sidebar,.ptg-mobile-topbar,.ptg-global
 }
 .civ-world-page:fullscreen .civ-exp-intro{margin:0 0 .65rem}
 .civ-world-page:fullscreen .civ-exp-intro h1{font-size:clamp(1.55rem,3.5vw,2.2rem);margin:0 0 .3rem}
+.civ-world-page:fullscreen #civ-map-view .civ-queue-workspace{height:100%;grid-template-rows:auto minmax(0,1fr)}
+@media(min-width:851px){
+  @container queue-workspace (min-width:33rem){
+    .civ-world-page:fullscreen #civ-map-view .civ-queue-workspace{grid-template-rows:minmax(0,1fr)}
+  }
+}
 .civ-world-page:fullscreen #civ-map-view .civ-exp-content{
   display:flex;flex-direction:column;height:100%;max-width:76rem
 }

@@ -476,7 +476,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const mapStage=el("div","civ-map-board-stage");
   mapStage.append(mapGrid);
   mapBox.append(mapLegend,mapStage,inspector);
-  mapContent.append(mapIntro,mapBox,mapRaid);panels.map.append(mapContent);
+  mapContent.append(mapIntro,mapBox,mapRaid);(panels.map.querySelector("[data-queue-workspace]")??panels.map).append(mapContent);
 
   const reportIntro=el("header","civ-exp-intro");
   reportIntro.append(el("span","civ-exp-eyebrow","Army activity"),el("h1","","Reports"),
@@ -718,7 +718,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const gatheringReport=el("section","civ-exp-card civ-reports-empty");
   const gatheringTarget=el("p"),gatheringResult=el("p","civ-exp-muted");
   gatheringReport.append(el("h2","","Latest gathering report"),gatheringTarget,gatheringResult);
-  reportsContent.append(reportIntro,movements,gatheringReport,history,noBattle);panels.reports?.append(reportsContent);
+  reportsContent.append(reportIntro,movements,gatheringReport,history,noBattle);(panels.reports?.querySelector("[data-queue-workspace]")??panels.reports)?.append(reportsContent);
 
   function setView(next,focus=false) {
     if(!Object.hasOwn(panels,next)) return false;

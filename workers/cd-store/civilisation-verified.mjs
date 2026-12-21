@@ -1,3 +1,4 @@
+import {transferCargo,transferTroops,startCityTransfer,recallCityTransfer,restoreCityTransfers,cityTransferInvolves} from "../../script/axolotl-civilisation-city-transfers.mjs";
 import {savedCityToAuthority} from "./civilisation-saved-migration.mjs";
 import {readInfinity,advanceInfinity,dispatchInfinity,recallInfinity,openInfinityCrate,infinityView} from "./civilisation-infinity.mjs";
 import {collectSoloMarches} from "../../script/axolotl-civilisation-march-overview.mjs";
@@ -96,11 +97,12 @@ const commandShapes={
   recruitMayor:{id:id=>typeof id==="string"&&id.length<=240&&/^[a-z0-9:_@-]+$/i.test(id)},
   abandonCity:{id:n=>Number.isSafeInteger(n)&&n>0},
   abandonedMarch:{x:worldCoordinate,y:worldCoordinate,kind:k=>k==="scout"||k==="attack",hero:id=>id===""||heroId(id),troops},
-  recall:{},recallOrder:{cityId:n=>bounded(n,1,Number.MAX_SAFE_INTEGER),slot:n=>bounded(n,0,2),arrivesAt:n=>bounded(n,1,8.64e15)},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
+  recall:{},recallOrder:{cityId:n=>bounded(n,1,Number.MAX_SAFE_INTEGER),slot:n=>n===4||bounded(n,0,2),arrivesAt:n=>bounded(n,1,8.64e15)},dungeon:{level:n=>bounded(n,1,DUNGEONS.length),troops},
   rival:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),kind:k=>k==="scout"||k==="attack",troops},
   rivalLead:{id:id=>typeof id==="string"&&/^rival-[0-9]{1,3}$/.test(id),hero:heroId,troops},
   expedition:{id:id=>expeditionSites.has(id),hero:id=>id===""||heroId(id),troops},
   selectCity:{id:id=>bounded(id,1,Number.MAX_SAFE_INTEGER)},
+  cityTransfer:{sourceId:id=>bounded(id,1,Number.MAX_SAFE_INTEGER),targetId:id=>bounded(id,1,Number.MAX_SAFE_INTEGER),cargo:c=>!!transferCargo(c),troops:t=>!!transferTroops(t)},
   unlockCity:{},foundCity:{x:worldCoordinate,y:worldCoordinate},
   diplomacy:{command:v=>["join","found","leave","claim","war","attack","defend"].includes(v),value:v=>typeof v==="string"&&v.length<=40},
   gates:{open:v=>typeof v==="boolean"},
@@ -159,7 +161,7 @@ function view(record,now,progress=null,uid){
   const quest=nextQuest(record), empire={cities:current.cities.slice(1)}, capital=current.cities[0].state;
   const questData=ageQuestContext(current);
   const claims=[...(record.claims??[]),...current.questBook.claims];
-  const {outgoing,returning}=collectSoloMarches(current.cities,{rivalMarches:current.rivalMarches,settlement:current.settlement,at:gameNow});
+  const {outgoing,returning}=collectSoloMarches(current.cities,{rivalMarches:current.rivalMarches,settlement:current.settlement,transport:current.cityTransfers,at:gameNow});
   // Only the signed-in campaign owner's own armies are included. Incoming intel is separately filtered.
   const marchSummary=({id,slot,cityId,cityName,region,kind,level,targetName,route,target,arrivesAt,returnsAt,travelMs,departedAt,troops,wounded,hero})=>({
     id,slot,cityId,cityName,region,kind,level,targetName,route,
@@ -169,7 +171,7 @@ function view(record,now,progress=null,uid){
     quest:quest?{id:quest.id,title:quest.title,description:starterQuestDescription(quest,shown),ready:quest.done(capital,empire)}:null,
     crossMedals:current.medals.cross??0,expansion:verifiedExpansionView(current),market:verifiedMarketView(current,current.active,gameNow),
     heroRoster:verifiedHeroView(heroCommandContext(current,uid)),mayorCaptives:current.mayorCaptives,
-    victory:current.victory,autoDungeon:current.autoDungeon,
+    victory:current.victory,autoDungeon:current.autoDungeon,cityTransfers:current.cityTransfers.orders.filter(row=>row.origin===current.active.uid||row.destination===current.active.uid),
     marches:{outgoing:outgoing.map(marchSummary),returning:returning.map(marchSummary)},
     infinity:current.infinity?infinityView(current.infinity,current,verifiedCampaignKey(record),now):undefined,
     abandoned:Object.values(current.abandoned).filter(row=>!row.captured&&row.region===current.active.region).map(({id,x,y,name,label,level,relation,kind})=>({id,x,y,name,label,level,relation,kind})),
@@ -228,6 +230,13 @@ function command(record,progress,action,args,t,now,uid){
     }
     case "train":return startTraining(state,args.id,args.qty,args.slot,t);
     case "selectCity":return selectVerifiedCity(progress,args.id);
+    case "cityTransfer":{
+      if(args.sourceId!==active.uid)return false;
+      const target=progress.cities.find(city=>city.uid===args.targetId);
+      const transfer=startCityTransfer(progress.cityTransfers,active,target,state,args,t);
+      if(!transfer.ok)fail(transfer.reason,409);
+      return true;
+    }
     case "unlockCity":{
       const result=expandVerified(progress,t);if(!result.ok)fail(result.reason,409);
       return true;
@@ -353,7 +362,7 @@ function command(record,progress,action,args,t,now,uid){
       creditQuestResources(capital,starterQuestResources(quest,capital));
       return true;
     }
-    case "abandonCity":return args.id===active.uid&&!progress.infinity?.waves.some(w=>w.cityId===active.uid)&&abandonVerifiedCity(progress,active,t);
+    case "abandonCity":return args.id===active.uid&&!cityTransferInvolves(progress.cityTransfers,active.uid)&&!progress.infinity?.waves.some(w=>w.cityId===active.uid)&&abandonVerifiedCity(progress,active,t);
     case "abandonedMarch":{
       if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
       const march=issueVerifiedAbandonedMarch(progress,active,args,t);if(!march)return false;
@@ -363,6 +372,7 @@ function command(record,progress,action,args,t,now,uid){
     case "recallOrder":{
       const origin=progress.cities.find(city=>city.uid===args.cityId);
       if(!origin)return false;
+      if(args.slot===4)return recallCityTransfer(progress.cityTransfers,origin.uid,args.arrivesAt,t);
       const march=args.slot===0?origin.state.expeditions.march:args.slot===1?progress.rivalMarches[origin.uid]:
         progress.settlement?.origin===origin.uid?progress.settlement:null;
       return march?.arrivesAt===args.arrivesAt&&recallMarch(march,t,args.slot===0?60_000:0);
@@ -459,7 +469,8 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       if(!record)return view(null,now);
       progress=restore();
       const autoChanged=autoDungeonDue(record.autoDungeon)!==autoDungeonDue(progress.autoDungeon);
-      if(!progress.catchingUp&&!autoChanged&&!infinityChanged&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
+      const transferChanged=JSON.stringify(restoreCityTransfers(record.cityTransfers).orders)!==JSON.stringify(progress.cityTransfers.orders);
+      if(!progress.catchingUp&&!autoChanged&&!infinityChanged&&!transferChanged&&progress.ai.gameOver===!!record.ai?.gameOver)return view(record,now,progress,uid);
       next={...record,revision:record.revision+1,ai:progress.ai};
     }else if(input.action==="verified-start"){
       const fresh=freshCampaign(input.difficulty,now,input.plan?normalizeTownPlan(input.plan):undefined);
@@ -552,6 +563,7 @@ async function migrateSavedSolo({read,commit,root,uid,input,clock}){
   if(infinityDoc&&readInfinity(infinityDoc,now).waves.length)fail("Wait for your Infinity Dungeon armies to return before moving the earlier city.",409);
   const {save,version,checks}=await readLegacySave(read,uid);
   if(version!==input.legacyRevision)fail("The earlier city was saved again. Refresh Solo Menu and try again.",409);
+  if(restoreCityTransfers(save.cityTransfers).orders.length)fail("Return your resource transports in the earlier city before moving this campaign.",409);
   const initial=savedCityToAuthority({save,now,revision:input.revision+1,timeZone:input.timeZone,campaignId:globalThis.crypto.randomUUID()});
   if(!initial)fail("That earlier campaign could not be moved intact. Its Firebase backup was not changed.",409);
   const progress=advanceVerifiedWorld(initial,now);
