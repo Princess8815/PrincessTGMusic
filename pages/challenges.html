@@ -10,11 +10,11 @@
   <link rel="stylesheet" href="../styles/styles.css" />
   <link rel="stylesheet" href="../styles/author.css" />
   <link rel="stylesheet" href="../styles/auth.css" />
-  <link rel="stylesheet" href="../styles/challenge.css" />
+  <link rel="stylesheet" href="../styles/challenge.css?v=stripe-challenges-1" />
   <link rel="icon" type="image/png" href="../images/logo avatar.png" />
 
   <script type="module" src="../script/auth.js"></script>
-  <script type="module" src="../script/form.js"></script>
+  <script type="module" src="../script/form.js?v=stripe-challenges-1"></script>
   <!-- Navigation remains available even while account services initialize. -->
   <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
   <script type="module" src="../script/site-shell.js"></script>
@@ -55,15 +55,12 @@
         <strong>
           REGULAR CHALLENGES COST A MINIMUM OF
           <span class="challenge-price"></span>.
-          PAYMENT IS THROUGH CASH APP ONLY.
+          PAYMENT IS THROUGH STRIPE.
         </strong>
       </p>
 
       <p>
-        Submit your challenge first.
-        You'll receive a four-digit code to
-        include in your Cash App payment note
-        so I can match your payment with your entry.
+        Submit your challenge first. The confirmation page will link you to secure Stripe checkout and match the payment to your answers.
       </p>
 
       <p>
@@ -92,6 +89,7 @@
         id="challenge-form"
         class="challenge-form"
         data-price="5"
+        data-payment-kind="regular"
         data-storage-key="princesstg-regular-challenge"
         data-back-url="../index.html"
         data-back-label="Back to Music"
@@ -114,7 +112,7 @@
         <input
           type="hidden"
           id="payment-code-input"
-          name="Payment Verification Code"
+          name="Payment Reference"
         />
 
         <!-- PARTICIPANT NAME -->
@@ -207,13 +205,11 @@
           <li>
             Each regular challenge has a minimum
             <span class="challenge-price"></span>
-            payment through Cash App.
+            payment through Stripe.
           </li>
 
           <li>
-            Include the four-digit code shown
-            after submission in your Cash App
-            payment note.
+            Pay using the Stripe button shown after submission. Your payment reference is attached automatically.
           </li>
 
           <li>

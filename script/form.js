@@ -1,13 +1,8 @@
+import {challengePaymentUrl,validChallengeReference,isLegacyReference} from "./challenge-stripe.mjs?v=stripe-challenges-1";
 import {publicError,withErrorCode} from "./site-errors.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
-
-  // ==========================================
-  // SETTINGS
-  // ==========================================
-
-  const CASH_APP = "$TransGirl777";
 
   // ==========================================
   // FIND FORM
@@ -115,48 +110,14 @@ document.addEventListener("DOMContentLoaded", () => {
       <p id="selected-challenge-display"></p>
     </div>
 
-    <h3>Your Four-Digit Payment Code</h3>
-
-    <p
-      class="payment-code"
-      id="display-payment-code"
-    ></p>
-
-    <p>
-      <strong>
-        PLEASE SEND AT LEAST
-        <span class="challenge-price"></span>
-        THROUGH CASH APP TO:
-      </strong>
-    </p>
-
-    <h2 class="cashapp-name"></h2>
-
-    <p>
-      <strong>
-        IMPORTANT: Include your four-digit code
-        in your Cash App payment note!
-      </strong>
-    </p>
-
-    <p>
-      This code helps match your Cash App
-      payment to your challenge submission.
-    </p>
-
-    <p>
-      Your song will be created after
-      your payment has been verified.
-    </p>
-
-    <p>
-      <strong>
-        Save your code until your payment
-        has been verified.
-      </strong>
-    </p>
-
+    <h3>Your Payment Reference</h3>
+    <p class="payment-code" id="display-payment-code"></p>
+    <p>Minimum payment: <strong class="challenge-price"></strong>. Pay using the same email you entered on the form. Your reference is included automatically.</p>
+    <p>PrincessTG will start your song after confirming that your Stripe payment is paid.</p>
+    <p id="payment-legacy-warning" hidden>If you already paid this reference by Cash App, do not pay again.</p>
+    <p id="payment-link-error" hidden>Stripe checkout is unavailable right now. Keep your reference and retry later. You do not need to resubmit.</p>
     <div class="confirmation-actions">
+      <a id="stripe-pay-button" class="back-button" target="_blank" rel="noopener noreferrer">Pay with Stripe</a>
       <a
         id="payment-back-button"
         class="back-button"
@@ -194,11 +155,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // DISPLAY PAYMENT DETAILS
   // ==========================================
 
-  document.querySelectorAll(".cashapp-name")
-    .forEach(element => {
-      element.textContent = CASH_APP;
-    });
-
   document.querySelectorAll(".challenge-price")
     .forEach(element => {
       element.textContent = price;
@@ -208,17 +164,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // GENERATE RANDOM FOUR-DIGIT CODE
   // ==========================================
 
-  function generateCode() {
-    const numbers = new Uint32Array(1);
-
-    crypto.getRandomValues(numbers);
-
-    return String(1000 + (numbers[0] % 9000));
-  }
-
   function newEntry() {
     return {
-      code: generateCode(),
+      code: crypto.randomUUID(),
       submitted: false,
       challenge: ""
     };
@@ -253,8 +201,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (
     !entry ||
-    typeof entry.code !== "string" ||
-    !/^[0-9]{4}$/.test(entry.code)
+    !validChallengeReference(entry.code) ||
+    (isLegacyReference(entry.code) && !entry.submitted)
   ) {
     entry = newEntry();
     saveEntry(entry);
@@ -282,6 +230,12 @@ document.addEventListener("DOMContentLoaded", () => {
     challengeDisplay.textContent = entry.challenge || "";
 
     challengeRow.hidden = !entry.challenge;
+    const payLink=confirmation.querySelector("#stripe-pay-button");
+    const url=challengePaymentUrl(form.dataset.paymentKind,entry.code);
+    if(url)payLink.href=url;else payLink.removeAttribute("href");
+    payLink.hidden=!url;
+    confirmation.querySelector("#payment-link-error").hidden=!!url;
+    confirmation.querySelector("#payment-legacy-warning").hidden=!isLegacyReference(entry.code);
 
     formSection.hidden = Boolean(entry.submitted);
     confirmation.hidden = !entry.submitted;
@@ -419,6 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (submitButton.disabled) return;
 
     console.log("Submit event triggered.");
 
@@ -465,7 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Ensure verification code is included.
       formData.set(
-        "Payment Verification Code",
+        "Payment Reference",
         entry.code
       );
 

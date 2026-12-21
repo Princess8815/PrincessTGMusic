@@ -235,4 +235,12 @@
 
     [hidden] {
       display: none !important;
-    }
+    }#payment-confirmation .payment-code {
+  font-size: clamp(.92rem, 2.5vw, 1.25rem);
+  letter-spacing: .035em;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, Consolas, monospace;
+}
+#stripe-pay-button {
+  font-weight: 700;
+}
