@@ -8,7 +8,7 @@ const main='/pages/axolotl-civilisation-city.html';
 const seed={economyVersion:17,city:{plan:{hall:15,roads:[7]},base:{townHall:1,tavern:1}},resources:{wood:100,stone:100,food:100,iron:100,gold:90},buildings:{tavern:1},population:0};
 const {verifiedWithStorage,verifiedRankWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
 const {civilisationWithStorage}=await import(pathToFileURL(path.join(root,'workers/cd-store/civilisation.mjs')));
-let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false;const rootPath="projects/test/databases/(default)/documents", database=new Map();
+let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false, verifiedReads=0, holdVerifiedRead=null;const rootPath="projects/test/databases/(default)/documents", database=new Map();
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
  const route=new URL(req.url,'http://localhost').pathname;
@@ -16,6 +16,7 @@ const server=http.createServer(async(req,res)=>{
   try{
    const bytes=[];for await(const chunk of req)bytes.push(chunk);
    const input=JSON.parse(Buffer.concat(bytes)),uid=input.idToken;
+   if(input.action==="verified-read"){verifiedReads++;if(holdVerifiedRead)await holdVerifiedRead;}
    const handler=input.action==='buy-portable'?civilisationWithStorage:input.action.startsWith('verified-rank-')?verifiedRankWithStorage:verifiedWithStorage;
    const result=await handler({read:async p=>database.get(p)??null,root:rootPath,uid,input,clock:()=>serverClock,
     commit:async writes=>{
@@ -136,8 +137,10 @@ try {
     await click("[data-infinity-send]");
     await ready('document.querySelector("[data-infinity-waves] li")?.textContent.includes("20 troops")');
     await ready('document.querySelector("[data-dungeon-queues] [data-city-queue=march] [data-queue-time]")?.textContent!=="Idle" && document.querySelector("[data-dungeon-queues] [data-city-queue=march]")?.title.includes("Infinity Dungeon floor 1")');
-    assert.equal(await v('document.querySelector("[data-city-queues] [data-city-queue=march] [data-queue-time]").textContent'),"Idle");
+    assert.ok(await v('document.querySelector("[data-city-queues] [data-city-queue=march] [data-queue-time]").textContent!=="Idle" && document.querySelector("[data-city-queues] [data-city-queue=march] [data-queue-time]").textContent===document.querySelector("[data-dungeon-queues] [data-city-queue=march] [data-queue-time]").textContent'));
     serverClock+=60_000;
+    await v('(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+60_000;})()');
+    await ready('document.querySelector("[data-infinity-floor]")?.textContent==="Floor 2"');
     await c("Page.reload");
     await ready('document.querySelector("[data-infinity-floor]")?.textContent==="Floor 2"');
     await click("[data-civ-view=dungeon]");
@@ -231,7 +234,20 @@ try {
     await ready(q('[data-rally-group="returning"] li')+'?.textContent.includes("Home in")');
     assert.equal(await v(q('[data-rally-group="returning"] [data-rally-recall]')),null);
     assert.equal(JSON.parse(database.get("civilisationVerified/alice").fields.payload.stringValue).city.expeditions.march.returnsAt,departure+30_000);
-    console.log("Walls separate; Rally lists and recalls the correct march on mobile.");
+    const oldReads=verifiedReads;
+    let allowRead;
+    holdVerifiedRead=new Promise(resolve=>{allowRead=resolve;});
+    try {
+      await v('(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+16_000;})()');
+      await ready(q('[data-rally-group="returning"] li')+'?.textContent.includes("Resolving")');
+      await ready(q('[data-city-queues] [data-city-queue=march] [data-queue-time]')+'.textContent==="Resolving"');
+      await pause(200);
+      assert.ok(verifiedReads>oldReads,"Should read the server when the march comes due");
+      serverClock=departure+30_000;
+    } finally {holdVerifiedRead=null;allowRead();}
+    await ready(q('[data-city-queues] [data-city-queue=march] [data-queue-time]')+'.textContent==="Idle"');
+    await ready('!'+q('[data-rally-group="returning"] li'));
+    console.log("Rally recall, shared resolving state, and automatic server-confirmed return passed.");
   }
   console.log("Normal Solo: exact refill from a successful authenticated order, presets survive reload, no campaign writes from presets, controls fit phone width.");
   }

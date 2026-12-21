@@ -2,7 +2,7 @@ import {recallWindow} from "./axolotl-civilisation-march-recall.mjs";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {DUNGEONS,MARCH_MS} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
 import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {marchCountdown,validMarch,marchEnded} from "./axolotl-civilisation-march-clock.mjs";
 const count=troops=>Object.values(troops??{}).reduce((n,x)=>n+x,0);
 const num=n=>n.toLocaleString("en-US");
 export function rallyMarchDetail(order, group, now){
@@ -22,8 +22,7 @@ export function rallyMarchDetail(order, group, now){
       order.observerLevel>=10&&size?"Hostile troops: "+num(size):"Hostile troop strength unknown":
     (returning?"To ":"From ")+(order.cityName||"Your city")+(size?" · "+num(size)+" troops":"")+
     (wounded?" · "+num(wounded)+" wounded":"");
-  const due=returning?order.returnsAt:order.arrivesAt;
-  const eta=(returning?"Home in ":"Arrives in ")+durationLabel(Math.max(0,Math.ceil((due-now)/1000)));
+  const eta=marchCountdown(order,now);
   return {title,detail,eta};
 }
 export function mountRallyMarches(dialog,{refresh,recall}={}){
@@ -45,13 +44,13 @@ export function mountRallyMarches(dialog,{refresh,recall}={}){
   let pending=false;
   function render(view){
     if(!dialog.open)return;
-    const {marches,now,blocked,refreshing,retry}=view;
+    const {marches,now,blocked,refreshing,retry,awaitServer=false}=view;
     refresher.disabled=!!refreshing;
     text(refresher,retry?"Confirm last order":"Refresh marches");
     for(const [group,{list,empty,rows}] of groups){
       const orders=(marches?.[group]??[]).filter(row=>row&&!row.covert&&
         !(group==="incoming"&&["spy","scout","scoutAbandoned"].includes(row.kind))&&
-        (group==="returning"?row.returnsAt:row.arrivesAt)>now);
+        validMarch(row)&&(awaitServer||!marchEnded(row,now)));
       empty.hidden=orders.length>0;list.hidden=!orders.length;
       const next=[];
       for(const order of orders){
