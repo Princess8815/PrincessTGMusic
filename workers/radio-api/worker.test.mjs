@@ -6,7 +6,7 @@ import {radioMusicSlot,yearAlbumPromoPhase,YEAR_ALBUM_PREMIERE} from '../../rpg/
 import {episode2PromoActive} from '../../rpg/script/radio-program.js';
 import {RADIO_ADS,RADIO_STATION_IDS,STARLIGHT_EP2_PROMO,YEAR_ALBUM_PROMOS} from '../../rpg/script/radio-ads.js';
 import {RADIO_DJ} from '../../rpg/script/radio-dj.js';
-import {assignedStationPresentation,STATION_AD_CATALOG,SHARED_ROTATION_SPOT,stationPresentation} from '../../rpg/script/radio-station-ads.js';
+import {assignedStationPresentation,STATION_AD_CATALOG,OTHER_STATION_SPOTS,stationPresentation} from '../../rpg/script/radio-station-ads.js';
 
 const BASE='https://princesstg-creations.com/api/radio/v1/';
 const STORAGE='https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/';
@@ -173,23 +173,24 @@ test('drops an expired snapshot when upstream becomes unavailable',async()=>{
  assert.deepEqual(await response.json(),{error:'Radio catalogue temporarily unavailable'});
 });
 
-test('exclusive or shared ad airs exactly once per full song pass on every station',()=>{
+test('each station airs just its fixed recording from the same three, once per full pass',()=>{
  const tracks=Array.from({length:10},(_,i)=>({path:'audio/Track-'+i+'.mp3',durationSeconds:60+i}));
  const ptgFiles=new Set(STATION_AD_CATALOG.map(ad=>'/rpg/assets/radio/'+ad.file));
  assert.equal(ptgFiles.size,3);
  const legacy={path:'/rpg/assets/radio/ad-existing.mp3',durationSeconds:7,ad:true};
- const base={ads:[legacy,{...SHARED_ROTATION_SPOT,path:'https://princesstg-creations.com'+SHARED_ROTATION_SPOT.path}]};
- for(const id of [...STATION_AD_CATALOG.map(ad=>ad.station),'mix','starlight-radio','harbor-drive','summit-sessions','grandtour-afterhours']){
+ const base={ads:[legacy]};
+ assert.deepEqual(Object.values(OTHER_STATION_SPOTS).slice(0,5),[0,1,0,2,1]);
+ for(const id of [...STATION_AD_CATALOG.map(ad=>ad.station),...Object.keys(OTHER_STATION_SPOTS)]){
   const station={id,tracks};
-  const assignment=STATION_AD_CATALOG.find(row=>row.station===id);
-  const expected=assignment?{path:'/rpg/assets/radio/'+assignment.file,durationSeconds:assignment.durationSeconds}:SHARED_ROTATION_SPOT;
+  const assignment=STATION_AD_CATALOG.find(row=>row.station===id)??STATION_AD_CATALOG[OTHER_STATION_SPOTS[id]];
+  const expected={path:'/rpg/assets/radio/'+assignment.file,durationSeconds:assignment.durationSeconds};
   let cursor=Date.UTC(2026,11,16),played=0,spots=0,ordinary=0;
   for(let i=0;played<40||spots<4;i++){
    assert.ok(i<100,'must never skip a pass');
    const slot=radioMusicSlot(station,cursor,stationPresentation(id,base));
    assert.equal(slot.start,cursor);
    assert.ok(slot.end>cursor);
-   if(ptgFiles.has(slot.track.path)||slot.track.path===SHARED_ROTATION_SPOT.path){
+   if(ptgFiles.has(slot.track.path)){
     assert.equal(slot.track.path,expected.path);
     assert.equal(played,5+10*spots);
     assert.equal(slot.end-slot.start,Math.round(expected.durationSeconds*1000));

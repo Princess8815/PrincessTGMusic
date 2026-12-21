@@ -4,8 +4,23 @@ export const STATION_AD_CATALOG=Object.freeze([
  {station:'custom-ptg-rock-1xyhkn3',file:'ad-ptg-rock-01.mp3',title:'PTG Rock commercial',durationSeconds:56.24},
  {station:'custom-ptg-metal-wcgyg5',file:'ad-ptg-metal-01.mp3',title:'PTG Metal commercial',durationSeconds:70.19},
 ]);
-export const SHARED_ROTATION_SPOT=Object.freeze({
- path:'/rpg/assets/radio/ad-axkea.mp3',title:'Axkea Assembly',durationSeconds:5.68,ad:true,
+// Repeat the requested 1, 2, 1, 3, 2 pattern across the existing non-PTG stations.
+export const OTHER_STATION_SPOTS=Object.freeze({
+ 'mix':0,
+ 'lobster-party':1,
+ 'metal':0,
+ 'rock':2,
+ 'pop':1,
+ 'faith':0,
+ 'electronic':1,
+ 'holiday':0,
+ 'genre-extreme-metelcore':2,
+ 'genre-foreign':1,
+ 'custom-christian-s4kbdk':0,
+ 'starlight-radio':1,
+ 'harbor-drive':0,
+ 'summit-sessions':2,
+ 'grandtour-afterhours':1,
 });
 const sharedIds=new Set(['custom-ptg-pop-7hj3ud','custom-ptg-metal-wcgyg5','custom-ptg-rock-1xyhkn3']);
 const signatureIds=new Set(['harbor-drive','summit-sessions','grandtour-afterhours']);
@@ -24,21 +39,25 @@ export function buildAssignedStationAds(rows=STATION_AD_CATALOG){
  for(const group of result.values())Object.freeze(group);
  return result;
 }
-export function assignedStationPresentation(catalogue=STATION_AD_CATALOG,sharedSpot=null){
+export function assignedStationPresentation(catalogue=STATION_AD_CATALOG,fallback=()=>null){
  const ads=buildAssignedStationAds(catalogue),cache=new WeakMap();
  const empty=Object.freeze({ads:Object.freeze([])});
- const common=sharedSpot?Object.freeze([sharedSpot]):null;
  return (station,base=empty)=>{
-  const assigned=ads.get(station)??common;
+  const assigned=ads.get(station)??fallback(station);
   if(!assigned?.length)return base;
   let byStation=cache.get(base);
   if(!byStation){byStation=new Map();cache.set(base,byStation);}
-  if(!byStation.has(station)){
-   // The shared spot leaves the regular break pool so it cannot double-air.
-   const ordinary=sharedSpot?(base.ads??[]).filter(ad=>!/\/ad-axkea\.mp3$/.test(ad.path)):base.ads;
-   byStation.set(station,Object.freeze({...base,ads:ordinary,rotationAds:assigned}));
-  }
+  if(!byStation.has(station))byStation.set(station,Object.freeze({...base,rotationAds:assigned}));
   return byStation.get(station);
  };
 }
-export const stationPresentation=assignedStationPresentation(STATION_AD_CATALOG,SHARED_ROTATION_SPOT);
+const ptgSpots=buildAssignedStationAds(STATION_AD_CATALOG);
+export function stationSpotIndex(station){
+ const explicit=OTHER_STATION_SPOTS[station];
+ if(Number.isInteger(explicit))return explicit;
+ let seed=0;
+ for(const char of station)seed=(Math.imul(seed,31)+char.codePointAt(0))>>>0;
+ return seed%STATION_AD_CATALOG.length;
+}
+export const stationPresentation=assignedStationPresentation(STATION_AD_CATALOG,station=>
+ ptgSpots.get(STATION_AD_CATALOG[stationSpotIndex(station)].station));

@@ -4,7 +4,7 @@ import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=rotation-ads-2";
-import {stationPresentation} from "./radio-station-ads.js?v=2";
+import {stationPresentation} from "./radio-station-ads.js?v=3";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
