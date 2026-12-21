@@ -166,6 +166,42 @@ try {
   await v("window.ts="+(pendingLocal.cityTransfers.orders[0].arrivesAt+pendingLocal.cityTransfers.orders[0].route.travelMs));
   await click("#army-tab");await ready(q("[data-army-unit=worker] dd")+"?.textContent==='8'");
   console.log("Offline Solo transport persists across save snapshots and returns troops.");
+ } else if(process.env.CIV_GROWTH_SMOKE==="1"){
+  const key="civilisationVerified/alice";
+  await c("Page.navigate",{url:title});
+  await ready('document.querySelector("[data-solo-title-status]")?.textContent.includes("No Solo game in your Firebase account")&&!document.querySelector("[data-solo-new] button[type=submit]").disabled');
+  await v('document.querySelector("[data-solo-difficulty]").value="peaceful"');
+  await click("[data-solo-new] button[type=submit]");
+  await ready('document.querySelector("#civilisation")?.hidden===false');
+  const doc=database.get(key), stored=JSON.parse(doc.fields.payload.stringValue);
+  const citySeed=freshCampaign("peaceful",serverClock).capital;
+  citySeed.buildings.house=1;citySeed.city.lots={19:{id:"house",level:1}};
+  citySeed.population=35;citySeed.lastTickAt=serverClock;citySeed.growthSeconds=55;citySeed.populationTrend=1;
+  citySeed.taxRate=0;citySeed.loyalty={value:100,grievance:0,seconds:0};citySeed.resources.food=0;
+  stored.empire={...stored.empire,cityCapacity:2,cities:[{id:2,x:17,y:16,region:1,state:citySeed}]};stored.active=2;
+  doc.fields.payload.stringValue=JSON.stringify(stored);
+  await c("Page.reload");
+  const pop='document.querySelector(\'[data-village="population"]\')';
+  const trend='document.querySelector(\'[data-village="growth"]\')';
+  await ready('document.querySelector("#civilisation")?.hidden===false&&!!document.querySelector("[data-plan-cell]")');
+  const city2=()=>v('document.querySelector("[data-empire-name]")?.textContent.includes("City 2")');
+  if(!await city2()){await ready('document.querySelector("[data-empire-next]")?.disabled===false');await click("[data-empire-next]");}
+  await ready('document.querySelector("[data-empire-name]")?.textContent.includes("City 2")');
+  assert.equal(await v(pop+'.textContent'),"35 / 100",await v(trend+'.textContent'));
+  await ready(trend+'.textContent.includes("Arriving +5 in")&&'+trend+'.dataset.sign==="positive"');
+  const reads=verifiedReads;
+  const round=JSON.parse(database.get(key).fields.payload.stringValue).revision;
+  await v('(()=>{const raw=performance.now.bind(performance); window.growthOffset=2000;performance.now=()=>raw()+window.growthOffset;})()');
+  await ready(trend+'.textContent.includes("in 3s")');
+  assert.equal(await v(pop+'.textContent'),"35 / 100");
+  assert.equal(verifiedReads,reads,"no early server read or unconfirmed population increase");
+  serverClock+=5000;
+  await v('window.growthOffset=5000');
+  await ready(pop+'.textContent==="40 / 100"');
+  await ready(trend+'.textContent.includes("Arriving +5 in")');
+  assert.equal(verifiedReads,reads+1,"one bounded read refreshes population as the batch arrives");
+  assert.equal(JSON.parse(database.get(key).fields.payload.stringValue).revision,round,"timer refresh is not a player order");
+  console.log("Verified City 2: 35/100, 100% loyalty and zero food show +5 growth countdown; an idle bounded read displays 40/100 at the existing 60-second batch.");
  } else if(process.env.CIV_FULLSCREEN_SMOKE==="1"){
   await c("Page.bringToFront"); await c("Emulation.setFocusEmulationEnabled",{enabled:true});
   const toggle="[data-civ-display-tools] button";
