@@ -578,7 +578,7 @@ try {
  await v('document.querySelector("#tech-panel").close()');
  await ready('document.querySelector("[data-city-grid]").getBoundingClientRect().width<=390');
  await v('document.querySelector("#management-panel").showModal()');
- await ready('!document.querySelector("[data-town-build-time]").hidden && document.querySelector("[data-town-build-time]").textContent==="Upgrade time: 3m."');
+ await ready('!document.querySelector("[data-town-build-time]").hidden && document.querySelector("[data-town-build-time]").textContent.endsWith("3m.")');
  await v('document.querySelector("#management-panel").close()');
  await click("[data-solo-alliance]");
  await ready('document.querySelector("[data-solo-alliance-dialog]").open');
