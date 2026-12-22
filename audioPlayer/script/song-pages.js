@@ -1,3 +1,4 @@
+import {bindSiteMusic} from "../../script/site-music-tabs.mjs";
 import {musicPreroll} from "../../script/music-preroll.js";
 import {isAppParent} from "../../script/mobile-core.mjs";
 import {registerPhoenixTrack} from "../../script/phoenix-listener.js";
@@ -128,6 +129,8 @@ async function setupAudio(song) {
     );
 
     const preroll=musicPreroll(player,{message:showAudioNotice});
+    const yieldMusic=()=>{preroll.cancel();player.pause();};
+    const musicOwner=bindSiteMusic(player,{title:()=>song.title,pause:yieldMusic,onYield:yieldMusic,resume:()=>player.play()});
     player.src = audioLink(cleanPath);
     registerPhoenixTrack(player.src,song.title);
 
@@ -145,7 +148,7 @@ async function setupAudio(song) {
       async () => {
         try {
           if(isAppParent(window)){window.parent.postMessage({type:"ptg-play-queue",tracks:[{title:song.title,url:audioLink(cleanPath)}],index:0},location.origin);return;}
-          await preroll.start();
+          musicOwner.claim();await preroll.start();
         } catch (error) {
           console.error(
             "Audio playback failed:",
@@ -169,7 +172,7 @@ async function setupAudio(song) {
         if(isAppParent(window))window.parent.postMessage({type:"ptg-player-control",action:"stop"},location.origin);
         preroll.cancel();
         player.pause();
-        player.currentTime = 0;
+        player.currentTime = 0;musicOwner.release();
       }
     );
 
