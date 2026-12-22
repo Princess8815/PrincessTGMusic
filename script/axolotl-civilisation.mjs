@@ -2411,7 +2411,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=production-cap-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=tax-rate-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

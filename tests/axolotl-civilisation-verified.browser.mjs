@@ -92,7 +92,37 @@ try {
 
 
 
- if(process.env.CIV_COMPLETION_SMOKE==="1"){
+ if(process.env.CIV_TAX_SMOKE==="1"){
+  const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const tax=q("#civ-tax"),label=q('[data-village="tax"]');
+  const readTax=n=>ready(tax+'.value==='+JSON.stringify(String(n))+'&&'+label+'.textContent==='+JSON.stringify(n+"%"));
+  const input=async n=>{await v(tax+'.focus();'+tax+'.value='+n+';'+tax+'.dispatchEvent(new Event("input",{bubbles:true}))');await readTax(n);};
+  const commit=()=>v(tax+'.dispatchEvent(new Event("change",{bubbles:true}))');
+  const step=async (dir,n)=>{await ready('!'+q('[data-empire-'+dir+']')+'.disabled');await click('[data-empire-'+dir+']');await readTax(n);};
+  await c("Page.navigate",{url:title});
+  await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");
+  await v(q("[data-solo-difficulty]")+".value='peaceful'");await click("[data-solo-new] button[type=submit]");
+  await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const fixture=freshCampaign("peaceful",serverClock);fixture.capital.taxRate=20;
+  const second=structuredClone(fixture.capital);second.taxRate=35;
+  fixture.empire.cityCapacity=2;fixture.empire.cities=[{id:2,x:17,y:16,region:1,state:second}];
+  const raw=stored();raw.city=fixture.capital;raw.empire={...raw.empire,...fixture.empire};database.get(key).fields.payload.stringValue=JSON.stringify(raw);
+  await c("Page.reload");await readTax(20);
+  const revision=stored().revision;
+  await input(42);await pause(650);await readTax(42);
+  assert.equal(stored().city.taxRate,20);assert.equal(stored().revision,revision,"drag previews do not submit a tax command");
+  await commit();await ready('!'+tax+'.disabled');await readTax(42);assert.equal(stored().city.taxRate,42);assert.equal(stored().revision,revision+1);
+  await step("next",35);await input(68);await commit();await ready('!'+tax+'.disabled');await readTax(68);assert.equal(stored().empire.cities[0].state.taxRate,68);
+  await step("prev",42);await c("Page.reload");await readTax(42);await step("next",68);
+  console.log("Verified Solo tax: restored 20%, live drag 42%, one committed command, separate City 2 68%, selected city and reload persistence.");
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  const local=structuredClone(fixture);local.savedAt=serverClock;local.capital.lastTickAt=serverClock;local.ai.updatedAt=serverClock;
+  const file=JSON.stringify(encodeSoloFile(local));
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost'&&!localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign'))localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});await readTax(20);
+  await input(51);await step("next",35);await input(72);await step("prev",51);await c("Page.reload");await readTax(51);await step("next",72);
+  console.log("Local touch-width Solo: live tax values, city switch and persisted rates after reload.");
+ } else if(process.env.CIV_COMPLETION_SMOKE==="1"){
   const key="civilisationVerified/alice", q=s=>"document.querySelector("+JSON.stringify(s)+")", stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
   const building='[data-city-queues] [data-city-queue=building]', research='[data-city-queues] [data-city-queue=research]';
   const timer=kind=>q(kind+" [data-queue-time]")+".textContent";

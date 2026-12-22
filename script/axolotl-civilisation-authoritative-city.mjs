@@ -355,8 +355,22 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   levyChoice?.addEventListener("change",()=>render());
   levy?.addEventListener("click",()=>order("levy",{resource:levyChoice.value}));
   comfort?.addEventListener("click",()=>order("comfort",{}));
-  const tax=get("#civ-tax");
-  tax?.addEventListener("change",()=>order("tax",{rate:Number(tax.value)}));
+  const tax=get("#civ-tax"),taxOutput=get('[data-village="tax"]');
+  let taxDraft=null,taxPending=false;
+  const paintTax=rate=>{if(tax)tax.value=String(rate);text(taxOutput,rate+"%");};
+  tax?.addEventListener("input",()=>{
+    if(blocked())return;
+    taxDraft=Number(tax.value);paintTax(taxDraft);
+  });
+  tax?.addEventListener("change",()=>{
+    const rate=Number(tax.value);taxDraft=null;
+    if(blocked()||rate===state.taxRate){render();return;}
+    taxDraft=rate;taxPending=true;
+    void exchange(()=>session.command("tax",{rate})).finally(()=>{
+      taxPending=false;taxDraft=null;render();
+    });
+  });
+  tax?.addEventListener("blur",()=>{if(!taxPending){taxDraft=null;render();}});
   const shop=get("[data-solo-shop]"), shopIcon=get(".civ-cart-link"), shopRows=get("[data-portable-shop-items]"),shopStatus=get("[data-portable-shop-status]");
   const inventory=mountSoloInventory(root,{openCrate:async id=>{
     if(blocked())return {error:"Wait for your city to finish saving first."};
@@ -453,7 +467,10 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
         text(hallTime,"Upgrade: "+Object.entries(hall.costs).map(([id,n])=>n.toLocaleString("en-US")+" "+id).join(" · ")+" · "+(seconds?durationLabel(seconds,4):"Instant")+".");
       }
     }
-    if(tax){if(tax!==tax.ownerDocument.activeElement)tax.value=String(state.taxRate);tax.disabled=blocked();}
+    if(tax){
+      if(blocked()&&!taxPending)taxDraft=null;
+      paintTax(taxDraft??state.taxRate);tax.disabled=blocked();
+    }
     for(const range of root.querySelectorAll("[data-production-limit]")){
       const id=range.dataset.productionLimit;
       if(range!==range.ownerDocument.activeElement)range.value=String(state.production[id]);
