@@ -108,4 +108,89 @@ test("verified orders use owned cities and persist delivery and return exactly o
  assert.deepEqual(payload().cityTransfers.orders,[]);
  const revision=readBack.campaign.revision;
  assert.equal((await call({action:"verified-read"})).campaign.revision,revision);
+ // A real authoritative Reinforce command is distinct and accepts optional cargo.
+ saved=payload();saved.empire.cities[0].state.resources.wood=0;
+ docs.get(key).fields.payload.stringValue=JSON.stringify(saved);
+ readBack=await call({action:"verified-read"});
+ await assert.rejects(command(readBack.campaign.revision,"cityReinforce",{...request,targetId:999999}),{status:409});
+ readBack=await command(readBack.campaign.revision,"cityReinforce",{...request,troops:{worker:2},cargo:{wood:100}});
+ assert.equal(readBack.campaign.marches.outgoing[0].kind,"reinforce");
+ const reinforce=readBack.campaign.cityTransfers[0];now=reinforce.arrivesAt;
+ readBack=await call({action:"verified-read"});
+ assert.equal(payload().city.troops.worker,4);
+ assert.equal(payload().empire.cities[0].state.troops.worker,2);
+ assert.ok(payload().empire.cities[0].state.resources.wood>=100);
+ assert.deepEqual(payload().cityTransfers.orders,[]);
+ assert.deepEqual(docs.get(other),bobBefore);
+ now+=reinforce.route.travelMs;
+ await call({action:"verified-read"});
+ assert.equal(payload().city.troops.worker,4);assert.equal(payload().empire.cities[0].state.troops.worker,2);
+
+});
+
+test("ration weight is reserved before the cargo quote; transfer is round trip and reinforce is one way",()=>{
+ const source=state(10000,20000,6);
+ const q=cityTransferQuote({origin:x,target:y,state:source,troops,cargo});
+ const rein=cityTransferQuote({origin:x,target:y,state:source,troops,cargo,kind:"reinforce"});
+ assert.ok(q.ok&&rein.ok);
+ assert.equal(q.capacity,q.carryingCapacity-q.foodCost);
+ assert.equal(rein.capacity,rein.carryingCapacity-rein.foodCost);
+ assert.equal(rein.travelMs,q.travelMs);
+ assert.ok(rein.foodCost<q.foodCost&&rein.capacity>q.capacity);
+ assert.equal(cityTransferQuote({origin:x,target:y,state:source,troops,cargo:{wood:q.capacity+1}}).ok,false);
+ assert.equal(cityTransferQuote({origin:x,target:y,state:source,troops,cargo:{wood:q.capacity}}).ok,true);
+ assert.equal(cityTransferQuote({origin:x,target:y,state:source,troops,cargo:{},kind:"reinforce"}).ok,true);
+ assert.equal(cityTransferQuote({origin:x,target:y,state:source,troops,cargo:{}}).ok,false);
+ assert.equal(cityTransferQuote({origin:x,target:y,state:state(0),troops,cargo,kind:"reinforce"}).ok,false);
+ assert.equal(cityTransferQuote({origin:x,target:y,state:source,troops,cargo:{food:10000},kind:"reinforce"}).ok,false);
+});
+
+test("Reinforce delivers cargo and stations troops once, persists an empty troop-only shipment",()=>{
+ for(const cargo of [{wood:500},{}]){
+  const a=state(),b=state(250,0,0),transport=empty();
+  const q=startCityTransfer(transport,x,y,a,{troops,cargo,kind:"reinforce"},t);assert.ok(q.ok);
+  const eta=t+q.travelMs,get=id=>id===1?a:b;
+  let active=load(transport);assert.deepEqual(active,transport);
+  assert.equal(advanceCityTransfers(active,eta-1,get),false);
+  assert.equal(a.troops.worker,3);assert.equal(b.troops.worker,0);
+  assert.equal(advanceCityTransfers(active,eta,get),true);
+  assert.equal(b.troops.worker,3);assert.equal(b.resources.wood,cargo.wood??0);
+  assert.equal(a.resources.food,200-q.foodCost);
+  assert.equal(a.troops.worker,3);assert.deepEqual(active.orders,[]);
+  active=load(active);assert.equal(advanceCityTransfers(active,eta+q.travelMs,get),false);
+  assert.equal(b.troops.worker,3);
+ }
+});
+
+test("Reinforce cannot fit atomically: waits for paid return food and returns entire shipment once",()=>{
+ const a=state(),b=state(250,450,0),transport=empty();
+ const q=startCityTransfer(transport,x,y,a,{troops,cargo,kind:"reinforce"},t);assert.ok(q.ok);
+ a.resources.food=0;
+ const eta=t+q.travelMs,get=id=>id===1?a:b;
+ assert.equal(advanceCityTransfers(transport,eta,get),true);
+ assert.equal(transport.orders[0].awaitingRations,true);
+ assert.deepEqual(load(transport),transport);
+ assert.equal(b.resources.wood,450);assert.equal(b.troops.worker,0);
+ const later=eta+10*q.travelMs;
+ assert.equal(advanceCityTransfers(transport,later,get),false);
+ a.resources.food=q.foodCost;
+ assert.equal(advanceCityTransfers(transport,later,get),true);
+ assert.equal(a.resources.food,0);assert.equal(transport.orders[0].returnsAt,later+q.travelMs);
+ const active=load(transport);assert.deepEqual(active,transport);
+ assert.equal(advanceCityTransfers(active,later+q.travelMs,get),true);
+ assert.equal(a.troops.worker,6);assert.equal(a.resources.wood,1000);
+ assert.equal(b.resources.wood,450);assert.equal(b.troops.worker,0);assert.deepEqual(active.orders,[]);
+});
+
+test("Reinforce late recall pays only extra round-trip rations, denies without food and cannot duplicate",()=>{
+ const a=state(10000),b=state(250,0,0),transport=empty();
+ const q=startCityTransfer(transport,x,y,a,{troops,cargo,kind:"reinforce"},t);assert.ok(q.ok);
+ const eta=t+q.travelMs,late=eta-1, get=id=>id===1?a:b;
+ a.resources.food=0;const before=structuredClone(transport);
+ assert.equal(recallCityTransfer(transport,1,eta,late,a),false);assert.deepEqual(transport,before);
+ a.resources.food=1000;
+ assert.ok(recallCityTransfer(transport,1,eta,late,a));assert.ok(a.resources.food<1000);
+ assert.equal(recallCityTransfer(transport,1,eta,late,a),false);
+ advanceCityTransfers(load(transport),late+q.travelMs,get);
+ assert.equal(a.troops.worker,6);assert.equal(a.resources.wood,1000);assert.equal(b.troops.worker,0);
 });

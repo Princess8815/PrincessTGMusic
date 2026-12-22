@@ -103,6 +103,7 @@ const commandShapes={
   expedition:{id:id=>expeditionSites.has(id),hero:id=>id===""||heroId(id),troops},
   selectCity:{id:id=>bounded(id,1,Number.MAX_SAFE_INTEGER)},
   cityTransfer:{sourceId:id=>bounded(id,1,Number.MAX_SAFE_INTEGER),targetId:id=>bounded(id,1,Number.MAX_SAFE_INTEGER),cargo:c=>!!transferCargo(c),troops:t=>!!transferTroops(t)},
+  cityReinforce:{sourceId:id=>bounded(id,1,Number.MAX_SAFE_INTEGER),targetId:id=>bounded(id,1,Number.MAX_SAFE_INTEGER),cargo:c=>!!transferCargo(c,{empty:true}),troops:t=>!!transferTroops(t)},
   unlockCity:{},foundCity:{x:worldCoordinate,y:worldCoordinate},
   diplomacy:{command:v=>["join","found","leave","claim","war","attack","defend"].includes(v),value:v=>typeof v==="string"&&v.length<=40},
   gates:{open:v=>typeof v==="boolean"},
@@ -230,10 +231,10 @@ function command(record,progress,action,args,t,now,uid){
     }
     case "train":return startTraining(state,args.id,args.qty,args.slot,t);
     case "selectCity":return selectVerifiedCity(progress,args.id);
-    case "cityTransfer":{
+    case "cityTransfer":case "cityReinforce":{
       if(args.sourceId!==active.uid)return false;
       const target=progress.cities.find(city=>city.uid===args.targetId);
-      const transfer=startCityTransfer(progress.cityTransfers,active,target,state,args,t);
+      const transfer=startCityTransfer(progress.cityTransfers,active,target,state,{...args,kind:action==="cityReinforce"?"reinforce":"transport"},t);
       if(!transfer.ok)fail(transfer.reason,409);
       return true;
     }
@@ -372,7 +373,7 @@ function command(record,progress,action,args,t,now,uid){
     case "recallOrder":{
       const origin=progress.cities.find(city=>city.uid===args.cityId);
       if(!origin)return false;
-      if(args.slot===4)return recallCityTransfer(progress.cityTransfers,origin.uid,args.arrivesAt,t);
+      if(args.slot===4)return recallCityTransfer(progress.cityTransfers,origin.uid,args.arrivesAt,t,origin.state);
       const march=args.slot===0?origin.state.expeditions.march:args.slot===1?progress.rivalMarches[origin.uid]:
         progress.settlement?.origin===origin.uid?progress.settlement:null;
       return march?.arrivesAt===args.arrivesAt&&recallMarch(march,t,args.slot===0?60_000:0);

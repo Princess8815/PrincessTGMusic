@@ -79,7 +79,7 @@ export function raidLootFact(event){
 }
 const routeValley=route=>{const from={worldX:route.fromX,worldY:route.fromY};return (route.terrainVersion===TERRAIN_VERSION?resourceTile(route.toX,route.toY,from):legacyResourceTile(route.toX,route.toY,from))??resourceTile(route.toX,route.toY,from);};
 
-export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at,autoDungeon,loadoutScope}={}) {
+export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,reportsStorage,gatherResource,quoteResource,ownedCities,ownCityShipment,conquestSlot,soloReports,rivalCities,fightRival,rivalQuote,heroAway,heroName,allMarches,quoteSettlement,sendSettlement,scoutAncient,scoutAbandoned,quoteScout,sendScout,valleyFor,valleyStamp,marchBlocker,chargeMarchFood=false,eventDate=at=>at,autoDungeon,loadoutScope}={}) {
   const nav=root.querySelector("[data-civ-world]") ?? root.ownerDocument.querySelector("[data-civ-world-header] [data-civ-world]");
   const toolbar=nav?.closest("[data-civ-world-header]");
   const measure=()=>{if(toolbar)root.ownerDocument.body.style.setProperty("--civ-toolbar-height",toolbar.offsetHeight+"px");};
@@ -308,7 +308,15 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   const popupActions=el("div","civ-map-tile-actions");
   const attackTile=button("Attack"), scoutTile=button("Scout");
   attackTile.setAttribute("aria-expanded","false");scoutTile.setAttribute("aria-expanded","false");
-  popupActions.append(attackTile,scoutTile);
+  const transferTile=button("Transfer"),reinforceTile=button("Reinforce");
+  for(const [control,kind] of [[transferTile,"transport"],[reinforceTile,"reinforce"]]){
+    control.dataset.cityShipmentMode=kind;control.hidden=true;control.addEventListener("click",()=>{
+      if(control.hidden||control.disabled||selectedSite?.kind!=="owned-city")return;
+      const site=selectedSite;
+      closeTilePopup();ownCityShipment?.(site,kind);
+    });
+  }
+  popupActions.append(attackTile,scoutTile,transferTile,reinforceTile);
   let popupPoint=null,popupTile=null,popupMode="";
   const viewport=root.ownerDocument.defaultView;
   const popupIsOpen=()=>!inspector.hidden;
@@ -902,7 +910,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     txt(attackTile,landBattle?"Conquer":"Attack");
     if(!attackTile.hidden)gatherForm.hidden=popupMode!=="attack";
     attackTile.setAttribute("aria-expanded",String(!attackTile.hidden&&!gatherForm.hidden));
-    popupActions.hidden=attackTile.hidden&&scoutTile.hidden;
+    const ownDestination=selectedSite?.kind==="owned-city"&&coord(selectedSite)!==coord(worldCity(cityTile?.()))&&typeof ownCityShipment==="function";
+    transferTile.hidden=reinforceTile.hidden=!ownDestination;
+    popupActions.hidden=attackTile.hidden&&scoutTile.hidden&&transferTile.hidden&&reinforceTile.hidden;
     refreshCommanders(mapHeroLabel,mapHero,!gatherForm.hidden&&!!(rival||landBattle));
     txt(gatherHeading,landBattle?"Conquer valley":selectedSite?.historic?"Attack Ancient City":rival?"Attack rival city":"Gather resources");
     txt(gatherButton,landBattle?"Conquer valley":rival?"Send army":"Send gathering team");

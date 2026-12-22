@@ -1,9 +1,9 @@
 import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {marchRefreshDue} from "./axolotl-civilisation-march-clock.mjs";
 import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=march-sync-1";
-import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=solo-speed-1";
-import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=solo-speed-1";
-import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-transfer-1";
+import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=city-shipment-2";
+import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=city-shipment-2";
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-shipment-2";
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=solo-speed-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
@@ -15,7 +15,7 @@ import {soloHouseCapacity} from "./axolotl-civilisation-solo-housing.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=solo-speed-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=solo-speed-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-shipment-2";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
 import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
@@ -226,6 +226,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
       totals:current.totals,roster:current.expansion.cities,place:activePlace(),target:tile,chargeFood:true,busy:!canSend()});
   };
   const operations=mountExpeditions(root,{cityTile:activePlace,ownedCities:()=>current?.expansion?.cities??[],
+    ownCityShipment:(site,kind)=>{const target=current?.expansion?.cities.find(row=>{const p=worldCity(row);return p.x===site.x&&p.y===site.y&&row.uid!==activePlace()?.uid&&row.region===activePlace()?.region;});if(target)cityTransfer.open(target.uid,kind);},
     rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>ownedHero(id)?.away,heroName:id=>ownedHero(id)?.name,
     autoDungeon:{
       read:()=>current?.autoDungeon??null,
@@ -277,9 +278,9 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     }});
   const cityTransfer=mountCityTransfer(root,{
     read:()=>({state,origin:activePlace(),cities:current?.expansion?.cities??[],orders:current?.cityTransfers??[],now:now(),blocked:blocked()}),
-    send:async args=>{
-      const ok=!blocked()&&await exchange(()=>session.command("cityTransfer",args));
-      return {ok,message:ok?"Transport sent. The troops will return after delivery.":status?.textContent??"The server did not accept the transport."};
+    send:async ({kind,...args})=>{
+      const reinforce=kind==="reinforce",ok=!blocked()&&await exchange(()=>session.command(reinforce?"cityReinforce":"cityTransfer",args));
+      return {ok,message:ok?(reinforce?"Reinforcements sent. The troops will remain at the destination.":"Transport sent. The troops will return after delivery."):status?.textContent??"The server did not accept the shipment."};
     },recall:async row=>({ok:!blocked()&&await exchange(()=>session.command("recallOrder",{cityId:row.origin,slot:4,arrivesAt:row.arrivesAt}))}),
   });
   const reliefDialog=get("#relief-panel"),reliefForm=get("[data-relief-aid]");

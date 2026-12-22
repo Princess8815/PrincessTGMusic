@@ -181,7 +181,7 @@ async function openFirebaseMenu(){
   try{
     if(rankedUid!==owner.uid){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
     if(NORMAL_SOLO_AUTHORITY&&!rankedAuthority){
-      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=verified-city-migration-1");
+      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=city-shipment-2");
       if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid)return;
       rankedAuthority=verifiedSoloSession({currentUser:()=>firebaseAuth.currentUser});rankedUid=owner.uid;
     }

@@ -1,7 +1,7 @@
 import {cityWorldId} from "./axolotl-civilisation-world-navigation.mjs?v=classic-parity-1";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=solo-speed-1";
+import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=city-shipment-2";
 
 const byTransferDestination=(cities,id)=>cities.find(row=>(row.uid??cityWorldId(row))===id)?.label??"Former city";
 export function collectSoloMarches(cities,{rivalMarches={},settlement,transport,incoming=[],rivals=[],at=0}={}){
@@ -19,7 +19,7 @@ export function collectSoloMarches(cities,{rivalMarches={},settlement,transport,
       if(!Number.isSafeInteger(deadline)||deadline<=at)continue;
       const route=order.route?{...order.route,fromX:order.route.fromX??position.x,fromY:order.route.fromY??position.y}:null;
       (order.returnsAt?returning:outgoing).push({...order,route,cityName:name,region:city.region,cityId:id,slot,
-        ...(order.kind==="transport"?{targetName:byTransferDestination(cities,order.destination)}:{}),
+        ...(["transport","reinforce"].includes(order.kind)?{targetName:byTransferDestination(cities,order.destination)}:{}),
         id:"city-"+id+"-"+slot+"-"+order.arrivesAt});
     }
   }

@@ -2,7 +2,7 @@
 const fields=Object.freeze({gather:["resource"],build:["plot","id"],downgrade:["plot","id"],field:["id","index"],
   research:["id"],train:["id","qty","slot"],claim:["id"],ageQuest:["id"],dailyClaim:["id"],wheelSpin:[],grantReceipt:["id"],inventoryUse:["id","selection"],heal:["id","qty"],dismiss:["id","qty"],levy:["resource"],comfort:[],fieldDowngrade:["id","index"],teardown:["id","index","field","destroy","level"],relief:["targetId","resource","amount"],recall:[],recallOrder:["cityId","slot","arrivesAt"],dungeon:["level","troops"],autoDungeonStart:["level","troops"],autoDungeonStop:[],rival:["id","kind","troops"],rivalLead:["id","hero","troops"],rivalTile:["x","y","kind","hero","troops"],ancientAttack:["x","y","hero","troops"],valleyAttack:["x","y","hero","troops"],valleyGather:["x","y","troops"],expedition:["id","hero","troops"],
   infinitySend:["troops"],infinityRecall:["id"],infinityOpen:["id"],
-  cityTransfer:["sourceId","targetId","cargo","troops"],selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
+  cityTransfer:["sourceId","targetId","cargo","troops"],cityReinforce:["sourceId","targetId","cargo","troops"],selectCity:["id"],unlockCity:[],foundCity:["x","y"],diplomacy:["command","value"],gates:["open"],fort:["id","qty"],
   tax:["rate"],production:["resource","rate"],pause:[],resume:[],marketOrder:["offerId","quantity"],tradeExpress:["id"],"hire-hero":["id"],"assign-hero":["id","role"],"invest-hero-point":["id","attribute"],"reward-hero":["id"]});
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";
 const difficulties=new Set(["peaceful","easy","normal","hard"]);
@@ -20,7 +20,7 @@ function encodeArguments(command,args){
     if(key==="troops"||key==="cargo"){
       if(!record(value)||Object.keys(value).length>(key==="troops"?20:5))return null;
       const entries=Object.entries(value).sort(([a],[b])=>a.localeCompare(b));
-      if(!entries.length||!entries.every(([id,n])=>/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(id)&&Number.isSafeInteger(n)&&n>=0))return null;
+      if((!entries.length&&!(command==="cityReinforce"&&key==="cargo"))||!entries.every(([id,n])=>/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(id)&&Number.isSafeInteger(n)&&n>=0))return null;
       output[key]=Object.fromEntries(entries);
     }else if(["plot","index","qty","quantity","amount","slot","level","x","y","rate","cityId","arrivesAt","sourceId","targetId"].includes(key)||key==="id"&&["selectCity","infinityRecall"].includes(command)){
       if(!(Number.isSafeInteger(value)||(key==="index"&&value===null)||(key==="slot"&&command==="train"&&value==="split")))return null;
