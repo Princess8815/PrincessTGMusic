@@ -4,7 +4,7 @@ import {createCompletionRefreshGate} from "./axolotl-civilisation-completion-clo
 import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=production-cap-1";
 import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=production-cap-1";
 import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=production-cap-1";
-import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,effectivePopulationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
@@ -26,7 +26,7 @@ import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mj
 import {buildExtraTrees,mountResearchTree,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=production-cap-1";
 import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs?v=production-cap-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-import {cityLoyaltyQuote} from "./axolotl-civilisation-loyalty.mjs";
+import {cityLoyaltyQuote,cityTargetLoyalty,cityMaximumLoyalty,LOYALTY_INTERVAL} from "./axolotl-civilisation-loyalty.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
 import {fortQuote,wallLevel,wallSpace,usedWallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
@@ -85,7 +85,9 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   const completionStatus=()=>completionGate.inspect(state,current?.expansion?.active,now(),monotonicNow(),
     {paused:current.paused,catchingUp:current.catchingUp,gameOver:current.world?.gameOver});
   const growthDeadline=batch=>state.lastTickAt+batch.seconds*1000;
-  function growthDue(time){const batch=nextPopulationBatch(state);return !!batch&&growthDeadline(batch)<=time;}
+  const loyaltyDeadline=()=>state.loyalty&&state.loyalty.value!==cityTargetLoyalty(state.loyalty,state.taxRate)
+    ?state.lastTickAt+(LOYALTY_INTERVAL-state.loyalty.seconds)*1000:null;
+  function growthDue(time){const batch=nextPopulationBatch(state),loyalty=loyaltyDeadline();return (!!batch&&growthDeadline(batch)<=time)||(loyalty!==null&&loyalty<=time);}
   async function exchange(operation){
     if(busy||closed)return false;
     const {due}=completionStatus();completionGate.begin(due);
@@ -438,12 +440,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
       if(output){text(output,cityResourceRate(n));output.dataset.sign=n>0?"positive":n<0?"negative":"neutral";}
     }
     text(get('[data-village="prestige"]'),"Prestige "+totals.prestige.toLocaleString("en-US"));
-    text(get('[data-village="population"]'),state.population+" / "+populationLimit(state));
+    const capacity=populationLimit(state),populationTarget=effectivePopulationLimit(state);
+    text(get('[data-village="population"]'),state.population+" / "+capacity);
+    const popOutput=get('[data-village="population"]');
+    if(popOutput)popOutput.title="Residents / housing capacity; current loyalty population target: "+populationTarget;
     const growth=get('[data-village="growth"]'), batch=nextPopulationBatch(state);
     if(growth){
       const remaining=batch?Math.ceil((growthDeadline(batch)-t)/1000):0;
-      text(growth,batch?(batch.count>0?"Arriving +":"Leaving -")+Math.abs(batch.count)+
-        (remaining>0?" in "+durationLabel(remaining):" · Updating"):"Stable");
+      text(growth,(batch?(batch.count>0?"Arriving +":"Leaving -")+Math.abs(batch.count)+
+        (remaining>0?" in "+durationLabel(remaining):" · Updating"):"Stable")+(populationTarget!==capacity?" | Target "+populationTarget:""));
       growth.dataset.sign=!batch?"neutral":batch.count>0?"positive":"negative";
     }
     text(get('[data-village="free"]'),String(freePopulation(state)));
@@ -470,6 +475,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     if(tax){
       if(blocked()&&!taxPending)taxDraft=null;
       paintTax(taxDraft??state.taxRate);tax.disabled=blocked();
+    }
+    if(state.loyalty){
+      const target=cityTargetLoyalty(state.loyalty,state.taxRate),deadline=loyaltyDeadline();
+      text(get('[data-village="loyalty"]'),state.loyalty.value+"%");
+      text(get('[data-village="grievance"]'),String(state.loyalty.grievance));
+      const remaining=deadline===null?null:Math.ceil((deadline-t)/1000);
+      text(get('[data-village="loyalty-target"]'),"Max "+cityMaximumLoyalty(state.loyalty)+"% | Tax target "+target+"%."+
+        (remaining===null?"":remaining<=0?" Confirming loyalty.":" Next "+(target>state.loyalty.value?"+1":"-1")+" in "+durationLabel(remaining)+".")+
+        " Population target: "+populationTarget+" / "+capacity+" housing.");
     }
     for(const range of root.querySelectorAll("[data-production-limit]")){
       const id=range.dataset.productionLimit;

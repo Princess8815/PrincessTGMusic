@@ -92,10 +92,50 @@ try {
 
 
 
- if(process.env.CIV_TAX_SMOKE==="1"){
+ if(process.env.CIV_LOYALTY_SMOKE==="1"){
+  const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const tax=q("#civ-tax"),loyal=q('[data-village="loyalty"]'),target=q('[data-village="loyalty-target"]'),pop=q('[data-village="population"]'),growth=q('[data-village="growth"]'),grievance=q('[data-village="grievance"]');
+  const actual=(l,p)=>ready(loyal+'?.textContent==='+JSON.stringify(l+"%")+'&&'+pop+'.textContent==='+JSON.stringify(p+" / 100"));
+  const input=async n=>{await v(tax+'.value='+n+';'+tax+'.dispatchEvent(new Event("input",{bubbles:true}));'+tax+'.dispatchEvent(new Event("change",{bubbles:true}))');await ready('!'+tax+'.disabled');};
+  const step=async (dir,l,p)=>{await ready('!'+q('[data-empire-'+dir+']')+'.disabled');await click('[data-empire-'+dir+']');await actual(l,p);};
+  await c("Page.navigate",{url:title});
+  await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");
+  await v(q("[data-solo-difficulty]")+".value='peaceful'");await click("[data-solo-new] button[type=submit]");
+  await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const fixture=freshCampaign("peaceful",serverClock),first=fixture.capital;
+  first.buildings.house=1;first.city.lots={19:{id:"house",level:1}};first.population=100;first.taxRate=0;first.loyalty={value:100,grievance:0,seconds:0};
+  const second=structuredClone(first);second.taxRate=10;second.population=85;second.loyalty={value:85,grievance:15,seconds:0};
+  fixture.empire.cityCapacity=2;fixture.empire.cities=[{id:2,x:17,y:16,region:1,state:second}];
+  const raw=stored();raw.city=first;raw.empire={...raw.empire,...fixture.empire};database.get(key).fields.payload.stringValue=JSON.stringify(raw);
+  await c("Page.reload");await actual(100,100);await input(20);await actual(100,100);
+  await ready(target+'.textContent.includes("Tax target 80%")&&'+target+'.textContent.includes("Next -1")&&'+target+'.textContent.includes("Population target: 100 / 100")');
+  const revision=stored().revision,at=serverClock;
+  await v('(()=>{const raw=performance.now.bind(performance);window.loyaltyOffset=58000;performance.now=()=>raw()+window.loyaltyOffset;})()');
+  await actual(100,100); // no client projection of loyalty or population
+  serverClock=at+60000;await v('window.loyaltyOffset=60000');
+  await actual(99,100);await ready(growth+'.textContent.includes("Leaving -1")&&'+growth+'.textContent.includes("Target 99")');
+  assert.equal(stored().revision,revision,"loyalty refresh does not place a player order");
+  serverClock=at+119000;await v('window.loyaltyOffset=119000');
+  await actual(99,99);
+  serverClock=at+120000;await v('window.loyaltyOffset=120000');
+  await actual(98,99); // second loyalty tick; next population batch remains gradual
+  serverClock=at+1260000;await click('[data-solo-account-save]');await actual(80,80);
+  await ready(target+'.textContent.includes("Population target: 80 / 100")&&!'+target+'.textContent.includes("Next -1")');
+  await step("next",85,85);assert.equal(await v(grievance+'.textContent'),"15");await ready(target+'.textContent.includes("Max 85%")&&'+target+'.textContent.includes("Tax target 85%")');
+  await step("prev",80,80);await c("Page.reload");await actual(80,80);
+  console.log("Verified Solo loyalty: 20% tax changes target without instant loss; actual 99 at 60s, pop 99 at 119s, converges to 80/100, independent grievance-limited City 2 and reload.");
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  const local=structuredClone(fixture);local.savedAt=serverClock;local.capital.lastTickAt=serverClock;local.ai.updatedAt=serverClock;
+  const file=JSON.stringify(encodeSoloFile(local));
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost'&&!localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign'))localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});await actual(100,100);await input(20);await actual(100,100);
+  const localAt=await v('window.ts');await v('window.ts='+ (localAt+60000));await actual(99,100);await v('window.ts='+ (localAt+119000));await actual(99,99);
+  await v('window.ts='+ (localAt+1260000));await actual(80,80);await step("next",85,85);await step("prev",80,80);await c("Page.reload");await actual(80,80);
+  console.log("Local touch-width Solo loyalty and population: same gradual timing, separate cities, reload persistence.");
+ } else if(process.env.CIV_TAX_SMOKE==="1"){
   const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
   const tax=q("#civ-tax"),label=q('[data-village="tax"]');
-  const readTax=n=>ready(tax+'.value==='+JSON.stringify(String(n))+'&&'+label+'.textContent==='+JSON.stringify(n+"%"));
+  const readTax=n=>ready(tax+'?.value==='+JSON.stringify(String(n))+'&&'+label+'.textContent==='+JSON.stringify(n+"%"));
   const input=async n=>{await v(tax+'.focus();'+tax+'.value='+n+';'+tax+'.dispatchEvent(new Event("input",{bubbles:true}))');await readTax(n);};
   const commit=()=>v(tax+'.dispatchEvent(new Event("change",{bubbles:true}))');
   const step=async (dir,n)=>{await ready('!'+q('[data-empire-'+dir+']')+'.disabled');await click('[data-empire-'+dir+']');await readTax(n);};

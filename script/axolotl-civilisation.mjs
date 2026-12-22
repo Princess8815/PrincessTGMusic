@@ -26,7 +26,7 @@ import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TER
 import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=production-cap-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=production-cap-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
-import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
+import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction,LOYALTY_INTERVAL} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs?v=production-cap-1";
 import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=production-cap-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
@@ -83,7 +83,7 @@ import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisat
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=production-cap-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, effectivePopulationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
 export * from "./axolotl-civilisation-core.mjs?v=production-cap-1";
 import {NORMAL_SOLO_AUTHORITY,resolveNormalSolo} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=production-cap-1";
@@ -2138,12 +2138,14 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const popCap=fields.get("population");
     const residentTotal=cityResourceTotal(state.population,populationLimit(state));
     text(popCap,residentTotal.text);
-    if(popCap){popCap.title="Residents / housing capacity: "+residentTotal.exact;popCap.closest("dd")?.toggleAttribute("data-wide-total",residentTotal.wide);}
+    if(popCap){popCap.title="Residents / housing capacity: "+residentTotal.exact+(fileMode?"; current loyalty population target: "+effectivePopulationLimit(state):"");popCap.closest("dd")?.toggleAttribute("data-wide-total",residentTotal.wide);}
 
     const batch = nextPopulationBatch(state);
     const trend = fields.get("growth");
-    text(trend, batch ? (batch.count > 0 ? "Arriving +" : "Leaving −") + Math.abs(batch.count) + " in " + durationLabel(batch.seconds) : "Stable");
-    if (trend) trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
+    text(trend, (batch ? (batch.count > 0 ? "Arriving +" : "Leaving −") + Math.abs(batch.count) + " in " + durationLabel(batch.seconds) : "Stable")+(fileMode&&effectivePopulationLimit(state)!==populationLimit(state)?" | Target "+effectivePopulationLimit(state):""));
+    if (trend) {
+      trend.dataset.sign = !batch ? "neutral" : batch.count > 0 ? "positive" : "negative";
+    }
     military.render(time);
     fieldUI.render(state,time,saves.isLoading()||saves.isShopBusy());
     refreshTeardown();
@@ -2225,7 +2227,9 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const target=(fileMode?cityTargetLoyalty:targetLoyalty)(state.loyalty,state.taxRate);
       text(fields.get("loyalty"), state.loyalty.value+"%");
       text(fields.get("grievance"), String(state.loyalty.grievance));
-      text(fields.get("loyalty-target"),(fileMode?"Max "+cityMaximumLoyalty(state.loyalty)+"% · ":"")+"Tax target "+target+"%.");
+      text(fields.get("loyalty-target"),(fileMode?"Max "+cityMaximumLoyalty(state.loyalty)+"% · ":"")+"Tax target "+target+"%."+
+        (fileMode?(state.loyalty.value===target?"":" Next "+(target>state.loyalty.value?"+1":"-1")+" in "+durationLabel(LOYALTY_INTERVAL-state.loyalty.seconds)+".")+
+          " Population target: "+effectivePopulationLimit(state)+" / "+populationLimit(state)+" housing.":""));
     }
     if(fileMode&&levyButton&&comfortButton&&hallLoyalty.closest("dialog")?.open){
       const levy=cityLoyaltyQuote(state,"levy",time,loyaltyOptions()), comfort=cityLoyaltyQuote(state,"comfort",time,loyaltyOptions());
@@ -2411,7 +2415,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=tax-rate-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=loyalty-pop-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
