@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dungeonQueueMarch,cityQueueRows,incomingQueueRows,queueTiming,queueFillPercent,cityRailOffset} from "../script/axolotl-civilisation-queues.mjs";
+import {dungeonQueueMarch,selectedCityShipments,cityQueueRows,incomingQueueRows,queueTiming,queueFillPercent,cityRailOffset} from "../script/axolotl-civilisation-queues.mjs";
 
 test("city queue shows live work, target levels, and outbound versus return time",()=>{
  const state={construction:{id:"farm",field:0,finishesAt:3000},fieldLevels:{farm:{0:3}},buildings:{farm:1,rallyStation:2},
@@ -104,4 +104,33 @@ test("Dungeon uses the next active city's Infinity wave only when the normal que
   assert.equal(dungeonQueueMarch(undefined,waves,6,900),undefined);
   assert.equal(dungeonQueueMarch(undefined,waves,7,1000).id,2);
   assert.deepEqual(dungeonQueueMarch(undefined,waves,7,900),{...early,name:"Infinity Dungeon floor 2",queueId:"infinity:1"});
+});
+
+test("selected city queues display outgoing and incoming friendly shipments, but returns belong only to source",()=>{
+ const cities=[{uid:1,label:"City 1"},{uid:2,label:"City 2"},{uid:3,label:"City 3"}];
+ const state={buildings:{rallyStation:1},troops:{worker:20}};
+ const transfer={kind:"transport",origin:1,destination:2,arrivesAt:8000,route:{departedAt:0,travelMs:8000},troops:{worker:3}};
+ const reinforce={kind:"reinforce",origin:3,destination:2,arrivesAt:12000,route:{departedAt:0,travelMs:12000},troops:{worker:5}};
+ const transport={orders:[transfer,reinforce]};
+ let orders=selectedCityShipments(transport,2,cities,1000);
+ assert.equal(orders.length,2);
+ assert.deepEqual(orders.map(order=>order.name),["Resource transfer from City 1","Reinforcement from City 3"]);
+ let row=cityQueueRows(state,1000,{march:orders[0]})[2];
+ assert.equal(row.heading,"Receiving");assert.equal(row.time,"7s");assert.equal(row.shipment,true);
+ assert.equal(queueTiming(state,"march",{march:orders[0]}).exactStart,0);
+ const sender=selectedCityShipments(transport,3,cities,1000)[0];
+ row=cityQueueRows(state,1000,{march:sender})[2];
+ assert.equal(row.heading,"Marching");assert.equal(row.label,"Reinforcement to City 2");
+ assert.equal(row.time,"11s");
+ transfer.returnsAt=16000;
+ assert.equal(selectedCityShipments(transport,2,cities,9000).length,1);
+ row=cityQueueRows(state,9000,{march:selectedCityShipments(transport,1,cities,9000)[0]})[2];
+ assert.equal(row.heading,"Returning");assert.equal(row.time,"7s");
+ reinforce.returnsAt=10000;reinforce.recalledAt=5000;
+ assert.equal(selectedCityShipments(transport,2,cities,9000).length,0);
+ assert.equal(cityQueueRows(state,9000,{march:selectedCityShipments(transport,3,cities,9000)[0]})[2].heading,"Returning");
+ assert.equal(selectedCityShipments(transport,3,cities,10000).length,0);
+ assert.equal(selectedCityShipments(transport,3,cities,10000,{awaitServer:true}).length,1);
+ reinforce.waiting=true;assert.equal(selectedCityShipments(transport,3,cities,10000,{awaitServer:true}).length,0);
+ assert.equal(incomingQueueRows([],1000).length,0,"friendly shipments never enter enemy queue");
 });

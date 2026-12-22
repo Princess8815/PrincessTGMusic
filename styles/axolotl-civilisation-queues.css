@@ -16,6 +16,10 @@
 .civ-queue-track{position:absolute;inset:auto 0 0;height:3px;background:#303b50}
 .civ-queue-fill{display:block;height:100%;width:var(--queue-fill,0%);background:var(--queue-color)}
 .civ-city-queues li[data-idle=true] [data-queue-time]{color:var(--queue-color)}
+.civ-queue-shipment-label{margin-top:.14rem;font-weight:550;overflow-wrap:anywhere;white-space:normal;color:#bce9fb}
+.civ-city-queues .civ-queue-shipments{grid-template-columns:minmax(0,1fr);margin-top:.24rem}
+.civ-city-queues .civ-queue-shipments li{border-color:#47718c;background:#243645}
+.civ-city-queues [data-shipment-time]{font-variant-numeric:tabular-nums}
 .civ-city-queues .civ-queue-incoming{grid-template-columns:minmax(0,1fr);margin-top:.24rem}
 .civ-city-queues .civ-queue-incoming li{background:#49242d;border-color:#ff8c94;color:#fff2f3;animation:civ-queue-incoming-pulse 1.6s ease-in-out infinite}
 .civ-queue-incoming-detail{margin-top:.14rem;overflow-wrap:anywhere;font-weight:550}

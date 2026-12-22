@@ -106,6 +106,21 @@ try {
   const value=(s,value)=>v(q(s)+".value="+JSON.stringify(String(value))+"; "+q(s)+".dispatchEvent(new Event('input',{bubbles:true}))");
   const owned=()=>v("Array.from("+q(target)+".options).filter(o=>o.value).map(o=>[o.value,o.textContent])");
   const armyCount=q("[data-army-unit=worker] dd")+"?.textContent";
+  const marchRail='[data-city-queues] [data-city-queue=march]';
+  async function assertShipmentRail(name,direction,rail=marchRail){
+   await ready(q(rail)+'.dataset.idle==="false"&&'+q(rail+' [data-shipment-label]')+'.textContent.includes('+JSON.stringify(name)+')');
+   assert.equal(await v(q(rail+' [data-march-heading]')+'.textContent'),direction);
+   assert.notEqual(await v(q(rail+' [data-queue-time]')+'.textContent'),"Idle");
+   assert.equal(await v(q("[data-incoming-marches]")+".hidden"),true,"friendly shipment cannot trigger enemy alert");
+  }
+  async function cityStep(side){await ready("!"+q("[data-empire-"+side+"]")+".disabled");await click("[data-empire-"+side+"]");await ready(q("[data-empire-name]")+".textContent.includes('"+(side==="next"?"City 2":"City 1")+"')");}
+  async function bothRails(name){
+   await assertShipmentRail(name+" to City 2","Marching");
+   await cityStep("next");
+   await assertShipmentRail(name+" from City 1","Receiving");
+   await cityStep("prev");await assertShipmentRail(name+" to City 2","Marching");
+  }
+
   async function launch(){
    await click(open);await ready(q(dialog)+".open");
    const destinations=await owned();assert.equal(destinations.length,1);assert.equal(destinations[0][1],"City 2");
@@ -120,9 +135,11 @@ try {
    await ready(q("[data-city-transfer-status]")+".textContent.includes('Transport sent')");
    await click(dialog+" header button");
    await click("#army-tab");await ready(armyCount+"===\"5\"");
+   await assertShipmentRail("Resource transfer to City 2","Marching");
    await click("[data-empire-next]");
    await ready(q("[data-empire-name]")+".textContent.includes('City 2')");
    await click("#army-tab");await ready(armyCount+"===\"11\"");
+   await assertShipmentRail("Resource transfer from City 1","Receiving");
    await click("[data-empire-prev]");
    await ready(q("[data-empire-name]")+".textContent.includes('City 1')");
   }
@@ -146,6 +163,10 @@ try {
   for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).empire.cities[0].state.resources.wood<500;i++)await pause(100);
   record=JSON.parse(database.get(key).fields.payload.stringValue);
   assert.ok(record.empire.cities[0].state.resources.wood>=500);assert.equal(record.city.troops.worker,5);
+  await assertShipmentRail("Resource transfer to City 2","Returning");
+  await cityStep("next");
+  await ready(q(marchRail)+'.dataset.idle==="true"');
+  await cityStep("prev");await assertShipmentRail("Resource transfer to City 2","Returning");
   serverClock=march.arrivesAt+march.route.travelMs;
   await ready("!"+q("[data-solo-account-save]")+".disabled");await click("[data-solo-account-save]");
   for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).city.troops.worker!==8;i++)await pause(100);
@@ -175,17 +196,40 @@ try {
   await click(dialog+" header button");
   const reinforce=JSON.parse(database.get(key).fields.payload.stringValue).cityTransfers.orders[0];
   assert.equal(reinforce.kind,"reinforce");
+  await assertShipmentRail("Reinforcement to City 2","Marching",'[data-selected-city-queues=map] [data-city-queue=march]');
+  await click("[data-civ-view=city]");await bothRails("Reinforcement");
   serverClock=reinforce.arrivesAt;
   await ready("!"+q("[data-solo-account-save]")+".disabled");await click("[data-solo-account-save]");
   for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).empire.cities[0].state.troops.worker!==13;i++)await pause(100);
   let station=JSON.parse(database.get(key).fields.payload.stringValue);
   assert.equal(station.city.troops.worker,6);assert.equal(station.empire.cities[0].state.troops.worker,13);
   assert.deepEqual(station.cityTransfers.orders,[]);
+  await ready(q(marchRail)+'.dataset.idle==="true"');
+  await cityStep("next");await ready(q(marchRail)+'.dataset.idle==="true"');
+  await cityStep("prev");
   serverClock+=reinforce.route.travelMs;
   await ready("!"+q("[data-solo-account-save]")+".disabled");await click("[data-solo-account-save]");
   station=JSON.parse(database.get(key).fields.payload.stringValue);
   assert.equal(station.city.troops.worker,6);
-  console.log("Verified transport + actual map Transfer and Reinforce: preselection, ration info, permanent destination troops, mobile dialog passed.");
+
+  // Recall an authoritative shipment before arrival; no destination countdown after recall.
+  await click("[data-civ-view=map]");await ready(q(destMarker));await click(destMarker);await click(transferBtn);await ready(q(dialog)+".open");
+  await value(worker,1);await value(wood,5);await ready("!"+q(send)+".disabled");await click(send);
+  await ready(q("[data-city-transfer-status]")+".textContent.includes('Transport sent')");
+  const pendingRecall=JSON.parse(database.get(key).fields.payload.stringValue).cityTransfers.orders[0];
+  serverClock=pendingRecall.route.departedAt+Math.floor(pendingRecall.route.travelMs/2);
+  await ready(q("[data-city-transfer-recall]")+"&&!"+q("[data-city-transfer-recall]")+".disabled");
+  await click("[data-city-transfer-recall]");
+  for(let i=0;i<30&&!JSON.parse(database.get(key).fields.payload.stringValue).cityTransfers.orders[0]?.returnsAt;i++)await pause(100);
+  const returned=JSON.parse(database.get(key).fields.payload.stringValue).cityTransfers.orders[0];
+  assert.ok(returned.returnsAt>serverClock);
+  await click(dialog+" header button");await click("[data-civ-view=city]");
+  await assertShipmentRail("Resource transfer to City 2","Returning");
+  await cityStep("next");await ready(q(marchRail)+'.dataset.idle==="true"');
+  await cityStep("prev");await assertShipmentRail("Resource transfer to City 2","Returning");
+  serverClock=returned.returnsAt;
+  await ready("!"+q("[data-solo-account-save]")+".disabled");await click("[data-solo-account-save]");await ready(q(marchRail)+'.dataset.idle==="true"');
+  console.log("Verified transport + actual map Transfer and Reinforce: both city countdowns, recall, arrival, permanent destination troops, mobile dialog passed.");
   await c("Emulation.setDeviceMetricsOverride",{width:1280,height:720,deviceScaleFactor:1,mobile:false});
   const local=make(), file=JSON.stringify(encodeSoloFile(local));
   await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost')localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
@@ -203,10 +247,28 @@ try {
   await click(dialog+" header button");
   const localOrder=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')")).cityTransfers.orders[0];
   assert.equal(localOrder.kind,"reinforce");
+  await assertShipmentRail("Reinforcement to City 2","Marching",'[data-selected-city-queues=map] [data-city-queue=march]');
+  await click("[data-civ-view=city]");await bothRails("Reinforcement");
   await v("window.ts="+(localOrder.arrivesAt+localOrder.route.travelMs));await click("#army-tab");
   await ready("JSON.parse(localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')).cityTransfers.orders.length===0");
   const localStation=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')"));
   assert.equal(localStation.capital.troops.worker,6);assert.equal(localStation.empire.cities[0].state.troops.worker,13);
+  await ready(q(marchRail)+'.dataset.idle==="true"');await cityStep("next");await ready(q(marchRail)+'.dataset.idle==="true"');await cityStep("prev");
+  // Actual local recall changes the friendly shipment countdown to Returning,
+  // then clears both source and destination when the army gets home.
+  await click("[data-civ-view=map]");await ready(q(destMarker));await click(destMarker);await click(reinforceBtn);await ready(q(dialog)+".open");
+  await value(worker,1);await ready("!"+q(send)+".disabled");await click(send);await ready(q("[data-city-transfer-status]")+".textContent.includes('Reinforcements sent')");
+  const recallOrder=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')")).cityTransfers.orders[0];
+  await v("window.ts="+(recallOrder.route.departedAt+Math.floor(recallOrder.route.travelMs/2)));
+  await ready(q("[data-city-transfer-recall]")+"&&!"+q("[data-city-transfer-recall]")+".disabled");await click("[data-city-transfer-recall]");
+  await ready("JSON.parse(localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')).cityTransfers.orders[0]?.returnsAt!=null");
+  await click(dialog+" header button");await click("[data-civ-view=city]");
+  await assertShipmentRail("Reinforcement to City 2","Returning");
+  await cityStep("next");await ready(q(marchRail)+'.dataset.idle==="true"');
+  await cityStep("prev");await assertShipmentRail("Reinforcement to City 2","Returning");
+  const recalled=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')")).cityTransfers.orders[0];
+  await v("window.ts="+(recalled.returnsAt+1));await ready(q(marchRail)+'.dataset.idle==="true"');
+
   console.log("Offline Solo transport and map reinforcement persist across save snapshots.");
  } else if(process.env.CIV_GROWTH_SMOKE==="1"){
   const key="civilisationVerified/alice";

@@ -2,7 +2,6 @@ import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v
 import {marchRefreshDue} from "./axolotl-civilisation-march-clock.mjs";
 import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=march-sync-1";
 import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=city-shipment-2";
-import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=city-shipment-2";
 import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-shipment-2";
 import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=solo-speed-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
@@ -13,7 +12,7 @@ import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscre
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-housing-ui-1";
 import {soloHouseCapacity} from "./axolotl-civilisation-solo-housing.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
-import {mountCityQueues,dungeonQueueMarch} from "./axolotl-civilisation-queues.mjs?v=solo-speed-1";
+import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=shipment-queue-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-shipment-2";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
@@ -508,11 +507,12 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     }
     rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);homeArmy.render(state);
     grid.update(state,t);plot.refresh();fields.render(state,t,blocked());refreshTeardown();
-    const march=dungeonQueueMarch(recallable()??cityTransferMarch({orders:current.cityTransfers??[]},active?.uid,current.expansion?.cities??[]),current.infinity?.waves,active?.uid,t,{awaitServer:true});
+    const shipments=selectedCityShipments({orders:current.cityTransfers??[]},active?.uid,current.expansion?.cities??[],t,{awaitServer:true});
+    const march=dungeonQueueMarch(recallable()??shipments[0],current.infinity?.waves,active?.uid,t,{awaitServer:true});
     text(get("[data-rally-status]"),"Level "+cityLevel(state,"rallyStation")+"/10 · "+marchCapacity(state).toLocaleString("en-US")+" troops per march");
     if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation,awaitServer:true});
     const threats=incoming();
-    queues.render(state,t,{march,incoming:threats,dungeonIncoming:threats.filter(order=>order.cityId===active?.uid),
+    queues.render(state,t,{march,shipments,incoming:threats,dungeonIncoming:threats.filter(order=>order.cityId===active?.uid),
       dungeonMarch:march,awaitServer:true});
     sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);cityTransfer.render();
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}

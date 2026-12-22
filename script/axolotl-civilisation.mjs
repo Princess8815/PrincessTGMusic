@@ -1,6 +1,6 @@
 import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=city-shipment-2";
-import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,startCityTransfer,recallCityTransfer,cityTransferMarch,cityTransferInvolves} from "./axolotl-civilisation-city-transfers.mjs?v=city-shipment-2";
+import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,startCityTransfer,recallCityTransfer,cityTransferInvolves} from "./axolotl-civilisation-city-transfers.mjs?v=city-shipment-2";
 import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-shipment-2";
 import {routeReportLocations} from "./axolotl-civilisation-reports.mjs?v=auto-dungeon-reports-1";
 import {createAutoDungeon,advanceAutoDungeon,autoDungeonDue} from "./axolotl-civilisation-auto-dungeon.mjs?v=auto-dungeon-reports-1";
@@ -44,7 +44,7 @@ import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=solo-speed-1";
+import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=shipment-queue-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
@@ -2057,10 +2057,11 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       }
     }
     cityGrid.update(state,time);
-    const rallyMarch=recallableMarch()??cityTransferMarch(campaign?.cityTransfers,cityId(currentPlace()),transportPlaces());
+    const shipments=selectedCityShipments(campaign?.cityTransfers,cityId(currentPlace()),transportPlaces(),time);
+    const rallyMarch=recallableMarch()??shipments[0];
     const threats=ai?.incoming.length?marchOverview().incoming:[];
     const selectedCity=cityId(currentPlace());
-    cityQueues.render(state,time,{march:rallyMarch,incoming:threats,
+    cityQueues.render(state,time,{march:rallyMarch,shipments,incoming:threats,
       dungeonIncoming:threats.filter(order=>order.cityId===selectedCity)});
     renderRally(time);
     cityTransfer?.render();
@@ -2381,7 +2382,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=city-shipment-2");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=shipment-queue-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

@@ -23,6 +23,20 @@ export function dungeonQueueMarch(ordinary,waves,cityId,now,{awaitServer=false}=
   return earliest?{...earliest,name:"Infinity Dungeon floor "+n.format(earliest.level),queueId:"infinity:"+earliest.id}:undefined;
 }
 
+// Private owned-city shipments appear on both cities while outbound. Returning or
+// recalled shipments belong only to the sending city; waiting orders have no ETA.
+export function selectedCityShipments(transport,cityId,cities=[],now=0,{awaitServer=false}={}){
+  if(cityId==null)return [];
+  const cityName=id=>cities.find(city=>city.uid===id)?.label??"Former city";
+  return (transport?.orders??[]).flatMap(order=>{
+    if(order.waiting||order.awaitingRations||!Number.isSafeInteger(order.returnsAt??order.arrivesAt)||(!awaitServer&&(order.returnsAt??order.arrivesAt)<=now))return [];
+    const receiving=order.destination===cityId&&order.returnsAt===undefined;
+    if(order.origin!==cityId&&!receiving)return [];
+    const label=order.kind==="reinforce"?"Reinforcement":"Resource transfer";
+    const name=label+(receiving?" from ":" to ")+cityName(receiving?order.origin:order.destination);
+    return [{...order,receiving,shipment:true,name,queueId:"shipment:"+order.origin+":"+order.arrivesAt}];
+  }).sort((a,b)=>(a.returnsAt??a.arrivesAt)-(b.returnsAt??b.arrivesAt)||a.origin-b.origin);
+}
 export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
   const job=state.construction, tech=state.research;
   let building=idle("building","No building order"), research=idle("research","No research order");
@@ -50,8 +64,8 @@ export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
     const valley=route&&march.kind==="resource"?resourceTile(route.toX,route.toY,{worldX:route.fromX,worldY:route.fromY}):null;
     const label=march.name??(target?.kind==="barbarian"?BARBARIAN_CITIES[target.level-1]?.name:valley?valley.label+" gathering":DUNGEONS[march.level-1]?.name);
     const troops=count(march.troops), wounded=count(march.wounded);
-    marching={kind:"march",label:label??"Army march",heading:returned?"Returning":"Marching",detail:(returned?"Returning":"Outbound")+" · "+n.format(troops)+" troop"+(troops===1?"":"s")+(wounded?" · "+n.format(wounded)+" wounded":""),
-      time:marchTime(march,now)};
+    marching={kind:"march",label:label??"Army march",heading:returned?"Returning":march.receiving?"Receiving":"Marching",detail:(returned?"Returning":march.receiving?"Incoming":"Outbound")+" · "+n.format(troops)+" troop"+(troops===1?"":"s")+(wounded?" · "+n.format(wounded)+" wounded":""),
+      time:marchTime(march,now),...(march.shipment?{shipment:true}:{})};
   }
   marching.note=cap?"Rally Station Lv "+level+" · "+n.format(cap)+" per march"+(stationed>ready?" · "+n.format(stationed)+" at home":""):"Rally Station not built";
   return [building,research,marching];
@@ -155,6 +169,26 @@ function mountQueuePanel(panel,doc,schedulePlacement=()=>{}){
     node.querySelector(".civ-queue-heading").after(summary);
     visibleDetails.set(kind,{summary,arrow,copy,target});
   }
+  const marchNode=panel.querySelector('[data-city-queue="march"]');
+  const shipmentLabel=doc.createElement("div");shipmentLabel.className="civ-queue-shipment-label";shipmentLabel.dataset.shipmentLabel="";shipmentLabel.hidden=true;
+  marchNode.querySelector(".civ-queue-heading").after(shipmentLabel);
+  const shipmentRows=doc.createElement("ul");shipmentRows.className="civ-queue-shipments";shipmentRows.dataset.shipmentQueues="";
+  shipmentRows.setAttribute("aria-label","Other friendly city shipments");shipmentRows.hidden=true;
+  marchNode.closest("ul").after(shipmentRows);
+  let shipmentKey="";
+  function drawShipments(orders,primary,time){
+    const extra=(orders??[]).filter(order=>order.queueId!==primary?.queueId);
+    const key=JSON.stringify(extra.map(order=>[order.queueId,order.name,order.returnsAt,order.receiving]));
+    if(key!==shipmentKey){
+      shipmentKey=key;shipmentRows.replaceChildren(...extra.map(order=>{
+        const li=doc.createElement("li"),head=doc.createElement("div"),label=doc.createElement("span"),timer=doc.createElement("span"),detail=doc.createElement("div");
+        head.className="civ-queue-heading";label.textContent=order.returnsAt?"Returning":order.receiving?"Receiving":"Marching";
+        timer.dataset.shipmentTime="";detail.className="civ-queue-shipment-label";detail.textContent=order.name;
+        head.append(label,timer);li.append(head,detail);return li;
+      }));shipmentRows.hidden=!extra.length;
+    }
+    extra.forEach((order,index)=>{const timeNode=shipmentRows.children[index].querySelector("[data-shipment-time]"),value=marchTime(order,time);if(timeNode.textContent!==value)timeNode.textContent=value;});
+  }
   const threatRows=panel.querySelector("[data-incoming-marches]"), announcement=panel.querySelector("[data-incoming-announcement]");
   let threatKey="", previousState;
   function drawIncoming(rows){
@@ -176,11 +210,13 @@ function mountQueuePanel(panel,doc,schedulePlacement=()=>{}){
   return {render(state,time,movements={}){
     if(state!==previousState){trackers.clear();previousState=state;}
     const rows=cityQueueRows(state,time,movements);
+    drawShipments(movements.shipments,movements.march,time);
     drawIncoming(incomingQueueRows(movements.incoming,time,movements));
     schedulePlacement();
     for(const row of rows){
       const node=panel.querySelector('[data-city-queue="'+row.kind+'"]');
       const heading=node.querySelector("[data-march-heading]");
+      if(row.kind==="march"){shipmentLabel.hidden=!row.shipment;const value=row.shipment?row.label:"";if(shipmentLabel.textContent!==value)shipmentLabel.textContent=value;}
       if(heading&&heading.textContent!==(row.heading??"Marching"))heading.textContent=row.heading??"Marching";
       const timing=queueTiming(state,row.kind,movements), tracker=trackers.get(row.kind);
       let percent=0;
