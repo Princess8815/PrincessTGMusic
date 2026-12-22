@@ -1,3 +1,4 @@
+import {soloMarchMillis} from "../../script/axolotl-civilisation-solo-speed.mjs";
 import {reportLocations,routeReportLocations} from "../../script/axolotl-civilisation-reports.mjs";
 import {applyVerifiedMayorBattle,advanceVerifiedMayors} from "./civilisation-verified-mayors.mjs";
 import {restoreMayorCaptives} from "../../script/axolotl-civilisation-mayors.mjs";
@@ -37,7 +38,7 @@ import {deliverVerifiedMarket,nextVerifiedMarketDelivery,restoreVerifiedMarkets}
 
 import {advanceAutoDungeon,autoDungeonDue,restoreAutoDungeon} from "../../script/axolotl-civilisation-auto-dungeon.mjs";
 
-export const VERIFIED_CITY_OPTIONS={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
+export const VERIFIED_CITY_OPTIONS={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true,fastSolo:true};
 const MAX_WINDOW=3*60*60*1000, MAX_STEPS=30;
 const MATERIALS=["food","wood","stone","iron","gold"];
 const total=army=>Object.values(army??{}).reduce((sum,n)=>sum+n,0);
@@ -87,7 +88,7 @@ export function issueVerifiedRivalMarch(state,ai,rivalId,kind,army,at,place=CAPI
   const selected=Object.entries(army).filter(([,n])=>n>0);
   if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(army)>marchCapacity(state))return null;
   const speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
-  const duration=Math.max(1000,Math.ceil(worldDistance(home,site??rival)*2400/speed)*1000);
+  const duration=soloMarchMillis(state,Math.max(1000,Math.ceil(worldDistance(home,site??rival)*2400/speed)*1000));
   const {foodCost,foodAllowed}=quoteMarchFood(state,army,duration);
   if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
   for(const [id,n] of selected)state.troops[id]-=n;
@@ -109,7 +110,7 @@ export function issueVerifiedValleyMarch(progress,place,{x,y,hero,troops},at){
   const selected=Object.entries(troops).filter(([,n])=>n>0);
   if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(troops)>marchCapacity(state))return null;
   const origin=worldCity(place),speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
-  const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000);
+  const travelMs=soloMarchMillis(state,Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000));
   const {foodCost,foodAllowed}=quoteMarchFood(state,troops,travelMs);
   if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
   for(const [id,n] of selected)state.troops[id]-=n;
@@ -123,7 +124,7 @@ export function issueVerifiedAncientMarch(progress,place,{x,y,hero,troops},at){
   const selected=Object.entries(troops).filter(([,n])=>n>0);
   if(!selected.length||selected.some(([id,n])=>n>state.troops[id])||total(troops)>marchCapacity(state))return null;
   const origin=worldCity(place),speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
-  const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,site)*2400/speed)*1000);
+  const travelMs=soloMarchMillis(state,Math.max(1000,Math.ceil(worldDistance(origin,site)*2400/speed)*1000));
   const {foodCost,foodAllowed}=quoteMarchFood(state,troops,travelMs);
   if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
   for(const [id,n] of selected)state.troops[id]-=n;
@@ -312,7 +313,7 @@ export function issueVerifiedAbandonedMarch(progress,place,{x,y,hero,troops,kind
   const selected=Object.entries(troops).filter(([,n])=>n>0);
   if(!selected.length||selected.some(([id,n])=>n>state.troops[id]||kind==="scout"&&id!=="scout")||total(troops)>marchCapacity(state))return null;
   const origin=worldCity(place),speed=Math.min(...selected.map(([id])=>troopStats(state,TROOP_BY_ID[id]).speed));
-  const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,site)*2400/speed)*1000);
+  const travelMs=soloMarchMillis(state,Math.max(1000,Math.ceil(worldDistance(origin,site)*2400/speed)*1000));
   const {foodCost,foodAllowed}=quoteMarchFood(state,troops,travelMs);
   if(!foodAllowed||!spendMarchFood(state,foodCost))return null;
   for(const [id,n] of selected)state.troops[id]-=n;

@@ -1,6 +1,6 @@
 import {recallWindow} from "./axolotl-civilisation-march-recall.mjs";
-import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
-import {DUNGEONS,MARCH_MS} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
+import {DUNGEONS,MARCH_MS} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
 import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
 import {marchCountdown,validMarch,marchEnded} from "./axolotl-civilisation-march-clock.mjs";
 const count=troops=>Object.values(troops??{}).reduce((n,x)=>n+x,0);

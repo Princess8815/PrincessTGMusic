@@ -1,5 +1,5 @@
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
-import {barbarianTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {barbarianTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {STARTER_QUESTS,starterQuestCleared} from "./axolotl-civilisation-quests.mjs?v=classic-parity-1";
 
 const amount=value=>Number.isFinite(value)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(value))):0;

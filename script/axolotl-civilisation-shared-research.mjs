@@ -1,4 +1,4 @@
-import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 import {CLASSIC_RESEARCH_PRICE_PROFILE} from "./axolotl-civilisation-classic-research.mjs?v=classic-parity-1";
 import {LEGACY_HOUSING_RESEARCH} from "./axolotl-civilisation-city-plots.mjs";
 import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";

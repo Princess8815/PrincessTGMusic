@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {restoreCivilisation,serializeCivilisation,advanceCivilisation,constructionMillis,cityBuildQuote,startCityBuilding,resourceRates,effectivePopulationLimit} from "../script/axolotl-civilisation-core.mjs";
+import {researchQuote,researchMillis,startResearch} from "../script/axolotl-civilisation-tech.mjs";
+import {marchQuote,resourceTile,DUNGEON_TILES,DUNGEON_TRAVEL_MS,worldCity} from "../script/axolotl-civilisation-world-map.mjs";
+import {resourceExpeditionQuote,dispatchResourceExpedition,dispatchDungeon} from "../script/axolotl-civilisation-expeditions.mjs";
+import {cityTransferQuote} from "../script/axolotl-civilisation-city-transfers.mjs";
+import {VERIFIED_CITY_OPTIONS,issueVerifiedRivalMarch} from "../workers/cd-store/civilisation-verified-world.mjs";
+import {createSoloAi} from "../script/axolotl-civilisation-solo-ai.mjs";
+const at=1_800_000_000_000, classic={upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true};
+const raw={economyVersion:17,lastTickAt:at,resources:{food:5000,wood:5000,stone:5000,iron:5000,gold:10000},population:1000,taxRate:10,loyalty:{value:90,grievance:0,seconds:0},buildings:{townHall:2,farm:1,woodcutter:1,quarry:1,ironMine:1,house:1,school:1,rallyStation:1},city:{base:{townHall:1,school:1,rallyStation:1},lots:{20:{id:"house",level:5}}},troops:{warrior:12,worker:10}};
+const city=(fast)=>restoreCivilisation(raw,at,fast?VERIFIED_CITY_OPTIONS:classic);
+test("Solo construction and research deadlines are exactly 10% with unchanged prices; existing paid deadline survives",()=>{
+ const normal=city(false), fast=city(true);
+ const q=cityBuildQuote(normal,3,"house"), f=cityBuildQuote(fast,3,"house");
+ assert.deepEqual(q.costs,f.costs);
+ assert.equal(constructionMillis(fast,f)*10,constructionMillis(normal,q));
+ assert.ok(startCityBuilding(fast,3,"house",at,null,{recordTiming:true}));
+ assert.equal(fast.construction.finishesAt,at+constructionMillis(fast,f));
+ assert.deepEqual(restoreCivilisation(serializeCivilisation(fast),at+1000,VERIFIED_CITY_OPTIONS).construction,fast.construction);
+ assert.ok(startCityBuilding(normal,3,"house",at,null,{recordTiming:true}));
+ assert.deepEqual(restoreCivilisation(serializeCivilisation(normal),at+1000,VERIFIED_CITY_OPTIONS).construction,normal.construction);
+ const r=researchQuote(normal,"militaryScience"), s=researchQuote(fast,"militaryScience");
+ assert.deepEqual(r.costs,s.costs); assert.equal(researchMillis(fast,s)*10,researchMillis(normal,r));
+});
+test("Six real minutes earn the same net resources and tax as one classic hour; reload and multiplayer scope",()=>{
+ const slow=city(false), fast=city(true);
+ slow.population=fast.population=effectivePopulationLimit(slow);
+ const before=structuredClone(slow.resources);
+ for(const [key,rate] of Object.entries(resourceRates(slow)))assert.ok(Math.abs(resourceRates(fast)[key]-rate*10)<1e-9,key);
+ advanceCivilisation(slow,at+3600000,{unlimitedOffline:true});
+ advanceCivilisation(fast,at+360000,{unlimitedOffline:true});
+ assert.deepEqual(fast.resources,slow.resources);
+ assert.ok(fast.resources.gold>before.gold);
+ assert.equal(restoreCivilisation({...serializeCivilisation(fast),fastSolo:true},at+360000,classic).fastSolo,undefined);
+ assert.deepEqual(restoreCivilisation(serializeCivilisation(fast),at+360000,VERIFIED_CITY_OPTIONS).resources,fast.resources);
+});
+test("Fast resource and transport marches survive reload, while all dungeon travel remains unchanged",()=>{
+ const fast=city(true), old=city(false), place={uid:1,worldX:160,worldY:160,region:1}, origin=worldCity(place);
+ const target=[...Array(12)].flatMap((_,i)=>[...Array(12)].map((_,j)=>({x:155+i,y:155+j}))).find(p=>resourceTile(p.x,p.y,place)?.resource);
+ const a=resourceExpeditionQuote(fast,{warrior:3},target,place),b=resourceExpeditionQuote(old,{warrior:3},target,place);
+ assert.ok(a&&b);assert.equal(a.travelMs*10,b.travelMs);
+ assert.ok(dispatchResourceExpedition(fast,{warrior:3},at,target,place));
+ let restored=restoreCivilisation(serializeCivilisation(fast),at+1000,VERIFIED_CITY_OPTIONS);
+ assert.equal(restored.expeditions.march.arrivesAt,at+a.travelMs);
+ advanceCivilisation(restored,at+a.travelMs*2);
+ assert.equal(restored.troops.warrior,12);assert.equal(restored.expeditions.march,null);
+ for(const dungeon of DUNGEON_TILES){assert.equal(marchQuote(old,{warrior:3},origin,dungeon).travelMs,DUNGEON_TRAVEL_MS);assert.equal(marchQuote(fast,{warrior:3},origin,dungeon).travelMs,DUNGEON_TRAVEL_MS);}
+ const transfer={origin:place,target:{uid:2,worldX:165,worldY:160,region:1},troops:{worker:3},cargo:{wood:100}};
+ assert.equal(cityTransferQuote({...transfer,state:fast}).travelMs*10,cityTransferQuote({...transfer,state:old}).travelMs);
+ const ai=createSoloAi("easy",at), rival=ai.rivals[0], f=city(true), o=city(false);
+ const one=issueVerifiedRivalMarch(f,structuredClone(ai),rival.id,"attack",{warrior:1},at,place),two=issueVerifiedRivalMarch(o,structuredClone(ai),rival.id,"attack",{warrior:1},at,place);
+ assert.ok(one&&two);assert.equal(one.travelMs*10,two.travelMs);
+});

@@ -1,8 +1,9 @@
-import {lootCapacity,marchCapacity} from "./axolotl-civilisation-expeditions.mjs";
+import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
+import {lootCapacity,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
 import {marchFoodCost} from "./axolotl-civilisation-march-food.mjs";
 import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
 import {TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
-import {worldCity,worldDistance,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs";
+import {worldCity,worldDistance,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {recallMarch} from "./axolotl-civilisation-march-recall.mjs";
 
 export const TRANSFER_MATERIALS=["food","wood","stone","iron","gold"];
@@ -47,7 +48,7 @@ export function cityTransferQuote({origin,target,state,troops:rawTroops,cargo:ra
   if(![from.x,from.y,to.x,to.y].every(worldCoordinate))return {ok:false,reason:"This city does not have a valid map location."};
   const distance=worldDistance(from,to)+(origin.region===target.region?0:WORLD_SIZE);
   const speed=Math.min(...Object.keys(troops).map(id=>troopStats(state,TROOP_BY_ID[id]).speed));
-  const travelMs=Math.max(1000,Math.ceil(distance*2400/speed)*1000),foodCost=marchFoodCost(troops,travelMs);
+  const travelMs=soloMarchMillis(state,Math.max(1000,Math.ceil(distance*2400/speed)*1000)),foodCost=marchFoodCost(troops,travelMs);
   const info={capacity,travelMs,foodCost};
   if(!cargo)return {...info,ok:false,reason:"Enter a positive whole amount to transfer."};
   if(sum(cargo)>capacity)return {...info,ok:false,reason:"This army cannot carry that much cargo."};

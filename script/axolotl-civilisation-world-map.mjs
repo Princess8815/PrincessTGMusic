@@ -1,3 +1,4 @@
+import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {TROOPS,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {ANCIENT_CITIES} from "./axolotl-civilisation-ancient.mjs";
 export const WORLD_SIZE=320;
@@ -130,7 +131,7 @@ export function marchQuote(state,troops,origin,target) {
   if(!moving.length)return null;
   const {troop,speed}=moving[0],distance=worldDistance(origin,target);
   // Distance / slowest troop's effective speed; scale legacy speed units so a nearby 5-tile Warrior trip takes one minute.
-  const travelMs=site?.kind==="dungeon"?DUNGEON_TRAVEL_MS:Math.max(gather?30_000:1000,Math.ceil(distance*2400/speed)*1000);
+  const travelMs=site?.kind==="dungeon"?DUNGEON_TRAVEL_MS:soloMarchMillis(state,Math.max(gather?30_000:1000,Math.ceil(distance*2400/speed)*1000));
   return {distance,slowest:troop.id,speed,travelMs};
 }
 export function restoreRoute(raw,level,arrivesAt) {
@@ -145,7 +146,7 @@ export function restoreRoute(raw,level,arrivesAt) {
 export function restoreResourceRoute(raw,arrivesAt) {
   if(!raw||!worldCoordinate(raw.fromX)||!worldCoordinate(raw.fromY)||
     !Number.isSafeInteger(raw.departedAt)||raw.departedAt<=0||
-    !Number.isSafeInteger(raw.travelMs)||raw.travelMs<30_000||raw.travelMs>MAX_ROUTE_MS||
+    !Number.isSafeInteger(raw.travelMs)||raw.travelMs<3_000||raw.travelMs>MAX_ROUTE_MS||
     !Number.isSafeInteger(arrivesAt)||raw.departedAt+raw.travelMs!==arrivesAt)return null;
   const city={worldX:raw.fromX,worldY:raw.fromY};
   if(raw.terrainVersion!==undefined&&raw.terrainVersion!==1&&raw.terrainVersion!==TERRAIN_VERSION)return null;

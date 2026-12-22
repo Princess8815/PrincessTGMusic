@@ -180,7 +180,7 @@ test("autonomous civic alliance war cannot schedule or resolve attacks during th
     assert.equal(ai.plans.length,0);
     assert.ok(!reports.some(e=>e.type==="war"||e.type==="plan"));
     endSoloProtection(ai,"townHall",last);
-    advanceSoloAi(ai,last+minute,{territory});
+    advanceSoloAi(ai,last+1,{territory});
     assert.ok(ai.plans.some(p=>p.source===source.id));
   }
 });
@@ -193,8 +193,8 @@ test("new NPC outposts use their owner's own build cadence and retain next upgra
   assert.ok(transferNpcCity(ai,b.id,two,at));
   const oneDue=npcCityAt(ai,one).nextBuildAt,twoDue=npcCityAt(ai,two).nextBuildAt;
   assert.notEqual(oneDue,twoDue);
-  assert.equal(oneDue-at,Math.ceil(4*60*minute*10000/npcConstructionRate(a.id)));
-  assert.equal(twoDue-at,Math.ceil(4*60*minute*10000/npcConstructionRate(b.id)));
+  assert.equal(oneDue-at,Math.ceil(24*minute*10000/npcConstructionRate(a.id)));
+  assert.equal(twoDue-at,Math.ceil(24*minute*10000/npcConstructionRate(b.id)));
   const copy=restoreSoloAi(JSON.parse(JSON.stringify(ai)),undefined,at+minute);
   assert.equal(npcCityAt(copy,one).nextBuildAt,oneDue);
   assert.equal(npcCityAt(copy,two).nextBuildAt,twoDue);
@@ -220,7 +220,7 @@ test("no usable production or missing iron cannot build, even from a large exist
   }
   const dry=fresh(), stocked=fresh();
   stocked.treasury.iron=50;
-  const minute={difficulty:"easy",minute:2,capacity:100,legacyGrowth:null};
+  const minute={difficulty:"easy",minute:9,capacity:1,legacyGrowth:null};
   assert.equal(advanceNpcEconomy(dry,minute),0);
   assert.equal(advanceNpcEconomy(stocked,minute),1);
   assert.equal(dry.treasury.iron,stocked.treasury.iron);
@@ -246,23 +246,60 @@ test("an extra controlled city builds faster without cloning stock; eliminated f
   assert.deepEqual(loser.treasury,victimStock);
 });
 
-test("the speed boost advances a funded capital sooner without increasing army growth or removing truce",()=>{
+test("the speed boost advances a funded capital sooner, charges every army point, and preserves truce",()=>{
   const ai=createSoloAi("easy",at), [rival]=ai.rivals;
   assert.equal(npcBuildRequirement(175),117);
-  // Rival 1 already paid for 116 growth. A funded next tick now crosses
-  // the construction threshold, but must still earn its next army point.
   rival.power=116;
   rival.treasury={food:0,wood:0,stone:0,iron:0};
-  advanceSoloAi(ai,at+minute,{territory:empty});
-  assert.equal(rival.tier,1);
-  assert.equal(rival.power,116);
-  rival.treasury={food:1000,wood:1000,stone:1000,iron:1000};
   const expected=structuredClone(rival);
-  const next=Array.from({length:6},(_,i)=>i+2).find(m=>advanceNpcEconomy(expected,{difficulty:"easy",minute:m,capacity:100,legacyGrowth:null})>0);
-  assert.ok(next);
-  advanceSoloAi(ai,at+next*minute,{territory:empty});
+  const paid=advanceNpcEconomy(expected,{difficulty:"easy",minute:1,capacity:100,legacyGrowth:null});
+  assert.ok(paid>1,"production is fast enough to fund several steps");
+  advanceSoloAi(ai,at+minute,{territory:empty});
   assert.equal(rival.tier,2);
-  assert.equal(rival.power,117);
+  assert.equal(rival.power,116+paid);
   assert.deepEqual(rival.treasury,expected.treasury);
   assert.ok(soloProtectionActive(ai));
+});
+
+test("Easy grows over ten times faster while all materials are produced and every army point is paid",()=>{
+  const ai=createSoloAi("easy",at);
+  advanceSoloAi(ai,at+60*minute);
+  const gains=ai.rivals.map(r=>r.power);
+  for(const r of ai.rivals){
+    // Sixty minutes includes all of the deterministic fractional production,
+    // with no territory costs and no cap overflow in a fresh campaign.
+    const base=9*npcConstructionRate(r.id)*100;
+    const oldPower=Math.floor(60*base/15_000_000);
+    assert.ok(r.power>=10*oldPower,"Easy develops at least ten times faster than before");
+    for(const [i,id] of ["food","wood","stone","iron"].entries()){
+      const produced=Math.floor(60*base*[125,130,95,65][i]*10/15_000_000);
+      assert.equal(r.treasury[id]+r.power*[100,100,75,50][i],produced,id+" ledger for "+r.id);
+    }
+  }
+  assert.ok(Math.min(...gains)>=360,"all rivals develop materially in the first hour");
+  assert.ok(ai.rivals.every(r=>r.tier>=2));
+  assert.equal(ai.incoming.length,0);
+  assert.equal(ai.scouts.length,0);
+  assert.ok(soloProtectionActive(ai));
+});
+
+test("existing outposts adopt the accelerated deadline once and keep treasury and ownership",()=>{
+  const ai=createSoloAi("easy",at),[rival]=ai.rivals;
+  powerUp(rival);
+  const target={...BARBARIAN_TILES.find(t=>t.level===1),region:1};
+  assert.ok(transferNpcCity(ai,rival.id,target,at));
+  const key="1-"+target.x+"-"+target.y;
+  const raw=structuredClone(ai);
+  delete raw.npcWorld.speedVersion;
+  raw.npcWorld.nextAt=at+40*minute;
+  raw.npcWorld.sites[key].nextBuildAt=at+240*minute;
+  raw.rivals[0].treasury={food:100,wood:200,stone:300,iron:400};
+  const restored=restoreSoloAi(raw,undefined,at);
+  assert.equal(restored.npcWorld.nextAt,at+4*minute);
+  assert.equal(npcCityAt(restored,target).nextBuildAt,at+24*minute);
+  assert.equal(npcCityAt(restored,target).owner,rival.id);
+  assert.deepEqual(restored.rivals[0].treasury,raw.rivals[0].treasury);
+  const again=restoreSoloAi(structuredClone(restored),undefined,at);
+  assert.deepEqual(again.npcWorld,restored.npcWorld);
+  assert.deepEqual(again.rivals,restored.rivals);
 });

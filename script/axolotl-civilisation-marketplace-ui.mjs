@@ -1,4 +1,4 @@
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 import {MARKET_RESOURCES} from "./axolotl-civilisation-marketplace.mjs?v=classic-parity-1";
 const fmt=new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
 const label=id=>({food:"Food",wood:"Wood",stone:"Stone",iron:"Iron",gold:"Gold"})[id]??id;

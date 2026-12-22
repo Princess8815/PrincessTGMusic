@@ -1,4 +1,4 @@
-import {TECH,techRequirements,requiredAcademyLevel,researchFacilityRequirement} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {TECH,techRequirements,requiredAcademyLevel,researchFacilityRequirement} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 export function researchPrerequisites(id,state=null){
   if(!Object.hasOwn(TECH,id))return "";
   const facility=researchFacilityRequirement(state,id);

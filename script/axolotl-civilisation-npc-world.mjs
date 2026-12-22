@@ -1,10 +1,10 @@
-import {NPC_FOUNDING_COST,npcOutpostUpgradeCost,npcCanPay,spendNpcMaterials} from "./axolotl-civilisation-npc-economy.mjs?v=npc-build-boost-1";
-import {npcBuildDuration,npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
+import {NPC_FOUNDING_COST,npcOutpostUpgradeCost,npcCanPay,spendNpcMaterials} from "./axolotl-civilisation-npc-economy.mjs?v=solo-speed-10x-1";
+import {npcBuildDuration,npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs?v=solo-speed-10x-1";
 import {BARBARIAN_TILES,battleTile,resourceTile,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 
 const MINUTE=60_000, CAP=12, LOYALTY_HIT=20, REGEN=6*MINUTE;
-const pulses={peaceful:45,easy:40,normal:30,hard:15};
+const pulses={peaceful:4.5,easy:4,normal:3,hard:1.5};
 const key=({region=1,x,y})=>region+"-"+x+"-"+y;
 const clamp=(n,a,b,d)=>Number.isSafeInteger(n)?Math.max(a,Math.min(n,b)):d;
 const safePoint=p=>worldCoordinate(p?.x)&&worldCoordinate(p?.y)&&Number.isSafeInteger(p?.region)&&p.region>0;
@@ -15,24 +15,26 @@ const same=(p,q)=>key(p)===key(q);
 const dummy={worldX:-1,worldY:-1};
 const plain=p=>resourceTile(p.x,p.y,dummy)?.type==="plains";
 const time=(n,d)=>clamp(n,0,Number.MAX_SAFE_INTEGER,d);
+const fasterDeadline=(value,at)=>value>at?at+Math.ceil((value-at)/10):value;
 
 export function restoreNpcWorld(raw,rivals,at){
   if(!raw||raw.version!==1)return null;
   const ids=new Set(rivals.map(r=>r.id)), sites={};
+  const legacy=raw.speedVersion!==1, scale=value=>legacy?fasterDeadline(value,at):value;
   for(const item of Object.values(raw.sites??{}).slice(0,1100)){
     if(!safePoint(item)||(!ids.has(item.owner)&&item.owner!==null))continue;
     const {region,x,y,owner}=item, point={region,x,y};
     if(item.owner===null&&!rivals.some(r=>region===1&&same({x:r.x,y:r.y},point))&&!item.loyaltyAt)continue;
     const rawLevel=clamp(item.plainLevel,1,10,0);
     sites[key(point)]={...point,owner,level:clamp(item.level,1,40,1),plainLevel:rawLevel&&plain(point)?rawLevel:0,
-      name:typeof item.name==="string"?item.name.slice(0,72):"",nextBuildAt:time(item.nextBuildAt,at+6*60*MINUTE),loyalty:clamp(item.loyalty,0,100,100),loyaltyAt:Math.min(at,time(item.loyaltyAt,at)),
+      name:typeof item.name==="string"?item.name.slice(0,72):"",nextBuildAt:scale(time(item.nextBuildAt,at+(legacy?240:24)*MINUTE)),loyalty:clamp(item.loyalty,0,100,100),loyaltyAt:Math.min(at,time(item.loyaltyAt,at)),
       ...(item.barbarian===true?{barbarian:true}:{}),...(item.origin==="plains"?{origin:"plains"}:{})};
   }
-  return {version:1,sites,revision:time(raw.revision,0),nextAt:time(raw.nextAt,at+30*MINUTE),cursor:clamp(raw.cursor,0,71,0)};
+  return {version:1,speedVersion:1,sites,revision:time(raw.revision,0),nextAt:scale(time(raw.nextAt,at+(legacy?30:3)*MINUTE)),cursor:clamp(raw.cursor,0,71,0)};
 }
 
 export function startNpcWorld(ai){
-  return ai.npcWorld??={version:1,sites:{},revision:0,nextAt:ai.updatedAt+pulses[ai.difficulty]*MINUTE,cursor:0};
+  return ai.npcWorld??={version:1,speedVersion:1,sites:{},revision:0,nextAt:ai.updatedAt+pulses[ai.difficulty]*MINUTE,cursor:0};
 }
 function byId(ai,id){return ai.rivals.find(r=>r.id===id);}
 function capitals(ai){

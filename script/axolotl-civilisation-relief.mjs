@@ -1,6 +1,7 @@
+import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-import {worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 
 // These are outbound civilian relief convoys, not combat or marketplace marches.
 export const RELIEF_RESOURCES=Object.freeze(["food","wood","stone","iron","gold"]);
@@ -84,7 +85,7 @@ export function quoteReliefAid({relief,ai,city,origin,targetId,resource,amount,n
   if(relief.orders.length>=MAX_ORDERS||relief.orders.filter(o=>String(o.originId)===String(origin.id)).length>=MAX_CITY_ORDERS)
     return no("Too many relief convoys are already in transit from here.");
   const from=worldCity(origin),distance=worldDistance(from,target),multiplier=reliefSpeed(level);
-  const travelMs=Math.max(1000,Math.ceil(distance*2400/(CONVOY_SPEED*multiplier))*1000);
+  const travelMs=soloMarchMillis(city,Math.max(1000,Math.ceil(distance*2400/(CONVOY_SPEED*multiplier))*1000));
   if(!stamp(now+travelMs))return no("This relief route is unavailable.");
   return {ok:true,message:"Relief route available.",distance,travelMs,order:{id:relief.serial+1,
     originId:origin.id,originX:from.x,originY:from.y,originRegion:region(origin),

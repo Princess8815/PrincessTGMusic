@@ -1,5 +1,6 @@
-import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs";
-import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,startCityTransfer,recallCityTransfer,cityTransferMarch,cityTransferInvolves} from "./axolotl-civilisation-city-transfers.mjs";
+import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
+import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=solo-speed-1";
+import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,startCityTransfer,recallCityTransfer,cityTransferMarch,cityTransferInvolves} from "./axolotl-civilisation-city-transfers.mjs?v=solo-speed-1";
 import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-transfer-1";
 import {routeReportLocations} from "./axolotl-civilisation-reports.mjs?v=auto-dungeon-reports-1";
 import {createAutoDungeon,advanceAutoDungeon,autoDungeonDue} from "./axolotl-civilisation-auto-dungeon.mjs?v=auto-dungeon-reports-1";
@@ -15,14 +16,14 @@ import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.
 import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=auto-dungeon-reports-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
-import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,breaksSoloTruce,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=auto-dungeon-reports-1";
+import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,breaksSoloTruce,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=solo-speed-10x-1";
 import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=auto-dungeon-reports-1";
 import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=city-transfer-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
-import {npcCities,npcCityAt,forgetNpcSite} from "./axolotl-civilisation-npc-world.mjs?v=city-privacy-1";
+import {npcCities,npcCityAt,forgetNpcSite} from "./axolotl-civilisation-npc-world.mjs?v=solo-speed-10x-1";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs?v=classic-parity-1";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs?v=classic-parity-1";
-import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=classic-parity-1";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=solo-speed-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=auto-dungeon-reports-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
@@ -36,14 +37,14 @@ import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.m
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs?v=classic-parity-1";
 import {starterQuestResources,nextStarterQuest,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=classic-parity-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
-import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {cityWorldId,worldPointForCityId,parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs?v=classic-parity-1";
 import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=classic-parity-1";
-import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=selected-city-1";
+import {mountCityQueues} from "./axolotl-civilisation-queues.mjs?v=solo-speed-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
@@ -65,25 +66,25 @@ import {MARKET_ORDER_CAP,restoreMarketplace,marketplaceOffers,marketplaceLevel,q
 import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs?v=classic-parity-1";
 import {restorePrizeWheel,spinPrizeWheel,WHEEL_PRIZES,WHEEL_PAID_CAP} from "./axolotl-civilisation-prize-wheel.mjs?v=classic-parity-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs?v=solo-star-catalog-1";
-import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteReliefAid,sendReliefAid,advanceReliefAid} from "./axolotl-civilisation-relief.mjs?v=classic-parity-1";
+import {normalizeRelief,reliefOriginMatches,reliefSpeed,reliefTargets,quoteReliefAid,sendReliefAid,advanceReliefAid} from "./axolotl-civilisation-relief.mjs?v=solo-speed-1";
 import {firestoreWalletReader} from "./axolotl-civilisation-wallet.mjs";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 import {mountResearchTree,buildExtraTrees,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=classic-parity-1";
-import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMultiplier, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, researchMillis, canResearch, startResearch, canAcquireLand, acquireLand, durationLabel, LAND_PURCHASE_GOLD} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=classic-parity-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=classic-parity-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=selected-city-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=solo-speed-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
-import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
 import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
-export * from "./axolotl-civilisation-core.mjs?v=classic-parity-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=solo-speed-1";
+export * from "./axolotl-civilisation-core.mjs?v=solo-speed-1";
 import {NORMAL_SOLO_AUTHORITY,resolveNormalSolo} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
 import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=auto-dungeon-reports-1";
 
@@ -106,7 +107,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   const now=()=>soloGameTime(campaign?.clock,wallNow());
   const paused=()=>soloPaused(campaign?.clock);
   const eventDate=gameAt=>soloWallTime(campaign?.clock,gameAt);
-  let state = restoreCivilisation(saved, now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+  let state = restoreCivilisation(saved, now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
   let buildWake = null, buildDeadline = null;
   for (const toggle of root.querySelectorAll("[data-resource-toggle]")) {
     const panel=root.querySelector("#"+toggle.getAttribute("aria-controls"));
@@ -402,7 +403,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function updatePrisonCity(id,at,apply){
     const place=roster().find(slot=>String(cityId(slot))===String(id));
     if(!place)return null;
-    const city=place.id===realm.active?state:restoreCivilisation(place.id===1?capitalRaw:place.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const city=place.id===realm.active?state:restoreCivilisation(place.id===1?capitalRaw:place.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     const changed=apply(city,place);
     if(changed&&place.id!==realm.active){if(place.id===1)capitalRaw=pack(city);else realm.cities[place.id-2].state=pack(city);}
     return changed;
@@ -440,7 +441,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function resolveNpcScout(order,target){
     const slot=roster().find(c=>String(cityId(c))===String(target.id));
     if(!slot)return null;
-    const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     if(slot.id===realm.active)advanceCity(order.arrivesAt);
     else advanceCivilisation(updateValleyRates(city,slot),order.arrivesAt,{unlimitedOffline:true});
     const rival=ai.rivals.find(row=>row.id===order.attacker);
@@ -477,7 +478,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   function resolveNpcRaid(order,target){
     const slot=roster().find(c=>cityId(c)===target.id);
     if(!slot)return {won:false};
-    const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const city=slot.id===realm.active?state:restoreCivilisation(slot.id===1?capitalRaw:slot.state,order.arrivesAt,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     if(slot.id===realm.active)advanceCity(order.arrivesAt);else advanceCivilisation(updateValleyRates(city,slot),order.arrivesAt,{unlimitedOffline:true});
     const support=order.support??{}, home={...city.troops};
     const gatesOpen=city.gatesOpen!==false;
@@ -529,7 +530,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const seen={};remaining.forEach((c,i)=>{if(realm.seen[c.id])seen[i+1]=realm.seen[c.id];});
     const active=Math.max(1,remaining.findIndex(c=>c.id===previous)+1);
     realm={...realm,active,seen,cities:remaining.slice(1).map((c,i)=>({...c,id:i+2,label:"City "+(i+2),state:field(c)}))};
-    state=restoreCivilisation(active===1?capitalRaw:realm.cities[active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    state=restoreCivilisation(active===1?capitalRaw:realm.cities[active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     updateValleyRates();
     hall.resetCity?.();
   }
@@ -586,7 +587,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     for(const row of Object.values(campaign.abandoned))if(row.region===origin.region&&!row.captured)rivalTiles.push({...row,kind:"rival-city"});
     const site=settlementSite({roster:[...roster(),...rivalTiles],place:origin,target});
     if(site)site.plainLevel=target.legacyTerrain?(target.plainLevel??legacyResourceTile(site.worldX,site.worldY,origin)?.level??1):(valleyFor(site.worldX,site.worldY,origin,at)?.level??1);
-    const fresh=restoreCivilisation(null,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode}), existing=cityState();
+    const fresh=restoreCivilisation(null,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode}), existing=cityState();
     stockFoundedCity(fresh,order.suppliesVersion);
     setTownPlan(fresh,existing.city?.plan?.hall!=null?existing.city.plan:{hall:3,roads:[]});
     const next=restoreEmpire(realm);
@@ -605,7 +606,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     return true;
   }
   function returnSettlers(origin,order,time){
-    const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const city=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     refundSettlement(city,order.foodSpent,order.suppliesVersion);
     if(origin.id!==realm.active){if(origin.id===1)capitalRaw=pack(city);else realm.cities[origin.id-2].state=pack(city);}
   }
@@ -623,7 +624,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const quantity=units.reduce((n,t)=>n+troops[t.id],0);
     if(quantity>marchCapacity(state))return null;
     const origin=worldCity(currentPlace()), speed=Math.min(...units.map(t=>troopStats(state,t).speed));
-    const travelMs=Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000);
+    const travelMs=soloMarchMillis(state,Math.max(1000,Math.ceil(worldDistance(origin,tile)*2400/speed)*1000));
     return {travelMs,...quoteMarchFood(state,troops,travelMs),from:origin,quantity,kind:valley?"territory":ancientCity(tile.id)?"ancient":campaign.abandoned[tile.id]?"abandoned":"rival"};
   }
   function scoutTarget(tile,origin=currentPlace()){
@@ -651,7 +652,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(!maxQty)requirements.push("Train Scouts before sending a mission.");
     else if(!Number.isSafeInteger(quantity)||quantity<1||quantity>maxQty)requirements.push("Choose between 1 and "+displayNum(maxQty)+" Scouts.");
     const speed=troopStats(state,TROOP_BY_ID.scout).speed;
-    const travelMs=target?Math.max(1000,Math.ceil(worldDistance(from,target)*2400/speed)*1000):0;
+    const travelMs=target?soloMarchMillis(state,Math.max(1000,Math.ceil(worldDistance(from,target)*2400/speed)*1000)):0;
     const food=Number.isSafeInteger(quantity)&&quantity>0&&quantity<=maxQty&&travelMs?quoteMarchFood(state,{scout:quantity},travelMs):{};
     if(food.foodAllowed===false)requirements.push("Need "+displayNum(food.foodShort)+" more Food for the trip.");
     return {allowed:!requirements.length,maxQty,travelMs,...food,requirements,reason:requirements[0]??"",target,from};
@@ -670,7 +671,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   }
   function scoutMission(march,origin,at){
     const target=scoutTarget({id:march.target,x:march.route.toX,y:march.route.toY},origin);
-    const home=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const home=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     let garrison=null;
     if(target?.scoutKind==="valley")garrison={troops:target.troops};
     if(target?.scoutKind==="rival")garrison=soloRivalDefense(ai,target.ownerId,{at});
@@ -738,7 +739,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       const plan=cityState().city?.plan;
       const level=10, building={townHall:level,storehouse:4,rallyStation:level,workshop:1,school:1,farm:1,woodcutter:1,quarry:1,ironMine:1};
       const captured=restoreCivilisation({economyVersion:17,buildings:building,city:{base:{townHall:1,storehouse:4,rallyStation:1,workshop:1,school:1},levels:{walls:10}},
-        fieldLevels:{farm:{0:site.level},woodcutter:{1:site.level},quarry:{2:site.level},ironMine:{3:site.level}},lastTickAt:at},at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+        fieldLevels:{farm:{0:site.level},woodcutter:{1:site.level},quarry:{2:site.level},ironMine:{3:site.level}},lastTickAt:at},at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
       if(plan?.hall!=null)setTownPlan(captured,plan);
       const next=restoreEmpire(realm);
       conquered=addEmpireCity(next,packNewCity(captured),totals(),shopHome(),{ancient:site.id,x:Math.floor(site.x/5),y:Math.floor(site.y/5),worldX:site.x,worldY:site.y,region:1});
@@ -810,7 +811,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const battle=resolveDungeonBattle({attackers:march.troops,heroAttack,defenders:tile.troops,classic:true});
     let message=tile.label+" level "+tile.level+" repelled your army.";
     if(battle.won){
-      const village=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+      const village=origin.id===realm.active?state:restoreCivilisation(origin.id===1?capitalRaw:origin.state,at,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
       if(origin.id!==realm.active){
         advanceCivilisation(updateValleyRates(village,origin),at,{unlimitedOffline:true});
         if(origin.id===1)capitalRaw=pack(village);else origin.state=pack(village);
@@ -841,7 +842,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
           if(!march.troops.scout){delete campaign.rivalMarches[id];continue;}
           march.returnsAt=at+march.travelMs;
         }else{
-        const armyCity=()=>home??restoreCivilisation(slot.id===1?capitalRaw:realm.cities[slot.id-2]?.state,at,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+        const armyCity=()=>home??restoreCivilisation(slot.id===1?capitalRaw:realm.cities[slot.id-2]?.state,at,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true,fastSolo:true});
         const stats=march.hero?heroStats(armyCity(),march.hero):null;
         const heroAttack=stats?.role==="idle"?stats.attack:0;
         if(march.kind==="territory"){battle=assaultValley(march,slot,at,heroAttack);message=battle.message;}
@@ -856,7 +857,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
           const rivalId=site.ownerId;
           const info=soloRivalDefense(ai,rivalId,{at,reinforce:true})??{}, garrison=info.troops??{};
           const defenders=Object.fromEntries(TROOPS.map(t=>[t.id,(garrison[t.id]??0)+(info.support?.[t.id]??0)]));
-          const origin=home??restoreCivilisation(slot.id===1?capitalRaw:slot.state,at,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+          const origin=home??restoreCivilisation(slot.id===1?capitalRaw:slot.state,at,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true,fastSolo:true});
           battle=resolveDungeonBattle({attackers:march.troops,defenders,heroAttack,attackerTech:origin.techLevels,defenderTech:info.tech??{},wallHp:info.wallHp??0,classic:true});
           battle.defeatedCount=defeatedCount(defenders,battle);
           const survivors=Object.fromEntries(TROOPS.map(({id:key})=>[key,
@@ -887,7 +888,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         }
       }
       if(march.returnsAt&&march.returnsAt<=time){
-        const city=home??restoreCivilisation(slot.id===1?capitalRaw:slot.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+        const city=home??restoreCivilisation(slot.id===1?capitalRaw:slot.state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
         if(!home)advanceCivilisation(updateValleyRates(city,slot),time,{unlimitedOffline:true});
         for(const t of TROOPS){
           const n=march.troops?.[t.id];
@@ -943,7 +944,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     const work=researchBoundary?roster().filter(city=>city.id!==realm.active).map(city=>({city,raw:city.id===1?capitalRaw:city.state,at:time})):otherCityMarches();
     for(const {city:place,raw,at} of work){
       if(at>time)continue;
-      const city=restoreCivilisation(raw,time,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+      const city=restoreCivilisation(raw,time,{upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true,fastSolo:true});
       updateValleyRates(city,place);
       const before=watchQuestEvents(city);
       const saveCity=()=>{
@@ -1016,7 +1017,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(origin.id===realm.active)return state;
       if(drafts.has(origin.id))return drafts.get(origin.id);
       const city=restoreCivilisation(origin.id===1?capitalRaw:origin.state,time,
-        {upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+        {upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true,fastSolo:true});
       advanceCivilisation(updateValleyRates(city,origin),time,{unlimitedOffline:true});
       drafts.set(origin.id,city);return city;
     }});
@@ -1040,7 +1041,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(place.id===realm.active)return state;
       if(drafts.has(place.id))return drafts.get(place.id);
       const city=restoreCivilisation(place.id===1?capitalRaw:place.state,when,
-        {upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true});
+        {upgradeAcademy:true,soloLoyalty:true,sharedResearch:true,classicHousing:true,classicResources:true,fastSolo:true});
       advanceCivilisation(updateValleyRates(city,place),when,{unlimitedOffline:true});
       drafts.set(place.id,city);return city;
     },id=>places.some(place=>cityId(place)===id));
@@ -1176,7 +1177,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   let priorCapital, capitalView;
   const cityState=()=>{
     if(realm.active===1)return state;
-    if(priorCapital!==capitalRaw||!capitalView){priorCapital=capitalRaw;capitalView=restoreCivilisation(capitalRaw,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});}
+    if(priorCapital!==capitalRaw||!capitalView){priorCapital=capitalRaw;capitalView=restoreCivilisation(capitalRaw,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});}
     return capitalView;
   };
   function cacheCity(played=false){
@@ -1231,7 +1232,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     proposed.active=id;
     if(!fileMode&&!writeRealm(proposed)){proposed.active=realm.active;render(time);return false;}
     realm=proposed;
-    state=restoreCivilisation(id===1?capitalRaw:realm.cities[id-2].state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    state=restoreCivilisation(id===1?capitalRaw:realm.cities[id-2].state,time,{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     if(fileMode)retainCampaign(true);
     updateValleyRates();
     syncSieges(time);
@@ -1267,7 +1268,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(advanceCity(now()))cacheCity();
     const score=totals();
     if(!citySlot(realm,score).available)return;
-    const next=restoreEmpire(realm), fresh=restoreCivilisation(null,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+    const next=restoreEmpire(realm), fresh=restoreCivilisation(null,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
     const capital=cityState();
     setTownPlan(fresh,capital.city?.plan?.hall!=null?capital.city.plan:{hall:3,roads:[]});
     const city=addEmpireCity(next,packNewCity(fresh),score,shopHome());
@@ -1762,12 +1763,12 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     storage:getStorage,
     apply(raw) {
       alignRealm(raw);
-      state = restoreCivilisation(realm.active===1?raw:realm.cities[realm.active-2].state, now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+      state = restoreCivilisation(realm.active===1?raw:realm.cities[realm.active-2].state, now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
       syncSieges(now());
       render(now());
     },
     snapshot() {
-      if(realm.active!==1)return capitalRaw??pack(restoreCivilisation(null,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode}));
+      if(realm.active!==1)return capitalRaw??pack(restoreCivilisation(null,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode}));
       advanceCity(now());
       return pack(state);
     },
@@ -1782,7 +1783,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     },
   });
   alignRealm(saved);
-  if(realm.active!==1)state=restoreCivilisation(realm.cities[realm.active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode});
+  if(realm.active!==1)state=restoreCivilisation(realm.cities[realm.active-2].state,now(),{upgradeAcademy:true,soloLoyalty:fileMode,sharedResearch:fileMode,classicHousing:fileMode,classicResources:fileMode,fastSolo:fileMode});
   updateValleyRates();
   const empireUI=mountEmpireUi(root,{cycle:cycleCity,found:foundCity,unlock:unlockExpansion,claim:claimQuest,claimAgeTwo,open:openQuest,tutorial:status=>{
     if(paused())return;
@@ -2374,7 +2375,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=city-controls-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=solo-speed-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

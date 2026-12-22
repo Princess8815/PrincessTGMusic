@@ -1,6 +1,6 @@
-import {TRANSFER_MATERIALS,cityTransferQuote} from "./axolotl-civilisation-city-transfers.mjs";
+import {TRANSFER_MATERIALS,cityTransferQuote} from "./axolotl-civilisation-city-transfers.mjs?v=solo-speed-1";
 import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {durationLabel} from "./axolotl-civilisation-tech.mjs";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 const n=new Intl.NumberFormat("en-US");
 const caps=s=>s[0].toUpperCase()+s.slice(1);
 const noUI={render(){},destroy(){}};

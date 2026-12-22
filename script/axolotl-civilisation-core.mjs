@@ -1,3 +1,4 @@
+import {soloSpeed} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {classicConstructionEnabled,classicConstructionQuote,previousClassicConstructionSeconds} from "./axolotl-civilisation-classic-construction.mjs?v=classic-parity-1";
 import {soloHouseCapacity,isRemovedSoloHousing,migrateSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {classicBuildGate} from "./axolotl-civilisation-build-requirements.mjs?v=relief-riding-1";
@@ -11,9 +12,9 @@ import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {TOWN_VERSION,TOWN_HALL_MAX,FIELD_BUILDINGS,fieldsUsed,fieldsAllowed,restoreProduction,productionPercent,hallQuote,hallRequirements} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
 import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
 import {TROOPS, TROOP_BY_ID, TROOP_MAX, MAX_TRAIN_BATCH, armyFoodPerSecond, armyUpkeep, barracksCount, finishTraining, startTraining as queueTroops} from './axolotl-civilisation-training.mjs?v=classic-parity-1';
-import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {TECH, TECH_IDS, EXTENDED_TECH_IDS, techMaxLevel, TECH_POINT_LIMIT_UNITS, ACQUIRED_LAND_LIMIT, LAND_PURCHASE_GOLD, techMultiplier, baseLand, landLimit, landPurchaseGain, techPointRate, techUnlocked, researchQuote, canResearch, startResearch, finishResearch, canAcquireLand, acquireLand, durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 
-import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {restoreExpeditions,finishExpedition,finishReturn,finishFort,usedWallSpace,expeditionsUsed,RALLY_MAX_LEVEL} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
 import {RESOURCE_CAP,resourceCap,capacityForStorehouses,MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
 export {RESOURCE_CAP,resourceCap,capacityForStorehouses};
 export const RESOURCE_IDS = Object.freeze(["food", "wood", "stone", "iron", "gold"]);
@@ -209,10 +210,10 @@ export function grossProductionRate(state, resource) {
   const baseline=state.economyVersion>=ACADEMY_VERSION?({food:.15,wood:.15,stone:.08,iron:.08}[resource]??0):0;
   const produced=id&&tech ? workers*(modern?fieldOutputPerWorker(state,id)*100:WORK_RATE) *
     techMultiplier((state.techLevels[tech]??0)+(state.techLevels[advanced]??0))*(modern?1:productionPercent(state,resource)/100) : 0;
-  return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100)*(1+(state.territoryRates?.[resource]??0)))/100;
+  return Math.round((baseline*100+produced)*(1+mayorStat(state,"politics")/100)*(1+(state.territoryRates?.[resource]??0)))/100*soloSpeed(state);
 }
 // Classic tax is collected per hour, not per second, from actual residents.
-export const goldTaxPerHour = state => state.population * state.taxRate / 100;
+export const goldTaxPerHour = state => state.population * state.taxRate / 100*soloSpeed(state);
 function resourceRateUnits(state) {
   const rates = {food: state.economyVersion>=FIELDS_VERSION ? 0 : -100 * state.population, wood: 0, stone: 0, iron: 0, gold: state.classicResources ? 0 : Math.round(state.population * state.taxRate * (1+cityLevel(state,"marketplace")*.05))};
   for (const id of PRODUCTION_IDS) {
@@ -223,12 +224,12 @@ function resourceRateUnits(state) {
 }
 export const resourceRates = state => {
   const rates = Object.fromEntries(Object.entries(resourceRateUnits(state)).map(([id, rate]) => [id, rate / 100]));
-  rates.food -= armyFoodPerSecond(state);
+  rates.food -= armyFoodPerSecond(state)*soloSpeed(state);
   if(state.classicResources)rates.gold=goldTaxPerHour(state)/3600;
   return rates;
 };
 
-export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false,classicHousing=false,classicResources=false}={}) {
+export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoyalty=false,upgradeCity=false,upgradeAcademy=false,soloLoyalty=false,sharedResearch=false,classicHousing=false,classicResources=false,fastSolo=false}={}) {
   const academy=upgradeAcademy||saved?.economyVersion===ACADEMY_VERSION;
   const plotted=academy||upgradeCity||saved?.economyVersion===CITY_VERSION;
   const loyal=plotted||upgradeLoyalty||saved?.economyVersion===LOYALTY_VERSION;
@@ -300,6 +301,7 @@ export function restoreCivilisation(saved, now, {upgradeFields=false,upgradeLoya
   const state = {
     ...(plotted?{city}:{}),
     ...(classicHousing?{classicHousing:true}:{}),
+    ...(fastSolo?{fastSolo:true}:{}),
     ...(classicResources?{classicResources:true,gatesOpen:saved?.gatesOpen!==false,foodCarry:clampInt(saved?.foodCarry,35),goldCarry:clampInt(saved?.goldCarry,3599)}:{}),
     ...restoreTeardownData(saved,academy),
     fieldLevels, expeditions, heroes, hospital:restoreHospital(saved?.hospital,hospitalBeds({buildings})), legacyFields, production:restoreProduction(saved?.production),
@@ -421,7 +423,7 @@ export function serializeCivilisation(state) {
 // Track classic food down to 1/3600 of a unit, alongside the existing cent-based
 // stock. A single Warrior's hourly upkeep must survive individual ticks and saves.
 function applyClassicFood(state, producedCents, hourlyUpkeep, seconds) {
-  const rate=producedCents*36-hourlyUpkeep;
+  const rate=producedCents*36-hourlyUpkeep*soloSpeed(state);
   const carry=state.foodCarry??0, current=hundredths(state.resources.food)*36+carry;
   const ceiling=resourceCap(state,"food")*3600;
   if(!rate||(rate>0&&current>=ceiling))return false;
@@ -437,12 +439,12 @@ function applyClassicGold(state,seconds) {
   if(!state.population||!state.taxRate)return false;
   const current=hundredths(state.resources.gold), room=MAX_STORAGE*100-current;
   if(room<=0)return false;
-  const carry=state.goldCarry??0, units=state.population*state.taxRate*seconds+carry;
+  const carry=state.goldCarry??0, units=state.population*state.taxRate*seconds*soloSpeed(state)+carry;
   let whole, remainder;
   if(Number.isSafeInteger(units)){
     whole=Math.min(room,Math.floor(units/3600));remainder=units%3600;
   }else{
-    const exact=BigInt(state.population)*BigInt(state.taxRate)*BigInt(seconds)+BigInt(carry);
+    const exact=BigInt(state.population)*BigInt(state.taxRate)*BigInt(seconds)*BigInt(soloSpeed(state))+BigInt(carry);
     const cents=exact/3600n;
     whole=cents>=BigInt(room)?room:Number(cents);remainder=Number(exact%3600n);
   }
@@ -458,7 +460,7 @@ function simulateSecond(state, upkeep) {
     changed=applyClassicFood(state,rates.food,upkeep,1)||changed;
     changed=applyClassicGold(state,1)||changed;
   }
-  else rates.food -= upkeep * 100;
+  else rates.food -= upkeep * 100*soloSpeed(state);
   for (const id of RESOURCE_IDS) {
     if ((id==="food"&&state.classicResources)||rates[id] === 0) continue;
     const current = hundredths(state.resources[id]), cap=resourceCap(state,id);
@@ -520,7 +522,7 @@ function steadySeconds(state,count,upkeep) {
     changed=applyClassicFood(state,rates.food,upkeep,seconds)||changed;
     changed=applyClassicGold(state,seconds)||changed;
   }
-  else rates.food-=upkeep*100;
+  else rates.food-=upkeep*100*soloSpeed(state);
   for (const id of RESOURCE_IDS) {
     const current=hundredths(state.resources[id]), rate=rates[id], cap=resourceCap(state,id);
     if ((id==="food"&&state.classicResources)||!rate || (rate>0 && current>=cap*100)) continue;
@@ -654,7 +656,7 @@ export function canBuild(state, id, quote = isBuilding(id) ? buildingQuote(id, o
 export function constructionMillis(state,quote){
   const technology=state.techLevels.construction??0;
   const factor=classicConstructionEnabled(state)?0.9**technology:1/(1+technology/10+(state.economyVersion<ACADEMY_VERSION?cityLevel(state,"feastingHall")*.03:0));
-  return heroJobMillis(quote.seconds*1000*mayorTimeFactor(state,"politics")*factor);
+  return heroJobMillis(quote.seconds*1000*mayorTimeFactor(state,"politics")*factor/soloSpeed(state));
 }
 export function startBuilding(state, id, now, boost = null, limits={}) {
   if(state.city&&isCityBuilding(id))return startCityBuilding(state,defaultCityIndex(state,id),id,now,boost,limits);

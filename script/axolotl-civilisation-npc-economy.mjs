@@ -1,4 +1,4 @@
-import {npcConstructionRate} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
+import {npcConstructionRate,NPC_RESOURCE_SPEED,NPC_GROWTH_DEMAND_SPEED} from "./axolotl-civilisation-npc-pacing.mjs?v=solo-speed-10x-1";
 
 const CAP=750_000;
 const MATERIALS=["food","wood","stone","iron"];
@@ -34,9 +34,9 @@ export function advanceNpcEconomy(rival,{difficulty,minute,capacity,legacyGrowth
   const period=15_000_000, phase=minute%period||period;
   for(let i=0;i<MATERIALS.length;i++){
     const id=MATERIALS[i];
-    rival.treasury[id]=Math.min(CAP,rival.treasury[id]+units(phase,score*OUTPUT[i],period));
+    rival.treasury[id]=Math.min(CAP,rival.treasury[id]+units(phase,score*OUTPUT[i]*NPC_RESOURCE_SPEED,period));
   }
-  const wanted=Math.min(240_000-rival.power,units(phase,score,period));
+  const wanted=Math.min(240_000-rival.power,units(phase,score*NPC_GROWTH_DEMAND_SPEED,period));
   const built=MATERIALS.reduce((n,id,i)=>Math.min(n,Math.floor(rival.treasury[id]/GROWTH_COST[i])),wanted);
   if(built>0)spendNpcMaterials(rival,GROWTH_COST.map(n=>n*built));
   return built;

@@ -1,21 +1,21 @@
 import {reportLocation,reportLocations} from "./axolotl-civilisation-reports.mjs?v=auto-dungeon-reports-1";
-import {npcBuildRequirement} from "./axolotl-civilisation-npc-pacing.mjs?v=npc-build-boost-1";
-import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs?v=npc-build-boost-1";
+import {npcBuildRequirement} from "./axolotl-civilisation-npc-pacing.mjs?v=solo-speed-10x-1";
+import {advanceNpcEconomy,restoreNpcTreasury} from "./axolotl-civilisation-npc-economy.mjs?v=solo-speed-10x-1";
 import {battleTile,terrainAt} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
-import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=city-privacy-1";
+import {npcCities,npcCityCount,npcSlotOpen,npcSiegeVictory,npcCityProduction,restoreNpcWorld,startNpcWorld,nextNpcWorldStep,transferNpcCity} from "./axolotl-civilisation-npc-world.mjs?v=solo-speed-10x-1";
 import {ancientTile} from "./axolotl-civilisation-ancient.mjs";
 import {resolveDungeonBattle,FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {classicScoutBandUpper} from "./axolotl-civilisation-scouting.mjs?v=classic-parity-1";
 
 const MINUTE=60_000;
-const SCOUT_TRAVEL=5*MINUTE, SCOUT_RECOVERY=20*MINUTE, MIN_ATTACK_TROOPS=8;
+const SCOUT_TRAVEL=MINUTE/2, LEGACY_SCOUT_TRAVEL=5*MINUTE, SCOUT_RECOVERY=20*MINUTE, MIN_ATTACK_TROOPS=8;
 export const SOLO_ALLIANCE_CAP=10;
 
 export const SOLO_DIFFICULTIES=Object.freeze(Object.fromEntries(Object.entries({
-  peaceful:{name:"Peaceful",description:"Rivals grow slowly and never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
-  easy:{name:"Easy",description:"Rivals grow slowly. After beginner protection, they can raid for supplies but cannot conquer cities.",growth:12,interval:46,grace:50,siege:0,losses:0},
-  normal:{name:"Normal",description:"Rivals grow steadily. No attacks until an owned Town Hall reaches level 5 or you launch a qualifying attack. Dungeons and Barbarian cities do not break truce.",growth:18,interval:26,grace:30,siege:.55,losses:3},
-  hard:{name:"Hard",description:"Rivals grow quickly. Once beginner protection ends, they can launch frequent attacks and conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
+  peaceful:{name:"Peaceful",description:"Rivals develop rapidly but never attack your cities.",growth:8,interval:0,grace:0,siege:0,losses:0},
+  easy:{name:"Easy",description:"Rivals develop rapidly. After beginner protection, they can raid for supplies but cannot conquer cities.",growth:12,interval:46,grace:50,siege:0,losses:0},
+  normal:{name:"Normal",description:"Rivals develop even faster. No attacks until an owned Town Hall reaches level 5 or you launch a qualifying attack. Dungeons and Barbarian cities do not break truce.",growth:18,interval:26,grace:30,siege:.55,losses:3},
+  hard:{name:"Hard",description:"Rivals develop fastest. Once beginner protection ends, they can launch frequent attacks and conquer cities.",growth:34,interval:11,grace:16,siege:.85,losses:2},
 }).map(([id,record])=>[id,Object.freeze(record)])));
 
 const names=["Marshwatch","Moonfen","Riverwatch","Coppergill","Reedguard","Dawnpool","Stonefin","Brookward","Siltsong","Starford","Amberwake","Deepgate","Restingfen","Pondward","Springreach","Willowgate","Mistbrook","Goldfin","Silvermarsh","Lilycrest","Duskmere","Shoreward","Tidehollow","The Glasswater Court"];
@@ -198,7 +198,7 @@ function restoreScoutOrder(raw){
   const cityId=cityKey(raw?.cityId),attacker=rivalIds.has(raw?.attacker)?raw.attacker:null;
   const issuedAt=timestamp(raw?.issuedAt,-1),arrivesAt=timestamp(raw?.arrivesAt,-1),scout=int(raw?.troops?.scout,0,30);
   const id=text(raw?.id,24);
-  if(!cityId||!attacker||!id||issuedAt<0||arrivesAt!==issuedAt+SCOUT_TRAVEL||!scout)return null;
+  if(!cityId||!attacker||!id||issuedAt<0||![SCOUT_TRAVEL,LEGACY_SCOUT_TRAVEL].includes(arrivesAt-issuedAt)||!scout)return null;
   return {id,kind:"scout",cityId,attacker,attackerName:roster.find(r=>r.id===attacker).name,issuedAt,arrivesAt,troops:{scout},...(raw.attackKind==="raid"||raw.attackKind==="siege"?{
       attackKind:raw.attackKind,...(raw.reaction===true?{reaction:true}:{})
     }:{})};
@@ -377,7 +377,7 @@ function followScoutReport(ai,order,city,outcome,at,territory){
 function queueIncoming(ai,rival,cityId,cityName,kind,at,reaction=false,locations){
   const troops=marchTroops(rival,kind,ai.difficulty);
   if(soloProtectionActive(ai)||total(troops)<MIN_ATTACK_TROOPS)return null;
-  const warning=(ai.difficulty==="hard"?3:ai.difficulty==="easy"?8:6)*MINUTE;
+  const warning=(ai.difficulty==="hard"?3:ai.difficulty==="easy"?8:6)*MINUTE/10;
   const order={id:idOf(ai),attacker:rival.id,attackerName:rival.name,cityId,kind,
     issuedAt:at,arrivesAt:at+warning,troops,support:{},...reportLocations(locations),...(reaction?{reaction:true}:{})};
   rival.readyAt=order.arrivesAt+8*MINUTE;
@@ -451,7 +451,7 @@ function declareWar(ai,source,target,at){
 function scheduleWarPlan(ai,source,target,at){
   const rival=source.members.map(id=>rivalFor(ai,id)).filter(r=>isActiveRival(ai,r)&&r.readyAt<=at&&r.power>=32).sort((a,b)=>b.power-a.power)[0];
   if(!rival||ai.plans.length>=20)return null;
-  const plan={id:idOf(ai),source:source.id,target:target.id,rival:rival.id,arrivesAt:at+4*MINUTE,power:rival.power};
+  const plan={id:idOf(ai),source:source.id,target:target.id,rival:rival.id,arrivesAt:at+4*MINUTE/10,power:rival.power};
   rival.readyAt=at+13*MINUTE;
   ai.plans.push(plan);
   emit(ai,"plan",at,rival.name+" is marching against "+target.name+".",{allianceId:source.id,targetId:target.id});

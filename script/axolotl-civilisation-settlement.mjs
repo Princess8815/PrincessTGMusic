@@ -1,9 +1,10 @@
+import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {marchFoodCost} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
 import {citySlot,cityRoster} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
-import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=classic-parity-1";
+import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
 import {TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
-import {CITY_SECTOR_SIZE,battleTile,resourceTile,legacyResourceTile,worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {CITY_SECTOR_SIZE,battleTile,resourceTile,legacyResourceTile,worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 
 export const SETTLEMENT_WORKERS=250;
 const oldCosts=Object.freeze({food:100,wood:100,stone:100,iron:100,gold:100});
@@ -54,7 +55,7 @@ export function settlementQuote({state,empire,totals,roster,place,target,busy=fa
   if(workers<SETTLEMENT_WORKERS)requirements.push("Requires 250 trained Workers ("+workers+" at home).");
   const speed=state?.techLevels?troopStats(state,TROOP_BY_ID.worker).speed:TROOP_BY_ID.worker.speed;
   const distance=site?worldDistance(from,{x:site.worldX,y:site.worldY}):0;
-  const seconds=site?Math.max(1,Math.ceil(distance*2400/speed)):0;
+  const seconds=site?soloMarchMillis(state,Math.max(1000,Math.ceil(distance*2400/speed)*1000))/1000:0;
   const foodCost=chargeFood?marchFoodCost(settlementTroops,seconds*1000,0):0;
   const costs=supplyCost(foodCost,SETTLEMENT_SUPPLIES_VERSION);
   const materials=Object.entries(costs).filter(([id,cost])=>!(state?.resources?.[id]>=cost)).map(([id,cost])=>cost+" "+id);

@@ -176,10 +176,11 @@ test("successful NPC reconnaissance is required before a raiding army; intel is 
  let view=(await f.load()).campaign;
  assert.equal(view.world.incoming.length,0);assert.equal(view.world.reports.length,0);
  assert.ok(!Object.hasOwn(view.world,"scouts"));
- f.move(300_000);
+ f.move(30_000);
  view=(await f.load()).campaign;
  assert.ok(view.world.reports.some(report=>report.type==="scoutDefense"));
  assert.equal(view.world.incoming.length,1);
+ assert.ok(view.world.incoming[0].arrivesAt-f.now()<=48_000,"new incoming marches take 10% of their previous travel time");
  assert.ok(!Object.hasOwn(view.world.incoming[0],"troops"));
  assert.ok(!Object.hasOwn(view.world.incoming[0],"strength"));
  f.move(view.world.incoming[0].arrivesAt-f.now()+1);
@@ -333,7 +334,7 @@ test("verified commands enforce the Town Hall gate and the new tutorial reward o
  patchServer(f,record=>Object.assign(record.city.resources,price));
  const academy=await f.cmd(3,214,"build",{plot:20,id:"school"});
  assert.equal(academy.campaign.city.construction.id,"school");
- assert.equal(academy.campaign.city.construction.finishesAt-f.now(),480000);
+ assert.equal(academy.campaign.city.construction.finishesAt-f.now(),48000);
  for(const id of Object.keys(price))assert.equal(academy.campaign.city.resources[id],0);
 });
 
@@ -791,7 +792,8 @@ test("fresh Easy rivals keep pace with a slow city through Academy, Barracks and
  await finish("train",{id:"warrior",qty:1,slot:"split"});await claim("first-training");
  const final=await read();
  assert.equal(final.city.troops.warrior,1);
- assert.ok(final.world.rivals.every(r=>r.tier>=2&&r.tier<=3));
+ assert.ok(final.world.rivals.every(r=>r.tier>=4));
+ t.diagnostic("Final NPC tiers: "+Math.min(...final.world.rivals.map(r=>r.tier))+"–"+Math.max(...final.world.rivals.map(r=>r.tier)));
  assert.ok(final.world.protected);
  assert.equal(final.world.incoming.length,0);
 });

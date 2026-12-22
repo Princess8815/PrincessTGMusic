@@ -1,3 +1,4 @@
+import {soloSpeed} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {CLASSIC_RESEARCH_PRICE_PROFILE,previousClassicResearchSeconds} from "./axolotl-civilisation-classic-research.mjs?v=classic-parity-1";
 import {classicResearchData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
 import {ACADEMY_VERSION,LEGACY_HOUSING_RESEARCH,cityUpgradeBonus,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
@@ -124,7 +125,7 @@ export function canResearch(state, id) {
   return !!quote && techUnlocked(state, id) && !state.research && (quote.costs?Object.entries(quote.costs).every(([k,n])=>state.resources[k]>=n):state.techPoints >= quote.cost * 100);
 }
 
-export const researchMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence"));
+export const researchMillis = (state,quote) => heroJobMillis(quote.seconds * 1000 * mayorTimeFactor(state,"intelligence")/soloSpeed(state));
 
 export function startResearch(state, id, at, boost = null, {pinLevel=false}={}) {
   if (!canResearch(state, id)) return false;

@@ -1,3 +1,4 @@
+import {soloSpeed} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {classicFortData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
 import {recalledReturn} from "./axolotl-civilisation-march-recall.mjs";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
@@ -6,13 +7,13 @@ import {LOYALTY_VERSION,restoreLoyalty,advanceLoyalty,applyRaidGrievance} from "
 import {NPC_RECOVERY_PERCENT,splitCasualties,admitWounded} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {BARBARIAN_CITIES,BARBARIAN_RESERVE_MS,BARBARIAN_DEFENSE_MS,BARBARIAN_RECOVERY_TICK_MS,NPC_LOYALTY_RECOVERY,applyBarbarianSiege,isBarbarian,fullNpcResearch} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
-import {DUNGEON_TILES,DUNGEON_TRAVEL_MS,RETIRED_DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,expeditionRouteTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=classic-parity-1";
+import {DUNGEON_TILES,DUNGEON_TRAVEL_MS,RETIRED_DUNGEON_TILES,BARBARIAN_TILES,TERRAIN_VERSION,battleTile,expeditionRouteTile,legacyResourceTile,marchQuote,resourceTile,restoreResourceRoute,restoreRoute,worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp,mayorTimeFactor,HERO_XP_INTEGER_LIMIT} from "./axolotl-civilisation-heroes.mjs";
 
 import {FORTS,emptyForts,attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {TROOPS,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
 import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
-import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=classic-parity-1";
+import {ACQUIRED_LAND_LIMIT,grantLand} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
 
 export const MARCH_MS = DUNGEON_TRAVEL_MS;
 export const RETURN_MS = DUNGEON_TRAVEL_MS;
@@ -367,7 +368,7 @@ export function fortQuote(state,id,quantity) {
   const classic=state.classicHousing&&state.classicResources?classicFortData(id):null;
   const costs=Object.fromEntries(Object.entries(classic?.costs??fort.costs).filter(([,v])=>v>0).map(([key,v])=>[key,v*quantity]));
   const repairTech=(state.techLevels.machinery ?? 0) + (state.buildings?.workshop??0);
-  const seconds=Math.max(1,Math.ceil((classic?.seconds??fort.seconds)*quantity * mayorTimeFactor(state,"politics") / (1 + repairTech*.10)));
+  const seconds=Math.max(1,Math.ceil((classic?.seconds??fort.seconds)*quantity * mayorTimeFactor(state,"politics") / ((1 + repairTech*.10)*soloSpeed(state))));
   const quote={space,costs,seconds};
   if (wallLevel(state)<fort.wallLevel) return {...quote,error:"Requires "+(state.city?"Walls Level ":"Fortification ")+fort.wallLevel+"."};
   if (state.expeditions.fortJob) return {...quote,error:"A defense order is already under construction."};
