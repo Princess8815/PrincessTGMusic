@@ -13,6 +13,11 @@ export function menuDirection(x,y,previous=""){
 export function installControllerLauncher({canOpen=()=>!document.querySelector("#game-screen:not([hidden]),dialog[open]"),playCurrent=null}={}){
  // The RPG has its own controller navigation. Never compete with its title menu or loading screen.
  const rpgPath=new URL("rpg/index.html",root).pathname;
+ // Civilization title, city, shop and verified views bind their own native gamepad
+ // handlers. The site's launcher must not consume the first input there.
+ const civBase=new URL("pages/axolotl-civilisation",root).pathname;
+ if(["","-city","-shop","-verified"].some(suffix=>location.pathname.replace(/\.html$/,"")===civBase+suffix))return;
+
  if([rpgPath,rpgPath.replace(/index\.html$/,""),rpgPath.replace(/\/index\.html$/,"")].includes(location.pathname))return;
  if(window.__ptgControllerLauncher){if(playCurrent)window.__ptgControllerLauncher({canOpen,playCurrent});return;}
  if(!navigator.getGamepads)return;

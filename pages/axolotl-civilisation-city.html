@@ -5,7 +5,7 @@
 <title>Axolotl Civilisation | Beta 1.0.0</title>
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1">
 <link rel="stylesheet" href="../styles/auth.css">
-<script type="module" src="../script/site-shell.js"></script>
+<script type="module" src="../script/site-shell.js?v=civ-controller-1"></script>
 <script type="module" src="../script/auth.js"></script>
 <link rel="stylesheet" href="../styles/axolotl-civilisation.css?v=field-economy-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-expeditions.css?v=dungeon-presets-1">
@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-home-army.css?v=1">
 <script type="module" src="../script/axolotl-civilisation-display.mjs?v=fullscreen-1"></script>
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=completion-clock-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=verified-radio-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -122,6 +122,7 @@
     <section id="civ-radio-panel" class="civ-panel civ-radio-panel" hidden aria-label="City radio">
       <label>Station <select data-radio-station aria-label="Radio station"></select></label>
       <button type="button" data-radio-toggle disabled>Play</button>
+      <button type="button" data-radio-close aria-label="Close radio panel">Close</button>
       <label>Volume <input data-radio-volume type="range" min="0" max="100" value="55"></label>
       <output data-radio-status role="status">Choose a station.</output>
       <audio data-radio-audio preload="none"></audio>

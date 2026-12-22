@@ -1,4 +1,4 @@
-import {installControllerLauncher} from "./controller-launcher.js";
+import {installControllerLauncher} from "./controller-launcher.js?v=civ-controller-1";
 // Public navigation renders independently of Firebase; account links attach later.
 import {publicError,errorCode} from "./site-errors.js";
 import "./toast-sound.js";

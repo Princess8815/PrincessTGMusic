@@ -77,7 +77,7 @@ import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=classic-parit
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-shipment-2";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
 import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=mobile-idle-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=verified-radio-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
@@ -2320,6 +2320,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
   tick();
   return tick;
 }
+const cityRadioMounts=new WeakMap();
 const root = globalThis.document?.getElementById("civilisation");
 if (root && new URLSearchParams(globalThis.location.search).get("server") !== "solo") {
   globalThis.location.replace("axolotl-civilisation.html");
@@ -2330,6 +2331,34 @@ if (root && new URLSearchParams(globalThis.location.search).get("server") !== "s
 } else if (root) {
   startCivilisationUI(root);
 }
+// Both the locally stored/legacy campaign and the verified Solo campaign use
+// the same optional radio. Do not let a media module failure prevent city play.
+function startCityRadio(root){
+  const icon=root.querySelector("[data-civ-radio]"),panel=root.querySelector("#civ-radio-panel");
+  if(!icon||!panel||cityRadioMounts.has(root))return;
+  let pending=false,queued=false,disposed=false,radio=null;
+  const mount=()=>{
+    if(pending||radio||disposed)return;
+    pending=true;
+    void import("./axolotl-civilisation-radio.mjs?v=verified-radio-1").then(m=>{
+      if(disposed)return;
+      radio=m.mountCityRadio(root);
+      icon.removeEventListener("click",earlyOpen);
+      if(queued)radio.open();
+    }).catch(error=>{
+      console.error("City radio could not mount",error);
+      if(queued)panel.querySelector("[data-radio-status]").textContent="Radio could not load. Close and reopen to try again.";
+    }).finally(()=>{pending=false;});
+  };
+  function earlyOpen(){
+    queued=!queued;panel.hidden=!queued;icon.setAttribute("aria-expanded",String(queued));
+    if(queued){panel.querySelector("[data-radio-status]").textContent="Opening radio…";mount();}
+  }
+  icon.addEventListener("click",earlyOpen);
+  cityRadioMounts.set(root,{close(){disposed=true;icon.removeEventListener("click",earlyOpen);radio?.destroy();panel.hidden=true;icon.setAttribute("aria-expanded","false");}});
+  mount();
+}
+function stopCityRadio(root){cityRadioMounts.get(root)?.close();cityRadioMounts.delete(root);}
 function startCivilisationUI(root,accountSession){
   const tick = accountSession?mountCivilisation(root,()=>accountSession.memory,Date.now,accountSession):mountCivilisation(root);
   mountController(root);
@@ -2338,7 +2367,7 @@ function startCivilisationUI(root,accountSession){
     route.searchParams.delete("shop");history.replaceState(history.state,"",route);
     root.querySelector(".civ-cart-link")?.click();
   }
-  if(root.querySelector("[data-civ-radio]"))void import("./axolotl-civilisation-radio.mjs?v=music-tabs-1").then(m=>m.mountCityRadio(root)).catch(console.error);
+  startCityRadio(root);
   const phone=globalThis.matchMedia?.("(max-width: 850px) and (pointer: coarse)");
   let cadence;
   const setCadence=()=>{clearInterval(cadence);cadence=setInterval(()=>tick({paint:!document.hidden}),phone?.matches?1000:200);};
@@ -2365,7 +2394,7 @@ async function openFirebaseGame(root){
       if(playedUid){
         const unchanged=firebaseSoloUser(owner)&&owner.uid===playedUid;
         root.hidden=!unchanged;panel.hidden=unchanged;
-        if(!unchanged)authoritativeView?.close();
+        if(!unchanged){authoritativeView?.close();stopCityRadio(root);}
         if(!unchanged)status.textContent="The Firebase account changed. Return to Solo Menu to load that account’s game.";
         return;
       }
@@ -2386,7 +2415,7 @@ async function openFirebaseGame(root){
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
-          mountController(root);playedUid=owner.uid;return;
+          mountController(root);startCityRadio(root);playedUid=owner.uid;return;
         }
         authority?.close();
         const loaded=opened.saved;

@@ -11,10 +11,14 @@ async function loadPresentation(){
     ...(featured?{featuredPromo:ads.STARLIGHT_EP2_PROMO}:{}),
   })));
 }
+const mountedRadios=new WeakMap();
 export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTrackUrl,clock=broadcastTime,presentation=loadPresentation,sync=syncStarlightClock}={}){
+  if(mountedRadios.has(root))return mountedRadios.get(root);
   const q=s=>root.querySelector(s), icon=q("[data-civ-radio]"), panel=q("#civ-radio-panel");
   const select=q("[data-radio-station]"), audio=q("[data-radio-audio]"), button=q("[data-radio-toggle]");
-  const volume=q("[data-radio-volume]"), status=q("[data-radio-status]");
+  const volume=q("[data-radio-volume]"), status=q("[data-radio-status]"), closeButton=q("[data-radio-close]");
+  const events=new AbortController(), signal=events.signal;let disposed=false;
+  const listen=(node,type,callback)=>node?.addEventListener(type,callback,{signal});
   let stations=[], schedule=[], loading=false, wanted=false, started=false, slotKey="", serial=0, loop=null;
   let selected="";
   try {selected=localStorage.getItem("civ-radio-station")||"";volume.value=localStorage.getItem("civ-radio-volume")??volume.value;}catch{}
@@ -22,7 +26,7 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
   const show=()=>{button.textContent=wanted?"Pause":"Play";button.disabled=loading||!stations.some(s=>s.id===select.value&&s.tracks?.length);};
   const stop=(release=true)=>{wanted=false;serial++;audio.pause();slotKey="";clearInterval(loop);loop=null;show();if(release)tabs.release();};
   const setVolume=()=>{audio.volume=Number(volume.value)/100;try{localStorage.setItem("civ-radio-volume",volume.value);}catch{}};
-  volume.addEventListener("input",setVolume);setVolume();
+  listen(volume,"input",setVolume);setVolume();
   function playSlot(){
     if(!wanted)return;
     const wall=clock(), station=stations.find(s=>s.id===select.value);
@@ -61,24 +65,27 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
     resume:play,
     onYield:()=>{stop(false);note("Radio paused.");},
   });
-  button.addEventListener("click",()=>{
+  listen(button,"click",()=>{
     if(wanted){stop(false);note("Radio paused.");return;}
     play();
   });
-  select.addEventListener("change",()=>{
+  listen(select,"change",()=>{
     selected=select.value;
     try{localStorage.setItem("civ-radio-station",selected);}catch{}
     note("Station selected.");show();playSlot();
   });
-  audio.addEventListener("error",()=>{if(wanted)note("This track couldn’t load. Waiting for the next track.");});
-  icon.addEventListener("click",async()=>{
-    panel.hidden=!panel.hidden;icon.setAttribute("aria-expanded",String(!panel.hidden));
-    if(panel.hidden||loading||started)return;
-    loading=true;show();note("Tuning stations…");
-    void sync();
+  listen(audio,"error",()=>{if(wanted)note("This track couldn’t load. Waiting for the next track.");});
+  function closePanel(){panel.hidden=true;icon.setAttribute("aria-expanded","false");icon.focus({preventScroll:true});}
+  async function openPanel(){
+    if(disposed)return;
+    panel.hidden=false;icon.setAttribute("aria-expanded","true");select.focus({preventScroll:true});
+    if(loading||started)return;
+    loading=true;show();note("Tuning stations.");
+    void Promise.resolve().then(sync).catch(()=>{});
     try {
-      const [list,presentations]=await Promise.all([catalog({refresh:true}),presentation().catch(()=>[])]);
-      stations=cityRadioStations(list);schedule=presentations;
+      const [list,presentations]=await Promise.all([catalog({refresh:true}),Promise.resolve().then(presentation).catch(()=>[])]);
+      if(disposed)return;
+      stations=cityRadioStations(list);schedule=presentations;select.replaceChildren();
       for(const station of stations){
         const option=root.ownerDocument.createElement("option");
         option.value=station.id;option.textContent=station.name||station.label||station.id;
@@ -86,8 +93,13 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
       }
       select.value=(stations.find(station=>station.id===selected&&station.tracks?.length)||stations.find(s=>s.tracks?.length))?.id||"";
       started=true;note(select.value?"Choose a station and press Play.":"No stations are available.");
-    }catch{note("Couldn’t load stations. Close and reopen the radio to try again.");}
-    finally{loading=false;show();}
-  });
-  globalThis.addEventListener("pagehide",()=>{if(wanted){stop();note("Radio paused.");}});
+    }catch{if(!disposed)note("Could not load stations. Close and reopen the radio to try again.");}
+    finally{loading=false;if(!disposed)show();}
+  }
+  listen(icon,"click",()=>panel.hidden?void openPanel():closePanel());
+  listen(closeButton,"click",closePanel);
+  listen(panel,"keydown",event=>{if(event.key==="Escape"){event.preventDefault();closePanel();}});
+  listen(globalThis,"pagehide",()=>{if(wanted){stop();note("Radio paused.");}});
+  const mounted=Object.freeze({open:openPanel,close:closePanel,destroy(){if(disposed)return;disposed=true;events.abort();stop();panel.hidden=true;icon.setAttribute("aria-expanded","false");mountedRadios.delete(root);}});
+  mountedRadios.set(root,mounted);return mounted;
 }

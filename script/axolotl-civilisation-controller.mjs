@@ -114,6 +114,15 @@ export function mountController(root) {
     const worldView = root.dataset.civWorldView ?? "city";
     const worldTab = worldScope.querySelector("[data-civ-view][aria-selected=true]");
     const tab = worldView !== "city" || active?.hasAttribute("data-civ-view") ? worldTab : root.querySelector('.civ-tabs [role="tab"][aria-selected="true"]');
+    const radioPanel=active?.closest("#civ-radio-panel:not([hidden])");
+    if(radioPanel&&!modal){
+      if(action==="back"){root.querySelector("[data-radio-close]")?.click();return;}
+      if(action==="up"||action==="down"){
+        const controls=[...radioPanel.querySelectorAll("select,button,input[type=range]")].filter(element=>!element.disabled&&element.getClientRects().length);
+        const i=controls.indexOf(active);if(controls.length)focus(controls[(i+(action==="up"?-1:1)+controls.length)%controls.length]);
+        return;
+      }
+    }
     if (action === "back") {
       if(modal){if(modal===popup)popup.querySelector(".civ-map-tile-close")?.click();else modal.close();return;}
       if(worldView !== "city"){const city=worldScope.querySelector("[data-civ-view=city]");city?.click();focus(city);return;}
