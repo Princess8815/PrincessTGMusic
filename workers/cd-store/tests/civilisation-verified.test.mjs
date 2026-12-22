@@ -871,6 +871,37 @@ test("auto dungeon waits for a manually dispatched army before diagnosing missin
 });
 
 const infinityPath="users/alice/civilisationInfinity/weekly";
+test("Infinity commander is exclusive across marches, persists, fights, earns XP, and releases on return or recall",async()=>{
+ const f=fixture();await f.start("alice","easy");
+ patchServer(f,r=>{const c=r.city;c.buildings.rallyStation=1;c.city.base.rallyStation=1;c.buildings.tavern=1;c.city.base.tavern=1;c.city.levels.feastingHall=2;c.troops.warrior=200;c.resources.food=50_000;c.resources.gold=5000;});
+ let c=(await f.load()).campaign;const hero=c.heroRoster.candidates[0].id;
+ c=(await f.cmd(c.revision,900,"hire-hero",{id:hero})).campaign;
+ const before=c.city.heroes[hero].xp;
+ c=(await f.cmd(c.revision,901,"assign-hero",{id:hero,role:"mayor"})).campaign;
+ await assert.rejects(f.cmd(c.revision,902,"infinitySend",{troops:{warrior:20},hero}),{status:409});
+ c=(await f.cmd(c.revision,903,"assign-hero",{id:hero,role:"idle"})).campaign;
+ c=(await f.cmd(c.revision,904,"infinitySend",{troops:{warrior:20},hero})).campaign;
+ assert.equal(c.infinity.waves[0].hero,hero);assert.equal(c.infinity.waves[0].arrivesAt-f.now(),60000);assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,true);
+ assert.equal((await f.load()).campaign.infinity.waves[0].hero,hero);
+ await assert.rejects(f.cmd(c.revision,905,"infinitySend",{troops:{warrior:20},hero}),{status:409});
+ await assert.rejects(f.cmd(c.revision,906,"dungeon",{level:1,troops:{warrior:20},hero}),{status:409});
+ await assert.rejects(f.cmd(c.revision,907,"assign-hero",{id:hero,role:"mayor"}),{status:409});
+ f.move(60000);c=(await f.load()).campaign;
+ assert.equal(c.infinity.floor,2);assert.equal(c.infinity.lastResult.hero,hero);assert.ok(c.infinity.lastResult.heroXp>0);assert.ok(c.city.heroes[hero].xp>before);
+ assert.ok(c.infinity.reports[0].facts.some(v=>v.label==="Commander"&&v.value.includes("XP")));
+ assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,true);assert.equal(c.infinity.waves[0].returnsAt-f.now(),60000);
+ f.move(60000);c=(await f.load()).campaign;assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,false);
+ c=(await f.cmd(c.revision,908,"dungeon",{level:1,troops:{warrior:30},hero})).campaign;
+ await assert.rejects(f.cmd(c.revision,909,"infinitySend",{troops:{warrior:20},hero}),{status:409});
+ const march=c.city.expeditions.march;assert.equal(march.hero,hero);assert.equal(march.arrivesAt-f.now(),60000);
+ f.move(10000);c=(await f.cmd(c.revision,910,"recall",{})).campaign;assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,true);
+ f.move(10000);c=(await f.load()).campaign;assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,false);
+ c=(await f.cmd(c.revision,911,"infinitySend",{troops:{warrior:20},hero})).campaign;
+ f.move(5000);c=(await f.cmd(c.revision,912,"infinityRecall",{id:c.infinity.waves[0].id})).campaign;
+ assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,true);
+ f.move(5000);c=(await f.load()).campaign;assert.equal(c.heroRoster.heroes.find(h=>h.id===hero).away,false);
+});
+
 test("Infinity persists multiple outbound waves and partial damage, and never awards a floor twice",async()=>{
  const f=fixture();await f.start("alice","easy");
  patchServer(f,r=>{r.city.buildings.rallyStation=1;r.city.troops.warrior=70;r.city.resources.food=3000;});

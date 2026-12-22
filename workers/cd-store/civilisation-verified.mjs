@@ -39,8 +39,8 @@ import {FORTS} from "../../script/axolotl-civilisation-battle.mjs";
 import {pauseSoloClock,resumeSoloClock,soloPaused} from "../../script/axolotl-civilisation-solo-clock.mjs";
 
 import {recallMarch} from "../../script/axolotl-civilisation-march-recall.mjs";
-import {HERO_IDS,HERO_ATTRIBUTES,canLeadArmy} from "../../script/axolotl-civilisation-heroes.mjs";
-import {verifiedHeroView,applyVerifiedHeroCommand} from "./civilisation-verified-heroes.mjs";
+import {HERO_IDS,HERO_ATTRIBUTES} from "../../script/axolotl-civilisation-heroes.mjs";
+import {verifiedHeroView,verifiedHeroAvailable,applyVerifiedHeroCommand} from "./civilisation-verified-heroes.mjs";
 import {MARKET_ORDER_CAP} from "../../script/axolotl-civilisation-marketplace.mjs";
 import {orderVerifiedMarket,finishVerifiedMarketExpress,verifiedMarketView} from "./civilisation-verified-market.mjs";
 
@@ -139,7 +139,8 @@ function request(input){
   if(input.action!=="verified-command"||!exact(input,[...keys,"revision","requestId","command","args"])||
     !bounded(input.revision,1,Number.MAX_SAFE_INTEGER-1)||typeof input.requestId!=="string"||!uuid.test(input.requestId)||
     typeof input.command!=="string"||!Object.hasOwn(commandShapes,input.command))fail("Invalid or unsupported campaign command.",400);
-  const shape=commandShapes[input.command], args=input.args, names=Object.keys(shape);
+  const args=input.args, optionalHero=(input.command==="dungeon"||input.command==="infinitySend")&&args&&Object.hasOwn(args,"hero");
+  const shape={...commandShapes[input.command],...(optionalHero?{hero:id=>id===""||heroId(id)}:{})},names=Object.keys(shape);
   if(!exact(args,names)||!names.every(key=>shape[key](args[key])))fail("Invalid campaign command arguments.",400);
   return JSON.stringify([input.command,Object.fromEntries(names.map(key=>[key,args[key]]))]);
 }
@@ -263,14 +264,14 @@ function command(record,progress,action,args,t,now,uid){
         const tile=verifiedValley(progress,active,args.x,args.y,t);
         return tile?.holding?.owner===active.uid&&dispatchResourceExpedition(state,args.troops,t,tile,active,{chargeFood:true});
       }
-      if(progress.rivalMarches[active.uid]||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      if(progress.rivalMarches[active.uid]||args.hero&&!verifiedHeroAvailable(heroCommandContext(progress,uid),args.hero))return false;
       const order=(action==="ancientAttack"?issueVerifiedAncientMarch:issueVerifiedValleyMarch)(progress,active,args,t);
       if(!order)return false;
       progress.rivalMarches[active.uid]=order;return true;
     }
     case "rival":case "rivalLead":case "rivalTile":{
       if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid)return false;
-      if(args.hero&&(args.kind==="scout"||!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      if(args.hero&&(args.kind==="scout"||!verifiedHeroAvailable(heroCommandContext(progress,uid),args.hero)))return false;
       const site=action==="rivalTile"?npcCityAt(progress.ai,{x:args.x,y:args.y,region:active.region}):null;
       if(action==="rivalTile"&&!site)return false;
       const order=issueVerifiedRivalMarch(state,record.ai,site?.ownerId??args.id,args.kind??"attack",args.troops,t,active,args.hero??"",site);
@@ -365,7 +366,7 @@ function command(record,progress,action,args,t,now,uid){
     }
     case "abandonCity":return args.id===active.uid&&!cityTransferInvolves(progress.cityTransfers,active.uid)&&!progress.infinity?.waves.some(w=>w.cityId===active.uid)&&abandonVerifiedCity(progress,active,t);
     case "abandonedMarch":{
-      if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid||args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid||args.hero&&!verifiedHeroAvailable(heroCommandContext(progress,uid),args.hero))return false;
       const march=issueVerifiedAbandonedMarch(progress,active,args,t);if(!march)return false;
       progress.rivalMarches[active.uid]=march;return true;
     }
@@ -394,7 +395,7 @@ function command(record,progress,action,args,t,now,uid){
     case "dungeon":case "expedition":{
       if(progress.rivalMarches[active.uid]||progress.settlement?.origin===active.uid)return false;
       const home=worldCity(active), target=action==="expedition"?expeditionSites.get(args.id):nearestDungeonSite(state,args.level,t,home);
-      if(args.hero&&(!canLeadArmy(state,args.hero)||progress.heroLoyalty[active.uid]?.[args.hero]?.captured))return false;
+      if(args.hero&&!verifiedHeroAvailable(heroCommandContext(progress,uid),args.hero))return false;
       if(target?.kind==="barbarian"&&progress.cities.some(city=>{
         const route=city.state.expeditions.march?.route;
         return city.uid!==active.uid&&city.region===active.region&&battleTile(route?.toX,route?.toY)?.kind==="barbarian";
@@ -496,9 +497,9 @@ export async function verifiedWithStorage({read,commit,root,uid,input,clock=Date
       }else if(input.command==="infinitySend"||input.command==="infinityRecall"||input.command==="infinityOpen"){
         if(soloPaused(record.clock)||progress.ai.gameOver)fail("Resume your city before using Infinity Dungeon.",409);
         const {command,args}=input,campaign=verifiedCampaignKey(record);
-        const applied=command==="infinitySend"?dispatchInfinity(progress,infinity,args.troops,campaign,record.clock,now):
+        const applied=command==="infinitySend"?(!args.hero||verifiedHeroAvailable(heroCommandContext(progress,uid),args.hero))&&dispatchInfinity(progress,infinity,args.troops,campaign,record.clock,now,args.hero??""):
           command==="infinityRecall"?recallInfinity(progress,infinity,campaign,args.id):openInfinityCrate(progress,infinity,args.id);
-        if(!applied)fail(command==="infinitySend"?"Check your troops, Rally Spot limit, rations, and open wave slots.":"That Infinity Dungeon wave or crate is not available.",409);
+        if(!applied)fail(command==="infinitySend"?"Check your troops, available commander, Rally Spot limit, rations, and open wave slots.":"That Infinity Dungeon wave or crate is not available.",409);
         infinityChanged=true;
         if(applied.coins){
           const walletPath=userPath+"/wallets/starCoins",creditPath=userPath+"/civilisationInfinityCredits/"+requestId;

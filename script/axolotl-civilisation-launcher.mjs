@@ -1,15 +1,15 @@
 
-import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=4";
+import {createPadReader} from "./axolotl-civilisation-controller.mjs?v=dungeon-hero-1";
 
 import {SOLO_DIFFICULTIES} from "./axolotl-civilisation-solo-ai.mjs?v=production-cap-1";
-import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=production-cap-1";
-import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=production-cap-1";
+import {loadSoloFile,readSoloContinue,writeSoloContinue} from "./axolotl-civilisation-solo-files.mjs?v=dungeon-hero-1";
+import {currentCampaign,describeSolo,findLegacySoloCopies,freshCampaign,savedSoloPlan,replaceCampaign,SOLO_CITY,SOLO_CONTINUE,SOLO_PREVIOUS} from "./axolotl-civilisation-solo-campaign.mjs?v=dungeon-hero-1";
 import {SAVE_KEY,firestoreVillageStore} from "./axolotl-civilisation-saves.mjs?v=production-cap-1";
-import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=production-cap-1";
+import {firestoreSoloBackup,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=dungeon-hero-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 
 import {NORMAL_SOLO_AUTHORITY} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
-import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=production-cap-1";
+import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser} from "./axolotl-civilisation-firebase-session.mjs?v=dungeon-hero-1";
 
 const root=document.querySelector("#civ-launcher");
 const accountSavesEnabled=soloCloudHost(location.hostname);
@@ -181,7 +181,7 @@ async function openFirebaseMenu(){
   try{
     if(rankedUid!==owner.uid){rankedAuthority?.close();rankedAuthority=null;rankedUid=null;}
     if(NORMAL_SOLO_AUTHORITY&&!rankedAuthority){
-      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=city-shipment-2");
+      const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=dungeon-hero-1");
       if(run!==menuRun||firebaseAuth.currentUser?.uid!==owner.uid)return;
       rankedAuthority=verifiedSoloSession({currentUser:()=>firebaseAuth.currentUser});rankedUid=owner.uid;
     }

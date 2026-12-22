@@ -44,13 +44,13 @@ export function infinityFloorLoot(level){
     .map(([id,amount])=>[id,Math.round(amount*scale)]));
 }
 
-export function resolveInfinityWave({level=1,troops,defenders,defenderWounds,state}={}){
+export function resolveInfinityWave({level=1,troops,defenders,defenderWounds,state,heroAttack=0}={}){
   const sent=compact(troops,TROOP_MAX), before=compact(defenders??infinityGarrison(level),STACK_LIMIT);
   const wounds=Object.fromEntries(Object.entries(compact(defenderWounds,10_000)).filter(([id])=>before[id]));
   if(!active(sent)||!active(before)){
     return {returned:sent,losses:{},defenders:before,defenderWounds:wounds,refund:{},loot:{},cleared:false};
   }
-  const battle=resolveDungeonBattle({attackers:sent,defenders:before,attackerTech:state?.techLevels??{},defenderTech:defenseTech(level),
+  const battle=resolveDungeonBattle({attackers:sent,defenders:before,attackerTech:state?.techLevels??{},heroAttack,defenderTech:defenseTech(level),
     defenderStackLimit:STACK_LIMIT,classic:true,roundLimit:1,contact:true,defenderWounds:wounds});
   const returned=compact(battle.attackers,TROOP_MAX), remaining=compact(battle.defenders,STACK_LIMIT);
   const losses={},refund={};

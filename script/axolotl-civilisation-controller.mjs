@@ -142,7 +142,7 @@ export function mountController(root) {
       focus(target);
       return;
     }
-    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select:is([data-radio-station],[data-training-destination],[data-fort-type],[data-hospital-unit])')]
+    const controls = [...(modal||root).querySelectorAll('button, a[data-civ-nav], input[type="range"], input[type="number"], select:is([data-radio-station],[data-training-destination],[data-fort-type],[data-hospital-unit],[data-dungeon-commander],[data-infinity-commander],[data-attack-commander],[data-hero-assignment])')]
       .filter(el => !el.disabled && el.getClientRects().length);
     if(worldNav && !modal)controls.push(...worldNav.querySelectorAll("button:not(:disabled)"));
     if (!controls.includes(active)) {

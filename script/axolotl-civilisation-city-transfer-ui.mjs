@@ -1,4 +1,4 @@
-import {TRANSFER_MATERIALS,cityTransferQuote} from "./axolotl-civilisation-city-transfers.mjs?v=production-cap-1";
+import {TRANSFER_MATERIALS,cityTransferQuote} from "./axolotl-civilisation-city-transfers.mjs?v=dungeon-hero-1";
 import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 const n=new Intl.NumberFormat("en-US");

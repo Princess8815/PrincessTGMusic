@@ -1,3 +1,5 @@
+import {HEROES,HERO_IDS,canLeadArmy,heroStats,awardHeroBattleXp} from "../../script/axolotl-civilisation-heroes.mjs";
+import {recruitedMayorName} from "../../script/axolotl-civilisation-mayors.mjs";
 import {infinityWeek,infinityResetAt,infinityGarrison,resolveInfinityWave} from "../../script/axolotl-civilisation-infinity.mjs";
 import {ITEMS,SOLO_STORE_ITEMS} from "../../script/axolotl-civilisation-shop-core.mjs";
 import {awardSoloStoreItem} from "../../script/axolotl-civilisation-portable-shop.mjs";
@@ -22,6 +24,7 @@ export function readInfinity(doc,now){
     if(value.version!==1||!Number.isSafeInteger(value.week)||!Number.isSafeInteger(value.floor)||value.floor<1||
        !Array.isArray(value.waves)||value.waves.length>maxWaves||!value.crates||!value.defenders)throw Error();
     value.reports=Array.isArray(value.reports)?value.reports.slice(-maxReports):[];
+    for(const wave of value.waves)if(!HERO_IDS.includes(wave.hero))delete wave.hero;
     return value;
   }catch{throw Object.assign(Error("Infinity Dungeon could not load its saved progress."),{status:503});}
 }
@@ -50,6 +53,7 @@ function waveReport(state,wave,from,at,before,result,returned,defenders,wounds){
     {label:"Defenders defeated",value:describe(down,unitNames)||"None"},
     {label:"Defenders remaining",value:describe(defenders,unitNames)||"None"},
   ];
+  if(result.heroName)facts.push({label:"Commander",value:result.heroName+" | +"+number(result.heroXp??0)+" XP"});
   if(total(wounds))facts.push({label:"Damage carried over",value:number(total(wounds))+" HP"});
   if(total(result.refund))facts.push({label:"Training-cost refund crate",value:describe(result.refund)});
   if(total(result.loot))facts.push({label:"Floor loot crate",value:describe(result.loot)});
@@ -60,6 +64,7 @@ function waveReport(state,wave,from,at,before,result,returned,defenders,wounds){
   if(state.reports.length>maxReports)state.reports.shift();
 }
 export function advanceInfinity(progress,state,record,now,campaignKey){
+  progress.infinityCampaign=campaignKey;
   let changed=false;
   if(progress.ai.gameOver&&state.waves.some(w=>w.campaign===campaignKey)){
     state.waves=state.waves.filter(w=>w.campaign!==campaignKey);changed=true;
@@ -82,7 +87,10 @@ export function advanceInfinity(progress,state,record,now,campaignKey){
     checkpoint(state,landedAt);
     if(due.week===state.week&&due.level===state.floor&&origin&&!progress.ai.gameOver){
       const before=state.defenders;
-      const {returned,losses,defenders,defenderWounds,refund,loot,cleared}=resolveInfinityWave({level:due.level,troops:due.troops,defenders:state.defenders,defenderWounds:state.defenderWounds,state:origin.state});
+      const hero=origin.uid===due.cityId&&due.hero&&heroStats(origin.state,due.hero)?due.hero:null;
+      const {returned,losses,defenders,defenderWounds,refund,loot,cleared}=resolveInfinityWave({level:due.level,troops:due.troops,defenders:state.defenders,defenderWounds:state.defenderWounds,state:origin.state,heroAttack:hero?heroStats(origin.state,hero).attack:0});
+      const defeated=Object.entries(before).reduce((n,[id,count])=>n+Math.max(0,count-(defenders[id]??0)),0);
+      const heroXp=hero?awardHeroBattleXp(origin.state,hero,defeated,cleared):0;
       if(record.migratedSavedCity)state.inheritedTroops=true;
       const award=cleared?bonusFor(due.level):null;
       const bonus=award==="coins"&&state.inheritedTroops?"speed60":award;
@@ -91,19 +99,20 @@ export function advanceInfinity(progress,state,record,now,campaignKey){
       pack(state.crates.loot,loot);
       if(bonus==="coins")state.crates.coins=Math.min(Number.MAX_SAFE_INTEGER,state.crates.coins+coinAward);
       else if(bonus)add(state.crates.bonus,bonus,1);
-      state.lastResult={level:due.level,cleared,losses,refund,loot,bonus:bonus==="coins"?coinAward+" Star Coins":bonus?bonusLabel(bonus):null};
+      state.lastResult={level:due.level,cleared,losses,refund,loot,bonus:bonus==="coins"?coinAward+" Star Coins":bonus?bonusLabel(bonus):null,...(hero?{hero,heroName:recruitedMayorName(progress,origin.uid,hero)??HEROES[hero].name,heroXp}:{})};
       waveReport(state,due,origin.uid===due.cityId?origin.label:"Former city",landedAt,before,state.lastResult,returned,defenders,defenderWounds);
       if(cleared){state.floor++;state.defenders=infinityGarrison(state.floor);state.defenderWounds={};}
       due.troops=returned;
     }
-    if(total(due.troops))due.returnsAt=due.arrivesAt+INFINITY_TRAVEL;
+    if(total(due.troops)||due.hero&&origin?.uid===due.cityId&&heroStats(origin.state,due.hero))due.returnsAt=due.arrivesAt+INFINITY_TRAVEL;
     else state.waves=state.waves.filter(w=>w!==due);
   }
   if((!progress.catchingUp||!state.waves.some(w=>w.campaign===campaignKey&&w.returnsAt===undefined))&&checkpoint(state,now))changed=true;
   return changed;
 }
-export function dispatchInfinity(progress,state,army,campaign,clock,now){
+export function dispatchInfinity(progress,state,army,campaign,clock,now,hero=""){
   const time=progress.gameNow, {active}=progress, city=active.state;
+  if(hero&&(!canLeadArmy(city,hero)||progress.rivalMarches?.[active.uid]?.hero===hero||state.waves.some(w=>w.campaign===campaign&&w.cityId===active.uid&&w.hero===hero)))return false;
   const capacity=marchCapacity(city), existing=state.waves.filter(w=>w.cityId===active.uid&&w.campaign===campaign).length;
   if(!capacity||total(army)>capacity||state.waves.length>=maxWaves||existing>=perCity||
     infinityWeek(now)!==state.week||infinityWeek(soloWallTime(clock,time+INFINITY_TRAVEL))!==state.week)return false;
@@ -113,7 +122,7 @@ export function dispatchInfinity(progress,state,army,campaign,clock,now){
   if(!foodAllowed||!spendMarchFood(city,foodCost))return false;
   for(const [id,n] of Object.entries(selected))city.troops[id]-=n;
   state.waves.push({id:++state.serial,cityId:active.uid,campaign,week:state.week,level:state.floor,arrivesAt:time+INFINITY_TRAVEL,
-    departedAt:time,travelMs:INFINITY_TRAVEL,troops:selected});
+    departedAt:time,travelMs:INFINITY_TRAVEL,troops:selected,...(hero?{hero}:{})});
   return true;
 }
 export function recallInfinity(progress,state,campaign,id){
@@ -144,8 +153,8 @@ export function openInfinityCrate(progress,state,id){
   return {};
 }
 export function infinityView(state,progress,campaign,now){
-  const waves=state.waves.filter(w=>w.campaign===campaign).map(({id,cityId,level,arrivesAt,returnsAt,departedAt,travelMs,troops})=>
-    ({id,cityId,level,arrivesAt,returnsAt,departedAt,travelMs,troops,cityName:progress.cities.find(c=>c.uid===cityId)?.label??"Your city"}));
+  const waves=state.waves.filter(w=>w.campaign===campaign).map(({id,cityId,level,arrivesAt,returnsAt,departedAt,travelMs,troops,hero})=>
+    ({id,cityId,level,arrivesAt,returnsAt,departedAt,travelMs,troops,...(hero?{hero,heroName:recruitedMayorName(progress,cityId,hero)??HEROES[hero].name}:{}),cityName:progress.cities.find(c=>c.uid===cityId)?.label??"Your city"}));
   const {crates}=state;
   const describes=bag=>materials.filter(id=>bag[id]>0).map(id=>bag[id].toLocaleString("en-US")+" "+id).join(" · ");
   const rows=[

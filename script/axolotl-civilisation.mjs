@@ -1,29 +1,29 @@
 import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
-import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=production-cap-1";
-import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,startCityTransfer,recallCityTransfer,cityTransferInvolves} from "./axolotl-civilisation-city-transfers.mjs?v=production-cap-1";
-import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=production-cap-1";
+import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=dungeon-hero-1";
+import {restoreCityTransfers,advanceCityTransfers,nextCityTransfer,startCityTransfer,recallCityTransfer,cityTransferInvolves} from "./axolotl-civilisation-city-transfers.mjs?v=dungeon-hero-1";
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=dungeon-hero-1";
 import {routeReportLocations} from "./axolotl-civilisation-reports.mjs?v=production-cap-1";
-import {createAutoDungeon,advanceAutoDungeon,autoDungeonDue} from "./axolotl-civilisation-auto-dungeon.mjs?v=production-cap-1";
+import {createAutoDungeon,advanceAutoDungeon,autoDungeonDue} from "./axolotl-civilisation-auto-dungeon.mjs?v=dungeon-hero-1";
 import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs?v=1";
 import {migrateSharedResearch,mergeSharedResearch,applySharedResearch,sharedResearchBlock} from "./axolotl-civilisation-shared-research.mjs?v=production-cap-1";
 import {recallMarch} from "./axolotl-civilisation-march-recall.mjs";
-import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs?v=production-cap-1";
+import {collectSoloMarches} from "./axolotl-civilisation-march-overview.mjs?v=dungeon-hero-1";
 import {quoteMarchFood,spendMarchFood} from "./axolotl-civilisation-march-food.mjs?v=production-cap-1";
 import {heroLoyalty,heroLoyaltyRewardQuote,rewardHeroLoyalty,resolveHeroLoyaltyBattle,recordHeroLoyaltyRecruit} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {captureCityMayor,mayorCaptureSummary,renderMayorCaptives,releaseMayor,scheduleMayorRecruitment,advanceMayorCaptives,rescueMayors,returnRescuedHeroes,recruitCapturedMayor,restoreCapturedHero,recruitedMayorName,isMayorHeld} from "./axolotl-civilisation-mayors.mjs?v=production-cap-1";
 import {resolveScouting} from "./axolotl-civilisation-scouting.mjs?v=production-cap-1";
 import {mountCivilisationAttackAlert} from "./axolotl-civilisation-attack-alert.mjs?v=1";
-import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=production-cap-1";
+import {firestoreSoloBackup,soloCloudBinding,bindSoloCloud,canUseSoloCloud,soloCloudHost,SOLO_NEW_BACKUP} from "./axolotl-civilisation-solo-cloud.mjs?v=dungeon-hero-1";
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {soloGameTime,soloPaused,pauseSoloClock,resumeSoloClock,soloWallTime} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
 import {SOLO_DIFFICULTIES,restoreSoloAi,soloProtectionActive,breaksSoloTruce,endSoloProtection,advanceSoloAi,soloAllianceAction,soloRivalDefense,soloRivalAttack,soloRivalRelation,loseRivalScouts,recordSoloScoutReport,adjustSoloRivalHonor} from "./axolotl-civilisation-solo-ai.mjs?v=production-cap-1";
-import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=production-cap-1";
-import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=production-cap-1";
+import {SOLO_CONTINUE,SOLO_TITLE,currentCampaign,freshCampaign,repairFreshSoloPlan} from "./axolotl-civilisation-solo-campaign.mjs?v=dungeon-hero-1";
+import {writeSoloContinue,saveSoloFile} from "./axolotl-civilisation-solo-files.mjs?v=dungeon-hero-1";
 import {ANCIENT_CITIES,ANCIENT_CAPITAL,ancientCity,ancientDefense,ancientAssault} from "./axolotl-civilisation-ancient.mjs";
 import {npcCities,npcCityAt,forgetNpcSite} from "./axolotl-civilisation-npc-world.mjs?v=production-cap-1";
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs?v=production-cap-1";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs?v=production-cap-1";
-import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=production-cap-1";
+import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=dungeon-hero-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=alliance-rank-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction,LOYALTY_INTERVAL} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
@@ -31,20 +31,20 @@ import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl
 import {restoreEmpire,cityRoster,citySlot,addEmpireCity,empireTotals,observeMedals,recordDaily,localDay} from "./axolotl-civilisation-empire.mjs?v=production-cap-1";
 import {grantMedal,medalName} from "./axolotl-civilisation-medals.mjs?v=1";
 import {soloCityCapacity,soloExpansionQuote,unlockSoloCitySlot} from "./axolotl-civilisation-expansion.mjs?v=production-cap-1";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=production-cap-1";
-import {applyAgeTwoQuest,isDungeonQuest,recordDungeonClears} from "./axolotl-civilisation-age-two-quests.mjs?v=production-cap-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=dungeon-hero-1";
+import {applyAgeTwoQuest,isDungeonQuest,recordDungeonClears} from "./axolotl-civilisation-age-two-quests.mjs?v=dungeon-hero-1";
 import {MAX_STORAGE,creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 import {achievementRows} from "./axolotl-civilisation-achievements.mjs?v=production-cap-1";
 import {starterQuestResources,nextStarterQuest,dailyQuests,watchQuestEvents,questEvents} from "./axolotl-civilisation-quests.mjs?v=production-cap-1";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {worldCity,worldDistance,terrainAt,legacyTerrainAt,legacyResourceTile,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {cityWorldId,worldPointForCityId,parseMapCoordinates} from "./axolotl-civilisation-world-navigation.mjs?v=production-cap-1";
-import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=production-cap-1";
+import {conquestCheck,conquestSlot,inheritBarbarianCity} from "./axolotl-civilisation-conquest.mjs?v=dungeon-hero-1";
 import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=production-cap-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=build-feedback-1";
+import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=dungeon-hero-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=production-cap-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=production-cap-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=production-cap-1";
@@ -56,7 +56,7 @@ import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mj
 import {createCitySprite,cityTier} from "./axolotl-civilisation-city-art.mjs";
 import {investHeroPoint,innLevel} from "./axolotl-civilisation-heroes.mjs";
 import {TOWN_HALL_MAX,townHallLevel,fieldsUsed,fieldsAllowed,hallRequirements,productionPercent} from "./axolotl-civilisation-town-hall.mjs?v=field-cap-1";
-import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=hero-rows-1";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=facility-page-1";
 import {hireHero, innRecruitChoices,assignHero,heroCapacity,mayorId,mayorStat,canLeadArmy,heroStats,awardHeroBattleXp,HEROES} from "./axolotl-civilisation-heroes.mjs?v=attack-commanders-1";
 import {mountShop} from "./axolotl-civilisation-shop-ui.mjs?v=production-cap-1";
 import {applyPortableCampaignReceipt,mountPortableCampaignItem,normalizePortableCampaignReceipts,awardSoloStoreItem,SOLO_STORE_ITEMS} from "./axolotl-civilisation-portable-shop.mjs?v=production-cap-1";
@@ -74,19 +74,20 @@ import {TECH, techRequirements, researchRequirementLabel, techMaxLevel, techMult
 import {createVillageSaves, firestoreVillageStore, SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=production-cap-1";
 import {armyUpkeep,upkeepLabel,TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats,dismissTroops} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=production-cap-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=production-cap-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-hero-1";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
-import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
-import {mountController} from "./axolotl-civilisation-controller.mjs?v=verified-radio-1";
+import {lootCapacity,splitLoot,marchCapacity,MARCH_MS,barbarianCityStatus,restoreExpeditions,dispatchDungeon,nearestDungeonSite,dispatchResourceExpedition,resourceExpeditionQuote,startFort,fortQuote,usedWallSpace,wallSpace,wallDurability,wallLevel} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
+import {mountController} from "./axolotl-civilisation-controller.mjs?v=dungeon-hero-1";
 
 import {CITY_CATALOG,cityPlot,firstCityPlot,cityLevel} from "./axolotl-civilisation-city-plots.mjs?v=market-wheel-1";
-import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
+import {mountFacilityControls} from "./axolotl-civilisation-facility-controls.mjs?v=1";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=facility-page-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=production-cap-1";
 import {targetLoyalty} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
-import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, effectivePopulationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
-export * from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {setTownPlan,startCityBuilding,cityBuildQuote,resourceCap, capacityForStorehouses, BUILDINGS, owned, restoreCivilisation, advanceCivilisation, grossProductionRate, resourceRates, goldTaxPerHour, freePopulation, populationLimit, effectivePopulationLimit, nextPopulationBatch, buildingQuote, canBuild, gather, startBuilding, assignWorker, workerLimit, setTaxRate, serializeCivilisation, startTraining, constructionMillis, startFieldUpgrade, canUpgradeField,buildingTeardownQuote,startBuildingDowngrade,destroyCityBuilding} from "./axolotl-civilisation-core.mjs?v=dungeon-hero-1";
+export * from "./axolotl-civilisation-core.mjs?v=dungeon-hero-1";
 import {NORMAL_SOLO_AUTHORITY,resolveNormalSolo} from "./axolotl-civilisation-rank-cutover.mjs?v=normal-prestige-1";
-import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=production-cap-1";
+import {useFirebaseSolo,firebaseSoloAccess,firebaseSoloUser,firebaseSoloSession,memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=dungeon-hero-1";
 
 export function mountCivilisation(root, getStorage = () => globalThis.localStorage, realNow = Date.now, accountSession = null) {
   let saved;
@@ -1402,6 +1403,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(plot!==null)openCityBuilding(id,plot);
     }
   }
+  let facilityControls;
   const openCityBuilding=(id,plot)=>{
     const names={townHall:"management",barracks:"military",hospital:"military",tavern:"tavern",feastingHall:"tavern",
       walls:"defenses",rallyStation:"rally",workshop:"defenses",school:"tech",storehouse:"storage",marketplace:"marketplace",reliefStation:"relief"};
@@ -1412,6 +1414,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     if(name==="tavern"){tavern.setMode(id==="feastingHall"?"hall":"inn");tavern.render(state,busy(),now());}
     const dialog=root.querySelector("#"+name+"-panel");
     if(dialog&&!dialog.open)dialog.showModal?.();
+    facilityControls?.select(id);facilityControls?.render(state,now(),busy());
     if(id==="reliefStation")renderRelief(now());
     if(id==="rallyStation")renderRally(now());
     if(id==="barracks")military.selectQueue?.(cityPlot(state,plot)?.slot);
@@ -1609,6 +1612,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
       if(job?.plot===plot&&!job.downgrade&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);
     },
   });
+  facilityControls=mountFacilityControls(root,{open:openCityBuilding,quote:(plot,id)=>{const q=cityBuildQuote(state,plot,id,permitLimits());return q&&{...q,seconds:Math.ceil(timedJobDuration(shop?.meta(),now(),constructionMillis(state,q))/1000),allowed:q.allowed&&!busy()};},upgrade:(plot,id)=>action(time=>beginCityOrder(plot,id,time)),teardown:fileMode?(id,index,source)=>openTeardown(id,index,false,source):null,speedup:plot=>{const job=state.construction;if(job?.plot===plot&&!job.downgrade&&job.finishesAt>now())shop.openSpeedups("construction",job,CITY_CATALOG[job.id].label);}});
   const cityQueues=mountCityQueues(root), homeArmy=mountHomeArmy(root);
   const gameControls=root.querySelector("[data-mobile-game-toggle]");
   gameControls?.addEventListener("click",()=>gameControls.setAttribute("aria-expanded",String(gameControls.getAttribute("aria-expanded")!=="true")));
@@ -1673,7 +1677,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
     read:()=>state.city?.plan,
     getPlot:cityPlot,
     onBuild:plot=>plotInspector.open(plot),
-    onOpen:openCityBuilding,
+    onOpen:openCityBuilding,directFacilities:fileMode,
   });
   const fieldUI=mountFields(root,{
     scripts:()=>realm.builderScripts,
@@ -2056,7 +2060,7 @@ export function mountCivilisation(root, getStorage = () => globalThis.localStora
         if(cue)starterTab.title="Starter quests are available";else starterTab.removeAttribute("title");
       }
     }
-    cityGrid.update(state,time);
+    cityGrid.update(state,time);facilityControls.render(state,time,busy());
     const shipments=selectedCityShipments(campaign?.cityTransfers,cityId(currentPlace()),transportPlaces(),time);
     const rallyMarch=recallableMarch()??shipments[0];
     const threats=ai?.incoming.length?marchOverview().incoming:[];
@@ -2409,13 +2413,13 @@ async function openFirebaseGame(root){
         const access=firebaseSoloAccess(sdk,db,auth);
         let authority=null;
         if(NORMAL_SOLO_AUTHORITY){
-          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=city-shipment-2");
+          const {verifiedSoloSession}=await import("./axolotl-civilisation-verified-session.mjs?v=dungeon-hero-1");
           authority=verifiedSoloSession({currentUser:()=>auth.currentUser});
         }
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=build-feedback-1-alliance-rank-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=dungeon-hero-1-facilities-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

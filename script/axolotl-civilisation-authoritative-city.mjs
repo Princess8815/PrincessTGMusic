@@ -1,34 +1,35 @@
 import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {marchRefreshDue} from "./axolotl-civilisation-march-clock.mjs?v=production-cap-1";
 import {createCompletionRefreshGate} from "./axolotl-civilisation-completion-clock.mjs?v=1";
-import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=production-cap-1";
-import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=production-cap-1";
-import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=production-cap-1";
-import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,effectivePopulationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=dungeon-hero-1";
+import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=dungeon-hero-1";
+import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=dungeon-hero-1";
+import {restoreCivilisation,cityBuildQuote,buildingTeardownQuote,constructionMillis,canBuild,canUpgradeField,freePopulation,populationLimit,effectivePopulationLimit,nextPopulationBatch,resourceCap,resourceRates,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=dungeon-hero-1";
+import {mountFacilityControls} from "./axolotl-civilisation-facility-controls.mjs?v=1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
 import {TECH,canResearch,durationLabel,techRequirements,researchRequirementLabel,researchQuote,researchMillis,techUnlocked} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 import {worldCity,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs";
-import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
+import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=facility-page-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=production-cap-1";
 import {soloHouseCapacity} from "./axolotl-civilisation-solo-housing.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=production-cap-1";
-import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=build-feedback-1";
+import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=dungeon-hero-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=production-cap-1";
-import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=production-cap-1";
+import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=dungeon-hero-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {territoryKey,territoryTile,territoryBonuses} from "./axolotl-civilisation-territory.mjs?v=production-cap-1";
-import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {marchCapacity,resourceExpeditionQuote} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=production-cap-1";
 import {TROOP_BY_ID,troopStats} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
-import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=production-cap-1";
+import {memorySoloStorage} from "./axolotl-civilisation-firebase-session.mjs?v=dungeon-hero-1";
 import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mjs?v=city-privacy-1";
 import {buildExtraTrees,mountResearchTree,mountResearchPrerequisites} from "./axolotl-civilisation-tree.mjs?v=production-cap-1";
 import {reliefSpeed,RELIEF_MAX_AMOUNT} from "./axolotl-civilisation-relief.mjs?v=production-cap-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
 import {cityLoyaltyQuote,cityTargetLoyalty,cityMaximumLoyalty,LOYALTY_INTERVAL} from "./axolotl-civilisation-loyalty.mjs";
 import {FORTS} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
-import {fortQuote,wallLevel,wallSpace,usedWallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {fortQuote,wallLevel,wallSpace,usedWallSpace,wallDurability} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 import {mountPrizeWheel} from "./axolotl-civilisation-wheel-ui.mjs";
 import {WHEEL_PRIZES} from "./axolotl-civilisation-prize-wheel.mjs?v=production-cap-1";
 import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-solo-inventory.mjs?v=production-cap-1";
@@ -36,10 +37,10 @@ import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mj
 import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=production-cap-1";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs?v=production-cap-1";
 import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=alliance-rank-1";
-import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
+import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs?v=facility-page-1";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=production-cap-1";
-import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=production-cap-1";
-import {settlementQuote} from "./axolotl-civilisation-settlement.mjs?v=production-cap-1";
+import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=dungeon-hero-1";
+import {settlementQuote} from "./axolotl-civilisation-settlement.mjs?v=dungeon-hero-1";
 import {mountMarketplace} from "./axolotl-civilisation-marketplace-ui.mjs?v=production-cap-1";
 import {MARKET_ORDER_CAP} from "./axolotl-civilisation-marketplace.mjs?v=production-cap-1";
 import {mountCampaignStandings} from "./axolotl-civilisation-campaign-standings.mjs";
@@ -147,6 +148,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   const researchTrees=[...root.querySelectorAll("[data-tech-viewport]")].map(viewport=>mountResearchTree(viewport.parentElement));
   const researchButtons=[...root.querySelectorAll("[data-tech]")];
   for(const button of researchButtons)button.addEventListener("click",()=>{if(button.getAttribute("aria-disabled")!=="true")order("research",{id:button.dataset.tech});});
+  let facilityControls;
   function open(id){
     const key={townHall:"management",school:"tech",walls:"defenses",workshop:"defenses",rallyStation:"rally",barracks:"military",
       hospital:"military",reliefStation:"relief",storehouse:"storage",tavern:"tavern",feastingHall:"tavern",marketplace:"marketplace"}[id];
@@ -155,7 +157,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     if(id==="marketplace"){market.open();render();return true;}
     if(id==="tavern"||id==="feastingHall")tavern.setMode(id==="feastingHall"?"hall":"inn");
     if(!dialog.open)dialog.showModal();
-    render();
+    facilityControls?.select(id);render();
     return true;
   }
   const teardown=get("[data-building-teardown]");
@@ -193,7 +195,8 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     },
     build:(i,id)=>order("build",{plot:i,id}),open,
     teardown:(id,i,source)=>openTeardown(id,i,false,source)});
-  const grid=mountTownPlanner(get("[data-city-grid]"),{read:()=>state.city.plan,getPlot:cityPlot,onBuild:i=>plot.open(i),onOpen:open});
+  facilityControls=mountFacilityControls(root,{open,quote:(i,id)=>{const q=cityBuildQuote(state,i,id,limits());return q&&{...q,seconds:buildDuration(q),allowed:q.allowed&&!blocked()};},upgrade:(i,id)=>order("build",{plot:i,id}),teardown:(id,i,source)=>openTeardown(id,i,false,source)});
+  const grid=mountTownPlanner(get("[data-city-grid]"),{read:()=>state.city.plan,getPlot:cityPlot,onBuild:i=>plot.open(i),onOpen:open,directFacilities:true});
   const fields=mountFields(root,{scripts:()=>limits().scripts,
     canBuild:id=>!blocked()&&canBuild(state,id),canUpgrade:(id,i)=>!blocked()&&canUpgradeField(state,id,i),
     duration:q=>{const seconds=buildDuration(q);return seconds?durationLabel(seconds):"Instant";},
@@ -238,7 +241,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   };
   const operations=mountExpeditions(root,{cityTile:activePlace,ownedCities:()=>current?.expansion?.cities??[],
     ownCityShipment:(site,kind)=>{const target=current?.expansion?.cities.find(row=>{const p=worldCity(row);return p.x===site.x&&p.y===site.y&&row.uid!==activePlace()?.uid&&row.region===activePlace()?.region;});if(target)cityTransfer.open(target.uid,kind);},
-    rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>ownedHero(id)?.away,heroName:id=>ownedHero(id)?.name,
+    rivalCities:rivals,rivalQuote:rallyQuote,canSend,chargeMarchFood:true,heroAway:id=>!ownedHero(id)||ownedHero(id).away,heroName:id=>ownedHero(id)?.name,
     autoDungeon:{
       read:()=>current?.autoDungeon??null,
       start:(level,troops)=>!blocked()&&exchange(()=>session.command("autoDungeonStart",{level,troops})),
@@ -398,7 +401,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   }):[];
   shopIcon?.addEventListener("click",event=>{if(shop){event.preventDefault();if(!shop.open)shop.showModal();render();}});
   const infinity=mountInfinityDungeon(get("[data-civ-view-panel=dungeon]"),{
-    send:troops=>!blocked()&&exchange(()=>session.command("infinitySend",{troops})),
+    send:(troops,hero)=>!blocked()&&exchange(()=>session.command("infinitySend",{troops,hero:hero??""})),
     openInventory:()=>{inventory.open();render();}
   });
   get("[data-open-solo-items]")?.addEventListener("click",()=>{shop?.close();inventory.open();render();});
@@ -547,7 +550,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
         expansion:{empire:projected,serverQuests:current.ageQuests,badges:current.achievements}});
     }
     rank.render(totals);standings.render(totals.prestige,current.world?.rivals??[]);homeArmy.render(state);
-    grid.update(state,t);plot.refresh();fields.render(state,t,blocked());refreshTeardown();
+    grid.update(state,t);facilityControls.render(state,t,blocked());plot.refresh();fields.render(state,t,blocked());refreshTeardown();
     const shipments=selectedCityShipments({orders:current.cityTransfers??[]},active?.uid,current.expansion?.cities??[],t,{awaitServer:true});
     const march=dungeonQueueMarch(recallable()??shipments[0],current.infinity?.waves,active?.uid,t,{awaitServer:true});
     text(get("[data-rally-status]"),"Level "+cityLevel(state,"rallyStation")+"/10 · "+marchCapacity(state).toLocaleString("en-US")+" troops per march");
@@ -560,7 +563,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();
     if(current.victory)text(get("[data-solo-objective]"),"Solo campaign won");
     inventory.render(current.shopStock.soloItems,blocked(),current.infinity?.crates);
-    infinity.render({state,infinity:current.infinity?{...current.infinity,migratedSavedCity:current.migratedSavedCity}:null,now:t,realNow:serverReading+Math.max(0,Math.floor(monotonicNow()-received)),blocked:blocked()});
+    infinity.render({state,heroChoices:(current.heroRoster?.heroes??[]).filter(h=>!h.away&&h.stats.role!=="mayor"),infinity:current.infinity?{...current.infinity,migratedSavedCity:current.migratedSavedCity}:null,now:t,realNow:serverReading+Math.max(0,Math.floor(monotonicNow()-received)),blocked:blocked()});
     if(shop?.open)for(const control of purchases)control.refresh();
     wheel?.render({prizes:WHEEL_PRIZES,tickets:current.prizeWheel.paid+(current.shopStock.soloItems.wheelTicket??0),freeAvailable:current.prizeWheel.free,
       price:ITEMS.wheelTicket.price,lastPrize:WHEEL_PRIZES.find(row=>row.id===current.prizeWheel.last?.prize)?.label,blocked:blocked()});

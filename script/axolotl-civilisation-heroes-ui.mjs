@@ -24,7 +24,7 @@ export function mountTavern(root,actions) {
     toggle.addEventListener("click",()=>{expanded=!expanded;show(true);});
     const loyalty=el("p"), reward=el("button","Reward"), stats=el("p"), progress=el("p"), hire=el("button","Hire · "+hero.gold+" gold");
     const label=el("label","Assignment "), roles=el("select");
-    roles.setAttribute("aria-label",hero.name+" assignment");
+    roles.setAttribute("aria-label",hero.name+" assignment");roles.dataset.heroAssignment="";
     for(const [value,title] of [["idle","Unassigned"],["mayor","Mayor"]]){
       const option=el("option",title);option.value=value;roles.append(option);
     }

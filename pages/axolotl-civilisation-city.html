@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-reports.css?v=march-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-empire.css?v=market-tabs-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-planner.css?v=click-walls-1">
-<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=rally-marches-1">
+<link rel="stylesheet" href="../styles/axolotl-civilisation-city-dialog.css?v=facility-page-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-queues.css?v=shipment-queue-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-wheel.css?v=solo-star-catalog-1">
 <link rel="stylesheet" href="../styles/axolotl-civilisation-solo.css?v=alliance-rank-1">
@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="../styles/axolotl-civilisation-home-army.css?v=1">
 <script type="module" src="../script/axolotl-civilisation-display.mjs?v=fullscreen-1"></script>
 <style>#civilisation[hidden],[data-firebase-solo-gate][hidden]{display:none!important}</style>
-<script type="module" src="../script/axolotl-civilisation.mjs?v=build-feedback-1-radio-cadence-1-alliance-rank-1"></script>
+<script type="module" src="../script/axolotl-civilisation.mjs?v=dungeon-hero-1-facilities-1"></script>
 </head>
 <body class="civ-world-page">
 <header class="civ-world-header" data-civ-world-header>
@@ -243,12 +243,15 @@
     <button type="button" id="army-tab" role="tab" aria-selected="false" aria-controls="army-panel" tabindex="-1">Army</button>
   </div>
   <section id="village-panel" class="civ-panel civ-village" role="tabpanel" aria-labelledby="village-tab" tabindex="0">
-    <div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
+    <div class="civ-subtabs civ-facility-navigation"><div class="civ-subtabs" data-civ-tabs role="tablist" aria-label="Village buildings">
       <button type="button" id="city-grid-tab" role="tab" aria-selected="true" aria-controls="city-grid-panel">City</button>
       <button type="button" id="resources-tab" role="tab" aria-selected="false" aria-controls="resources-panel" tabindex="-1">Resource Fields</button>
-    </div>
+    </div><button type="button" class="ptg-theme-exempt" data-facility-open="school" aria-haspopup="dialog" aria-controls="tech-panel">Academy</button>
+    <button type="button" class="ptg-theme-exempt" data-facility-open="feastingHall" aria-haspopup="dialog" aria-controls="tavern-panel">Feasting Hall</button></div>
     <dialog id="tavern-panel" class="civ-subpanel civ-building-dialog" aria-labelledby="civ-hero-dialog-title">
     <div class="civ-building-dialog-bar"><strong id="civ-hero-dialog-title" data-hero-dialog-title>Inn</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close hero menu">Close</button></form></div>
+      <div class="civ-subtabs" role="group" aria-label="Hero facilities"><button type="button" data-hero-switch data-facility-open="tavern" aria-pressed="true">Inn</button><button type="button" data-hero-switch data-facility-open="feastingHall" aria-pressed="false">Feasting Hall</button></div>
+      <div data-hero-facility></div>
       <p data-tavern-intro>Recruit heroes here; the Feasting Hall sets your capacity.</p>
       <div data-civ-heroes class="civ-hero-roster" hidden></div>
     </dialog>
@@ -304,6 +307,7 @@
   <dialog id="tech-panel" class="civ-panel civ-tech civ-building-dialog" aria-label="Academy">
     <p data-shared-research-note hidden>Completed research applies to every city. Each city queues research in its own Academy.</p>
     <div class="civ-building-dialog-bar"><strong>Academy</strong><form method="dialog"><button class="ptg-theme-exempt" aria-label="Close Academy">Close</button></form></div>
+    <div data-academy-facility></div>
     <div class="civ-subtabs civ-research-tabs" data-civ-tabs role="tablist" aria-label="Research trees">
       <button type="button" class="ptg-theme-exempt" id="economy-tree-tab" role="tab" aria-selected="true" aria-controls="economy-tree-panel">Economy</button>
       <button type="button" class="ptg-theme-exempt" id="military-tree-tab" role="tab" aria-selected="false" aria-controls="military-tree-panel" tabindex="-1">Military</button>

@@ -97,7 +97,63 @@ try {
 
 
 
- if(process.env.CIV_ALLIANCE_RANK_SMOKE==="1"){
+ if(process.env.CIV_FACILITY_SMOKE==="1"){
+  const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const seed=()=>{const f=freshCampaign("easy",serverClock),c=f.capital;c.buildings.townHall=2;c.buildings.school=1;c.buildings.tavern=1;c.city.lots={19:{id:"school",level:1},20:{id:"feastingHall",level:2},21:{id:"tavern",level:1}};c.city.levels.feastingHall=2;c.heroes={reed:{role:"idle",xp:0}};c.resources={food:50000,wood:50000,stone:50000,iron:50000,gold:50000};return f;};
+  const acad=q('#tech-panel'),hall=q('#tavern-panel'),heroTitle=q('[data-hero-dialog-title]');
+  const close=async selector=>{await click(selector+' .civ-building-dialog-bar button');await ready('!'+q(selector)+'.open');};
+  const checkOpen=async(sel,dialog)=>{await click(sel);await ready(dialog+'.open&&!'+q('.civ-plot-dialog')+'.open');};
+  const checkPages=async()=>{
+    await checkOpen('[data-facility-open=school]',acad);await ready(q('[data-academy-facility] [data-facility-status]')+'.textContent.includes("Level 1")');await ready(q('[data-tech=agriculture]')+'!==null');await close('#tech-panel');
+    await checkOpen('[data-plan-cell="18"]',acad);await close('#tech-panel');
+    await checkOpen('[data-facility-open=feastingHall]',hall);await ready(heroTitle+'.textContent==="Feasting Hall"');await ready(q('[data-hero-facility] [data-facility-status]')+'.textContent.includes("Level 2")');assert.equal(await v(q('[data-civ-heroes]')+'.dataset.mode'),"hall");
+    await click('[data-hero-switch][data-facility-open=tavern]');await ready(heroTitle+'.textContent==="Inn"');await ready(q('[data-hero-facility] [data-facility-status]')+'.textContent.includes("Level 1")');assert.equal(await v(q('[data-civ-heroes]')+'.dataset.mode'),"inn");
+    await click('[data-hero-switch][data-facility-open=feastingHall]');await ready(heroTitle+'.textContent==="Feasting Hall"');await close('#tavern-panel');
+    await checkOpen('[data-plan-cell][aria-label^="Feasting Hall,"]',hall);await ready(heroTitle+'.textContent==="Feasting Hall"');await close('#tavern-panel');
+    await checkOpen('[data-plan-cell][aria-label^="Inn / Tavern,"]',hall);await ready(heroTitle+'.textContent==="Inn"');await close('#tavern-panel');
+  };
+  await c("Page.navigate",{url:title});await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");await v(q("[data-solo-difficulty]")+".value='easy'");await click("[data-solo-new] button[type=submit]");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const f=seed(),raw=stored();raw.city=f.capital;database.get(key).fields.payload.stringValue=JSON.stringify(raw);await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await checkPages();
+  await checkOpen('[data-facility-open=school]',acad);await ready('!'+q('[data-academy-facility] [data-facility-upgrade]')+'.disabled');await click('[data-academy-facility] [data-facility-upgrade]');await ready(q('[data-academy-facility] [data-facility-quote]')+'.textContent.includes("Construction finishes")');assert.equal(stored().city.construction.id,"school");
+  console.log("Verified Solo: dedicated Academy and Feasting Hall shortcuts, built model single dialog, Inn/Hall quick switch and actual in-page Academy upgrade.");
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});const local=seed();const file=JSON.stringify(encodeSoloFile(local));
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost'&&!localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign'))localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await checkPages();
+  await c('Emulation.setFocusEmulationEnabled',{enabled:true});await v(`window.facilityPad={id:'QA Xbox',mapping:'standard',index:0,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[facilityPad]});window.dispatchEvent(new Event('gamepadconnected'));document.querySelector('[data-facility-open=feastingHall]').focus();`);await pause(200);
+  await v('facilityPad.buttons[0].pressed=true;facilityPad.buttons[0].value=1');await ready(hall+'.open');await v('facilityPad.buttons[0].pressed=false;facilityPad.buttons[0].value=0');await pause(180);
+  await v(q('[data-hero-switch][data-facility-open=tavern]')+'.focus()');await v('facilityPad.buttons[0].pressed=true;facilityPad.buttons[0].value=1');await ready(heroTitle+'.textContent==="Inn"');await v('facilityPad.buttons[0].pressed=false;facilityPad.buttons[0].value=0');await pause(180);
+  await v('facilityPad.buttons[1].pressed=true;facilityPad.buttons[1].value=1');await ready('!'+hall+'.open');
+  console.log("Local mobile facilities: dedicated shortcuts, direct tile pages, same-page switch, simulated Xbox open/switch/back passed.");
+ } else if(process.env.CIV_DUNGEON_HERO_SMOKE==="1"){
+  const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const hero="reed",inf=q('[data-infinity-commander]'),normal=q('[data-dungeon-commander]');
+  const val=(s,value)=>v('(()=>{const el='+q(s)+';el.value='+JSON.stringify(String(value))+';el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));})()');
+  const fixture=()=>{const seed=freshCampaign("easy",serverClock),c=seed.capital;c.buildings.rallyStation=1;c.city.base.rallyStation=1;c.buildings.tavern=1;c.city.base.tavern=1;c.city.levels.feastingHall=2;c.heroes={reed:{xp:0,role:"idle"},lotus:{xp:0,role:"mayor"}};c.troops.warrior=100;c.resources.food=50000;return seed;};
+  const dungeon=async()=>{await click('[data-civ-view=dungeon]');await ready(normal+'?.getClientRects().length>0');};
+  const openInfinity=async()=>{await ready(q('[data-infinity-dungeon]')+'?.hidden===false');if(!await v(q('[data-infinity-dungeon]')+'.open'))await click('[data-infinity-dungeon] summary');};
+  const available=sel=>ready(sel+'?.querySelector("option[value=reed]")&&!'+sel+'.querySelector("option[value=lotus]")');
+  await c("Page.navigate",{url:title});await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");await v(q("[data-solo-difficulty]")+".value='easy'");await click("[data-solo-new] button[type=submit]");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const seed=fixture(),raw=stored();raw.city=seed.capital;database.get(key).fields.payload.stringValue=JSON.stringify(raw);await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await dungeon();await openInfinity();await available(inf);await available(normal);
+  await val('[data-infinity-commander]',hero);await val('[data-infinity-troop=warrior]',20);await click('[data-infinity-send]');await ready(q('[data-infinity-waves] li')+'?.textContent.includes("Commander:")');
+  await ready('!'+inf+'.querySelector("option[value=reed]")&&!'+normal+'.querySelector("option[value=reed]")');
+  await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await dungeon();await openInfinity();await ready(q('[data-infinity-waves] li')+'?.textContent.includes("Commander:")');
+  serverClock+=60000;await click('[data-solo-account-save]');await ready(q('[data-infinity-result]')+'.textContent.includes("Commander:")');assert.ok((await v(q('[data-infinity-result]')+'.textContent')).includes('XP'));
+  await ready('!'+inf+'.querySelector("option[value=reed]")');serverClock+=60000;await click('[data-solo-account-save]');await available(inf);await available(normal);
+  await val('[data-dungeon-commander]',hero);await val('[data-dungeon-unit=warrior]',30);await click('.civ-exp-order button[type=submit]');await ready(normal+'.disabled');assert.equal(stored().city.expeditions.march.hero,hero);assert.equal(stored().city.expeditions.march.arrivesAt-serverClock,60000);
+  await ready('!'+inf+'.querySelector("option[value=reed]")');serverClock+=60000;await click('[data-solo-account-save]');await ready('document.querySelector(".civ-exp-results")?.textContent.includes("XP")||'+q('[data-dungeon-commander]')+'.disabled');
+  assert.equal(lastVerifiedReadCampaign.city.expeditions.lastBattle.hero,hero);assert.ok(lastVerifiedReadCampaign.city.expeditions.lastBattle.heroXp>0);
+  console.log("Verified Solo regular + Infinity hero pickers, mayors excluded, cross-wave reservation, reload, battle XP and fixed 60-second travel.");
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});const local=fixture();const file=JSON.stringify(encodeSoloFile(local));
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost'&&!localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign'))localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await dungeon();await available(normal);
+  await c('Emulation.setFocusEmulationEnabled',{enabled:true});await v(`window.heroPad={id:'QA Xbox',mapping:'standard',index:0,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[heroPad]});window.dispatchEvent(new Event('gamepadconnected'));document.querySelector('[data-dungeon-commander]').focus();`);await pause(200);
+  await v('heroPad.buttons[15].pressed=true;heroPad.buttons[15].value=1');await ready(normal+'.value==="reed"');await v('heroPad.buttons[15].pressed=false;heroPad.buttons[15].value=0');
+  await val('[data-dungeon-unit=warrior]',20);await click('.civ-exp-order button[type=submit]');await ready(normal+'.disabled');
+  const saved=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')"));assert.equal(saved.capital.expeditions.march.hero,hero);assert.equal(saved.capital.expeditions.march.route.travelMs,60000);
+  await v('window.ts='+saved.capital.expeditions.march.arrivesAt);await ready('JSON.parse(localStorage.getItem("ptg:axolotl-civilisation:resources:v1:campaign")).capital.expeditions.lastBattle?.hero==="reed"');
+  await v('window.ts='+(saved.capital.expeditions.march.arrivesAt+60000));await available(normal);
+  console.log("Local mobile regular dungeon: simulated Xbox commander selection, actual march, 60-second return and release passed.");
+ } else if(process.env.CIV_ALLIANCE_RANK_SMOKE==="1"){
   const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
   const rank=q('[data-alliance-rankings]'),dialog=q('[data-solo-alliance-dialog]'),own=q('[data-alliance-rankings] tr[data-you]');
   const open=async()=>{await click('[data-solo-alliance]');await ready(dialog+'.open&&'+rank+'.querySelectorAll("tbody tr").length>=3');};

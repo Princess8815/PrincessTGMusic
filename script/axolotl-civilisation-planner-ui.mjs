@@ -8,7 +8,7 @@ const TOTAL=PLAN_SIZE*PLAN_SIZE;
 const titleFor=id=>String(id).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
 const setText=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 
-export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
+export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen,directFacilities=false}={}){
   if(!host||typeof read!=="function"||typeof getPlot!=="function")return {update(){}};
   const doc=host.ownerDocument;
   const el=(tag,css,label)=>{
@@ -82,7 +82,10 @@ export function mountTownPlanner(host,{read,getPlot,onBuild,onOpen}={}){
     const plan=planNow();
     if(hallCells(plan.hall).includes(index)){onOpen?.("townHall",0);return;}
     if(plan.roads.includes(index)){message="Road. Choose an open plot to build.";render();return;}
-    selected=index;message="";render();onBuild?.(index+1);
+    selected=index;message="";render();
+    const plot=getPlot(state,index+1);
+    if(directFacilities&&["school","tavern","feastingHall"].includes(plot?.id)&&onOpen?.(plot.id,index+1))return;
+    onBuild?.(index+1);
   }
   function render(){
     if(!state||host.hidden){return;}

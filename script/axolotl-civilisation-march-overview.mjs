@@ -1,7 +1,7 @@
 import {cityWorldId} from "./axolotl-civilisation-world-navigation.mjs?v=production-cap-1";
 import {worldCity} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=production-cap-1";
+import {cityTransferMarch} from "./axolotl-civilisation-city-transfers.mjs?v=dungeon-hero-1";
 
 const byTransferDestination=(cities,id)=>cities.find(row=>(row.uid??cityWorldId(row))===id)?.label??"Former city";
 export function collectSoloMarches(cities,{rivalMarches={},settlement,transport,incoming=[],rivals=[],at=0}={}){

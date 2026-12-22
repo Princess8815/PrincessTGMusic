@@ -11,7 +11,7 @@ import {BARBARIAN_CITIES,isBarbarian} from "./axolotl-civilisation-barbarian-cit
 import {DUNGEON_TILES,WORLD_SIZE,VECTOR_STEP,worldCity,battleTile,terrainAt,resourceTile,legacyResourceTile,TERRAIN_VERSION,marchQuote} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {HEROES,HERO_IDS,heroStats,canLeadArmy} from "./axolotl-civilisation-heroes.mjs";
 import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
-import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {DUNGEONS,DUNGEON_REGEN_MS,DUNGEON_ATTACK_RESET_MS,dungeonStatus,dungeonSiteStatus,expeditionSiteStatus,nearestDungeonSite,marchCapacity,lootCapacity,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 
 const valleyIcons = {"forest":"🌲","hills":"⛰","desert":"▧","grassland":"🌾","lake":"≈","swamp":"🌿","plains":"◇"};
 const valleyOutputs = {food:"Food",wood:"Wood",stone:"Stone",iron:"Iron"};
@@ -172,10 +172,11 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   stageCard.append(heading,description,gate,guards,defenses,research,loot,clearCount,locate,track,trackerHint);
   const unitList=el("div","civ-exp-units");
   for (const row of fields.values()) unitList.append(row.label);
-  const heroPicker=el("label","civ-exp-hero","Commander ");
-  const heroSelect=el("select");
+  const heroPicker=el("label","civ-exp-hero","Commander (optional) ");
+  const heroSelect=el("select");heroSelect.dataset.dungeonCommander="";
   heroPicker.append(heroSelect);
-  const refreshCommanders=(picker,select,shown=true)=>{
+  const commanderHint=el("p","civ-exp-muted");
+  const refreshCommanders=(picker,select,shown=true,always=false)=>{
     const eligible=HERO_IDS.filter(id=>canLeadArmy(state,id)&&!heroAway?.(id));
     const key=eligible.map(id=>id+":"+heroStats(state,id).level+":"+(heroName?.(id)??HEROES[id].name)).join(",");
     if(select.dataset.roster!==key){
@@ -187,9 +188,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
       if(eligible.includes(prior))select.value=prior;
       select.dataset.roster=key;
     }
-    picker.hidden=!shown||!eligible.length;
+    picker.hidden=!shown||!always&&!eligible.length;
+    select.title=eligible.length?"Choose an idle hero from this city.":"Hire a hero or release one from mayor duty; heroes on marches must return first.";
     if(!shown)select.value="";
-    select.disabled=picker.hidden||canSend?.()===false;
+    select.disabled=picker.hidden||!eligible.length||canSend?.()===false;
   };
   const total=el("p","civ-exp-order-total");
   const travel=el("p","civ-exp-muted");
@@ -210,9 +212,10 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
   formFooter.append(reset,dispatch);
   const validation=el("p","civ-exp-muted");
   validation.setAttribute("aria-live","polite");
-  form.append(el("h2","","Assemble your army"),tip,heroPicker,presets.box,unitList,total,projectedCargo,travel,validation,formFooter);
+  form.append(el("h2","","Assemble your army"),tip,heroPicker,commanderHint,presets.box,unitList,total,projectedCargo,travel,validation,formFooter);
   const autoControl=mountAutoDungeonControl(form,autoDungeon);
   form.addEventListener("input",()=>{error="";update();});
+  heroSelect.addEventListener("change",()=>{error="";update();});
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     if(dispatch.disabled||sending||event.submitter&&event.submitter!==dispatch)return;
@@ -1050,8 +1053,9 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     txt(track,trackingThis?"Stop tracking":"Track restock on Dungeon tab");
     txt(trackerHint,trackedStage?"Tracking: "+trackedStage.name+".":"No dungeon tracked.");
     const march=exp.march;
-    refreshCommanders(heroPicker,heroSelect);
+    refreshCommanders(heroPicker,heroSelect,true,true);
     heroSelect.disabled=heroSelect.disabled||!!march;
+    txt(commanderHint,heroSelect.options.length>1?"An idle commander contributes attack and earns battle XP.":"No idle hero available. Hire one or release a mayor in the Feasting Hall; away heroes must return first.");
     txt(heading,(raidCity?"Barbarian City ":"")+"Level "+stage.level+" · "+stage.name);
     txt(description,stage.description??"");
     txt(gate,!current.unlocked?"Clear Level "+(stage.level-1)+" to unlock.":!target?"This dungeon is fully looted."+(current.readyAt>currentTime?" Restocks in "+restockClock(current.readyAt-currentTime)+".":""):raidCity?(current.ready?"Attack target: "+coord(target):"Stock replenishes in "+secondsLabel(current.readyAt-currentTime)):"Dungeon site: "+coord(target)+(current.resetAt?" · Resets in "+secondsLabel(current.resetAt-currentTime):""));
@@ -1071,7 +1075,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
       const cityMarch=march.route&&isBarbarian(battleTile(march.route.toX,march.route.toY));
       const route=(march.returnsAt?"Returning from ":"Marching to ")+(march.kind==="resource"?"resource valley Level ":cityMarch?"Barbarian City Level ":"Level ");
       txt(marchStatus,route+march.level+" · "+format(count(march.troops))+" troops"+(march.wounded?" · "+format(count(march.wounded))+" wounded":"")+" · "+marchCountdown(march,currentTime)+
-        (march.hero?" · Commander: "+HEROES[march.hero].name:""));
+        (march.hero?" · Commander: "+(heroName?.(march.hero)??HEROES[march.hero].name):""));
     }
     const troops=picked(), qty=count(troops), cap=marchCapacity(state), home=count(state.troops);
     const eta=target&&marchQuote(state,troops,worldCity(cityTile?.()),target);
@@ -1104,7 +1108,7 @@ export function mountExpeditions(root,{send,onView,cityTile,canSend,reportsKey,r
     results.hidden=!battle;
     if(battle){
       heroResult.hidden=!battle.hero;
-      if(battle.hero)txt(heroResult,HEROES[battle.hero].name+": +"+format(battle.heroXp)+" XP");
+      if(battle.hero)txt(heroResult,(heroName?.(battle.hero)??HEROES[battle.hero].name)+": +"+format(battle.heroXp)+" XP");
       const cityBattle=battle.route&&isBarbarian(battleTile(battle.route.toX,battle.route.toY));
       txt(resultTitle,(battle.won?battle.rounds?"Victory":"Loot run":"Defeat")+(cityBattle?" · Barbarian City Level ":" · Level ")+battle.level+(battle.rounds?" · "+format(battle.rounds)+" rounds":""));
       const modern=Number.isFinite(battle.capacity);

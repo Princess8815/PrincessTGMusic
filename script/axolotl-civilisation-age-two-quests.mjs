@@ -3,7 +3,7 @@ import {barbarianTile} from "./axolotl-civilisation-world-map.mjs?v=production-c
 import {ancientCity} from "./axolotl-civilisation-ancient.mjs";
 import {addPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {grantMedal,MEDAL_TIERS,medalName} from "./axolotl-civilisation-medals.mjs";
-import {DUNGEONS} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {DUNGEONS} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 import {creditQuestResources} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 
 const goal=(id,title,description,done,prestige,extra={})=>({id,title,description,done,prestige,...extra});

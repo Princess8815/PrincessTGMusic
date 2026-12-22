@@ -1,4 +1,4 @@
-import {restoreAutoDungeon} from "./axolotl-civilisation-auto-dungeon.mjs?v=production-cap-1";
+import {restoreAutoDungeon} from "./axolotl-civilisation-auto-dungeon.mjs?v=dungeon-hero-1";
 import {normalizeSharedResearch} from "./axolotl-civilisation-shared-research.mjs?v=production-cap-1";
 import {restoreHeroLoyalty} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
 import {restoreMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=production-cap-1";

@@ -1,7 +1,8 @@
+import {HEROES} from "./axolotl-civilisation-heroes.mjs";
 import {marchCountdown} from "./axolotl-civilisation-march-clock.mjs?v=production-cap-1";
 import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=production-cap-1";
 import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
-import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 
 const format = new Intl.NumberFormat("en-US");
 const troopName = new Map(TROOPS.map(({id,name})=>[id,name.replace(/^Axolotl /,"")]));
@@ -29,6 +30,7 @@ export function infinityResultLines(result){
   return [
     result.cleared?"Floor "+number(result.level)+" cleared.":"Floor "+number(result.level)+" holds. Damage carries over.",
     "Troops lost: "+(summary(result.losses,troopName)||"None"),
+    result.heroName?"Commander: "+result.heroName+" | +"+number(result.heroXp)+" XP":"",
     total(result.refund)?"Training-cost refund in a crate: "+summary(result.refund):"",
     total(result.loot)?"Floor loot in a crate: "+summary(result.loot):"",
     reward(result.bonus)?"Bonus: "+reward(result.bonus):"",
@@ -87,7 +89,9 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
   notice.dataset.infinityNotice="";
   const launch=make("button","civ-exp-button civ-exp-primary ptg-theme-exempt","Send wave");
   launch.type="submit";launch.dataset.infinitySend="";
-  army.append(inputs,count,eligibility);
+  const commanderLabel=make("label","civ-exp-hero","Commander (optional) "),commander=make("select"),commanderHint=make("p","civ-exp-muted");
+  commander.dataset.infinityCommander="";commanderLabel.append(commander);
+  army.append(commanderLabel,commanderHint,inputs,count,eligibility);
   form.append(army,launch,notice);
   details.append(heading,intro,inherited,floor,defenders,reset,form,flight,last,crates,open);
   const target=panel.querySelector(".civ-exp-content")??panel;
@@ -96,13 +100,23 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
 
   let current={};
   let pending=false;
-  let resultKey="";
+  let resultKey="",heroKey=null;
   const waveNodes=new Map();
-  function render({state,infinity,now=Date.now(),realNow=Date.now(),blocked=false}={}){
-    current={state,infinity,now,realNow,blocked};
+  function render({state,infinity,heroChoices=[],now=Date.now(),realNow=Date.now(),blocked=false}={}){
+    current={state,infinity,heroChoices,now,realNow,blocked};
     details.hidden=!infinity;
     if(!infinity)return;
     inherited.hidden=!infinity.migratedSavedCity;
+    const key=JSON.stringify(heroChoices.map(h=>[h.id,h.name,h.stats?.level,h.stats?.attack]));
+    if(heroKey!==key){
+      const previous=commander.value;
+      commander.replaceChildren(...[{id:"",name:"No hero"},...heroChoices].map(h=>{
+        const option=make("option","",h.id?(h.name??HEROES[h.id]?.name??h.id)+" (Lv "+h.stats.level+", Attack "+h.stats.attack+")":h.name);
+        option.value=h.id;return option;
+      }));
+      if(heroChoices.some(h=>h.id===previous))commander.value=previous;heroKey=key;
+    }
+    text(commanderHint,heroChoices.length?"A commander contributes attack and earns battle XP. They return on the same march.":"No idle hero available in this city. Hire one or release a mayor; away heroes must return first.");
     text(floor,"Floor "+number(infinity.floor));
     text(defenders,"Defenders remaining: "+(summary(infinity.defenders,troopName)||"None")+(total(infinity.defenderWounds)?" · "+number(total(infinity.defenderWounds))+" HP damage carried over":""));
     text(reset,Number.isFinite(infinity.resetAt)?weeklyCountdown(infinity.resetAt-realNow):"Weekly reset");
@@ -118,7 +132,7 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
       const li=waveNodes.get(key)??make("li");
       waveNodes.set(key,li);
       text(li,[wave.cityName??"Your city","Floor "+number(wave.level),number(total(wave.troops))+" troops",
-        marchCountdown(wave,now)].join(" · "));
+        wave.hero?"Commander: "+(wave.heroName??HEROES[wave.hero]?.name??wave.hero):"",marchCountdown(wave,now)].filter(Boolean).join(" · "));
       nextWaves.push(li);
     }
     for(const key of waveNodes.keys())if(!seen.has(key))waveNodes.delete(key);
@@ -129,7 +143,7 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
     paintFields();
   }
   function paintFields(){
-    const {state,infinity,blocked}=current;
+    const {state,infinity,blocked,heroChoices=[]}=current;
     if(!infinity)return {};
     const cap=marchCapacity(state??{});
     let invalid=false;
@@ -148,17 +162,20 @@ export function mountInfinityDungeon(panel,{send,openInventory}={}){
       cap<=0?"Build a Rally Spot in this city.":invalid?"Enter whole troop counts within the available army.":selected>cap?"This wave exceeds the Rally Spot capacity.":!selected?"Choose troops to send a wave.":!rations.foodAllowed?"Need "+number(rations.foodShort)+" more Food for travel.":"";
     text(eligibility,reason||(rations.foodCost?number(rations.foodCost)+" Food for the round trip.":""));
     launch.disabled=Boolean(reason)||typeof send!=="function";
+    commander.disabled=pending||blocked||!heroChoices.length;
     return troops;
   }
   form.addEventListener("input",()=>{text(notice,"");paintFields();});
+  commander.addEventListener("change",()=>{text(notice,"");paintFields();});
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     const troops=paintFields();
     if(launch.disabled||pending)return;
-    const draft=new Map([...fields].map(([id,{value}])=>[id,value.value]));
+    const draft=new Map([...fields].map(([id,{value}])=>[id,value.value])),hero=commander.value;
     pending=true;text(notice,"");paintFields();
     try{
-      if(await send(troops)){
+      if(await send(troops,hero)){
+        if(commander.value===hero)commander.value="";
         for(const [id,{value}] of fields)if(value.value===draft.get(id))value.value="0";
         text(notice,"Wave sent.");
       }else text(notice,"Wave not sent. Check your troops and try again.");

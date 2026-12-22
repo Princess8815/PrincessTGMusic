@@ -1,5 +1,5 @@
 import {soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
-import {lootCapacity,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {lootCapacity,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 import {marchFoodCost,spendMarchFood} from "./axolotl-civilisation-march-food.mjs?v=production-cap-1";
 import {MAX_STORAGE,incomingWholeResourceRoom} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 import {TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=production-cap-1";

@@ -153,7 +153,7 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
   const m=saved?.march, f=saved?.fortJob, last=saved?.lastBattle;
   const marching=roster(m?.troops), woundedReturning=roster(m?.wounded);
   const route=restoreRoute(m?.route,m?.level,m?.arrivesAt);
-  let march=m && Number.isInteger(m.level) && DUNGEONS[m.level-1] && stamp(m.arrivesAt) && (Object.keys(marching).length || stamp(m.returnsAt)&&Object.keys(woundedReturning).length)
+  let march=m && Number.isInteger(m.level) && DUNGEONS[m.level-1] && stamp(m.arrivesAt) && (Object.keys(marching).length || stamp(m.returnsAt)&&(Object.keys(woundedReturning).length||HERO_IDS.includes(m.hero)&&(!route||expeditionRouteTile(route.toX,route.toY)?.kind==="dungeon")))
     ? {level:m.level,arrivesAt:Math.min(m.arrivesAt,now+(route?.travelMs??MARCH_MS)),troops:marching,...(route?{route}:{}),...(HERO_IDS.includes(m.hero)?{hero:m.hero}:{}),...(Object.keys(woundedReturning).length?{wounded:woundedReturning}:{})} : null;
   const originallyTargeted=route&&expeditionRouteTile(route.toX,route.toY);
   if(march&&!m.returnsAt&&march.arrivesAt>now&&originallyTargeted?.kind==="dungeon"&&route.travelMs>DUNGEON_TRAVEL_MS){
@@ -187,7 +187,7 @@ export function restoreExpeditions(saved, now, keepLoyalty=false) {
     const recall=recalledReturn({...march,recalledAt:m.recalledAt,returnsAt:m.returnsAt},MARCH_MS);
     if(recall)Object.assign(march,recall);
     else if(lastBattle?.level===march.level && lastBattle.at===m.arrivesAt && lastBattle.homeAt===m.returnsAt &&
-      m.returnsAt===m.arrivesAt+(route?.travelMs??RETURN_MS) && (Object.keys(lastBattle.returned).length||Object.keys(lastBattle.wounded??{}).length)) {
+      m.returnsAt===m.arrivesAt+(route?.travelMs??RETURN_MS) && (Object.keys(lastBattle.returned).length||Object.keys(lastBattle.wounded??{}).length||march.hero&&lastBattle.hero===march.hero&&(!route||expeditionRouteTile(route.toX,route.toY)?.kind==="dungeon"))) {
       march.troops={...lastBattle.returned};
       if(Object.keys(lastBattle.wounded??{}).length)march.wounded={...lastBattle.wounded};
       march.returnsAt=m.returnsAt;
@@ -288,7 +288,7 @@ export function finishExpedition(state) {
   const hasWounded=Object.keys(wounded).length>0;
   const capacity=lootCapacity(state,returned);
   const loot=battle.won ? splitLoot(stock,capacity) : {};
-  const homeAt=Object.keys(returned).length||hasWounded ? arrivesAt+(route?.travelMs??RETURN_MS) : 0;
+  const homeAt=Object.keys(returned).length||hasWounded||state.fastSolo&&hero&&!barbarian ? arrivesAt+(route?.travelMs??RETURN_MS) : 0;
   const land=state.economyVersion<ACADEMY_VERSION && battle.won && homeAt && !defense.captured ? Math.min(ACQUIRED_LAND_LIMIT-state.acquiredLand,
     Math.floor(target.land*1.1**(state.techLevels.landManagement??0))) : 0;
   state.economyVersion=Math.max(state.economyVersion,8);

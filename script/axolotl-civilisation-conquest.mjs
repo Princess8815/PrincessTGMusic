@@ -1,9 +1,9 @@
 import {CITY_CATALOG,STACKED_CITY,EXTRA_CITY,HOUSING_GROWTH} from "./axolotl-civilisation-city-plots.mjs";
 import {FIELD_BUILDINGS} from "./axolotl-civilisation-town-hall.mjs";
 import {DEFAULT_SOLO_PLAN as PLAN,hallCells,PLAN_CELLS} from "./axolotl-civilisation-planner.mjs?v=saved-city-1";
-import {restoreCivilisation} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {restoreCivilisation} from "./axolotl-civilisation-core.mjs?v=dungeon-hero-1";
 import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=production-cap-1";
-import {barbarianCityStatus,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {barbarianCityStatus,lootTotal} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 import {battleTile,worldCity,CITY_SECTOR_SIZE} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {citySlot} from "./axolotl-civilisation-empire.mjs?v=production-cap-1";
 

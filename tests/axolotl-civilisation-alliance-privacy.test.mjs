@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mountSoloAlliance} from "../script/axolotl-civilisation-solo-diplomacy.mjs";
 
 const node=()=>({
-  children:[], textContent:"", append(...children){this.children.push(...children);},
+  children:[], dataset:{}, textContent:"", before(){}, setAttribute(){}, toggleAttribute(){}, append(...children){this.children.push(...children);},
   replaceChildren(...children){this.children=children;}, contains(){return false;},
   addEventListener(){},
 });

@@ -1,4 +1,4 @@
-import {DUNGEONS,dungeonStatus,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {DUNGEONS,dungeonStatus,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=dungeon-hero-1";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
 import {TROOP_BY_ID,TROOP_MAX} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 

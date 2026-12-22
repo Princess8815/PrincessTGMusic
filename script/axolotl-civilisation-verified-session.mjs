@@ -12,7 +12,7 @@ const failure=(code,message)=>({ok:false,code,message});
 
 function encodeArguments(command,args){
   if(!Object.hasOwn(fields,command)||!record(args))return null;
-  const keys=fields[command];
+  const keys=[...fields[command],...((command==="dungeon"||command==="infinitySend")&&Object.hasOwn(args,"hero")?["hero"]:[])];
   if(Object.keys(args).length!==keys.length||!keys.every(key=>Object.hasOwn(args,key)))return null;
   const output={};
   for(const key of keys){

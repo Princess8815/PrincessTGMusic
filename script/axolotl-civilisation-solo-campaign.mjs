@@ -1,8 +1,8 @@
 import {createSoloAi} from "./axolotl-civilisation-solo-ai.mjs?v=production-cap-1";
 import {DEFAULT_SOLO_PLAN,OLD_SOLO_PLAN,hallCells,normalizeTownPlan} from "./axolotl-civilisation-planner.mjs?v=saved-city-1";
 import {SAVE_KEY} from "./axolotl-civilisation-saves.mjs?v=production-cap-1";
-import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=production-cap-1";
-import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {readSoloContinue,writeSoloContinue,decodeSoloImport} from "./axolotl-civilisation-solo-files.mjs?v=dungeon-hero-1";
+import {restoreCivilisation,serializeCivilisation,setTownPlan} from "./axolotl-civilisation-core.mjs?v=dungeon-hero-1";
 
 // Only a brand-new campaign gets this stock; continuing a city never grants it again.
 export const CLASSIC_STARTER_STOCK=Object.freeze({food:5000,wood:5000,stone:5000,iron:5000,gold:20});

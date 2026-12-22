@@ -58,3 +58,8 @@
 [data-rally-group=incoming] li{border-inline-start:3px solid #ff959a}
 .civ-rally-dialog :is([data-rally-refresh],[data-rally-recall]){color:#fff;background:#514488;border:1px solid #9f8ce9;border-radius:.45rem;padding:.4rem .6rem;min-height:36px}
 .civ-rally-dialog :is([data-rally-refresh],[data-rally-recall]):disabled{opacity:.55}
+
+.civ-facility-navigation>.civ-subtabs{margin:0}.civ-facility-navigation{align-items:center}
+[data-hero-switch][aria-pressed=true]{border-color:var(--civ-accent);color:var(--civ-accent)}
+[data-academy-facility],[data-hero-facility]{margin-bottom:.7rem}
+[data-facility-quote]:empty{display:none}
