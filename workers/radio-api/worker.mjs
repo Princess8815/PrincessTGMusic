@@ -2,7 +2,7 @@ import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from '../../rpg/script/
 import {buildFixedRadioStations,applyRadioSongSettings,radioPublicLinks,radioReleaseDay} from '../../rpg/script/radio-catalog.js';
 import {RADIO_ADS,RADIO_STATION_IDS,STARLIGHT_EP2_PROMO,YEAR_ALBUM_PROMOS} from '../../rpg/script/radio-ads.js';
 import {RADIO_DJ} from '../../rpg/script/radio-dj.js';
-import {stationPresentation} from '../../rpg/script/radio-station-ads.js';
+import {assignedStationPresentation,stationPresentation} from '../../rpg/script/radio-station-ads.js';
 import {STARLIGHT_STATION,EPISODE_2_AIRINGS,currentStarlightAiring,starlightProgramUrl,addStarlightRadio,episode2PromoActive} from '../../rpg/script/radio-program.js';
 import {readRadioSetting,isCustomRadioKey} from '../../script/radio-song-settings.js';
 
@@ -218,8 +218,14 @@ const presentations=[false,true].map(featured=>YEAR_ALBUM_PROMOS.map(releaseProm
   ads:RADIO_ADS,dj:RADIO_DJ,ids:RADIO_STATION_IDS,releasePromo,
   ...(featured?{featuredPromo:STARLIGHT_EP2_PROMO}:{}),
 })));
+// The car stations exist only in Sanctuary. Never feed these ads into the RPG broadcast.
+const sanctuaryStationPresentation=assignedStationPresentation([
+  {station:'harbor-drive',file:'ad-sanctuary-duck.mp3',title:'Duck',durationSeconds:31.23},
+  {station:'summit-sessions',file:'ad-sanctuary-refridge.mp3',title:'Refridge',durationSeconds:28.18},
+  {station:'grandtour-afterhours',file:'ad-sanctuary-starlight-show.mp3',title:'Starlight Show',durationSeconds:39.98},
+]);
 function scheduledSlot(selected,now){
-  if(!selected.broadcast)return radioMusicSlot(selected,now,stationPresentation(selected.id));
+  if(!selected.broadcast)return radioMusicSlot(selected,now,sanctuaryStationPresentation(selected.id));
   const airing=selected.broadcast.program?currentStarlightAiring(now,selected.broadcast.program):null;
   if(airing?.live){
     const audioUrl=starlightProgramUrl(airing.program);

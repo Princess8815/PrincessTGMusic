@@ -203,3 +203,31 @@ test('each station airs just its fixed recording from the same three, once per f
   assert.equal(ordinary,9);
  }
 });
+
+test('the three Sanctuary recordings stay on their respective car stations',async()=>{
+ const origin=Date.UTC(2026,11,16);
+ const expected=new Map([["harbor-drive",["duck","Duck",31.23]],["summit-sessions",["refridge","Refridge",28.18]],["grandtour-afterhours",["starlight-show","Starlight Show",39.98]]]);
+ let time=origin;
+ const api=createRadioApi({fetcher:upstream().fetcher,clock:()=>time});
+ const stations=(await (await call(api,'stations')).json()).stations;
+ for(const station of stations){
+   time=origin;
+   let spots=0;
+   const assignment=expected.get(station.id);
+   for(let i=0;i<24;i++){
+     const {slot,track}=await (await call(api,'now-playing?station='+station.id)).json();
+     if(!slot?.endMs||slot.endMs<=time)break;
+     time=slot.endMs;
+     if(track?.kind==='break'&&assignment)assert.match(track.audioUrl,/\/ad-sanctuary-/);
+     if(track?.audioUrl?.includes('/ad-sanctuary-')){
+       assert.ok(assignment,station.id+' must not air a Sanctuary spot');
+       assert.ok(track.audioUrl.endsWith('/ad-sanctuary-'+assignment[0]+'.mp3'));
+       assert.equal(track.title,assignment[1]);assert.equal(track.durationSeconds,assignment[2]);
+       spots++;
+     }
+   }
+   if(assignment)assert.ok(spots>=1,station.id+' must air its assigned recording');
+   const catalogue=await (await call(api,'catalogue?station='+station.id)).json();
+   assert.ok(!catalogue.tracks?.some(t=>t.audioUrl.includes('/ad-sanctuary-')));
+ }
+});
