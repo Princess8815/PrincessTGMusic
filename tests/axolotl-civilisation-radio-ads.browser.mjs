@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
  res.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length,'Accept-Ranges':'bytes'}).end(bytes);
 });
 server.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
-const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-popup-blocking','--no-first-run','--autoplay-policy=no-user-gesture-required','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{windowsHide:true,stdio:'ignore'});
+const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--mute-audio','--disable-popup-blocking','--no-first-run','--autoplay-policy=no-user-gesture-required','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{windowsHide:true,stdio:'ignore'});
 let ws;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 try{
@@ -42,8 +42,8 @@ try{
    const station={id:'custom-ptg-pop-7hj3ud',name:'Pop',tracks:[music]};
    const other={id:'custom-ptg-metal-wcgyg5',name:'Metal',tracks:[music]};
    const base={ads:[ad]},presentation=stationPresentation(station.id,base);
-   window.findSlot=(predicate)=>{let t=RADIO_MUSIC_EPOCH;for(let i=0;i<30;i++){const s=radioMusicSlot(station,t,presentation);if(predicate(s))return s;t=s.end;}throw Error('Not found')};
-   window.short=findSlot(s=>s.track.title==='Axkea');window.assigned=findSlot(s=>s.track.title==='PTG Pop commercial');
+   window.findSlot=(predicate,target=station)=>{let t=RADIO_MUSIC_EPOCH;for(let i=0;i<30;i++){const s=radioMusicSlot(target,t,stationPresentation(target.id,base));if(predicate(s))return s;t=s.end;}throw Error('Not found')};
+   window.short=findSlot(s=>s.track.title==='Axkea');window.assigned=findSlot(s=>s.track.title==='PTG Pop commercial');window.metal=findSlot(s=>s.track.title==='PTG Metal commercial',other);
    window.radio=mountCityRadio(document.body,{catalog:async()=>[station,other],clock:()=>wall,trackURL:()=>'/rpg/assets/radio/ad-willowfin-weather.mp3',presentation:async()=>[[base,base,base],[base,base,base]],sync:async()=>{}});
    await radio.open();sel.value=station.id;sel.dispatchEvent(new Event('change'));wall=short.start-400;toggle.click();})();
  `);
@@ -70,8 +70,27 @@ try{
  await v('other.startSong()');await ready('!other.song.paused&&other.song.currentTime>0');
  await v('wall=assigned.start;sel.value="custom-ptg-pop-7hj3ud";sel.dispatchEvent(new Event("change"));toggle.click()');
  await ready('!a.paused&&other.song.paused&&a.currentTime>0');
+ // Model an already queued media play event delivered after a new tab claimed ownership, before the storage event.
+ assert.ok(await v('other.music.claim();a.dispatchEvent(new Event("play"));other.music.owns()'),'a stale radio play event must not reclaim the other tab');
  await v('other.startSong()');await ready('a.paused&&!other.song.paused&&toggle.textContent==="Play"');
  await pause(700);assert.ok(await v('a.paused&&!other.song.paused'),'stale radio interval/promise cannot reclaim music ownership');
  await v('other.close()');
+ // Repeated actual PTG Metal commercial endings; no independent media element or orphan playback.
+ for(let i=0;i<4;i++){
+  await v('wall=metal.end-2300;sel.value="custom-ptg-metal-wcgyg5";sel.dispatchEvent(new Event("change"));toggle.click()');
+  await ready('a.src.endsWith("ad-ptg-metal-01.mp3")&&a.currentTime>67');
+  assert.ok(await v('Math.abs(a.duration-70.19)<.05'));
+  await v('wall=metal.end+80');
+  await pause(500);
+  assert.ok(await v('a.src.endsWith("ad-ptg-metal-01.mp3")&&document.querySelectorAll("audio").length===1'));
+  await ready('a.src.endsWith("ad-willowfin-weather.mp3")&&!a.paused');
+  assert.ok(await v('document.querySelectorAll("audio").length===1&&document.querySelector("[data-radio-status]").textContent.includes("Song")'));
+  await v('toggle.click()');
+ }
+ // Rapid selection during the same tick invalidates old async metadata/play jobs.
+ await v('wall=metal.start;toggle.click();sel.value="custom-ptg-pop-7hj3ud";sel.dispatchEvent(new Event("change"));sel.value="custom-ptg-metal-wcgyg5";sel.dispatchEvent(new Event("change"))');
+ await ready('a.src.endsWith("ad-ptg-metal-01.mp3")&&!a.paused&&a.currentTime>.1');
+ assert.ok(await v('document.querySelectorAll("audio").length===1'));
+ await v('toggle.click()');
  console.log('Actual MP3 playback: ad scheduled for 1s but file 5.68s finishes naturally; live tune-in offset and assigned PTG Pop commercial, station switch and pause passed.');
 }finally{ws?.close();chrome.kill();server.close();}

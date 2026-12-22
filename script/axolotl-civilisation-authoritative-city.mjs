@@ -13,7 +13,7 @@ import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscre
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=production-cap-1";
 import {soloHouseCapacity} from "./axolotl-civilisation-solo-housing.mjs";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=production-cap-1";
-import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=production-cap-1";
+import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=build-feedback-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=production-cap-1";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=production-cap-1";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
@@ -35,7 +35,7 @@ import {mountSoloInventory,soloInventoryOptions} from "./axolotl-civilisation-so
 import {mountPortableCampaignItem} from "./axolotl-civilisation-portable-shop.mjs?v=production-cap-1";
 import {ITEMS,SOLO_STORE_ITEMS} from "./axolotl-civilisation-shop-core.mjs?v=production-cap-1";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs?v=production-cap-1";
-import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=production-cap-1";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=alliance-rank-1";
 import {mountTavern} from "./axolotl-civilisation-heroes-ui.mjs";
 import {mountMilitary} from "./axolotl-civilisation-military.mjs?v=production-cap-1";
 import {mountEmpireUi} from "./axolotl-civilisation-empire-ui.mjs?v=production-cap-1";
@@ -64,7 +64,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
   text(get("[data-verified-rankings] > p"),"Publish verified Prestige earned across your cities on your campaign's difficulty board.");
   const status=get("[data-solo-account-status]");
 
-  let current=null,state=null,received=0,lastRefresh=-Infinity,serverReading=0,busy=false,closed=false;
+  let current=null,state=null,received=0,lastRefresh=-Infinity,serverReading=0,busy=false,closed=false,pendingBuild=null;
   const limits=()=>({scripts:current?.builderScripts??0,recordTiming:true});
   const gameControls=get("[data-mobile-game-toggle]");
   gameControls?.addEventListener("click",()=>gameControls.setAttribute("aria-expanded",String(gameControls.getAttribute("aria-expanded")!=="true")));
@@ -108,10 +108,15 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     }catch{
       if(!closed)text(status,"Couldn't refresh your verified city. Try again.");
       return false;
-    }finally{completionGate.finish(due,monotonicNow());busy=false;if(!closed)render();}
+    }finally{
+      completionGate.finish(due,monotonicNow());busy=false;
+      if(!session.awaitingConfirmation)pendingBuild=null;
+      if(!closed)render();
+    }
   }
   function order(command,args){
     if(blocked())return false;
+    if(command==="build"||command==="field")pendingBuild={id:args.id};
     void exchange(()=>session.command(command,args));
     return true;
   }
@@ -549,7 +554,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     if(get("#rally-panel")?.open)rally.render({marches:marchOverview(),now:t,blocked:blocked(),refreshing:busy,retry:session.awaitingConfirmation,awaitServer:true});
     const threats=incoming();
     queues.render(state,t,{march,shipments,incoming:threats,dungeonIncoming:threats.filter(order=>order.cityId===active?.uid),
-      dungeonMarch:march,awaitServer:true});
+      dungeonMarch:march,awaitServer:true,pendingBuild:pendingBuild&&{...pendingBuild,retry:!busy&&session.awaitingConfirmation}});
     sound.observe(current.world.incoming);operations.render(state,t);alliance.render();renderRelief(t);cityTransfer.render();
     if(abandon){abandon.hidden=!current.abandonLevel;abandon.disabled=blocked();text(abandon,"Abandon City (level "+current.abandonLevel+" Plains)");}
     const defeat=get("[data-solo-defeat]");if(current.world.gameOver&&defeat&&!defeat.open)defeat.showModal();

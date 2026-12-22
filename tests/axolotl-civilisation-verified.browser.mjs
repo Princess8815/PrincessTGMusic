@@ -8,6 +8,7 @@ const main='/pages/axolotl-civilisation-city.html';
 const seed={economyVersion:17,city:{plan:{hall:15,roads:[7]},base:{townHall:1,tavern:1}},resources:{wood:100,stone:100,food:100,iron:100,gold:90},buildings:{tavern:1},population:0};
 const {verifiedWithStorage,verifiedRankWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
 const {civilisationWithStorage}=await import(pathToFileURL(path.join(root,'workers/cd-store/civilisation.mjs')));
+let buildReplyDelay=0,buildCommands=0,rejectBuild=false;
 let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false, verifiedReads=0, holdVerifiedRead=null,lastVerifiedReadCampaign=null;const rootPath="projects/test/databases/(default)/documents", database=new Map();
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
@@ -17,6 +18,9 @@ const server=http.createServer(async(req,res)=>{
    const bytes=[];for await(const chunk of req)bytes.push(chunk);
    const input=JSON.parse(Buffer.concat(bytes)),uid=input.idToken;
    if(input.action==="verified-read"){verifiedReads++;if(holdVerifiedRead)await holdVerifiedRead;}
+   if(rejectBuild&&input.action==="verified-command"&&input.command==="build"){
+    rejectBuild=false;buildCommands++;await pause(300);return res.writeHead(400,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Fixture rejected construction"}));
+   }
    const handler=input.action==='buy-portable'?civilisationWithStorage:input.action.startsWith('verified-rank-')?verifiedRankWithStorage:verifiedWithStorage;
    const result=await handler({read:async p=>database.get(p)??null,root:rootPath,uid,input,clock:()=>serverClock,
     commit:async writes=>{
@@ -28,6 +32,7 @@ const server=http.createServer(async(req,res)=>{
      return true;
     }});
    if(input.action==="verified-read")lastVerifiedReadCampaign=result.campaign;
+   if(input.action==="verified-command"&&input.command==="build"){buildCommands++;if(buildReplyDelay)await pause(buildReplyDelay);}
    if(dropBuildReply&&input.command==="build"){dropBuildReply=false;return res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Fixture lost the successful response"}));}
    return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(result));
   }catch(e){return res.writeHead(e.status??500,{"Content-Type":"application/json"}).end(JSON.stringify({error:e.message}));}
@@ -65,7 +70,7 @@ const server=http.createServer(async(req,res)=>{
  }catch{res.writeHead(404).end();}
 });
 server.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));
-const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{windowsHide:true,stdio:'ignore'});
+const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--mute-audio','--no-first-run','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{windowsHide:true,stdio:'ignore'});
 let ws;
 try {
  const dp=path.join(dir,'DevToolsActivePort');
@@ -92,7 +97,88 @@ try {
 
 
 
- if(process.env.CIV_LOYALTY_SMOKE==="1"){
+ if(process.env.CIV_ALLIANCE_RANK_SMOKE==="1"){
+  const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const rank=q('[data-alliance-rankings]'),dialog=q('[data-solo-alliance-dialog]'),own=q('[data-alliance-rankings] tr[data-you]');
+  const open=async()=>{await click('[data-solo-alliance]');await ready(dialog+'.open&&'+rank+'.querySelectorAll("tbody tr").length>=3');};
+  const close=async()=>{await click('[data-solo-alliance-close]');await ready('!'+dialog+'.open');};
+  const button=label=>v(`(()=>{const b=[...document.querySelectorAll('[data-solo-alliance-body] button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b||b.disabled)return false;b.click();return true;})()`);
+  const make=()=>{const seed=freshCampaign("easy",serverClock);seed.capital.prestige=2000;seed.capital.city.base.townHall=2;seed.capital.buildings.townHall=2;seed.capital.city.base.embassy=1;seed.capital.city.levels.embassy=2;const other=structuredClone(seed.capital);other.prestige=1000;seed.empire={cityCapacity:2,cities:[{id:2,x:17,y:16,region:1,state:other}]};return seed;};
+  const readRows=()=>v(`Array.from(document.querySelectorAll('[data-alliance-rankings] tbody tr'),r=>({id:r.dataset.allianceId,mine:r.hasAttribute('data-you'),rank:Number(r.cells[0].textContent.slice(1)),members:Number(r.cells[2].textContent),prestige:Number(r.cells[3].textContent.replaceAll(',',''))}))`);
+  async function check(game,playerScore){
+   const actual=await readRows();assert.equal(actual.length,game.alliances.length);
+   for(const a of actual){const row=game.alliances.find(x=>x.id===a.id),members=[...new Set(row.members)];const mine=a.id===game.playerAlliance;let sum=members.reduce((n,id)=>n+(game.rivals.find(r=>r.id===id)?.prestige??0),mine?playerScore:0);assert.equal(a.prestige,sum,a.id);assert.equal(a.members,members.length+Number(mine));assert.equal(a.mine,mine);}
+   for(let i=0;i<actual.length;i++){if(i)assert.ok(actual[i-1].prestige>=actual[i].prestige);assert.equal(actual[i].rank,1+actual.filter(a=>a.prestige>actual[i].prestige).length);}return actual;
+  }
+  await c("Page.navigate",{url:title});await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");await v(q("[data-solo-difficulty]")+".value='easy'");await click("[data-solo-new] button[type=submit]");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const seed=make(),raw=stored();raw.city=seed.capital;raw.empire={...raw.empire,...seed.empire};database.get(key).fields.payload.stringValue=JSON.stringify(raw);
+  await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await open();const first=await check(stored().ai,3000);
+  const reed=first.find(r=>r.id==="reed-pact");assert.ok(await button("Apply to join Reed Pact"));await ready(own+'?.dataset.allianceId==="reed-pact"');const joined=await check(stored().ai,3000);assert.equal(joined.find(r=>r.mine).prestige,reed.prestige+3000);
+  await close();await click('[data-empire-next]');await ready(q('[data-empire-name]')+'.textContent.includes("City 2")');await open();await check(stored().ai,3000);
+  await close();serverClock+=8*60_000;await click('[data-solo-account-save]');await ready('!'+q('[data-solo-account-save]')+'.disabled');await open();const grown=await check({...lastVerifiedReadCampaign.world.alliancePanel,rivals:lastVerifiedReadCampaign.world.rivals,playerAlliance:lastVerifiedReadCampaign.world.playerAlliance},lastVerifiedReadCampaign.totals.prestige);assert.ok(grown.some(r=>r.prestige>(joined.find(a=>a.id===r.id)?.prestige??0)),"NPC growth updates alliance totals");
+  assert.ok(await button("Leave alliance"));await ready('!'+own);await check(stored().ai,3000);
+  await v(`(()=>{const input=document.querySelector('[data-solo-alliance-body] form input');input.value='Axolotl League';input.dispatchEvent(new Event('input'));})()`);assert.ok(await button("Found Alliance"));await ready(own+'?.dataset.allianceId==="player-alliance"');assert.equal((await check(stored().ai,3000)).find(r=>r.mine).prestige,3000);
+  await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await open();assert.equal((await check(stored().ai,3000)).find(r=>r.mine).prestige,3000);
+  assert.ok(![...database.keys()].some(k=>k.startsWith('civilisationVerifiedPrestige/')),"private standings never publish a public score");
+  console.log("Verified Solo alliance standings: real rank sums, two-city empire total, join/leave/found, NPC growth and reload; no public score writes.");
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});const local=make();const file=JSON.stringify(encodeSoloFile(local));
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost'&&!localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign'))localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await open();
+  const localSave=async()=>JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')"));await check((await localSave()).ai,3000);
+  assert.ok(await button("Apply to join Reed Pact"));await ready(own+'?.dataset.allianceId==="reed-pact"');await check((await localSave()).ai,3000);
+  const bounds=await v(`(()=>{const d=document.querySelector('[data-solo-alliance-dialog]'),t=document.querySelector('[data-alliance-rankings] table');return {width:d.clientWidth,scroll:d.scrollWidth,table:t.getBoundingClientRect().width,viewport:innerWidth}})()`);assert.ok(bounds.scroll<=bounds.width+1&&bounds.table<=bounds.viewport);
+  await v(q('[data-solo-alliance-close]')+'.focus()');await c('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await c('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});assert.ok(await v(dialog+'.contains(document.activeElement)'));
+  await close();await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");await open();await check((await localSave()).ai,3000);
+  await close();await c('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await v(`window.alliancePad={id:'QA Xbox',mapping:'standard',index:0,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[alliancePad]});window.dispatchEvent(new Event('gamepadconnected'));document.querySelector('[data-solo-alliance]').focus();`);
+  await pause(200);
+  await v('alliancePad.buttons[0].pressed=true;alliancePad.buttons[0].value=1');await ready(dialog+'.open');await v('alliancePad.buttons[0].pressed=false;alliancePad.buttons[0].value=0');await pause(180);
+  await check((await localSave()).ai,3000);
+  await v('alliancePad.buttons[1].pressed=true;alliancePad.buttons[1].value=1');await ready('!'+dialog+'.open');await v('alliancePad.buttons[1].pressed=false;alliancePad.buttons[1].value=0');
+  console.log("Local mobile Solo alliance standings, membership, keyboard focus, simulated Xbox open/close, viewport fit and reload passed.");
+ } else if(process.env.CIV_BUILD_LAG_SMOKE==="1"){
+  const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const row=q('[data-city-queues] [data-city-queue=building]'),timer=row+'.querySelector("[data-queue-time]").textContent',choice='[data-building-choice="house"] button';
+  await c("Page.navigate",{url:title});await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");
+  await v(q("[data-solo-difficulty]")+".value='peaceful'");await click("[data-solo-new] button[type=submit]");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const seed=freshCampaign("peaceful",serverClock);seed.capital.resources={food:10000,wood:10000,stone:10000,iron:10000,gold:10000};seed.capital.population=0;seed.capital.city.lots={};
+  const raw=stored();raw.city=seed.capital;database.get(key).fields.payload.stringValue=JSON.stringify(raw);await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const stats=await v(`(()=>{window.longTasks=[];new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(x=>x.duration))).observe({type:'longtask'});return true;})()`);
+  await click('[data-plan-cell="19"]');await ready(q(".civ-plot-dialog")+".open");
+  buildReplyDelay=1400;const revision=stored().revision,readsBefore=verifiedReads;const start=Date.now();
+  const clickMs=await v('(()=>{const t=performance.now();'+q(choice)+'.click();return performance.now()-t;})()');
+  const initial=await v(timer);console.log(JSON.stringify({verifiedClickMs:clickMs,initial,elapsed:Date.now()-start}));
+  assert.equal(initial,"Submitting");assert.equal(await v(q('[data-plan-cell="19"]')+'.dataset.pending'),"false","not fake construction before confirmation");
+  await click(choice);await pause(150);assert.ok(buildCommands<=1);assert.equal(await v(timer),"Submitting");
+  await ready(timer+'!=="Submitting"&&'+timer+'!=="Idle"'); const acknowledgement=Date.now()-start;
+  const job=stored().city.construction;assert.equal(job.finishesAt-serverClock,7500);assert.equal(stored().revision,revision+1);assert.equal(buildCommands,1);assert.equal(verifiedReads,readsBefore,"a build command does not perform a redundant read");
+  console.log(JSON.stringify({acknowledgementMs:acknowledgement,timer:await v(timer),longTasks:await v('longTasks')}));
+  serverClock=job.finishesAt;await v('(()=>{const raw=performance.now.bind(performance);performance.now=()=>raw()+7500;})()');await ready(timer+'==="Idle"');
+  await v('performance.now=Performance.prototype.now.bind(performance)');
+  // The same order ID is retried if Firebase accepted the job but the reply was lost.
+  const unknownRevision=stored().revision;dropBuildReply=true;buildReplyDelay=0;
+  const empty=await v('[...document.querySelectorAll("[data-plan-cell]")].find(x=>x.dataset.terrain==="empty").getAttribute("data-plan-cell")');
+  await click('[data-plan-cell="'+empty+'"]');await ready(q(".civ-plot-dialog")+".open");await click(choice);
+  await ready(timer+'==="Confirm order"');assert.equal(stored().revision,unknownRevision+1);
+  assert.equal(await v(q('[data-plan-cell="'+empty+'"]')+'.dataset.pending'),"false");
+  await click('[data-solo-account-save]');await ready(timer+'!=="Confirm order"&&'+timer+'!=="Submitting"&&'+timer+'!=="Idle"');assert.equal(stored().revision,unknownRevision+1,"same order retry does not double charge");
+  console.log("Lost build response remains visibly unconfirmed and same-order retry does not duplicate the paid order.");
+  serverClock=stored().city.construction.finishesAt;await click('[data-solo-account-save]');await ready(timer+'==="Idle"');
+  const beforeRejection=stored().revision;rejectBuild=true;
+  const nextEmpty=await v('[...document.querySelectorAll("[data-plan-cell]")].find(x=>x.dataset.terrain==="empty").getAttribute("data-plan-cell")');
+  await click('[data-plan-cell="'+nextEmpty+'"]');await ready(q(".civ-plot-dialog")+".open");await click(choice);await ready(timer+'==="Submitting"');await ready(timer+'==="Idle"');
+  assert.equal(stored().revision,beforeRejection);assert.equal(await v(q('[data-plan-cell="'+nextEmpty+'"]')+'.dataset.pending'),"false");
+  assert.ok((await v(q('[data-solo-account-status]')+'.textContent')).includes("Fixture rejected construction"));
+  console.log("Rejected build clears submitting state and no resources/revision change occurs.");
+  const local=structuredClone(seed);local.savedAt=serverClock;local.capital.lastTickAt=serverClock;local.ai.updatedAt=serverClock;
+  const file=JSON.stringify(encodeSoloFile(local));await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost'&&!localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign'))localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  await v(`(()=>{window.longTasks=[];new PerformanceObserver(list=>longTasks.push(...list.getEntries().map(x=>x.duration))).observe({type:'longtask'});return true;})()`);
+  await click('[data-plan-cell="19"]');await ready(q(".civ-plot-dialog")+".open");
+  const localMs=await v('(()=>{const t=performance.now();'+q(choice)+'.click();return performance.now()-t;})()');await ready(row+'.dataset.idle==="false"');
+  console.log(JSON.stringify({localClickMs:localMs,timer:await v(timer),longTasks:await v('longTasks')}));
+  const localJob=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')")).capital.construction;await v('window.ts='+localJob.finishesAt);await ready(timer+'==="Idle"');
+ } else if(process.env.CIV_LOYALTY_SMOKE==="1"){
   const key="civilisationVerified/alice",q=s=>"document.querySelector("+JSON.stringify(s)+")",stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
   const tax=q("#civ-tax"),loyal=q('[data-village="loyalty"]'),target=q('[data-village="loyalty-target"]'),pop=q('[data-village="population"]'),growth=q('[data-village="growth"]'),grievance=q('[data-village="grievance"]');
   const actual=(l,p)=>ready(loyal+'?.textContent==='+JSON.stringify(l+"%")+'&&'+pop+'.textContent==='+JSON.stringify(p+" / 100"));
@@ -181,7 +267,7 @@ try {
   // Actual 10x house build, with no manual account refresh.
   await click('[data-plan-cell="19"]');await ready(q(".civ-plot-dialog")+".open");
   await click('[data-building-choice="house"] button');
-  await ready(q(building)+'.dataset.idle==="false"');
+  await ready(q(building)+'.dataset.idle==="false"&&'+timer(building)+'!=="Submitting"');
   let job=stored().city.construction;assert.equal(job.id,"house");assert.equal(job.finishesAt-serverClock,7500);
   const fixedOther=stored().empire.cities[0].state.buildings.house??0,initialRevision=stored().revision;
   // The completion read is held in flight, proving no local completion or duplicate request.
@@ -231,7 +317,7 @@ try {
   await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});
   await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
   await click('[data-plan-cell="19"]');await ready(q(".civ-plot-dialog")+".open");await click('[data-building-choice="house"] button');
-  await ready(q(building)+'.dataset.idle==="false"');
+  await ready(q(building)+'.dataset.idle==="false"&&'+timer(building)+'!=="Submitting"');
   job=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')")).capital.construction;
   await v("window.ts="+job.finishesAt);
   await ready(timer(building)+'==="Idle"');

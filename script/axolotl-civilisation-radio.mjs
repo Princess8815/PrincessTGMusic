@@ -1,7 +1,7 @@
-import {bindSiteMusic} from "./site-music-tabs.mjs";
+import {bindSiteMusic} from "./site-music-tabs.mjs?v=explicit-radio-owner-1";
 import {loadRadioStations,radioTrackUrl} from "../rpg/script/radio-catalog.js?v=station-editorial-1";
 import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=store-radio-1";
-import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=rotation-ads-2";
+import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=rotation-ads-3-cadence";
 import {stationPresentation} from "../rpg/script/radio-station-ads.js?v=3";
 
 export const cityRadioStations=stations=>stations.filter(station=>station.id!==STARLIGHT_STATION);
@@ -51,9 +51,10 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
     const adOffset=slot.track.ad?(continuing&&wall-slot.start<=350?0:Math.max(0,(wall-slot.start)/1000)):null;
     if(slot.track.ad)activeAd={station:station.id,position:0,progressAt:performance.now(),failed:false};
     audio.pause(); // Never leave the preceding segment playing while changing source.
+    audio.removeAttribute("src");audio.load(); // Flush the retiring decoder before assigning the next slot.
     audio.src=url;
     audio.onloadedmetadata=()=>{
-      if(version!==serial||!wanted)return;
+      if(version!==serial||!wanted||audio.currentSrc!==new URL(url,root.ownerDocument.baseURI).href)return;
       const offset=adOffset??Math.max(0,(clock()-slot.start)/1000);
       if(Number.isFinite(audio.duration)&&offset<audio.duration)audio.currentTime=offset;
     };
@@ -73,6 +74,7 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
     if(wanted)loop=setInterval(playSlot,300);
   }
   const tabs=bindSiteMusic(audio,{
+    autoClaim:false, // Radio has its own Play control; a stale media event may never claim playback.
     title:()=>currentTitle||"Civilisation Radio",
     pause:()=>{stop(false);note("Radio paused.");},
     resume:play,

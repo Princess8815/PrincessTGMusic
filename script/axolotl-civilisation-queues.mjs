@@ -37,7 +37,7 @@ export function selectedCityShipments(transport,cityId,cities=[],now=0,{awaitSer
     return [{...order,receiving,shipment:true,name,queueId:"shipment:"+order.origin+":"+order.arrivesAt}];
   }).sort((a,b)=>(a.returnsAt??a.arrivesAt)-(b.returnsAt??b.arrivesAt)||a.origin-b.origin);
 }
-export function cityQueueRows(state,now,{march=state.expeditions?.march,awaitServer=false}={}){
+export function cityQueueRows(state,now,{march=state.expeditions?.march,awaitServer=false,pendingBuild=null}={}){
   const job=state.construction, tech=state.research;
   let building=idle("building","No building order"), research=idle("research","No research order");
   if(job){
@@ -50,6 +50,10 @@ export function cityQueueRows(state,now,{march=state.expeditions?.march,awaitSer
     const direction=job.downgrade?"down":"up";
     const detail=target===0?"Removing "+label:(direction==="down"?"Downgrading ":current?"Upgrading ":"Building ")+label+" to Lv "+n.format(target);
     building={kind:"building",label,detail,target,direction,time:awaitServer&&job.finishesAt<=now?"Confirming":remaining(job.finishesAt,now)};
+  }
+  if(!job&&pendingBuild){
+    const label=CITY_CATALOG[pendingBuild.id]?.label??FIELD_INFO[pendingBuild.id]?.label??pendingBuild.id;
+    building={kind:"building",label,detail:pendingBuild.retry?"Confirm previous construction order with Firebase":"Waiting for Firebase to accept construction",time:pendingBuild.retry?"Confirm order":"Submitting",pending:true};
   }
   if(tech){
     const label=TECH[tech.id]?.label??tech.id;
@@ -235,7 +239,7 @@ function mountQueuePanel(panel,doc,schedulePlacement=()=>{}){
         visible.summary.hidden=Boolean(row.idle);
         const direction=row.direction??"";
         if(visible.summary.dataset.direction!==direction)visible.summary.dataset.direction=direction;
-        const label=row.idle?"":row.label, target=row.idle?"":">> "+n.format(row.target);
+        const label=row.idle?"":row.label, target=row.idle||row.pending?"":">> "+n.format(row.target);
         if(visible.copy.textContent!==label)visible.copy.textContent=label;
         if(visible.target.textContent!==target)visible.target.textContent=target;
         const arrow=direction==="up"?"↑":direction==="down"?"↓":"";

@@ -14,6 +14,15 @@ test("city queue shows live work, target levels, and outbound versus return time
  assert.equal(cityQueueRows(state,7000)[2].time,"2s");
  assert.match(cityQueueRows(state,7000)[2].detail,/Returning/);
 });
+test("unconfirmed build submission never displays a fake countdown or target level",()=>{
+ const state={buildings:{},troops:{}};
+ const pendingBuild={id:"house"};
+ const row=cityQueueRows(state,0,{pendingBuild})[0];
+ assert.equal(row.time,"Submitting");assert.equal(row.label,"House");assert.equal(row.target,undefined);
+ assert.equal(queueTiming(state,"building"),null);assert.equal(state.construction,undefined);
+ assert.equal(cityQueueRows(state,0,{pendingBuild:{...pendingBuild,retry:true}})[0].time,"Confirm order");
+ assert.equal(cityQueueRows(state,0)[0].idle,true);
+});
 test("idle marching counts only troops a city's Rally Station can send",()=>{
  const state={buildings:{rallyStation:2},troops:{worker:20000,warrior:17000}};
  const [building,research,march]=cityQueueRows(state,0);

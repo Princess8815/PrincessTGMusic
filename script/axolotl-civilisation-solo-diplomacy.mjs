@@ -1,5 +1,27 @@
 import {soloJoinRequirement} from "./axolotl-civilisation-solo-ai.mjs?v=production-cap-1";
 
+// These are private campaign standings, not the individual public high-score boards.
+// Alliance.prestige is the entry requirement; use current member prestige instead.
+export function soloAllianceStandings(game,playerPrestige){
+  const score=value=>Number.isSafeInteger(value)&&value>=0?BigInt(value):0n;
+  const rivals=new Map((game.rivals??[]).map(r=>[r.id,r])),seen=new Set(),allianceIds=new Set();
+  const rows=[];
+  for(const alliance of game.alliances??[]){
+    if(allianceIds.has(alliance.id))continue;
+    allianceIds.add(alliance.id);
+    const mine=alliance.id===game.playerAlliance;
+    let members=Number(mine),prestige=mine?score(playerPrestige):0n;
+    for(const id of alliance.members??[]){
+      if(seen.has(id)||!rivals.has(id))continue;
+      seen.add(id);members++;prestige+=score(rivals.get(id).prestige);
+    }
+    rows.push({id:alliance.id,name:alliance.name,mine,members,prestige});
+  }
+  rows.sort((a,b)=>a.prestige>b.prestige?-1:a.prestige<b.prestige?1:a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  let rank=0,previous;
+  return rows.map((row,i)=>{if(row.prestige!==previous){rank=i+1;previous=row.prestige;}return {...row,rank};});
+}
+
 export function mountSoloAlliance(root,{state,stats,cities,action}){
   const doc=root.ownerDocument, button=doc.querySelector("[data-solo-alliance]"), dialog=root.querySelector("[data-solo-alliance-dialog]");
   if(!button||!dialog)return {render(){}};
@@ -9,6 +31,25 @@ export function mountSoloAlliance(root,{state,stats,cities,action}){
     const b=make("button",label);b.type="button";b.disabled=disabled;
     b.addEventListener("click",()=>run(kind,args));return b;
   };
+  const rankings=make("section"),rankTitle=make("h3","Alliance rankings"),rankNote=make("p"),table=make("table"),head=make("thead"),header=make("tr"),tbody=make("tbody");
+  rankings.className="civ-alliance-rankings";rankings.dataset.allianceRankings="";
+  rankNote.dataset.allianceOwnRank="";rankTitle.id="civ-alliance-rank-title";table.setAttribute("aria-labelledby",rankTitle.id);
+  for(const label of ["Rank","Alliance","Members","Prestige"]){const column=make("th",label);column.scope="col";header.append(column);}
+  head.append(header);table.append(head,tbody);rankings.append(rankTitle,rankNote,table);body.before(rankings);
+  const format=new Intl.NumberFormat();
+  let rankingKey="";
+  function renderRankings(game,playerPrestige){
+    const rows=soloAllianceStandings(game,playerPrestige);
+    const stamp=JSON.stringify(rows.map(row=>[row.id,row.name,row.rank,row.members,String(row.prestige),row.mine]));
+    if(stamp===rankingKey)return;rankingKey=stamp;
+    const own=rows.find(row=>row.mine);
+    rankNote.textContent=own?"Your alliance: #"+own.rank+" of "+rows.length+" | "+format.format(own.prestige)+" Prestige":"Independent. Join or found an alliance to enter the standings.";
+    tbody.replaceChildren(...rows.map(row=>{
+      const tr=make("tr");tr.dataset.allianceId=row.id;tr.toggleAttribute("data-you",row.mine);
+      for(const value of ["#"+row.rank,row.name+(row.mine?" (yours)":""),String(row.members),format.format(row.prestige)])tr.append(make("td",value));
+      return tr;
+    }));
+  }
   let key="",nameDraft="";
   button.addEventListener("click",()=>{if(!dialog.open)dialog.showModal();render();});
   const run=async(kind,args)=>{
@@ -22,6 +63,7 @@ export function mountSoloAlliance(root,{state,stats,cities,action}){
     if(!dialog.open)return;
     if(game.gameOver){dialog.close();return;}
     const active=game.alliances.find(a=>a.id===game.playerAlliance), score=stats();
+    renderRankings(game,score.prestige);
     const metrics={prestige:score.prestige,townHall:score.townHall,troops:score.troops,attacksWon:score.attacksWon,embassyLevel:score.embassyLevel};
     const next=JSON.stringify([game.alliances,game.tasks,game.incoming,game.plans,game.events.slice(-8),metrics]);
     if(next===key)return;key=next;

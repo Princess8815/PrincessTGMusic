@@ -173,7 +173,7 @@ test('drops an expired snapshot when upstream becomes unavailable',async()=>{
  assert.deepEqual(await response.json(),{error:'Radio catalogue temporarily unavailable'});
 });
 
-test('each station airs just its fixed recording from the same three, once per full pass',()=>{
+test('each station airs only its assigned recording in an existing spaced commercial break',()=>{
  const tracks=Array.from({length:10},(_,i)=>({path:'audio/Track-'+i+'.mp3',durationSeconds:60+i}));
  const ptgFiles=new Set(STATION_AD_CATALOG.map(ad=>'/rpg/assets/radio/'+ad.file));
  assert.equal(ptgFiles.size,3);
@@ -181,29 +181,31 @@ test('each station airs just its fixed recording from the same three, once per f
  const base={ads:[legacy]};
  assert.deepEqual(Object.values(OTHER_STATION_SPOTS).slice(0,5),[0,1,0,2,1]);
  for(const id of [...STATION_AD_CATALOG.map(ad=>ad.station),...Object.keys(OTHER_STATION_SPOTS)]){
-  const station={id,tracks};
+  const station={id,tracks},reversed={id,tracks:[...tracks].reverse()};
   const assignment=STATION_AD_CATALOG.find(row=>row.station===id)??STATION_AD_CATALOG[OTHER_STATION_SPOTS[id]];
   const expected={path:'/rpg/assets/radio/'+assignment.file,durationSeconds:assignment.durationSeconds};
-  let cursor=Date.UTC(2026,11,16),played=0,spots=0,ordinary=0;
-  for(let i=0;played<40||spots<4;i++){
-   assert.ok(i<100,'must never skip a pass');
-   const slot=radioMusicSlot(station,cursor,stationPresentation(id,base));
+  let cursor=Date.UTC(2026,11,16),played=0,spots=0,ordinary=0,lastAssigned=null;
+  for(let i=0;played<140;i++){
+   assert.ok(i<250,'schedule must advance');
+   const presentation=stationPresentation(id,base);
+   const slot=radioMusicSlot(station,cursor,presentation);
+   assert.deepEqual(slot,radioMusicSlot(reversed,cursor,stationPresentation(id,base)));
    assert.equal(slot.start,cursor);
    assert.ok(slot.end>cursor);
    if(ptgFiles.has(slot.track.path)){
     assert.equal(slot.track.path,expected.path);
-    assert.equal(played,5+10*spots);
+    assert.equal(played%4,0,'assigned ad occupies an existing four-song break');
     assert.equal(slot.end-slot.start,Math.round(expected.durationSeconds*1000));
-    spots++;
-   }else if(slot.track.path===legacy.path){ordinary++;}
+    if(lastAssigned!==null)assert.ok(slot.start-lastAssigned>=20*60000&&slot.start-lastAssigned<=40*60000,'short-duration songs stay near target, no per-pass ad spam');
+    lastAssigned=slot.start;spots++;
+   }else if(slot.track.path===legacy.path){ordinary++;assert.equal(played%4,0);}
    else played++;
    cursor=slot.end;
   }
-  assert.equal(spots,4);
-  assert.equal(ordinary,9);
+  assert.ok(spots>=4&&ordinary>0);
+  assert.equal(spots+ordinary,Math.floor((played-1)/4),'no additional commercial insertion over songs');
  }
 });
-
 test('the three Sanctuary recordings stay on their respective car stations',async()=>{
  const origin=Date.UTC(2026,11,16);
  const expected=new Map([["harbor-drive",["duck","Duck",31.23]],["summit-sessions",["refridge","Refridge",28.18]],["grandtour-afterhours",["starlight-show","Starlight Show",39.98]]]);

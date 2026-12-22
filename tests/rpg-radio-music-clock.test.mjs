@@ -48,3 +48,34 @@ test("a featured episode promo airs on every station without removing ordinary b
   assert.equal(radioMusicSlot(s,epoch+39400,p).track,tracks[0]);
  }
 });
+
+test("song passes contain each recording once and bound repeat spacing across shuffled boundaries",()=>{
+ const songs=Array.from({length:68},(_,i)=>({path:"audio/Unique-"+i+".mp3",title:"Unique "+i,durationSeconds:180+i}));
+ const s={id:"custom-metal-spacing",tracks:songs},other={id:s.id,tracks:[...songs].reverse()};
+ const p={ads:[{path:"/rpg/assets/radio/legacy.mp3",ad:true,durationSeconds:5}],rotationAds:[{path:"/rpg/assets/radio/assigned.mp3",ad:true,durationSeconds:70.19}]};
+ let t=epoch,index=0,adCount=0,assigned=0;const recent=new Map(),passes=[];
+ while(index<68*30){
+  const slot=radioMusicSlot(s,t,p);assert.equal(slot.start,t);assert.deepEqual(slot,radioMusicSlot(other,t,p));t=slot.end;
+  if(slot.track.ad){assert.equal(index%4,0);adCount++;if(slot.track.path.endsWith("assigned.mp3"))assigned++;continue;}
+  const path=slot.track.path;
+  if(recent.has(path))assert.ok(index-recent.get(path)>=57,"at least 56 intervening songs");
+  recent.set(path,index);
+  const pass=Math.floor(index/68);(passes[pass]??=[]).push(path);index++;
+ }
+ for(const pass of passes)assert.equal(new Set(pass).size,68);
+ assert.ok(new Set(passes.map(pass=>pass.join("|"))).size>1,"passes still vary");
+ assert.equal(adCount,Math.floor((index-1)/4),"no additional commercial break");
+ assert.ok(assigned>0&&assigned<adCount);
+});
+
+test("equivalent recording aliases cannot be selected twice in a pass",()=>{
+ const a={path:"audio/Alpha.mp3",title:"Alpha",durationSeconds:30,id:"recording-1"};
+ const alias={path:"audio/%41lpha.mp3",title:"Alpha copy",durationSeconds:30,url:"https://firebasestorage.googleapis.com/v0/b/example/o/audio%2FAlpha.mp3?alt=media&token=old"};
+ const alias2={path:"audio/Alternate.mp3",title:"different path",durationSeconds:30,id:"recording-1",audioUrl:"https://firebasestorage.googleapis.com/v0/b/example/o/audio%2FAlpha.mp3?alt=media&token=new"};
+ const b={path:"audio/Beta.mp3",title:"Alpha",durationSeconds:30,id:"recording-2"};
+ const s={id:"aliases",tracks:[a,alias,alias2,b]};
+ let t=epoch;const pass=[];
+ for(let i=0;i<4;i++){const z=radioMusicSlot(s,t);pass.push(z.track.path);t=z.end;}
+ assert.equal(new Set(pass).size,2);assert.equal(new Set(pass.slice(0,2)).size,2);
+ assert.ok(pass.includes(b.path),"a separate recording with the same title is not discarded");
+});

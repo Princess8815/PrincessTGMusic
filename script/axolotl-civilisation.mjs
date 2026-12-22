@@ -24,7 +24,7 @@ import {npcCities,npcCityAt,forgetNpcSite} from "./axolotl-civilisation-npc-worl
 import {abandonedCity,abandonedDefense,abandonedAssault,restoreAbandonedRecord} from "./axolotl-civilisation-abandoned.mjs?v=production-cap-1";
 import {territoryTile,territoryKey,restoreTerritoryHoldings,territoryBonuses,TERRITORY_LEVEL_PERIOD_MS} from "./axolotl-civilisation-territory.mjs?v=production-cap-1";
 import {settlementQuote,settlementSite,reserveSettlement,refundSettlement,stockFoundedCity} from "./axolotl-civilisation-settlement.mjs?v=production-cap-1";
-import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=production-cap-1";
+import {mountSoloAlliance} from "./axolotl-civilisation-solo-diplomacy.mjs?v=alliance-rank-1";
 import {attackReportHasIntel,resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
 import {applyCityRaidGrievance,cityMaximumLoyalty,cityTargetLoyalty,cityLoyaltyQuote,applyCityLoyaltyAction,LOYALTY_INTERVAL} from "./axolotl-civilisation-loyalty.mjs?v=city-administration-2";
 import {admitWounded,splitCasualties,recoveryPercent,honorDelta} from "./axolotl-civilisation-hospital.mjs?v=production-cap-1";
@@ -44,7 +44,7 @@ import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=production-cap-
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=production-cap-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=production-cap-1";
+import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=build-feedback-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=production-cap-1";
 import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=production-cap-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=production-cap-1";
@@ -2344,7 +2344,7 @@ function startCityRadio(root){
   const mount=()=>{
     if(pending||radio||disposed)return;
     pending=true;
-    void import("./axolotl-civilisation-radio.mjs?v=verified-radio-2").then(m=>{
+    void import("./axolotl-civilisation-radio.mjs?v=verified-radio-3-cadence").then(m=>{
       if(disposed)return;
       radio=m.mountCityRadio(root);
       icon.removeEventListener("click",earlyOpen);
@@ -2415,7 +2415,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=loyalty-pop-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=build-feedback-1-alliance-rank-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});

@@ -3,7 +3,7 @@ import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,curren
 import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
-import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=rotation-ads-2";
+import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=rotation-ads-3-cadence";
 import {stationPresentation} from "./radio-station-ads.js?v=3";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;

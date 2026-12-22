@@ -45,37 +45,87 @@ function shuffle(items,seed){
  for(let i=order.length-1;i>0;i--){h^=h<<13;h^=h>>>17;h^=h<<5;const j=(h>>>0)%(i+1);[order[i],order[j]]=[order[j],order[i]];}
  return order;
 }
+// The released recording, not a mutable title or signed stream token, is the identity.
+function canonicalRecording(value){
+ if(typeof value!=="string"||!value.trim())return null;
+ let key=value.trim();
+ try{
+  if(/^https?:\/\//i.test(key)){
+   const url=new URL(key);
+   const object=url.hostname==="firebasestorage.googleapis.com"&&url.pathname.match(/\/o\/(.+)$/);
+   key=object?object[1]:url.origin+url.pathname;
+  }
+  key=decodeURIComponent(key);
+ }catch{}
+ return key.normalize("NFKC").replace(/\\/g,"/").replace(/^\.\//,"").replace(/\s+/g," ").toLowerCase();
+}
+function uniqueSongRows(tracks){
+ const candidates=rows(tracks).filter(row=>!row.track.ad&&!row.track.program),parents=candidates.map((_,i)=>i),seen=new Map();
+ const find=i=>{while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;};
+ for(const [index,{track}] of candidates.entries()){
+  const keys=[track.path,track.audioUrl,track.url].map(canonicalRecording).filter(Boolean).map(key=>"recording:"+key);
+  for(const field of ["recordingId","audioId","id"]){const key=canonicalRecording(track[field]);if(key)keys.push("id:"+key);}
+  for(const key of keys){if(seen.has(key)){const a=find(index),b=find(seen.get(key));parents[Math.max(a,b)]=Math.min(a,b);}else seen.set(key,index);}
+ }
+ return candidates.filter((_,index)=>find(index)===index);
+}
+// A full playlist pass is still randomized, but each recording stays within a stable
+// position band across passes. Independent unrestricted shuffles could repeat
+// the last song immediately at the start of the next pass.
+function spacedSongPass(tracks,stationId,cycle,pass){
+ const bands=shuffle(tracks,stationId+":recording-bands:v1");
+ const size=Math.min(12,Math.max(1,Math.ceil(bands.length/4))),order=[];
+ for(let from=0;from<bands.length;from+=size)order.push(...shuffle(bands.slice(from,from+size),stationId+":song-band:"+cycle+":"+pass+":"+from));
+ return order;
+}
 function gcd(a,b){return b?gcd(b,a%b):a;}
 function lineup(station,presentation){
  const known=cache.get(station);if(known?.presentation===presentation)return known;
- const tracks=rows(station.tracks).filter(x=>!x.track.ad&&!x.track.program);
+ const tracks=uniqueSongRows(station.tracks);
  const idClip=presentation.ids?.[station.id]??((station.id.startsWith("custom-")||station.id==="lobster-party")?null:presentation.ids?.mix);
  const stationId=idClip?.stationId?rows([idClip])[0]:null;
  const intros=new Map();
  for(const song of tracks){const dj=presentation.dj?.[song.track.path];const row=dj?.announcement?rows([dj])[0]:null;if(row)intros.set(song.track.path,row);}
  const promos=shuffle(rows(presentation.ads).filter(x=>x.track.ad),station.id+":ads");
- // Station-exclusive commercials run once per pass through the full song lineup.
+ // Assigned commercials are first-class entries in existing breaks, never a second insertion.
  const rotationAds=rows(presentation.rotationAds).filter(x=>x.track.ad);
  const feature=presentation.featuredPromo?.ad?rows([presentation.featuredPromo])[0]:null;
  const releasePromo=presentation.releasePromo?.ad?rows([presentation.releasePromo])[0]:null;
- const breaksEnabled=promos.length>0||!!feature||!!releasePromo;
- const repeats=tracks.length&&breaksEnabled?TRACKS_PER_BREAK/gcd(TRACKS_PER_BREAK,tracks.length):1;
- const breaks=Array.from({length:breaksEnabled?tracks.length*repeats/TRACKS_PER_BREAK:0},(_,i)=>promos[i%promos.length]);
- const total=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0)*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+(feature?.duration??0)+(releasePromo?.duration??0),0)+rotationAds.reduce((n,t)=>n+t.duration,0)*repeats;
- const result={presentation,tracks,stationId,intros,breaks,feature,releasePromo,rotationAds,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
+ const breaksEnabled=promos.length>0||rotationAds.length>0||!!feature||!!releasePromo;
+ let repeats=tracks.length&&breaksEnabled?TRACKS_PER_BREAK/gcd(TRACKS_PER_BREAK,tracks.length):1;
+ const trackDuration=tracks.reduce((n,t)=>n+t.duration+(stationId?.duration??0)+(intros.get(t.track.path)?.duration??0),0);
+ const breakDuration=(feature?.duration??0)+(releasePromo?.duration??0);
+ const genericMean=promos.length?promos.reduce((n,t)=>n+t.duration,0)/promos.length:0;
+ // Aim for roughly 25 elapsed minutes between assigned spots; spread a fixed number
+ // across the four-song break positions so cycle lengths remain shared and deterministic.
+ const target=25*60*1000;
+ const estimate=()=>trackDuration*repeats+(breaksEnabled?tracks.length*repeats/TRACKS_PER_BREAK:0)*(breakDuration+genericMean);
+ if(rotationAds.length&&tracks.length){
+  const count=tracks.length*repeats/TRACKS_PER_BREAK;
+  repeats*=Math.max(1,Math.round(target/Math.max(1,estimate())),Math.ceil((rotationAds.length+(promos.length?1:0))/count));
+ }
+ const count=breaksEnabled?tracks.length*repeats/TRACKS_PER_BREAK:0;
+ const assignedCount=rotationAds.length&&count?Math.min(count-(promos.length&&count>1?1:0),Math.max(rotationAds.length,Math.round(estimate()/target),1)):0;
+ const assigned=new Map(Array.from({length:assignedCount},(_,i)=>[Math.floor(i*count/assignedCount),rotationAds[i%rotationAds.length]]));
+ let generic=0;
+ const breaks=Array.from({length:count},(_,i)=>assigned.get(i)??promos[generic++%promos.length]);
+ const total=trackDuration*repeats+breaks.reduce((n,t)=>n+(t?.duration??0)+breakDuration,0);
+ const result={presentation,tracks,stationId,intros,breaks,assigned,feature,releasePromo,repeats,total,cycle:null,slots:[]};cache.set(station,result);return result;
 }
 function cycleRows(schedule,stationId,cycle){
  if(schedule.cycle===cycle)return schedule.slots;
- const {tracks,repeats,stationId:ident,intros,breaks,feature,releasePromo,rotationAds}=schedule,out=[],spots=shuffle(breaks,stationId+":break:"+cycle);
- let cursor=0,count=0;
+ const {tracks,repeats,stationId:ident,intros,breaks,assigned,feature,releasePromo}=schedule,out=[];
+ const generic=shuffle(breaks.filter((_,i)=>!assigned.has(i)),stationId+":break:"+cycle);
+ let cursor=0,count=0,genericIndex=0;
  const add=row=>{if(row){out.push({...row,from:cursor,until:cursor+row.duration});cursor+=row.duration;}};
  for(let pass=0;pass<repeats;pass++){
-  const order=shuffle(tracks,stationId+":song:"+cycle+":"+pass);
-  const adAfter=Math.max(1,Math.ceil(order.length/2));
-  for(const [index,t] of order.entries()){
+  const order=spacedSongPass(tracks,stationId,cycle,pass);
+  for(const t of order){
    add(ident);add(intros.get(t.track.path));add(t);
-   if(++count%TRACKS_PER_BREAK===0){add(feature);add(releasePromo);add(spots[count/TRACKS_PER_BREAK-1]);}
-   if(index+1===adAfter)for(const ad of rotationAds)add(ad);
+   if(++count%TRACKS_PER_BREAK===0){
+    const index=count/TRACKS_PER_BREAK-1;
+    add(feature);add(releasePromo);add(assigned.get(index)??generic[genericIndex++]);
+   }
   }
  }
  schedule.cycle=cycle;schedule.slots=out;return out;

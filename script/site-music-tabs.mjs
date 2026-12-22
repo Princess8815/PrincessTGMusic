@@ -83,12 +83,16 @@ export function createMusicTabs(host,{now=Date.now}={}) {
 
 const bus=typeof window!=="undefined" && window.top===window ? createMusicTabs(window) : null;
 const noop={claim(){},update(){},release(){},owns(){return true;}};
-export function bindSiteMusic(audio,{title,pause=()=>audio.pause(),resume=()=>audio.play(),onYield=()=>{}}={}){
+export function bindSiteMusic(audio,{title,pause=()=>audio.pause(),resume=()=>audio.play(),onYield=()=>{},autoClaim=true}={}){
   if(!bus)return noop;
   const owner=bus.bind({title:title??(()=>document.title.split(" | ")[0]),isPlaying:()=>!audio.paused,
     pause,resume,yield:reason=>{onYield(reason);audio.pause();}});
   // Native media controls can start playback without the surrounding play button.
-  audio.addEventListener("play",()=>{if(!audio.paused && !owner.owns())owner.claim();});
+  audio.addEventListener("play",()=>{
+    if(audio.paused||owner.owns())return;
+    if(autoClaim)owner.claim();
+    else {pause();audio.pause();} // A queued play event cannot steal ownership from a new listener.
+  });
   audio.addEventListener("playing",()=>owner.update(true));
   audio.addEventListener("pause",()=>{if(audio.paused)owner.update(false);});
   audio.addEventListener("ended",()=>owner.update(false));
