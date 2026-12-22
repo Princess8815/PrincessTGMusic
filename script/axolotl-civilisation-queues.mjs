@@ -37,7 +37,7 @@ export function selectedCityShipments(transport,cityId,cities=[],now=0,{awaitSer
     return [{...order,receiving,shipment:true,name,queueId:"shipment:"+order.origin+":"+order.arrivesAt}];
   }).sort((a,b)=>(a.returnsAt??a.arrivesAt)-(b.returnsAt??b.arrivesAt)||a.origin-b.origin);
 }
-export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
+export function cityQueueRows(state,now,{march=state.expeditions?.march,awaitServer=false}={}){
   const job=state.construction, tech=state.research;
   let building=idle("building","No building order"), research=idle("research","No research order");
   if(job){
@@ -49,12 +49,12 @@ export function cityQueueRows(state,now,{march=state.expeditions?.march}={}){
     const target=job.downgrade?Math.max(0,(job.level??current)-1):current+1;
     const direction=job.downgrade?"down":"up";
     const detail=target===0?"Removing "+label:(direction==="down"?"Downgrading ":current?"Upgrading ":"Building ")+label+" to Lv "+n.format(target);
-    building={kind:"building",label,detail,target,direction,time:remaining(job.finishesAt,now)};
+    building={kind:"building",label,detail,target,direction,time:awaitServer&&job.finishesAt<=now?"Confirming":remaining(job.finishesAt,now)};
   }
   if(tech){
     const label=TECH[tech.id]?.label??tech.id;
     const target=tech.targetLevel??((state.techLevels?.[tech.id]??0)+1);
-    research={kind:"research",label,target,detail:"Researching "+label+" to Lv "+n.format(target),direction:"up",time:remaining(tech.finishesAt,now)};
+    research={kind:"research",label,target,detail:"Researching "+label+" to Lv "+n.format(target),direction:"up",time:awaitServer&&tech.finishesAt<=now?"Confirming":remaining(tech.finishesAt,now)};
   }
   const level=state.buildings?.rallyStation??0,cap=marchCapacity(state);
   const stationed=count(state.troops), ready=Math.min(stationed,cap);

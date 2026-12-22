@@ -128,7 +128,7 @@ export function mountFields(root,actions){
       const stats=fieldStats(state,id,level);
       const details=row.pending?"":"Full crew: "+fmt.format(stats.workers)+" · Full output: "+fmt.format(stats.output)+(state.classicResources?"/h":"/s")+" before bonuses."+
         (stats.capacity?" · Adds "+fmt.format(stats.capacity)+" "+FIELD_INFO[id].resource+" capacity before Warehouse bonuses.":"")+" ";
-      text(info,details+(pending?(row.pending?"Construction":job.downgrade?"Downgrade":"Upgrade")+" finishes in "+Math.max(0,Math.ceil((job.finishesAt-time)/1000))+"s.":price(q)));
+      text(info,details+(pending?(job.finishesAt<=time?"Confirming completion.":(row.pending?"Construction":job.downgrade?"Downgrade":"Upgrade")+" finishes in "+Math.ceil((job.finishesAt-time)/1000)+"s."):price(q)));
       if(teardown){teardown.hidden=!actions.teardown||pending;teardown.disabled=busy;}
       if(pending&&job.downgrade)upgrade.hidden=true;
       upgrade.dataset.buildAction=String(!pending);

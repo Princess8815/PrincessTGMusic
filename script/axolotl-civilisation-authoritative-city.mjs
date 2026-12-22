@@ -1,5 +1,6 @@
 import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {marchRefreshDue} from "./axolotl-civilisation-march-clock.mjs";
+import {createCompletionRefreshGate} from "./axolotl-civilisation-completion-clock.mjs?v=1";
 import {mountInfinityDungeon} from "./axolotl-civilisation-infinity-ui.mjs?v=march-sync-1";
 import {mountCityTransfer} from "./axolotl-civilisation-city-transfer-ui.mjs?v=city-shipment-2";
 import {mountRallyMarches} from "./axolotl-civilisation-rally-ui.mjs?v=city-shipment-2";
@@ -11,8 +12,8 @@ import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resourc
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs?v=fullscreen-1";
 import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-housing-ui-1";
 import {soloHouseCapacity} from "./axolotl-civilisation-solo-housing.mjs";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
-import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=shipment-queue-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=completion-clock-1";
+import {mountCityQueues,dungeonQueueMarch,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=completion-clock-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
 import {mountExpeditions} from "./axolotl-civilisation-expeditions-ui.mjs?v=city-shipment-2";
 import {ANCIENT_CITIES,ancientCity} from "./axolotl-civilisation-ancient.mjs";
@@ -80,10 +81,14 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     if(current.migratedSavedCity&&rankPublish)text(rankPublish,"Publish saved-city score");
   }
   const blocked=()=>closed||busy||session.awaitingConfirmation||current.paused||current.catchingUp||current.world?.gameOver;
+  const completionGate=createCompletionRefreshGate();
+  const completionStatus=()=>completionGate.inspect(state,current?.expansion?.active,now(),monotonicNow(),
+    {paused:current.paused,catchingUp:current.catchingUp,gameOver:current.world?.gameOver});
   const growthDeadline=batch=>state.lastTickAt+batch.seconds*1000;
   function growthDue(time){const batch=nextPopulationBatch(state);return !!batch&&growthDeadline(batch)<=time;}
   async function exchange(operation){
     if(busy||closed)return false;
+    const {due}=completionStatus();completionGate.begin(due);
     busy=true;lastRefresh=monotonicNow();render();
     try{
       const response=await operation();
@@ -101,7 +106,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     }catch{
       if(!closed)text(status,"Couldn't refresh your verified city. Try again.");
       return false;
-    }finally{busy=false;if(!closed)render();}
+    }finally{completionGate.finish(due,monotonicNow());busy=false;if(!closed)render();}
   }
   function order(command,args){
     if(blocked())return false;
@@ -442,7 +447,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     }
     if(hallTime){
       hallTime.hidden=!pendingHall&&!(lv<TOWN_HALL_MAX&&hall);
-      if(pendingHall)text(hallTime,(pendingHall.downgrade?"Downgrade":"Upgrade")+" finishes in "+durationLabel(Math.max(0,Math.ceil((pendingHall.finishesAt-t)/1000)),4)+".");
+      if(pendingHall)text(hallTime,pendingHall.finishesAt<=t?"Confirming completion with Firebase.":(pendingHall.downgrade?"Downgrade":"Upgrade")+" finishes in "+durationLabel(Math.ceil((pendingHall.finishesAt-t)/1000),4)+".");
       else if(hall&&!hallTime.hidden){
         const seconds=Math.ceil(timedJobDuration({boostUntil:current.shopStock.soloBoostUntil},t,constructionMillis(state,hall))/1000);
         text(hallTime,"Upgrade: "+Object.entries(hall.costs).map(([id,n])=>n.toLocaleString("en-US")+" "+id).join(" · ")+" · "+(seconds?durationLabel(seconds,4):"Instant")+".");
@@ -492,7 +497,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
       text(get("[data-tech-label="+id+"]"),info.label);
       text(get("[data-tech-rank="+id+"]"),String(state.techLevels[id]??0));
       const seconds=quote?Math.ceil(timedJobDuration({boostUntil:current.shopStock.soloBoostUntil},t,researchMillis(state,quote))/1000):0;
-      const detail=active?durationLabel(Math.max(0,Math.ceil((state.research.finishesAt-t)/1000)))+" left":
+      const detail=active?(state.research.finishesAt<=t?"Confirming completion with Firebase.":durationLabel(Math.ceil((state.research.finishesAt-t)/1000))+" left"):
         !buildAllowed?"Requires "+researchRequirementLabel(state,id):!quote?"Max level":
         Object.entries(quote.costs??{}).map(([key,amount])=>amount.toLocaleString("en-US")+" "+key).join(" · ")+" · "+(seconds?durationLabel(seconds):"Instant");
       text(get("[data-tech-info="+id+"]"),info.description+" · "+detail);
@@ -536,7 +541,7 @@ export function mountAuthoritativeCity(root,{session,user,realNow=Date.now,monot
     if(document.hidden||closed)return;
     render();
     const time=now(), elapsed=monotonicNow()-lastRefresh;
-    if(!busy&&!session.awaitingConfirmation&&(marchRefreshDue(marchOverview(),time,elapsed,current)||
+    if(!busy&&!session.awaitingConfirmation&&(completionStatus().ready||marchRefreshDue(marchOverview(),time,elapsed,current)||
       (!current.paused&&!current.catchingUp&&!current.world?.gameOver&&elapsed>=2_000&&growthDue(time))))
       void exchange(()=>session.read());
   },500);

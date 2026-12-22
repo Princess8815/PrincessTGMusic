@@ -8,7 +8,7 @@ const main='/pages/axolotl-civilisation-city.html';
 const seed={economyVersion:17,city:{plan:{hall:15,roads:[7]},base:{townHall:1,tavern:1}},resources:{wood:100,stone:100,food:100,iron:100,gold:90},buildings:{tavern:1},population:0};
 const {verifiedWithStorage,verifiedRankWithStorage}=await import(pathToFileURL(path.join(root,"workers/cd-store/civilisation-verified.mjs")));
 const {civilisationWithStorage}=await import(pathToFileURL(path.join(root,'workers/cd-store/civilisation.mjs')));
-let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false, verifiedReads=0, holdVerifiedRead=null;const rootPath="projects/test/databases/(default)/documents", database=new Map();
+let serverClock=1_800_000_000_000, serial=0, dropBuildReply=false, verifiedReads=0, holdVerifiedRead=null,lastVerifiedReadCampaign=null;const rootPath="projects/test/databases/(default)/documents", database=new Map();
 for(const uid of ["alice","bob"])database.set("users/"+uid,{fields:{status:{stringValue:"active"}},updateTime:"account"});
 const server=http.createServer(async(req,res)=>{
  const route=new URL(req.url,'http://localhost').pathname;
@@ -27,6 +27,7 @@ const server=http.createServer(async(req,res)=>{
      for(const write of writes)if(write.update)database.set(write.update.name.slice(rootPath.length+1),{fields:structuredClone(write.update.fields),updateTime:String(++serial)});
      return true;
     }});
+   if(input.action==="verified-read")lastVerifiedReadCampaign=result.campaign;
    if(dropBuildReply&&input.command==="build"){dropBuildReply=false;return res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Fixture lost the successful response"}));}
    return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(result));
   }catch(e){return res.writeHead(e.status??500,{"Content-Type":"application/json"}).end(JSON.stringify({error:e.message}));}
@@ -91,7 +92,82 @@ try {
 
 
 
- if(process.env.CIV_CITY_TRANSFER_SMOKE==="1"){
+ if(process.env.CIV_COMPLETION_SMOKE==="1"){
+  const key="civilisationVerified/alice", q=s=>"document.querySelector("+JSON.stringify(s)+")", stored=()=>JSON.parse(database.get(key).fields.payload.stringValue);
+  const building='[data-city-queues] [data-city-queue=building]', research='[data-city-queues] [data-city-queue=research]';
+  const timer=kind=>q(kind+" [data-queue-time]")+".textContent";
+  await c("Page.navigate",{url:title});
+  await ready(q("[data-solo-title-status]")+".textContent.includes('No Solo game in your Firebase account')&&!"+q("[data-solo-new] button[type=submit]")+".disabled");
+  await v(q("[data-solo-difficulty]")+".value='peaceful'");await click("[data-solo-new] button[type=submit]");
+  await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  const seed=freshCampaign("peaceful",serverClock);
+  seed.capital.resources={food:10000,wood:10000,stone:10000,iron:10000,gold:10000};
+  seed.capital.city.base.townHall=2;seed.capital.buildings.townHall=2;seed.capital.city.base.school=1;seed.capital.buildings.school=1;
+  seed.capital.taxRate=0;seed.capital.population=0;seed.capital.city.lots={};
+  const second=structuredClone(seed.capital);second.resources.wood=1234;
+  seed.empire.cityCapacity=2;seed.empire.cities=[{id:2,x:17,y:16,region:1,state:second}];
+  const raw=stored();raw.city=seed.capital;raw.empire={...raw.empire,...seed.empire};database.get(key).fields.payload.stringValue=JSON.stringify(raw);
+  await c("Page.reload");await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  // Actual 10x house build, with no manual account refresh.
+  await click('[data-plan-cell="19"]');await ready(q(".civ-plot-dialog")+".open");
+  await click('[data-building-choice="house"] button');
+  await ready(q(building)+'.dataset.idle==="false"');
+  let job=stored().city.construction;assert.equal(job.id,"house");assert.equal(job.finishesAt-serverClock,7500);
+  const fixedOther=stored().empire.cities[0].state.buildings.house??0,initialRevision=stored().revision;
+  // The completion read is held in flight, proving no local completion or duplicate request.
+  const reads=verifiedReads;
+  await v('(()=>{const raw=performance.now.bind(performance);window.completionOffset=5000;performance.now=()=>raw()+window.completionOffset;})()');
+  await ready(timer(building)+'!=="Idle"&&'+timer(building)+'!=="Confirming"');
+  assert.equal(verifiedReads,reads);assert.ok(stored().city.construction);
+  let release;holdVerifiedRead=new Promise(resolve=>release=resolve);
+  serverClock=job.finishesAt;await v('window.completionOffset=7500');
+  try{
+   await ready(timer(building)+'==="Confirming"');
+   for(let i=0;i<10&&verifiedReads===reads;i++)await pause(100);
+   assert.equal(verifiedReads,reads+1,"one immediate deadline read, before 15s heartbeat");
+   assert.ok(stored().city.construction);
+   await pause(700);assert.equal(verifiedReads,reads+1,"no duplicate request while read is in flight");
+   assert.equal(await v(q('[data-plan-cell="19"]')+'.dataset.pending'),"true");
+  }finally{holdVerifiedRead=null;release();}
+  await ready(timer(building)+'==="Idle"');
+  assert.equal(await v(q('[data-plan-cell="19"]')+'.dataset.terrain'),"building");
+  assert.equal(lastVerifiedReadCampaign.city.construction,null);
+  assert.equal(stored().revision,initialRevision,"completion is not a new player command");
+  assert.equal(stored().empire.cities[0].state.buildings.house??0,fixedOther);
+  // A real research queue, near its deadline after an authoritative reload.
+  await v(q("#tech-panel")+".showModal()");
+  await ready(q("[data-tech=agriculture]")+".getAttribute('aria-disabled')!=='true'");await click("[data-tech=agriculture]");
+  await ready(q(research)+'.dataset.idle==="false"');
+  const tech=stored().city.research;assert.equal(tech.id,"agriculture");
+  serverClock=tech.finishesAt-3000;await c("Page.reload");
+  await ready(q(research)+'.dataset.idle==="false"');
+  const researchReads=verifiedReads;
+  // First response is stale (server time is 1 ms before deadline), then retries once due.
+  serverClock=tech.finishesAt-1;
+  await v('(()=>{const raw=performance.now.bind(performance);window.completionOffset=3000;performance.now=()=>raw()+window.completionOffset;})()');
+  for(let i=0;i<25&&verifiedReads===researchReads;i++)await pause(100);
+  assert.equal(verifiedReads,researchReads+1);assert.ok(stored().city.research);
+  await pause(250);assert.equal(verifiedReads,researchReads+1,"stale response does not spam refreshes");
+  serverClock=tech.finishesAt;
+  await ready(timer(research)+'==="Idle"');
+  assert.equal(lastVerifiedReadCampaign.city.techLevels.agriculture,1);
+  assert.equal(verifiedReads,researchReads+2,"one bounded retry confirmed research");
+  console.log("Verified 10x build and research: prompt coalesced deadline reads, held response, stale retry, no fake completion or other-city mutation.");
+  // Local Solo actual build settles itself on the model deadline, including touch cadence.
+  await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  const local=structuredClone(seed);local.savedAt=serverClock;local.capital.lastTickAt=serverClock;local.ai.updatedAt=serverClock;
+  const file=JSON.stringify(encodeSoloFile(local));
+  await c("Page.addScriptToEvaluateOnNewDocument",{source:"if(location.hostname==='localhost')localStorage.setItem('ptg:axolotl-civilisation:resources:v1:campaign',"+file+");"});
+  await c("Page.navigate",{url:city.replace("127.0.0.1","localhost")});
+  await ready(q("[data-plan-cell]")+"&&!"+q("#civilisation")+".hidden");
+  await click('[data-plan-cell="19"]');await ready(q(".civ-plot-dialog")+".open");await click('[data-building-choice="house"] button');
+  await ready(q(building)+'.dataset.idle==="false"');
+  job=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')")).capital.construction;
+  await v("window.ts="+job.finishesAt);
+  await ready(timer(building)+'==="Idle"');
+  assert.equal(await v(q('[data-plan-cell="19"]')+'.dataset.terrain'),"building");
+  console.log("Local touch-width Solo completes actual build on model deadline.");
+ } else if(process.env.CIV_CITY_TRANSFER_SMOKE==="1"){
   const key="civilisationVerified/alice";
   const make=()=>{
    const game=freshCampaign("peaceful",serverClock);

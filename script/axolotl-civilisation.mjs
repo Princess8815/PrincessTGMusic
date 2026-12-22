@@ -44,9 +44,9 @@ import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
 import {BUILDER_SCRIPT} from "./axolotl-civilisation-build-requirements.mjs";
 import {FIELD_INFO,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {cityResourceTotal,cityResourceRate} from "./axolotl-civilisation-resource-display.mjs?v=1";
-import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=shipment-queue-1";
+import {mountCityQueues,selectedCityShipments} from "./axolotl-civilisation-queues.mjs?v=completion-clock-1";
 import {mountHomeArmy} from "./axolotl-civilisation-home-army.mjs?v=1";
-import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=classic-parity-1";
+import {mountFields} from "./axolotl-civilisation-fields-ui.mjs?v=completion-clock-1";
 import {setFieldProduction} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
 import {healTroops} from "./axolotl-civilisation-hospital.mjs?v=classic-parity-1";
 import {mountHospital} from "./axolotl-civilisation-hospital-ui.mjs?v=classic-parity-1";
@@ -2382,7 +2382,7 @@ async function openFirebaseGame(root){
         const opened=await resolveNormalSolo({authority,loadLegacy:()=>access.load(owner.uid),forceLegacy:new URLSearchParams(location.search).has("legacy")});
         if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
         if(opened.kind==="authority"){
-          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=shipment-queue-1");
+          const {mountAuthoritativeCity}=await import("./axolotl-civilisation-authoritative-city.mjs?v=completion-clock-1");
           if(auth.currentUser?.uid!==owner.uid){authority?.close();throw Error("The Firebase account changed.");}
           root.hidden=false;panel.hidden=true;
           authoritativeView=mountAuthoritativeCity(root,{session:opened.session,user:owner});
