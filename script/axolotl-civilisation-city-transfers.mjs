@@ -1,9 +1,9 @@
 import {soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
-import {lootCapacity,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
-import {marchFoodCost,spendMarchFood} from "./axolotl-civilisation-march-food.mjs";
-import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs";
-import {TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs";
-import {worldCity,worldDistance,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
+import {lootCapacity,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {marchFoodCost,spendMarchFood} from "./axolotl-civilisation-march-food.mjs?v=production-cap-1";
+import {MAX_STORAGE,incomingWholeResourceRoom} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
+import {TROOPS,TROOP_BY_ID,TROOP_MAX,troopStats} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
+import {worldCity,worldDistance,worldCoordinate,WORLD_SIZE} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 import {recallMarch,recallWindow} from "./axolotl-civilisation-march-recall.mjs";
 
 export const TRANSFER_MATERIALS=["food","wood","stone","iron","gold"];
@@ -73,20 +73,19 @@ export function startCityTransfer(transport,origin,target,state,raw,now){
 export function nextCityTransfer(transport,now){
   return Math.min(Infinity,...transport.orders.filter(row=>!row.waiting).map(row=>Math.max(now,row.returnsAt??row.arrivesAt)));
 }
-function acceptCargo(state,cargo,returning=false){
+function acceptCargo(state,cargo){
   const left={};
   for(const [id,n] of Object.entries(cargo)){
-    const cap=returning&&state.classicResources?MAX_STORAGE:resourceCap(state,id);
     const stock=Math.round(state.resources[id]*100);
-    const delivered=Math.min(n,Math.max(0,Math.floor((cap*100-stock)/100)));
+    const delivered=Math.min(n,incomingWholeResourceRoom(state,id));
     state.resources[id]=(stock+delivered*100)/100;
     if(n>delivered)left[id]=n-delivered;
   }
   return left;
 }
-function fits(state,order,returning=false){
+function fits(state,order){
   return !!state&&Object.entries(order.troops).every(([id,n])=>n+(state.troops[id]??0)<=TROOP_MAX)&&
-    Object.entries(order.cargo).every(([id,n])=>n+(state.resources[id]??0)<=(returning&&state.classicResources?MAX_STORAGE:resourceCap(state,id)));
+    Object.entries(order.cargo).every(([id,n])=>n<=incomingWholeResourceRoom(state,id));
 }
 function stationTroops(state,troops){for(const [id,n] of Object.entries(troops))state.troops[id]=(state.troops[id]??0)+n;}
 export function advanceCityTransfers(transport,now,getCity,ownsCity=()=>true){
@@ -114,10 +113,10 @@ export function advanceCityTransfers(transport,now,getCity,ownsCity=()=>true){
     if(order.returnsAt===undefined||order.returnsAt>now)return true;
     const source=getCity(order.origin,order.returnsAt);
     if(!source){changed=true;return false;}
-    if(!fits(source,order,true)){
+    if(!fits(source,order)){
       if(!order.waiting){order.waiting=true;changed=true;}return true;
     }
-    acceptCargo(source,order.cargo,true);
+    acceptCargo(source,order.cargo);
     stationTroops(source,order.troops);
     changed=true;return false;
   });

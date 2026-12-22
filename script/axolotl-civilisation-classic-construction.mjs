@@ -1,5 +1,5 @@
 import {classicBuildingData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 
 export const classicConstructionEnabled=state=>state?.classicHousing===true&&state?.classicResources===true;
 export const classicConstructionSeconds=(id,targetLevel)=>

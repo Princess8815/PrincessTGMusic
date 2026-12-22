@@ -1,8 +1,8 @@
 import {recallWindow} from "./axolotl-civilisation-march-recall.mjs";
-import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
-import {DUNGEONS,MARCH_MS} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
-import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=classic-parity-1";
-import {marchCountdown,validMarch,marchEnded} from "./axolotl-civilisation-march-clock.mjs";
+import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
+import {DUNGEONS,MARCH_MS} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {BARBARIAN_CITIES} from "./axolotl-civilisation-barbarian-cities.mjs?v=production-cap-1";
+import {marchCountdown,validMarch,marchEnded} from "./axolotl-civilisation-march-clock.mjs?v=production-cap-1";
 const count=troops=>Object.values(troops??{}).reduce((n,x)=>n+x,0);
 const num=n=>n.toLocaleString("en-US");
 export function rallyMarchDetail(order, group, now){

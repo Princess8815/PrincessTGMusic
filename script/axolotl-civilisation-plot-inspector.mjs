@@ -1,4 +1,4 @@
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 import {builderScriptLabel} from "./axolotl-civilisation-build-requirements.mjs?v=decade-scripts-1";
 import {CITY_WALL_INDEX,HOUSE_CAPACITY} from "./axolotl-civilisation-city-plots.mjs";
 import {isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs";

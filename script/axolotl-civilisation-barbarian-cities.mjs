@@ -1,4 +1,4 @@
-import {TECH_IDS,techMaxLevel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
+import {TECH_IDS,techMaxLevel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 
 // Classic Age I NPC scouting tables: https://w.atwiki.jp/evony/pages/49.html
 const roster=[

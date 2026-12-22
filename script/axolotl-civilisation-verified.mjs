@@ -3,15 +3,15 @@ import {mountVerifiedRankings} from "./axolotl-civilisation-verified-rankings.mj
 import {mountCivilisationPresence} from "./axolotl-civilisation-presence.mjs?v=player-count-2";
 import {cityResourceTotal} from "./axolotl-civilisation-resource-display.mjs?v=1";
 import {mountTownPlanner} from "./axolotl-civilisation-planner-ui.mjs";
-import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=classic-parity-1";
+import {mountPlotInspector} from "./axolotl-civilisation-plot-inspector.mjs?v=production-cap-1";
 import {CITY_CATALOG,cityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=solo-speed-1";
-import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
-import {TECH,techUnlocked,techMaxLevel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
-import {DUNGEONS,nearestDungeonSite} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
-import {FORTS} from "./axolotl-civilisation-battle.mjs?v=classic-parity-1";
-import {worldCity} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
-import {TROOPS,barracksCount,trainingQuote} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {cityBuildQuote,GATHER_IDS,resourceCap,freePopulation,populationLimit,goldTaxPerHour} from "./axolotl-civilisation-core.mjs?v=production-cap-1";
+import {FIELD_INFO,fieldLevel,plotQuote} from "./axolotl-civilisation-fields.mjs?v=production-cap-1";
+import {TECH,techUnlocked,techMaxLevel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
+import {DUNGEONS,nearestDungeonSite} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
+import {FORTS} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
+import {worldCity} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
+import {TROOPS,barracksCount,trainingQuote} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 import {soloHouseCapacity,isRemovedSoloHousing} from "./axolotl-civilisation-solo-housing.mjs";
 
 const endpoint="https://princesstg-cd-store-live.transgirl1991.workers.dev/games/civilisation";

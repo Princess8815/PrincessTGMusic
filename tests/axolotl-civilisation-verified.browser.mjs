@@ -173,7 +173,7 @@ try {
    const game=freshCampaign("peaceful",serverClock);
    const a=game.capital;a.buildings.rallyStation=1;a.city.base.rallyStation=1;
    a.resources={food:500,wood:1000,stone:0,iron:0,gold:0};a.troops.worker=8;
-   const b=structuredClone(a);b.resources.wood=0;b.troops.worker=11;
+   const b=structuredClone(a);b.resources.wood=450;b.troops.worker=11;
    game.empire.cityCapacity=2;game.empire.cities=[{id:2,x:17,y:16,region:1,state:b}];return game;
   };
   const open="[data-city-transfer-open]", dialog="[data-city-transfer-dialog]", target="[data-city-transfer-target]",
@@ -230,15 +230,15 @@ try {
   await c("Page.reload");await ready(q(open)+"&&"+q("#civilisation")+".hidden===false");
   await launch();
   let record=JSON.parse(database.get(key).fields.payload.stringValue), march=record.cityTransfers.orders[0];
-  assert.equal(record.empire.cities[0].state.resources.wood,0);
+  assert.equal(record.empire.cities[0].state.resources.wood,450);
   await click("[data-civ-view=dungeon]");
   await ready(q("[data-dungeon-queues] [data-city-queue=march]")+".title.includes('Resource transfer')");
   serverClock=march.arrivesAt;
   await ready("!"+q("[data-solo-account-save]")+".disabled");await click("[data-solo-account-save]");
   await ready(q("[data-city-queue=march]")+".title.includes('Resource transfer')");
-  for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).empire.cities[0].state.resources.wood<500;i++)await pause(100);
+  for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).empire.cities[0].state.resources.wood<950;i++)await pause(100);
   record=JSON.parse(database.get(key).fields.payload.stringValue);
-  assert.ok(record.empire.cities[0].state.resources.wood>=500);assert.equal(record.city.troops.worker,5);
+  assert.ok(record.empire.cities[0].state.resources.wood>=950);assert.equal(record.city.troops.worker,5);
   await assertShipmentRail("Resource transfer to City 2","Returning");
   await cityStep("next");
   await ready(q(marchRail)+'.dataset.idle==="true"');
@@ -247,6 +247,7 @@ try {
   await ready("!"+q("[data-solo-account-save]")+".disabled");await click("[data-solo-account-save]");
   for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).city.troops.worker!==8;i++)await pause(100);
   assert.equal(JSON.parse(database.get(key).fields.payload.stringValue).city.troops.worker,8);
+  const receivedWood=JSON.parse(database.get(key).fields.payload.stringValue).empire.cities[0].state.resources.wood;assert.ok(receivedWood>=950,"transfer retains cargo above passive cap");
   await c("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await click(open);await ready(q(dialog)+".open");
   assert.ok(await v("(()=>{const b="+q(dialog)+".getBoundingClientRect();return b.width>0&&b.left>=0&&b.right<=390;})()"));
@@ -279,6 +280,7 @@ try {
   for(let i=0;i<30&&JSON.parse(database.get(key).fields.payload.stringValue).empire.cities[0].state.troops.worker!==13;i++)await pause(100);
   let station=JSON.parse(database.get(key).fields.payload.stringValue);
   assert.equal(station.city.troops.worker,6);assert.equal(station.empire.cities[0].state.troops.worker,13);
+  assert.equal(station.empire.cities[0].state.resources.wood,receivedWood+25,"reinforcement adds cargo to existing above-cap stock");
   assert.deepEqual(station.cityTransfers.orders,[]);
   await ready(q(marchRail)+'.dataset.idle==="true"');
   await cityStep("next");await ready(q(marchRail)+'.dataset.idle==="true"');
@@ -329,6 +331,7 @@ try {
   await ready("JSON.parse(localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')).cityTransfers.orders.length===0");
   const localStation=JSON.parse(await v("localStorage.getItem('ptg:axolotl-civilisation:resources:v1:campaign')"));
   assert.equal(localStation.capital.troops.worker,6);assert.equal(localStation.empire.cities[0].state.troops.worker,13);
+  assert.ok(localStation.empire.cities[0].state.resources.wood>=975,"local transfer and reinforce retain cargo above cap");
   await ready(q(marchRail)+'.dataset.idle==="true"');await cityStep("next");await ready(q(marchRail)+'.dataset.idle==="true"');await cityStep("prev");
   // Actual local recall changes the friendly shipment countdown to Returning,
   // then clears both source and destination when the army gets home.

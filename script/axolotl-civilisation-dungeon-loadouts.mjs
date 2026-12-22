@@ -1,5 +1,5 @@
-import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
-import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
+import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
+import {battleTile} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 
 const prefix="ptg-civ:dungeon-loadouts:1:";
 const maxPresets=20, nameLength=32;

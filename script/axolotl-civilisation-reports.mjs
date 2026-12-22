@@ -1,4 +1,4 @@
-import {worldCoordinate} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
+import {worldCoordinate} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 
 export function reportLocation(point){
   if(!worldCoordinate(point?.x)||!worldCoordinate(point?.y))return null;

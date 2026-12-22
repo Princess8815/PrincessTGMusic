@@ -1,7 +1,7 @@
 import {soloSpeed,soloMarchMillis} from "./axolotl-civilisation-solo-speed.mjs?v=1";
-import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
+import {MAX_STORAGE} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 import {cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-import {worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
+import {worldCity,worldCoordinate,worldDistance} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 
 // These are outbound civilian relief convoys, not combat or marketplace marches.
 export const RELIEF_RESOURCES=Object.freeze(["food","wood","stone","iron","gold"]);

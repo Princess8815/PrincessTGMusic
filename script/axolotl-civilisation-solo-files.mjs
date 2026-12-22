@@ -1,9 +1,9 @@
-import {restoreAutoDungeon} from "./axolotl-civilisation-auto-dungeon.mjs?v=auto-dungeon-reports-1";
-import {normalizeSharedResearch} from "./axolotl-civilisation-shared-research.mjs?v=classic-parity-1";
+import {restoreAutoDungeon} from "./axolotl-civilisation-auto-dungeon.mjs?v=production-cap-1";
+import {normalizeSharedResearch} from "./axolotl-civilisation-shared-research.mjs?v=production-cap-1";
 import {restoreHeroLoyalty} from "./axolotl-civilisation-hero-loyalty.mjs?v=1";
-import {restoreMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=classic-parity-1";
+import {restoreMayorCaptives} from "./axolotl-civilisation-mayors.mjs?v=production-cap-1";
 import {normalizeSoloClock} from "./axolotl-civilisation-solo-clock.mjs?v=normal-protection-1";
-import {WORLD_SIZE,CITY_SECTORS,barbarianTile} from "./axolotl-civilisation-world-map.mjs?v=solo-speed-1";
+import {WORLD_SIZE,CITY_SECTORS,barbarianTile} from "./axolotl-civilisation-world-map.mjs?v=production-cap-1";
 
 export const SOLO_FILE_EXTENSION=".axociv";
 export const SOLO_FILE_FORMAT="axolotl-civilisation-solo";

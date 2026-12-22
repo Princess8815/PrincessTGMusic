@@ -1,4 +1,4 @@
-import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 
 // Movement rations are separate from ongoing army upkeep. One food
 // per upkeep point per two minutes travelled, rounded up once per order.

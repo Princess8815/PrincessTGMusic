@@ -1,6 +1,6 @@
-import {TRANSFER_MATERIALS,cityTransferQuote} from "./axolotl-civilisation-city-transfers.mjs?v=city-shipment-2";
-import {TROOPS} from "./axolotl-civilisation-training.mjs";
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
+import {TRANSFER_MATERIALS,cityTransferQuote} from "./axolotl-civilisation-city-transfers.mjs?v=production-cap-1";
+import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 const n=new Intl.NumberFormat("en-US");
 const caps=s=>s[0].toUpperCase()+s.slice(1);
 const noUI={open(){},render(){},destroy(){}};
@@ -118,7 +118,7 @@ export function mountCityTransfer(root,{read,send,recall}){
   function open(targetId=null,mode="transport"){
     kind=mode==="reinforce"?"reinforce":"transport";const reinforce=kind==="reinforce";
     write(title,reinforce?"Reinforce City":"Transfer Resources");write(submit,reinforce?"Send Reinforcements":"Send Transport");
-    write(intro,reinforce?"Send troops that remain in your destination city, with optional cargo. One-way food rations are reserved in their carrying capacity. If the destination is lost or cannot accept the shipment, the intact army waits for paid return rations and comes home.":"Send cargo with troops from the selected city. Round-trip rations are reserved in their carrying capacity. The troops return after delivery; cargo that does not fit returns with them.");
+    write(intro,reinforce?"Send troops that remain in your destination city, with optional cargo. One-way food rations are reserved in their carrying capacity. Delivered cargo may exceed the production cap. If the destination is lost or cannot fit troops or cargo within absolute limits, the intact army waits for paid return rations and comes home.":"Send cargo with troops from the selected city. Round-trip rations are reserved in their carrying capacity. The troops return after delivery. Cargo can exceed the production cap; only cargo beyond the absolute storage safety limit returns with them.");
     write(status,"");orderKey="";if(!dialog.open)dialog.showModal();render();
     if(targetId!=null&&[...select.options].some(o=>o.value===String(targetId))){select.value=String(targetId);render();}
     dialog.scrollTop=0;

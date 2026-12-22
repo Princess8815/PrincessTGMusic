@@ -2,7 +2,7 @@ import {soloSpeed} from "./axolotl-civilisation-solo-speed.mjs?v=1";
 import {CLASSIC_RESEARCH_PRICE_PROFILE,previousClassicResearchSeconds} from "./axolotl-civilisation-classic-research.mjs?v=classic-parity-1";
 import {classicResearchData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
 import {ACADEMY_VERSION,LEGACY_HOUSING_RESEARCH,cityUpgradeBonus,cityLevel} from "./axolotl-civilisation-city-plots.mjs";
-import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
+import {timedJobDuration} from "./axolotl-civilisation-shop-core.mjs?v=production-cap-1";
 import {mayorTimeFactor,heroJobMillis} from "./axolotl-civilisation-heroes.mjs";
 const durations = [5, 30, 180, 900, 3600, 21600, 86400, 259200, 604800, 1814400];
 const costs = [1, 5, 20, 75, 250, 800, 2500, 7500, 20000, 50000];

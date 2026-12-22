@@ -15,6 +15,16 @@ export function resourceCap(state,material){
   return applyWarehouse(base,levels);
 }
 
+// Incoming whole-unit supplies (owned-city transport and active valley
+// expeditions) use the safety ceiling in Classic Solo, not passive production.
+// Respect saved sub-cent food/gold carries when already at that hard ceiling.
+export function incomingWholeResourceRoom(state,material){
+  const limit=state.classicResources?MAX_STORAGE:resourceCap(state,material);
+  const stock=Math.round((state.resources?.[material]??0)*100);
+  const carry=state.classicResources&&(material==="food"&&state.foodCarry>0||material==="gold"&&state.goldCarry>0)?1:0;
+  return Math.max(0,Math.floor((limit*100-stock-carry)/100));
+}
+
 // Quest grants can be stored above the natural production limit in Solo.
 export function creditQuestResources(state,rewards){
   for(const [id,quantity] of Object.entries(rewards??{})){

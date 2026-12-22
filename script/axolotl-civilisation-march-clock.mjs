@@ -1,4 +1,4 @@
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 
 export const marchDeadline=order=>order?.returnsAt??order?.arrivesAt;
 export const validMarch=order=>Number.isFinite(marchDeadline(order));

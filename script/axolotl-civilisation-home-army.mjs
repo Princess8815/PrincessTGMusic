@@ -1,4 +1,4 @@
-import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 const number=new Intl.NumberFormat("en-US");
 const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
 export const homeArmy=state=>TROOPS.map(troop=>({id:troop.id,role:troop.role.toLowerCase(),name:troop.name.replace(/^Axolotl /,""),count:count(state?.troops?.[troop.id])}));

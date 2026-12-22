@@ -1,7 +1,7 @@
-import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
+import {TECH_IDS,techMaxLevel,researchQuote,TECH_POINT_LIMIT_UNITS} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 import {CLASSIC_RESEARCH_PRICE_PROFILE} from "./axolotl-civilisation-classic-research.mjs?v=classic-parity-1";
 import {LEGACY_HOUSING_RESEARCH} from "./axolotl-civilisation-city-plots.mjs";
-import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
+import {MAX_STORAGE,resourceCap} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 
 const unshared=new Set([...LEGACY_HOUSING_RESEARCH,"landManagement","musterGrounds","garrisonNetwork"]);
 export const SHARED_RESEARCH_IDS=Object.freeze(TECH_IDS.filter(id=>!unshared.has(id)));

@@ -1,7 +1,7 @@
 import {addPrestige,troopPrestige} from "./axolotl-civilisation-prestige.mjs";
 import {mayorStat,mayorTimeFactor} from "./axolotl-civilisation-heroes.mjs";
 import {classicTroopData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
-import {resourceCap} from "./axolotl-civilisation-storage.mjs?v=classic-parity-1";
+import {resourceCap} from "./axolotl-civilisation-storage.mjs?v=production-cap-1";
 export const TROOP_MAX = 1_000_000;
 export const MAX_TRAIN_BATCH = 6000;
 const profiles = [["worker","⌁",1,{}],["warrior","⚔",1,{}],["scout","🔭",2,{"informatics":1}],["pikeman","🔱",2,{"militaryTradition":1}],["swordsman","🛡",3,{"ironWorking":1}],["archer","🏹",4,{"archery":1}],["cavalry","🐎",5,{"horsebackRiding":1}],["cataphract","♞",7,{"horsebackRiding":5,"ironWorking":5}],["transporter","📦",6,{"logistics":1,"metalCasting":3}],["ballista","🎯",9,{"archery":6,"metalCasting":5}],["batteringRam","🪵",9,{"metalCasting":7,"ironWorking":8}],["catapult","☄",10,{"metalCasting":10,"archery":10}]];

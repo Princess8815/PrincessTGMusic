@@ -1,7 +1,7 @@
 import {ACADEMY_VERSION} from "./axolotl-civilisation-city-plots.mjs";
 
-import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
-import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyUpkeep, upkeepLabel, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {durationLabel, TECH} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
+import {TROOPS, TROOP_BY_ID, barracksCount, barracksLevel, trainSeconds, armyUpkeep, upkeepLabel, troopRequirement, troopStats, trainingQuote, troopCosts, MAX_TRAIN_BATCH} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 export {TROOPS};
 export function troopTrainingRequirementText(troop,city=true){
   const levels=Object.entries(troop.requires).map(([id,level])=>(TECH[id]?.label??id)+" Lv "+level);

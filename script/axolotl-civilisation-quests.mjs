@@ -1,8 +1,8 @@
 import {classicBuildingData,classicResearchData} from "./axolotl-civilisation-classic-data.mjs?v=classic-parity-1";
 import {cityBarracks,cityLevel,highestCityPlot} from "./axolotl-civilisation-city-plots.mjs";
-import {fieldCapacity} from "./axolotl-civilisation-fields.mjs?v=classic-parity-1";
+import {fieldCapacity} from "./axolotl-civilisation-fields.mjs?v=production-cap-1";
 import {FIELD_BUILDINGS,fieldsUsed,hallQuote,townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
-import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=classic-parity-1";
+import {DAILY_IDS,dailyTaskCount} from "./axolotl-civilisation-empire.mjs?v=production-cap-1";
 
 const sum=values=>values.reduce((a,b)=>a+(Number(b)||0),0);
 const techs=s=>sum(Object.values(s?.techLevels??{}));

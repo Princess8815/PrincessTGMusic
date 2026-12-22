@@ -1,6 +1,6 @@
 
-import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount,SUPPLIES,supplyCount,supplyTargets} from "./axolotl-civilisation-shop-core.mjs?v=classic-parity-1";
-import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=solo-speed-1";
+import {ITEMS,COIN_PACKS,emptyShop,itemOffer,jobKey,jobsFor,SPEEDUPS,speedupCount,SUPPLIES,supplyCount,supplyTargets} from "./axolotl-civilisation-shop-core.mjs?v=production-cap-1";
+import {durationLabel} from "./axolotl-civilisation-tech.mjs?v=production-cap-1";
 
 import {readCivilisationWallet} from "./axolotl-civilisation-wallet.mjs";
 

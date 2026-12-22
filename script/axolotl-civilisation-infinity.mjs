@@ -1,5 +1,5 @@
-import {resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=infinity-dungeon-1";
-import {TROOPS,TROOP_MAX,troopCosts} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
+import {resolveDungeonBattle} from "./axolotl-civilisation-battle.mjs?v=production-cap-1";
+import {TROOPS,TROOP_MAX,troopCosts} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 
 const WEEK_MS=7*24*60*60*1000;
 const FIRST_MONDAY=4*24*60*60*1000;

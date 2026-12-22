@@ -1,6 +1,6 @@
-import {DUNGEONS,dungeonStatus,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
+import {DUNGEONS,dungeonStatus,marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
 import {townHallLevel} from "./axolotl-civilisation-town-hall.mjs";
-import {TROOP_BY_ID,TROOP_MAX} from "./axolotl-civilisation-training.mjs";
+import {TROOP_BY_ID,TROOP_MAX} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
 
 export const AUTO_DUNGEON_INTERVAL_MS=5*60*1000;
 const waiting=new Set(["march","restocking","rations"]);

@@ -1,7 +1,7 @@
-import {marchCountdown} from "./axolotl-civilisation-march-clock.mjs";
-import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=classic-parity-1";
-import {TROOPS} from "./axolotl-civilisation-training.mjs?v=classic-parity-1";
-import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=solo-speed-1";
+import {marchCountdown} from "./axolotl-civilisation-march-clock.mjs?v=production-cap-1";
+import {quoteMarchFood} from "./axolotl-civilisation-march-food.mjs?v=production-cap-1";
+import {TROOPS} from "./axolotl-civilisation-training.mjs?v=production-cap-1";
+import {marchCapacity} from "./axolotl-civilisation-expeditions.mjs?v=production-cap-1";
 
 const format = new Intl.NumberFormat("en-US");
 const troopName = new Map(TROOPS.map(({id,name})=>[id,name.replace(/^Axolotl /,"")]));
