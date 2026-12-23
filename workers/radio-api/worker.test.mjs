@@ -290,3 +290,17 @@ test("uploaded commercial uses one gated recording for two station schedules and
  const plain=assemble({...data,stationAds:[]},now),changed=assemble(data,now);
  assert.deepEqual(changed.stations.get("rock").tracks,plain.stations.get("rock").tracks);
 });
+
+
+import {STATIC_RADIO_ADS,adSegment} from "../../rpg/script/radio-ad-library.js";
+test("Worker serves premade and saved inactive commercials as sequential manual show segments",async()=>{
+ const data=fixture(),start=Date.UTC(2026,11,21,15,20,0),staticAd=STATIC_RADIO_ADS.find(a=>a.archived),managed={id:"ad-library123",path:"radio-shows/library123.mp3",title:"Show library spot",durationSeconds:14.25,stations:[]};
+ data.stationAds=[managed];data.shows=[{id:"show-manualad123",title:"Ad segments",segments:[adSegment(staticAd),adSegment(managed),{type:"song",path:"audio/Hush.mp3",title:"Hush",durationSeconds:60}],airings:[{station:"metal",zone:"America/Chicago",date:"2026-12-21",time:"09:20",repeat:"once"}],pools:{metal:[]}}];
+ let time=start;const api=createRadioApi({fetcher:upstream(data).fetcher,clock:()=>time});
+ const play=async()=>{const r=await call(api,"now-playing?station=metal");assert.equal(r.status,200);return r.json();};
+ const first=await play();assert.equal(first.track.id,staticAd.id);assert.equal(first.track.kind,"break");assert.equal(first.track.audioUrl,"https://princesstg-creations.com"+staticAd.path);assert.equal(first.slot.endMs-first.slot.startMs,Math.round(staticAd.durationSeconds*1000));
+ time=first.slot.endMs;const next=await play();assert.equal(next.track.id,managed.id);assert.equal(next.track.audioUrl,url(managed.path));assert.equal(next.slot.startMs,time);assert.equal(next.slot.endMs-time,14250);
+ time=next.slot.endMs;const song=await play();assert.equal(song.track.title,"Hush");assert.equal(song.slot.startMs,time);assert.equal(song.track.kind,"show-song");
+ time=song.slot.endMs;const regular=await play();assert.ok(!regular.track?.show);
+ assert.equal((await (await call(api,"catalogue?q=Show%20library")).json()).total,0);
+});

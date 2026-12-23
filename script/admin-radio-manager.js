@@ -1,13 +1,13 @@
 import {SONG_PUBLICATION_FIELDS} from "./song-publication.js";
-import {mountShowBuilder} from "./admin-radio-show-builder.js?v=show-songs-ads-2";
+import {mountShowBuilder} from "./admin-radio-show-builder.js?v=ad-builder-3";
 
 import {auth,db} from "./firebase.js";
 import {verifyStaff} from "./staff-auth.js";
 import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,FieldPath} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=show-songs-ads-2";
+import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=ad-builder-3";
 import {stationWrite} from "./admin-song-radio.js?v=streaming-date-metadata-1";
 import {readRadioSetting} from "./radio-song-settings.js?v=streaming-date-metadata-1";
-import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=show-songs-ads-2";
+import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=ad-builder-3";
 import {mountRadioManager} from "./radio-station-manager-ui.js?v=streaming-date-metadata-1";
 import {mountStoreStations} from "./admin-store-radio-stations.js";
 import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";

@@ -1,10 +1,10 @@
 import {createCanonicalRadioSlot} from "../rpg/script/radio-show-canonical.js";
-import {radioShowSlot,showAudioUrl,beforeShowSlot} from "../rpg/script/radio-show-schedule.js";
+import {radioShowSlot,showAudioUrl,beforeShowSlot} from "../rpg/script/radio-show-schedule.js?v=ad-builder-3";
 import {bindSiteMusic} from "./site-music-tabs.mjs?v=explicit-radio-owner-1";
-import {loadRadioStations,radioTrackUrl,currentRadioShows,currentUploadedStationAds} from "../rpg/script/radio-catalog.js?v=show-songs-ads-2";
+import {loadRadioStations,radioTrackUrl,currentRadioShows,currentUploadedStationAds} from "../rpg/script/radio-catalog.js?v=ad-builder-3";
 import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=streaming-date-metadata-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=rotation-ads-3-cadence";
-import {stationPresentation,withUploadedStationAds} from "../rpg/script/radio-station-ads.js?v=show-songs-ads-2";
+import {stationPresentation,withUploadedStationAds} from "../rpg/script/radio-station-ads.js?v=ad-builder-3";
 
 export const cityRadioStations=stations=>stations.filter(station=>station.id!==STARLIGHT_STATION);
 async function loadPresentation(){

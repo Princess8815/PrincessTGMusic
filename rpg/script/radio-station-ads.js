@@ -4,6 +4,12 @@ export const STATION_AD_CATALOG=Object.freeze([
  {station:'custom-ptg-rock-1xyhkn3',file:'ad-ptg-rock-01.mp3',title:'PTG Rock commercial',durationSeconds:56.24},
  {station:'custom-ptg-metal-wcgyg5',file:'ad-ptg-metal-01.mp3',title:'PTG Metal commercial',durationSeconds:70.19},
 ]);
+// These recordings belong to the car stations' automatic rotation only.
+export const SANCTUARY_STATION_ADS=Object.freeze([
+ {station:'harbor-drive',file:'ad-sanctuary-duck.mp3',title:'Duck',durationSeconds:31.23},
+ {station:'summit-sessions',file:'ad-sanctuary-refridge.mp3',title:'Refridge',durationSeconds:28.18},
+ {station:'grandtour-afterhours',file:'ad-sanctuary-starlight-show.mp3',title:'Starlight Show',durationSeconds:39.98},
+]);
 // Repeat the requested 1, 2, 1, 3, 2 pattern across the existing non-PTG stations.
 export const OTHER_STATION_SPOTS=Object.freeze({
  'mix':0,
@@ -73,7 +79,7 @@ export function readUploadedStationAds(raw){
      typeof a.title!=="string"||!a.title.trim()||a.title.length>120||
      !Number.isFinite(a.durationSeconds)||a.durationSeconds<1||a.durationSeconds>90||!Array.isArray(a.stations))continue;
   const stations=[...new Set(a.stations.filter(id=>typeof id==="string"&&/^[a-z0-9][a-z0-9-]{0,69}$/.test(id)))].sort();
-  if(!stations.length||stations.length>100)continue;
+  if(stations.length>100)continue;
   seen.add(a.id);paths.add(a.path);out.push({id:a.id,path:a.path,title:a.title.trim(),durationSeconds:Math.round(a.durationSeconds*1000)/1000,stations});
  }
  return out.sort((a,b)=>a.id.localeCompare(b.id,"en"));

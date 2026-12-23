@@ -87,5 +87,26 @@ test("one uploaded ad plays on two chosen stations as a single full scheduled sl
   }
   assert.ok(found,"Uploaded ad absent from "+id);
  }
- assert.equal(readUploadedStationAds([{...ad,stations:[]},{...ad,path:"https://evil.invalid"}]).length,0);
+ assert.equal(readUploadedStationAds([{...ad,stations:[]},{...ad,path:"https://evil.invalid"}]).length,1);
+});
+
+
+import {STATIC_RADIO_ADS,searchRadioAds,adSegment,matchRadioAd} from "../rpg/script/radio-ad-library.js";
+test("all 14 active and 3 archived premade ads are searchable but archives are manual-only",()=>{
+ assert.equal(STATIC_RADIO_ADS.length,17);assert.equal(new Set(STATIC_RADIO_ADS.map(a=>a.id)).size,17);assert.equal(searchRadioAds([]).length,14);
+ assert.equal(searchRadioAds([],"legacy voice",false).length,0);assert.equal(searchRadioAds([],"legacy voice",true).length,3);
+ assert.ok(searchRadioAds([],"Willowfin Weather")[0].path.endsWith("ad-willowfin-weather.mp3"));
+ const station={id:"metal",tracks};let time=RADIO_MUSIC_EPOCH;
+ for(let i=0;i<160;i++){const row=radioMusicSlot(station,time,stationPresentation("metal",{ads:[]}));assert.ok(!STATIC_RADIO_ADS.filter(a=>a.archived).some(a=>a.path===row.track.path));time=row.end;}
+});
+test("a show inserts static or managed ads as exact, non-overlapping commercial slots",()=>{
+ const archive=STATIC_RADIO_ADS.find(a=>a.archived),managed={id:"ad-library123",path:"radio-shows/library123456.mp3",title:"Private saved ad",durationSeconds:18.375,stations:[]};
+ const show=fixture({segments:[{type:"music"},adSegment(archive),{type:"song",...tracks[5]},adSegment(managed),clip]});
+ const at=wallTime(a.date,a.time,a.zone),o=stationOccurrences([show],"metal",at,at)[0],rows=showTimeline(o,()=>null);
+ assert.equal(rows.length,5);for(let i=1;i<rows.length;i++)assert.equal(rows[i].start,rows[i-1].end);
+ assert.equal(rows[1].track.ad,true);assert.equal(rows[1].track.show,true);assert.equal(rows[1].end-rows[1].start,Math.round(archive.durationSeconds*1000));assert.equal(rows[3].track.uploadedAd,true);assert.equal(rows[3].end-rows[3].start,18375);
+ assert.equal(matchRadioAd(rows[1].track,[]).id,archive.id);assert.equal(matchRadioAd(rows[3].track,[managed]).id,managed.id);
+ assert.equal(readShow(fixture({segments:[{...adSegment(archive),durationSeconds:1}]})),null);
+ assert.equal(readShow(fixture({segments:[{...adSegment(archive),path:"https://not-allowed.invalid/ad.mp3"}]})),null);
+ assert.equal(matchRadioAd({...rows[3].track,path:"radio-shows/other123456.mp3"},[managed]),null);
 });

@@ -1,6 +1,6 @@
 import {radioProfile,readStationProfile} from "../rpg/script/radio-branding.js";
 
-import {applyRadioSongSettings,radioStationChoices,validRadioPath,radioTrackRestricted} from "../rpg/script/radio-catalog.js?v=show-songs-ads-2";
+import {applyRadioSongSettings,radioStationChoices,validRadioPath,radioTrackRestricted} from "../rpg/script/radio-catalog.js?v=ad-builder-3";
 import {christianGenre,isRadioDuration,radioStationRefs,radioStationKey,readRadioSetting,customStationId,isCustomRadioKey,stationName} from "./radio-song-settings.js?v=streaming-date-metadata-1";
 
 const key=s=>String(s??"").trim().normalize("NFKC").toLowerCase();

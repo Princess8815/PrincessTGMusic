@@ -39,3 +39,14 @@
 .radio-commercials input,.radio-commercials select{max-width:100%;min-width:0}
 .radio-commercial-stations{min-width:0;margin:.7rem 0;display:flex;flex-wrap:wrap;gap:.45rem}
 .radio-commercial-stations label{margin:.1rem!important;min-height:44px;padding:.3rem .4rem;background:rgba(127,121,164,.12);border-radius:.4rem}
+
+.radio-ad-assembly{min-width:0;overflow-wrap:anywhere}
+.radio-ad-assembly ol{display:grid;gap:.45rem;padding-inline-start:1.35rem}
+.radio-ad-assembly li{padding:.5rem;border:1px solid rgba(160,148,203,.45);border-radius:.4rem}
+.radio-ad-assembly li strong{display:block;overflow-wrap:anywhere}
+.radio-ad-assembly button{margin:.2rem;white-space:normal}
+.radio-ad-assembly audio{width:min(100%,32rem);max-width:100%}
+
+.radio-voice-handoff textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.radio-voice-handoff input,.radio-voice-handoff select,.radio-show-voice-tools select{max-width:100%;min-width:0}
+.radio-show-voice-tools{min-width:0;display:grid;gap:.4rem}

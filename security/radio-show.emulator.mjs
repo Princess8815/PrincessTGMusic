@@ -48,3 +48,13 @@ assert.ok((await fetch(adMedia)).ok);
 assert.equal((await put("radioShowAssets/"+adAsset,{enabled:false,availableAt:new Date(),showId:adId},staff)).status,200);
 assert.equal((await fetch(adMedia)).status,403);
 console.log("Commercial upload: staff-only until assigned; single public file; stopping revokes anonymous retrieval.");
+
+
+const privateAdDraft={draft:{id:"show-adlib-privatefixture",title:"Private ad title",segments:[{type:"commercial-library",id:"ad-privatefixture",path:"radio-shows/privatefixture.mp3",title:"Private ad title",durationSeconds:20,stations:[]}],airings:[],pools:{adLibrary:true}},updatedAt:new Date()};
+const libraryPath="radioShowDrafts/"+privateAdDraft.draft.id;
+assert.equal((await put(libraryPath,privateAdDraft,staff)).status,200);
+assert.equal((await get(libraryPath,staff)).status,200);
+assert.equal((await get(libraryPath,member)).status,403);
+assert.equal((await get(libraryPath)).status,403);
+assert.equal((await put(libraryPath,privateAdDraft,member)).status,403);
+console.log("Private ad library metadata: staff-only reads and writes, no new rule change.");

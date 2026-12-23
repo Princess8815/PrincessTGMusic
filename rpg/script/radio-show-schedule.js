@@ -1,3 +1,4 @@
+import {staticRadioAd} from "./radio-ad-library.js?v=ad-builder-3";
 import {STARLIGHT_EPISODE,STARLIGHT_EPISODE_2,EPISODE_2_AIRINGS} from "./radio-program.js";
 // Published show definitions contain only approved audio object names, never access tokens.
 // Airing times are wall-clock times in their declared IANA timezone.
@@ -43,10 +44,16 @@ function normalizedAiring(a){
  if(Number.isNaN(until)||until<dayNumber(date))return null;
  return {station,zone,date,time,repeat:a.repeat,until:a.until||"",encore:!!a.encore};
 }
+function readAdSegment(raw){
+ const a=staticRadioAd(raw?.path);
+ if(a){if(raw.adId!==a.id||!Number.isFinite(raw.durationSeconds)||Math.abs(a.durationSeconds-raw.durationSeconds)>=.001)return null;return {type:"ad",adId:a.id,path:a.path,title:a.title,durationSeconds:a.durationSeconds};}
+ if(typeof raw?.adId!=="string"||!/^ad-[a-z0-9-]{8,64}$/.test(raw.adId)||!validClip(raw.path)||!text(raw.title)||!duration(raw.durationSeconds)||raw.durationSeconds>90)return null;
+ return {type:"ad",adId:raw.adId,path:raw.path,title:text(raw.title),durationSeconds:duration(raw.durationSeconds)};
+}
 const known=new WeakMap();
 export function readShow(raw){if(!raw||typeof raw!=="object")return null;if(known.has(raw))return known.get(raw);
  if(!validId(raw?.id)||!text(raw?.title)||!Array.isArray(raw.segments)||!Array.isArray(raw.airings)||!raw.segments.length||raw.segments.length>40||!raw.airings.length||raw.airings.length>24)return null;
- const segments=raw.segments.map(s=>s?.type==="music"?{type:"music"}:["audio","song"].includes(s?.type)?(()=>{const t=validTrack(s,{clip:s.type==="audio"});return t?{type:s.type,...t}:null;})():null);
+ const segments=raw.segments.map(s=>s?.type==="music"?{type:"music"}:s?.type==="ad"?readAdSegment(s):["audio","song"].includes(s?.type)?(()=>{const t=validTrack(s,{clip:s.type==="audio"});return t?{type:s.type,...t}:null;})():null);
  const airings=raw.airings.map(normalizedAiring);
  if(segments.some(s=>!s)||airings.some(a=>!a))return null;
  const pools={};
@@ -107,7 +114,7 @@ export function showTimeline(occurrence,baseSlot){
   chosen.add(song.path);
   const from=cursor;cursor+=Math.round(song.durationSeconds*1000);
   return {start:from,end:cursor,key:station+":show:"+show.id+":"+start+":"+index,
-   track:{...song,artist:"PrincessTG",program:segment.type==="audio",show:true,showTitle:show.title,kind:segment.type==="audio"?"show-audio":"show-song",...(segment.type==="audio"?{audioUrl:showAudioUrl(song)}:{})}};
+   track:{...song,artist:"PrincessTG",program:segment.type==="audio",show:true,showTitle:show.title,kind:segment.type==="ad"?"break":segment.type==="audio"?"show-audio":"show-song",...(segment.type==="ad"?{ad:true,uploadedAd:validClip(song.path)}:segment.type==="audio"?{audioUrl:showAudioUrl(song)}:{})}};
  }).filter(Boolean);
 }
 const schedulerCache=new WeakMap();

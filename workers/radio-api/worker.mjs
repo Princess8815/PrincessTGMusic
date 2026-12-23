@@ -1,3 +1,4 @@
+import {matchRadioAd} from "../../rpg/script/radio-ad-library.js";
 import {SONG_PUBLICATION_FIELDS,songPublicationRestricted} from "../../script/song-publication.js";
 import {radioShowSlot,showAudioUrl,beforeShowSlot,readShow} from "../../rpg/script/radio-show-schedule.js";
 import {brandStation} from "../../rpg/script/radio-branding.js";
@@ -5,7 +6,7 @@ import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from '../../rpg/script/
 import {buildFixedRadioStations,applyRadioSongSettings,radioPublicLinks,radioReleaseDay,radioStationChoices,addShowOnlyStations,manifestRadioTrack,YEAR_ALBUM_PATHS} from '../../rpg/script/radio-catalog.js';
 import {RADIO_ADS,RADIO_STATION_IDS,STARLIGHT_EP2_PROMO,YEAR_ALBUM_PROMOS} from '../../rpg/script/radio-ads.js';
 import {RADIO_DJ} from '../../rpg/script/radio-dj.js';
-import {assignedStationPresentation,stationPresentation,readUploadedStationAds,withUploadedStationAds} from '../../rpg/script/radio-station-ads.js';
+import {assignedStationPresentation,stationPresentation,readUploadedStationAds,withUploadedStationAds,SANCTUARY_STATION_ADS} from '../../rpg/script/radio-station-ads.js';
 import {STARLIGHT_STATION,EPISODE_2_AIRINGS,currentStarlightAiring,starlightProgramUrl,addStarlightRadio,episode2PromoActive} from '../../rpg/script/radio-program.js';
 import {readRadioSetting,isCustomRadioKey} from '../../script/radio-song-settings.js';
 
@@ -226,11 +227,7 @@ const presentations=[false,true].map(featured=>YEAR_ALBUM_PROMOS.map(releaseProm
   ...(featured?{featuredPromo:STARLIGHT_EP2_PROMO}:{}),
 })));
 // The car stations exist only in Sanctuary. Never feed these ads into the RPG broadcast.
-const sanctuaryStationPresentation=assignedStationPresentation([
-  {station:'harbor-drive',file:'ad-sanctuary-duck.mp3',title:'Duck',durationSeconds:31.23},
-  {station:'summit-sessions',file:'ad-sanctuary-refridge.mp3',title:'Refridge',durationSeconds:28.18},
-  {station:'grandtour-afterhours',file:'ad-sanctuary-starlight-show.mp3',title:'Starlight Show',durationSeconds:39.98},
-]);
+const sanctuaryStationPresentation=assignedStationPresentation(SANCTUARY_STATION_ADS);
 function legacySlot(selected,now,ads=[]){
   if(!selected.broadcast)return radioMusicSlot(selected,now,withUploadedStationAds(selected.id,sanctuaryStationPresentation(selected.id),ads));
   const airing=selected.broadcast.program?currentStarlightAiring(now,selected.broadcast.program):null;
@@ -258,6 +255,12 @@ function scheduledSlot(selected,now,snapshot){
 function publicSlotTrack(selected,slot,snapshot){
   const t=slot.track;
   if(t.silent)return null;
+  if(t.show&&t.ad){
+    const ad=matchRadioAd(t,snapshot.stationAds);
+    if(!ad)return null;
+    const audioUrl=ad.static?normalizeClip({...ad,ad:true}):showAudioUrl(ad);
+    return audioUrl?{id:ad.id,path:ad.path,title:ad.title,artist:"PrincessTG",durationSeconds:ad.durationSeconds,audioUrl,kind:"break",show:true,showTitle:t.showTitle}:null;
+  }
   if(t.show){if(t.program){const audioUrl=showAudioUrl(t);return audioUrl?{...t,audioUrl,id:"show:"+t.path}:null;}const released=snapshot.approved.get(t.path);return released?{...released,show:true,showTitle:t.showTitle,kind:t.kind,durationSeconds:t.durationSeconds}:null;}
   if(t.program)return t;
   if(t.ad||t.announcement||t.stationId){

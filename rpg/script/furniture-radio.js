@@ -1,12 +1,12 @@
 import {createCanonicalRadioSlot} from "./radio-show-canonical.js";
-import {radioShowSlot,showAudioUrl,beforeShowSlot} from "./radio-show-schedule.js";
+import {radioShowSlot,showAudioUrl,beforeShowSlot} from "./radio-show-schedule.js?v=ad-builder-3";
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows,currentUploadedStationAds} from "./radio-catalog.js?v=show-songs-ads-2";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows,currentUploadedStationAds} from "./radio-catalog.js?v=ad-builder-3";
 import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=rotation-ads-3-cadence";
-import {stationPresentation,withUploadedStationAds} from "./radio-station-ads.js?v=show-songs-ads-2";
+import {stationPresentation,withUploadedStationAds} from "./radio-station-ads.js?v=ad-builder-3";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
