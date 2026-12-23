@@ -21,7 +21,7 @@ function fixture(){
     song('Drive',['Pop Rock']),song('North Star',['Cinematic']),
     song('Hush',['Industrial Metal']),song('Réserve',['Jazz']),
     song('No stream',['Pop']),song('Unmatched stream',['Pop']),
-    song('Upcoming',['Metal'],{releaseDate:'2026-12-22'}),
+    song('Upcoming',['Metal'],{radioAvailableFrom:'2026-12-22'}),
     song('Not dated',['Rock'],{releaseDate:'tbd'}),
     song('Fiction',['Pop'],{public:false}),song('Clipped',['Metal']),
     song('Members vault',['Jazz']),song('Private box',['Pop']),song('Radio off',['Pop']),
@@ -70,7 +70,7 @@ const call=(api,route,method='GET')=>api(new Request(BASE+route,{method}));
 
 test('intersects the curated releases and exact public audio paths and fails closed on restricted data',()=>{
  const data=assemble(fixture(),now);
- assert.deepEqual(data.tracks.map(t=>t.title),['Drive','Hush','North Star','Reassigned','Réserve']);
+ assert.deepEqual(data.tracks.map(t=>t.title),['Drive','Hush','North Star','Not dated','Reassigned','Réserve']);
  assert.ok(data.stations.has('harbor-drive'));
  assert.ok(data.stations.has('summit-sessions'));
  assert.ok(data.stations.has('grandtour-afterhours'));
@@ -89,7 +89,7 @@ test('only v1 fixed reads and open CORS, with no caller-controlled upstream URLs
  r=await call(api,'stations');assert.equal(r.status,200);
  assert.equal(u.calls.length,5,'same snapshot reused');
  const json=await r.json();
- assert.equal(json.version,1);assert.equal(json.stations.find(s=>s.id==='mix').trackCount,5);
+ assert.equal(json.version,1);assert.equal(json.stations.find(s=>s.id==='mix').trackCount,6);
  assert.equal(json.stations.find(s=>s.id==='grandtour-afterhours').trackCount,2);
 });
 test('catalogue searches diacritic-insensitively, paginates, and only returns projected public metadata',async()=>{
@@ -131,7 +131,7 @@ test('reuses RPG music, station IDs, DJ, ads, and premiere clock without publish
  const data={lineup:{version:1,tracks:[
    song('100 Voices',['Rock']),song('377 New Problems',['Rock']),song('7 Languages',['Rock']),
    song('Fourth',['Rock']),song('Private',['Rock']),
-   ...YEAR_ALBUM_PATHS.map(path=>({path,title:path.slice(6,-4),durationSeconds:60,genres:['Holiday'],releaseDate:'2027-01-01'}))
+   ...YEAR_ALBUM_PATHS.map(path=>({path,title:path.slice(6,-4),durationSeconds:60,genres:['Holiday'],radioAvailableFrom:'2027-01-01'}))
  ]},songs:[],settings:{},index:[]};
  data.index=data.lineup.tracks.map(t=>document(t.title,{path:t.path,url:url(t.path),...(t.title==='Private'?{private:true}:{})}));
  let time=now;
@@ -253,8 +253,8 @@ test("released explicitly assigned uploads work before the curated manifest refr
  assert.ok(!result.approved.has("audio/Index-only.mp3"));
 });
 
-test("staff-assigned TBD uploads may air once indexed but never become on-demand catalogue entries",()=>{
+test("staff-assigned TBD and future streaming dates can play on-demand and on-air, actual publication restrictions still win",()=>{
  const f=fixture(),path="audio/Undated Assigned.mp3";f.index.push(document("undated-assigned",{path,url:url(path),releaseDate:"tbd"}));f.songs.push(document("undated-assigned",{file:path,title:"Undated Assigned",genre:"Industrial Metal",releaseDate:"tbd"}));f.settings["undated-assigned"]={mode:"station",id:"metal",additionalStations:[{id:"custom",key:"custom-ptg-metal-wcgyg5",name:"PTG Metal"}],durationSeconds:120};
- const s=assemble(f,now);assert.ok(!s.approved.has(path));assert.ok(s.onAir.has(path));for(const id of ["metal","custom-ptg-metal-wcgyg5"])assert.ok(s.stations.get(id).broadcast.tracks.some(t=>t.path===path));
- f.songs.at(-1).fields.private={booleanValue:true};const revoked=assemble(f,now);assert.ok(!revoked.onAir.has(path)); delete f.songs.at(-1).fields.private; f.songs.at(-1).fields.releaseDate={stringValue:"2027-01-05"}; assert.ok(!assemble(f,now).onAir.has(path)); f.songs.at(-1).fields.releaseDate={stringValue:"tbd"}; f.settings["undated-assigned"]={mode:"off"}; assert.ok(!assemble(f,now).onAir.has(path));
+ const s=assemble(f,now);assert.ok(s.approved.has(path));assert.ok(s.onAir.has(path));for(const id of ["metal","custom-ptg-metal-wcgyg5"])assert.ok(s.stations.get(id).broadcast.tracks.some(t=>t.path===path));
+ f.songs.at(-1).fields.private={booleanValue:true};const revoked=assemble(f,now);assert.ok(!revoked.onAir.has(path)); delete f.songs.at(-1).fields.private; f.songs.at(-1).fields.releaseDate={stringValue:"2027-01-05"}; const futureStream=assemble(f,now);assert.ok(futureStream.onAir.has(path));assert.ok(futureStream.approved.has(path)); f.songs.at(-1).fields.websiteAvailableFrom={stringValue:"2027-01-05"}; assert.ok(!assemble(f,now).onAir.has(path)); assert.ok(!assemble(f,now).approved.has(path)); delete f.songs.at(-1).fields.websiteAvailableFrom; f.songs.at(-1).fields.releaseDate={stringValue:"tbd"}; f.settings["undated-assigned"]={mode:"off"}; assert.ok(!assemble(f,now).onAir.has(path));
 });

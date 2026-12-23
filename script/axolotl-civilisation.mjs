@@ -2348,7 +2348,7 @@ function startCityRadio(root){
   const mount=()=>{
     if(pending||radio||disposed)return;
     pending=true;
-    void import("./axolotl-civilisation-radio.mjs?v=radio-show-builder-1").then(m=>{
+    void import("./axolotl-civilisation-radio.mjs?v=streaming-date-metadata-1").then(m=>{
       if(disposed)return;
       radio=m.mountCityRadio(root);
       icon.removeEventListener("click",earlyOpen);

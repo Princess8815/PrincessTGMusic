@@ -1,3 +1,4 @@
+import {streamingReleaseLabel} from "../../script/song-publication.js";
 import {bindSiteMusic} from "../../script/site-music-tabs.mjs";
 import {musicPreroll} from "../../script/music-preroll.js";
 import {isAppParent} from "../../script/mobile-core.mjs";
@@ -414,7 +415,7 @@ async function initializeSongPage() {
 
     setText(
       "songDate",
-      song.displayReleaseDate || song.releaseDate || "tbd"
+      streamingReleaseLabel(song)
     );
 
     setText(

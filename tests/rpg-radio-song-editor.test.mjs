@@ -18,14 +18,14 @@ test("an existing song can start a new named station without changing the static
  assert.ok(baseline.some(s=>s.id==="rock"));
  assert.ok(radioStationChoices(baseline,[row]).some(([k,v])=>k===id&&v===name));
 });
-test("new audio needs a public stream and no future release date; private and draft-style tracks cannot air",()=>{
+test("new audio needs a public stream and actual availability, not external streaming date; private and draft-style tracks cannot air",()=>{
  const newSong={...row,file:"audio/New.mp3"};
  const publicIndex=new Map([[newSong.file,"test-stream"]]);
  assert.ok(!applyRadioSongSettings(baseline,[newSong],new Map(),today).some(s=>s.id===id));
- for(const patch of [{releaseDate:"2026-12-18"},{visibility:" Members-only "},{published:false},{private:true}]){
+ for(const patch of [{radioAvailableFrom:"2026-12-18"},{visibility:" Members-only "},{published:false},{private:true}]){
   assert.ok(!applyRadioSongSettings(baseline,[{...newSong,...patch}],publicIndex,today).some(s=>s.id===id));
  }
- assert.ok(applyRadioSongSettings(baseline,[{...newSong,releaseDate:"tbd"}],publicIndex,today).some(s=>s.id===id));
+ for(const releaseDate of ["tbd","2028-12-18","unreleased"])assert.ok(applyRadioSongSettings(baseline,[{...newSong,releaseDate}],publicIndex,today).some(s=>s.id===id));
 });
 test("edits can move a track, opt out, or restore automatic stations",()=>{
  const run=radio=>applyRadioSongSettings(baseline,[{...row,radio}],new Map(),today);
@@ -64,7 +64,7 @@ test("Lobster Party starts with Lobster Party and Detour Dreamin, and accepts la
 
 test("January songs unlock at Central midnight, and scheduled additions cannot be forced onto a station early",async()=>{
  const {radioReleaseDay}=await import("../rpg/script/radio-catalog.js");
- const future={...old,releaseDate:"2027-01-01"};
+ const future={...old,radioAvailableFrom:"2027-01-01"};
  assert.equal(radioReleaseDay(Date.UTC(2027,0,1,5,59,59)),"2026-12-31");
  assert.equal(radioReleaseDay(Date.UTC(2027,0,1,6)),"2027-01-01");
  const fixed={version:1,tracks:[future]};

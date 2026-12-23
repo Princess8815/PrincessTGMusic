@@ -44,10 +44,11 @@ test("mix stays automatic, adding again is a no-op, and Off can be opted back in
 });
 
 test("embargoes and private songs are protected, and Christian stations respect genre",()=>{
- const future=buildFixedRadioStations({version:1,tracks:tracks.map(t=>({...t,releaseDate:"2026-12-18"}))},{today});
+ const future=buildFixedRadioStations({version:1,tracks:tracks.map(t=>({...t,radioAvailableFrom:"2026-12-18"}))},{today});
  const reg={songs:{[song.id]:{mode:"station",id:"pop",durationSeconds:125}}};
- const waiting=catalog(reg,[{...song,releaseDate:"2026-12-18"}],future);
+ const waiting=catalog(reg,[{...song,radioAvailableFrom:"2026-12-18"}],future);
  assert.equal(waiting.rows[0].future,true);
+ for(const releaseDate of ["tbd","2099-01-01"]){const visible=catalog(reg,[{...song,releaseDate}]);assert.equal(visible.rows[0].future,false);assert.equal(visible.stations.find(s=>s.id==="pop").count,1);}
  assert.equal(waiting.stations.find(s=>s.id==="pop").count,0);
  assert.equal(catalog(reg,[{...song,private:true}]).rows.length,0);
  const secular=catalog({},[{...song,genre:"Rock"}]);

@@ -12,12 +12,12 @@
   <link rel="stylesheet" href="../styles/auth.css">
   <link rel="stylesheet" href="../styles/admin-newsletter.css">
   <link rel="stylesheet" href="../styles/admin-inbox.css">
-  <link rel="stylesheet" href="../styles/admin-radio-manager.css?v=radio-show-builder-1">
-  <script type="module" src="../script/admin-radio-manager.js?v=radio-show-builder-1"></script>
+  <link rel="stylesheet" href="../styles/admin-radio-manager.css?v=streaming-date-metadata-1">
+  <script type="module" src="../script/admin-radio-manager.js?v=streaming-date-metadata-1"></script>
 
   <script type="module" src="../script/auth.js"></script>
   <script src="../script/genres.js" defer></script>
-  <script type="module" src="../script/admin-songs.js?v=radio-show-builder-1"></script>
+  <script type="module" src="../script/admin-songs.js?v=streaming-date-metadata-1"></script>
   <script type="module" src="../script/admin-albums.js"></script>
   <script type="module" src="../script/admin-store.js"></script>
   <script type="module" src="../script/admin-cd-burning-link.js"></script>
@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="../styles/store.css">
   <script type="module" src="../script/admin-genres.js"></script>
   <script type="module" src="../script/admin-bulk-genres.js"></script>
-  <script type="module" src="../script/admin-edit-songs.js?v=radio-show-builder-1"></script>
+  <script type="module" src="../script/admin-edit-songs.js?v=streaming-date-metadata-1"></script>
   <script type="module" src="../script/admin-delete-songs.js"></script>
   <script type="module" src="../script/admin-accounts.js"></script>
   <script type="module" src="../script/admin-self-membership.js"></script>
@@ -347,9 +347,9 @@
               </div>
 
               <div class="form-field">
-                <label for="song-release">Standalone / original release date</label>
+                <label for="song-release">External streaming release date</label>
                 <input id="song-release" type="date">
-                <p class="helper">Leave blank if there is no standalone release. The earliest date across this field and the selected albums is saved.</p>
+                <p class="helper">Leave blank for TBD. This is for external streaming information only; website playback and radio are independent.</p>
               </div>
 
               <div class="form-field">
@@ -596,11 +596,11 @@
 
               <div class="form-field">
                 <label for="edit-song-release">
-                  Standalone / original release date
+                  External streaming release date
                 </label>
                 <input id="edit-song-release" type="date">
                 <p id="edit-original-date" class="helper">
-                  The earliest known date across this field and selected albums is the song release date.
+                  The earliest known streaming date across this field and selected albums is displayed. This does not restrict website playback or radio.
                 </p>
               </div>
 
@@ -809,7 +809,7 @@
             <form id="add-album-form">
               <div class="form-field"><label for="new-album-name">Album Name *</label>
                 <input id="new-album-name" maxlength="100" required></div>
-              <div class="form-field"><label for="new-album-date">Release Date</label>
+              <div class="form-field"><label for="new-album-date">Streaming Release Date</label>
                 <input id="new-album-date" type="date"><p class="helper">Leave blank for TBD.</p></div>
               <div class="form-field"><label for="new-album-description">Description</label>
                 <textarea id="new-album-description" maxlength="5000"></textarea></div>
@@ -842,14 +842,14 @@
         <section class="admin-subpanel" data-admin-subpanel="albums:edit" hidden>
           <section class="admin-card">
             <h2>Edit Album</h2>
-            <p class="helper">Changing the release date updates associated songs.</p>
+            <p class="helper">Changing the external streaming release date updates associated song metadata, not website access.</p>
             <button type="button" class="secondary" id="album-refresh">Refresh Albums</button>
             <div class="form-field"><label for="edit-album-select">Choose Album</label>
               <select id="edit-album-select"><option value="">Choose an album...</option></select></div>
             <form id="edit-album-form" hidden>
               <div class="form-field"><label for="edit-album-name">Album Name *</label>
                 <input id="edit-album-name" maxlength="100" required></div>
-              <div class="form-field"><label for="edit-album-date">Release Date</label>
+              <div class="form-field"><label for="edit-album-date">Streaming Release Date</label>
                 <input id="edit-album-date" type="date"></div>
               <div class="form-field"><label for="edit-album-description">Description</label>
                 <textarea id="edit-album-description" maxlength="5000"></textarea></div>

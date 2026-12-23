@@ -1,8 +1,8 @@
 import {createCanonicalRadioSlot} from "../rpg/script/radio-show-canonical.js";
 import {radioShowSlot,showAudioUrl,beforeShowSlot} from "../rpg/script/radio-show-schedule.js";
 import {bindSiteMusic} from "./site-music-tabs.mjs?v=explicit-radio-owner-1";
-import {loadRadioStations,radioTrackUrl,currentRadioShows} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
-import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=radio-show-builder-1";
+import {loadRadioStations,radioTrackUrl,currentRadioShows} from "../rpg/script/radio-catalog.js?v=streaming-date-metadata-1";
+import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=streaming-date-metadata-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=rotation-ads-3-cadence";
 import {stationPresentation} from "../rpg/script/radio-station-ads.js?v=3";
 

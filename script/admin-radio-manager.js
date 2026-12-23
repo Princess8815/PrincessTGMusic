@@ -1,19 +1,20 @@
-import {mountShowBuilder} from "./admin-radio-show-builder.js?v=radio-show-builder-1";
+import {SONG_PUBLICATION_FIELDS} from "./song-publication.js";
+import {mountShowBuilder} from "./admin-radio-show-builder.js?v=streaming-date-metadata-1";
 
 import {auth,db} from "./firebase.js";
 import {verifyStaff} from "./staff-auth.js";
 import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,FieldPath} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
-import {stationWrite} from "./admin-song-radio.js?v=radio-show-builder-1";
-import {readRadioSetting} from "./radio-song-settings.js?v=radio-show-builder-1";
-import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=radio-show-builder-1";
-import {mountRadioManager} from "./radio-station-manager-ui.js?v=radio-show-builder-1";
+import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=streaming-date-metadata-1";
+import {stationWrite} from "./admin-song-radio.js?v=streaming-date-metadata-1";
+import {readRadioSetting} from "./radio-song-settings.js?v=streaming-date-metadata-1";
+import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=streaming-date-metadata-1";
+import {mountRadioManager} from "./radio-station-manager-ui.js?v=streaming-date-metadata-1";
 import {mountStoreStations} from "./admin-store-radio-stations.js";
 import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";
 
 const problem=(message,stale=false)=>Object.assign(Error(message),{radioManagerIssue:true,radioManagerStale:stale});
 const changed=()=>problem("A song or station changed since this list loaded. Refresh the lineup and try again.",true);
-const relevant=["title","file","genre","genres","visibility","access","public","published","approved","hidden","private","memberOnly","membersOnly","localOnly","restricted","releaseDate"];
+const relevant=["title","file","genre","genres",...SONG_PUBLICATION_FIELDS];
 const stamp=s=>JSON.stringify(relevant.map(f=>s?.[f]));
 const nameStamp=s=>JSON.stringify(Object.entries(s??{}).sort(([a],[b])=>a.localeCompare(b)));
 async function staff(){

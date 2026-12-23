@@ -1,4 +1,4 @@
-import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=radio-show-builder-1";
+import {mountSongRadio,stationWrite} from "./admin-song-radio.js?v=streaming-date-metadata-1";
 import {invalidateSongCatalog} from "./song-data.js";
 import {mountSongAudio} from "./admin-song-audio.js";
 import {publicError,withErrorCode} from "./site-errors.js";
@@ -763,7 +763,7 @@ translationCollapsedInput.checked =
       originalDate.textContent =
         invalidLegacyDate
           ? `Original date: "${invalidLegacyDate}". Select a valid date before saving.`
-          : "Original date is independent of later albums.";
+          : "Streaming date is metadata only; it does not control website access or radio.";
       previewRelease();
 
       // ====================================
@@ -1024,7 +1024,7 @@ const changes = {
         "Saved song";
 
       originalDate.textContent =
-        "Original date is independent of later albums.";
+        "Streaming date is metadata only; it does not control website access or radio.";
 
       albumRecords=freshRecords;
       previewRelease();

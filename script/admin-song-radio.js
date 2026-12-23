@@ -1,6 +1,6 @@
 import {radioProfile,RADIO_BRANDS} from "../rpg/script/radio-branding.js";
-import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices,currentRadioProfiles} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
-import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL,radioStationRefs,radioStationKey} from "./radio-song-settings.js?v=radio-show-builder-1";
+import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices,currentRadioProfiles} from "../rpg/script/radio-catalog.js?v=streaming-date-metadata-1";
+import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL,radioStationRefs,radioStationKey} from "./radio-song-settings.js?v=streaming-date-metadata-1";
 
 const elem=(tag,props={})=>Object.assign(document.createElement(tag),props);
 const norm=v=>String(v??"").normalize("NFKC").trim().toLowerCase();
@@ -28,7 +28,7 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
  const nameLabel=label("New station name",name),hintLabel=label("Genre / hover text",hint),genreNote=elem("small",{className:"helper",role:"status"}),status=elem("p",{className:"helper",role:"status"});
  const refresh=elem("button",{type:"button",textContent:"Refresh stations"});
  panel.append(elem("legend",{textContent:"RPG radio"}),label("Station",select),genreNote,nameLabel,hintLabel,refresh,
-  elem("p",{className:"helper",textContent:"Choose a station or start one with this song. For multiple stations, use Music → Radio Stations. Assigned songs also play on PrincessTG Mix. The radio needs public audio. A future release date delays airplay; TBD does not."}),status);
+  elem("p",{className:"helper",textContent:"Choose a station or start one with this song. For multiple stations, use Music → Radio Stations. Assigned songs also play on PrincessTG Mix. The radio needs public audio. The external streaming release date, including TBD, does not delay website playback or radio. Explicit publication restrictions still apply."}),status);
  (anchor.closest(".form-field")||anchor.parentElement).after(panel);
  let baseline=[],choices=new Map(),settings=new Map(),localHints=new Map(),current=null,previous=null,loaded=false,touched=false;
  const profile=(id,title)=>radioProfile(id,title,{...Object.fromEntries(localHints),...currentRadioProfiles()});

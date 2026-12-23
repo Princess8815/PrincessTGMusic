@@ -1,7 +1,7 @@
 import {createCanonicalRadioSlot} from "./radio-show-canonical.js";
 import {radioShowSlot,showAudioUrl,beforeShowSlot} from "./radio-show-schedule.js";
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows} from "./radio-catalog.js?v=radio-show-builder-1";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows} from "./radio-catalog.js?v=streaming-date-metadata-1";
 import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
@@ -10,7 +10,7 @@ import {stationPresentation} from "./radio-station-ads.js?v=3";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
-import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=radio-show-builder-1";
+import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=streaming-date-metadata-1";
 
 import {audibleRadio,farmhouseRadio,outdoorStoreRadio,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
 export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";

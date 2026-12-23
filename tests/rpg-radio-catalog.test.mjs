@@ -13,7 +13,7 @@ test("public website keys are deduplicated and multi-genre songs tune into group
 });
 test("external paths and restricted or unreleased songs are excluded",()=>{
  const stations=buildRadioStations(["audio/Private.mp3","audio/Member.mp3","audio/Future.mp3","audio/Here.mp3","audio/../x.mp3","https://example.test/t.mp3"],[
- {file:"../audio/Private.mp3",private:true},{file:"audio/Member.mp3",access:"members-only"},{file:"audio/Future.mp3",releaseDate:"2028-01-01"}
+ {file:"../audio/Private.mp3",private:true},{file:"audio/Member.mp3",access:"members-only"},{file:"audio/Future.mp3",radioAvailableFrom:"2028-01-01"}
  ],{today:"2026-12-16"});
  assert.deepEqual(stations[0].tracks.map(t=>t.title),["Here"]);
 });
@@ -39,4 +39,10 @@ test("anonymous index only supplies valid public media URLs from the approved st
  const doc=(path,url)=>({fields:{path:{stringValue:path},url:{stringValue:url}}});
  const results=radioPublicLinks([doc("audio/good.mp3",base+"good.mp3?alt=media"),doc("audio/no-media.mp3",base+"no-media.mp3"),doc("audio/foreign.mp3","https://example.test/song.mp3?alt=media"),doc("private/hidden.mp3",base+"hidden.mp3?alt=media")]);
  assert.deepEqual([...results], [["audio/good.mp3",base+"good.mp3?alt=media"]]);
+});
+
+test("TBD and future external streaming dates never hide public music; true publication flags still do",()=>{
+ const paths=["audio/TBD.mp3","audio/Future stream.mp3","audio/Draft.mp3","audio/Site later.mp3","audio/Disabled.mp3"];
+ const rows=[{file:paths[0],releaseDate:"tbd"},{file:paths[1],releaseDate:"2099-01-01"},{file:paths[2],status:"draft"},{file:paths[3],websiteAvailableFrom:"2099-01-01"},{file:paths[4],streamEnabled:false}];
+ const tracks=buildRadioStations(paths,rows,{today:"2026-12-23"})[0].tracks;assert.deepEqual(tracks.map(x=>x.path),paths.slice(0,2));
 });

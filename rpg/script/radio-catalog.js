@@ -1,3 +1,4 @@
+import {songPublicationRestricted,SONG_PUBLICATION_FIELDS} from "../../script/song-publication.js";
 import {readShow} from "./radio-show-schedule.js";
 import {brandStation,radioProfile} from "./radio-branding.js";
 import {readStoreStations} from "./radio-store-stations.js";
@@ -8,10 +9,11 @@ export const validRadioPath=p=>typeof p==="string"&&/^audio\/[^/\\\p{Cc}]+\.mp3$
 const clean=v=>typeof v==="string"?v.trim():"";
 const tagged=(r,...keys)=>keys.flatMap(k=>Array.isArray(r[k])?r[k]:[r[k]]).flatMap(v=>clean(v).split(/\s*[,;|]\s*/)).filter(Boolean);
 const slug=s=>s.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-export const radioTrackRestricted=(s,today)=>["private","restricted","hidden","draft","unlisted","member","members","members-only","paid","local"].includes(String(s.visibility??s.access??"").trim().toLowerCase())
- || s.public===false||s.published===false||s.approved===false||s.hidden===true||s.private===true||s.memberOnly===true||s.membersOnly===true||s.localOnly===true||s.restricted===true
- || (typeof s.releaseDate==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.releaseDate)&&s.releaseDate>today);
+export const radioTrackRestricted=(s,today=radioReleaseDay())=>songPublicationRestricted(s,today);
 export const YEAR_ALBUM_PATHS=Object.freeze(["January","Febuary","March","April","May","June","July","August","September","October","November","December"].map(month=>"audio/"+month+".mp3"));
+// Compatibility while cached v1 manifests still contain the old explicit Holiday radio calendar.
+// These twelve hand-authored manifest records intentionally embargo radio until January 1.
+export function manifestRadioTrack(row){return row&&YEAR_ALBUM_PATHS.includes(row.path)&&row.releaseDate==="2027-01-01"&&!row.radioAvailableFrom?{...row,radioAvailableFrom:"2027-01-01"}:row;}
 const LOBSTER_STATION={id:"lobster-party",label:"Lobster Party"};
 const LOBSTER_STARTER_TRACKS=new Set(["audio/Lobster Party.mp3","audio/Detour Dreamin.mp3"]);
 const HOLIDAY_STARTER_TRACKS=new Set(["audio/Home Before Christmas.mp3","audio/One Christmas Day.mp3","audio/Snowy Nights.mp3"]);
@@ -76,7 +78,7 @@ export function buildFixedRadioStations(snapshot,{today=radioReleaseDay()}={}){
  }
  // Only the release-owned manifest controls station membership/order; the live
  // index merely resolves playable URLs and never affects anyone’s schedule.
- return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today});
+ return buildRadioStations([...paths],snapshot.tracks.map(t=>({...manifestRadioTrack(t),file:t.path})),{today});
 }
 export function radioStationChoices(baseline, songs, profiles={}) {
  const choices=new Map([[LOBSTER_STATION.id,LOBSTER_STATION.label],...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
@@ -109,9 +111,9 @@ export function applyRadioSongSettings(baseline, songs, streams, today=radioRele
   const track={path,title:clean(song.title),genres:tagged(song,"genre","genres"),durationSeconds:setting.durationSeconds};
   remove(path);insert("mix",track);for(const id of ids)if(id!=="mix")insert(id,track);
  }
- // Only Holiday gets an advance airing. The published release date still
+ // Only Holiday gets an advance airing. The explicit radio calendar still
  // applies to the Mix and every other station. Private and Off always win.
- const albumBlocked=new Set(songs.filter(s=>validRadioPath(s.file)&&(radioTrackRestricted(s,"9999-12-31")||
+ const albumBlocked=new Set(songs.filter(s=>validRadioPath(s.file)&&(radioTrackRestricted(s,today)||
   readRadioSetting(s.radio)?.mode==="off")).map(s=>s.file));
  const albumTracks=new Map(albumSource.find(s=>s.id==="mix")?.tracks.map(track=>[track.path,track]));
  const yearAlbum=YEAR_ALBUM_PATHS.map(path=>albumBlocked.has(path)?null:albumTracks.get(path));
@@ -134,7 +136,7 @@ const songIndex=publicIndex.replace(/audioIndex$/,"songs");
 const decode=v=>v?.stringValue??v?.booleanValue??v?.doubleValue??(v?.integerValue!=null?Number(v.integerValue):undefined)
  ??(v?.arrayValue?(v.arrayValue.values??[]).map(decode):v?.mapValue?decodeFields(v.mapValue.fields):undefined);
 const decodeFields=fields=>Object.fromEntries(Object.entries(fields??{}).map(([k,v])=>[k,decode(v)]));
-const SONG_FIELDS=["file","title","genre","genres","visibility","access","public","published","approved","hidden","private","memberOnly","membersOnly","localOnly","restricted","releaseDate"];
+const SONG_FIELDS=["file","title","genre","genres",...SONG_PUBLICATION_FIELDS];
 export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
  if(stationRowsPending)return stationRowsPending;
  if(!refresh&&stationRowsChecked&&Date.now()-stationRowsChecked<LINKS_TTL)return Promise.resolve(stationRows);
@@ -171,11 +173,11 @@ export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
  })().finally(()=>{clearTimeout(timer);stationRowsPending=null;});
  return stationRowsPending;
 }
-export function radioPublicLinks(docs){
+export function radioPublicLinks(docs,today=radioReleaseDay()){
  const out=new Map();
  for(const d of Array.isArray(docs)?docs:[]){
   const key=d?.fields?.path?.stringValue,url=d?.fields?.url?.stringValue;
-  if(!validRadioPath(key)||typeof url!=="string"||!url.startsWith(bucket))continue;
+  if(!validRadioPath(key)||typeof url!=="string"||!url.startsWith(bucket)||radioTrackRestricted(decodeFields(d?.fields),today))continue;
   try{const parsed=new URL(url);if(parsed.searchParams.get("alt")==="media")out.set(key,parsed.href);}catch{}
  }
  return out;

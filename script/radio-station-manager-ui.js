@@ -1,5 +1,5 @@
 
-import {planRadioChanges} from "./radio-station-manager-model.js?v=radio-show-builder-1";
+import {planRadioChanges} from "./radio-station-manager-model.js?v=streaming-date-metadata-1";
 
 const element=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
 const button=(text,attrs={})=>element("button",{type:"button",textContent:text,...attrs});
@@ -87,7 +87,7 @@ export function mountRadioManager(root,{load,save,editStation}){
    checkbox.dataset.readonly=String(!row.editable);
    checkbox.onchange=()=>{if(checkbox.checked)selected.add(row.id);else selected.delete(row.id);sync();};
    const name=element("strong",{textContent:row.title}),note=element("small",{textContent:row.reason||[
-    row.future?"Scheduled for later":row.radio?.mode==="off"?"Off air":"",
+    row.future?"Website/radio availability scheduled":row.radio?.mode==="off"?"Off air":"",
     ...row.stations.filter(id=>id!=="mix").map(id=>catalog.choices.get(id))
    ].filter(Boolean).join(" · ")||"No genre station"});
    const line=element("label",{className:"radio-manager-row"});
@@ -135,7 +135,7 @@ export function mountRadioManager(root,{load,save,editStation}){
    catalog=await load();
    if(view&&!catalog.choices.has(view))view="";
    selected.clear();targets.clear();everLoaded=true;
-   status.textContent="Counts reflect the current lineup. Scheduled releases still unlock on their release date.";
+   status.textContent="Counts reflect the current lineup. Explicit radio/web availability controls remain in effect; streaming dates are informational.";
   }catch(error){failed=true;status.textContent=error.radioManagerIssue?error.message:"Could not load the lineup. Try Refresh lineup.";}
   finally{busy=false;render();}
  }

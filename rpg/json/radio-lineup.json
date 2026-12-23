@@ -1684,7 +1684,7 @@
         "Pop"
       ],
       "durationSeconds": 267.52,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1694,7 +1694,7 @@
         "Pop"
       ],
       "durationSeconds": 237.6,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1713,7 +1713,7 @@
         "Pop"
       ],
       "durationSeconds": 236.965,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1723,7 +1723,7 @@
         "Pop"
       ],
       "durationSeconds": 257.6,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1742,7 +1742,7 @@
         "Pop"
       ],
       "durationSeconds": 236.76,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1752,7 +1752,7 @@
         "Pop"
       ],
       "durationSeconds": 203.44,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1762,7 +1762,7 @@
         "Pop"
       ],
       "durationSeconds": 214.8,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1772,7 +1772,7 @@
         "Pop"
       ],
       "durationSeconds": 224.8,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1782,7 +1782,7 @@
         "Pop"
       ],
       "durationSeconds": 231.76,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1792,7 +1792,7 @@
         "Pop"
       ],
       "durationSeconds": 197.08,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1802,7 +1802,7 @@
         "Pop"
       ],
       "durationSeconds": 225.2,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {
@@ -1812,7 +1812,7 @@
         "Pop"
       ],
       "durationSeconds": 237.6,
-      "releaseDate": "2027-01-01",
+      "radioAvailableFrom": "2027-01-01",
       "djIntro": false
     },
     {

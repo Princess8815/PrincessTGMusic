@@ -22,7 +22,7 @@ test("Holiday alone airs the twelve recordings early in order, every three hours
  for(const start of [premiere,premiere+interval,premiere+8*interval]){
   let next=start;
   for(const song of holiday.yearAlbum){
-   const slot=FurnitureRadio.prototype.desiredSlot.call({airing:()=>null,albumPresentations:[null,null,presentation]},holiday,next);
+   const slot=FurnitureRadio.prototype.desiredSlot.call({airing:()=>null,albumPresentations:[null,null,presentation],legacySlot:FurnitureRadio.prototype.legacySlot,canonicalShow:(_station,_now,_shows,slot)=>slot},holiday,next);
    assert.equal(slot.start,next);
    assert.equal(slot.track.path,song.path);
    assert.equal(radioMusicSlot(holiday,next+7000,presentation).offsetSeconds,7);
