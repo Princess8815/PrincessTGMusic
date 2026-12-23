@@ -1,0 +1,41 @@
+/* Public discovery directory: ordinary links, no dependency on authentication or JavaScript. */
+.ptg-directory-banner.hero{min-height:clamp(100px,17vw,170px);margin:0 auto}
+.ptg-discovery-home, .ptg-library-page{width:min(1100px,94%);margin-inline:auto}
+.ptg-discovery-home .ptg-discovery-hero{padding:clamp(20px,5vw,42px);border-color:color-mix(in srgb,var(--accent,#a77bff) 44%,transparent);background:radial-gradient(ellipse at top right,#5436696b,transparent 68%),var(--card,#1f2937)}
+.ptg-discovery-hero h1{font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.08;margin:.65rem 0 1rem;letter-spacing:-.035em}
+.ptg-discovery-hero p{max-width:66ch;font-size:1.06rem;line-height:1.65;color:var(--muted,#cbd5e1)}
+.ptg-discovery-tag{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-hover,#d5bcff)}
+.ptg-discovery-nav{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1.25rem}
+.ptg-discovery-nav a{padding:.7rem .95rem;min-height:44px;border:1px solid #a98bd0;border-radius:10px;color:var(--text,#fff);text-decoration:none;font-weight:700;background:#34264f78}
+.ptg-discovery-group{padding:clamp(16px,3vw,26px)}
+.ptg-discovery-heading p{color:var(--muted,#cbd5e1);max-width:75ch;margin:0 0 1.1rem}
+.ptg-discovery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.ptg-discovery-card{display:flex;flex-direction:column;gap:.55rem;border:1px solid color-mix(in srgb,var(--accent,#a77bff) 30%,#465064);background:color-mix(in srgb,var(--card,#1f2937) 84%,#181323);padding:17px;border-radius:13px;text-decoration:none;color:var(--text,#fff);min-width:0}
+.ptg-discovery-card h3{font-size:1.15rem;margin:0;line-height:1.3}
+.ptg-discovery-card p{font-size:.93rem;line-height:1.5;color:var(--muted,#cbd5e1);margin:0 0 .4rem}
+.ptg-discovery-go{margin-top:auto;color:var(--accent-hover,#dbcaff);font-weight:bold}
+.ptg-discovery-card:hover,.ptg-discovery-nav a:hover{border-color:var(--accent-hover,#dbcaff);background:color-mix(in srgb,var(--card,#1f2937) 65%,#533675)}
+.ptg-discovery-card:focus-visible,.ptg-discovery-nav a:focus-visible,.ptg-library-page a:focus-visible{outline:3px solid var(--accent-hover,#dbcaff);outline-offset:3px}
+.ptg-discovery-policy{line-height:1.8;text-align:center;overflow-wrap:anywhere}
+.ptg-discovery-policy a,.ptg-library-page a{color:var(--accent-hover,#dbcaff)}
+.ptg-library-page{padding-block:1.25rem}
+.ptg-library-page .ptg-discovery-group{margin-top:1rem}
+.ptg-library-page .ptg-catalog-list{list-style:none;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.ptg-library-page .ptg-catalog-list li{padding:12px;border:1px solid #77648c77;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.ptg-library-page .ptg-catalog-list a{font-weight:700}
+.ptg-library-page .ptg-catalog-list p{margin:.3rem 0 0;color:var(--muted,#cbd5e1);font-size:.92rem;line-height:1.5}
+.ptg-library-page .ptg-poem-text{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.7}
+@media(max-width:600px){.ptg-discovery-home,.ptg-library-page{width:94%}.ptg-discovery-grid{grid-template-columns:1fr}.ptg-discovery-nav a{flex:1 1 40%;text-align:center}}
+
+.ptg-featured-songs{margin-top:1.4rem}
+.ptg-featured-songs h3{margin:0 0 .7rem;font-size:1.07rem}
+.ptg-featured-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:9px}
+.ptg-featured-grid a{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #79648c88;border-radius:12px;color:var(--text,#fff);text-decoration:none;background:var(--card,#1f2937)}
+.ptg-featured-grid a:hover{border-color:var(--accent-hover,#dbcaff)}
+.ptg-featured-grid a:focus-visible{outline:3px solid var(--accent-hover,#dbcaff)}
+.ptg-featured-grid strong,.ptg-featured-grid small{display:block;overflow-wrap:anywhere}
+.ptg-featured-grid small{color:var(--muted,#cbd5e1);font-size:.78rem;margin-top:4px}
+.ptg-featured-art{width:58px;height:58px;object-fit:cover;border-radius:8px;display:grid;place-items:center;font-size:2rem;color:#fff}
+.ptg-featured-metal{background:linear-gradient(135deg,#3d2236,#782b45)}
+.ptg-featured-earth{background:linear-gradient(135deg,#1c304c,#21736b)}
+.ptg-discovery-card .ptg-game-promo-art{width:100%;height:100px;object-fit:cover;border-radius:8px;background:#1b2230;margin-bottom:4px}

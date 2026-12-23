@@ -1,0 +1,2 @@
+# Public sitemap for PrincessTG Creations. Cloudflare managed crawler directives remain in effect.
+Sitemap: https://princesstg-creations.com/sitemap.xml
