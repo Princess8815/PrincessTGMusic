@@ -118,7 +118,7 @@ export function assemble({lineup,index,songs,settings={},names={},profiles={},sh
     if(restricted(row,'9999-12-31'))earlyBlocked.add(row.path);
     const audioUrl=approvedUrl(row.path,row.url);
     if(audioUrl)earlyLinks.set(row.path,audioUrl);
-    if(restricted(row,today)){blocked.add(row.path);airBlocked.add(row.path);continue;}
+    if(restricted(row,today)){blocked.add(row.path);if(restricted(onAirFlags(row),today))airBlocked.add(row.path);continue;}
     if(audioUrl&&!indexByPath.has(row.path))indexByPath.set(row.path,audioUrl);
   }
   const tracks=[],seen=new Set();
@@ -145,13 +145,13 @@ export function assemble({lineup,index,songs,settings={},names={},profiles={},sh
   const music=applyRadioSongSettings(baseline,[...sourceNames,...editRows.sort((a,b)=>compare(a.id,b.id))],radioPublicLinks(index),today,scheduled,all,profiles);
   // New released songs explicitly assigned by staff are approved through the exact public index, verified song row and registry. Never expose arbitrary index-only records or embargoed manifest tracks.
   const manifestPaths=new Set(lineup.tracks.map(t=>t.path));
-  for(const t of music.find(s=>s.id==="mix")?.tracks??[]){if(manifestPaths.has(t.path)||!songsByPath.has(t.path)||blocked.has(t.path)||!indexByPath.has(t.path))continue;const row={...t,id:t.path.slice(6,-4),artist:"PrincessTG",audioUrl:indexByPath.get(t.path)};approved.set(t.path,row);tracks.push(row);}
+  for(const t of music.find(s=>s.id==="mix")?.tracks??[]){if(!manifestPaths.has(t.path)&&songsByPath.has(t.path)&&!airBlocked.has(t.path)&&earlyLinks.has(t.path))onAir.set(t.path,earlyLinks.get(t.path));if(manifestPaths.has(t.path)||!songsByPath.has(t.path)||blocked.has(t.path)||!indexByPath.has(t.path))continue;const row={...t,id:t.path.slice(6,-4),artist:"PrincessTG",audioUrl:indexByPath.get(t.path)};approved.set(t.path,row);tracks.push(row);}
   const choices=new Map(radioStationChoices(all,[...sourceNames,...editRows],profiles));
   for(const rawBroadcast of addStarlightRadio(addShowOnlyStations(music,shows,choices,profiles))){
     const broadcast=brandStation(rawBroadcast,profiles);
     const name=clean(broadcast.label,100);
     if(!name||!/^[a-z0-9][a-z0-9-]{0,69}$/.test(broadcast.id)||cars.some(([id])=>id===broadcast.id))continue;
-    const station={id:broadcast.id,name,genreHint:broadcast.genreHint,broadcast,tracks:broadcast.tracks.map(t=>approved.get(t.path)).filter(Boolean)};
+    const station={id:broadcast.id,name,genreHint:broadcast.genreHint,broadcast,tracks:broadcast.tracks.map(t=>approved.get(t.path)).filter(Boolean),onAirTrackCount:broadcast.tracks.filter(t=>approved.has(t.path)||onAir.has(t.path)).length};
     if(broadcast.id===STARLIGHT_STATION)station.description='Music and The Starlight Show. Episode 2 airs Jan 1 at midnight, 6 AM, noon, and 6 PM Central.';
     stations.set(station.id,station);
   }
@@ -208,7 +208,7 @@ async function load(fetcher,now){
   }finally{clearTimeout(timer);}
 }
 function track(t){const {path,...publicTrack}=t;return publicTrack;}
-const station=s=>({id:s.id,name:s.name,genreHint:s.genreHint,trackCount:s.tracks.length,...(s.broadcast?{scheduledTrackCount:s.broadcast.tracks.length}:{}),...(s.description?{description:s.description}:{})});
+const station=s=>({id:s.id,name:s.name,genreHint:s.genreHint,trackCount:s.tracks.length,onAirTrackCount:s.onAirTrackCount??s.tracks.length,...(s.broadcast?{scheduledTrackCount:s.broadcast.tracks.length}:{}),...(s.description?{description:s.description}:{})});
 const radioBase=SITE+'/rpg/script/radio-ads.js';
 const normalizeClip=t=>{
   const original=new URL(t.path,radioBase);

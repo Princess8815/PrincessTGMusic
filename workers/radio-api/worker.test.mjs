@@ -252,3 +252,9 @@ test("released explicitly assigned uploads work before the curated manifest refr
  assert.ok(result.approved.has(path));assert.ok(result.stations.get("metal").tracks.some(t=>t.path===path));assert.ok(result.stations.get("custom-ptg-metal-wcgyg5").tracks.some(t=>t.path===path));
  assert.ok(!result.approved.has("audio/Index-only.mp3"));
 });
+
+test("staff-assigned TBD uploads may air once indexed but never become on-demand catalogue entries",()=>{
+ const f=fixture(),path="audio/Undated Assigned.mp3";f.index.push(document("undated-assigned",{path,url:url(path),releaseDate:"tbd"}));f.songs.push(document("undated-assigned",{file:path,title:"Undated Assigned",genre:"Industrial Metal",releaseDate:"tbd"}));f.settings["undated-assigned"]={mode:"station",id:"metal",additionalStations:[{id:"custom",key:"custom-ptg-metal-wcgyg5",name:"PTG Metal"}],durationSeconds:120};
+ const s=assemble(f,now);assert.ok(!s.approved.has(path));assert.ok(s.onAir.has(path));for(const id of ["metal","custom-ptg-metal-wcgyg5"])assert.ok(s.stations.get(id).broadcast.tracks.some(t=>t.path===path));
+ f.songs.at(-1).fields.private={booleanValue:true};const revoked=assemble(f,now);assert.ok(!revoked.onAir.has(path)); delete f.songs.at(-1).fields.private; f.songs.at(-1).fields.releaseDate={stringValue:"2027-01-05"}; assert.ok(!assemble(f,now).onAir.has(path)); f.songs.at(-1).fields.releaseDate={stringValue:"tbd"}; f.settings["undated-assigned"]={mode:"off"}; assert.ok(!assemble(f,now).onAir.has(path));
+});
