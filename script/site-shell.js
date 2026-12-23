@@ -182,6 +182,7 @@ const GROUPS=[
     ["Board Games","pages/board-games.html","challenges"],
     ["Idle Games","pages/idle-games.html","challenges"],
     ["Sports","pages/games.html","challenges"],
+    ["Educational Games","pages/educational-games.html","challenges"],
     ["School","pages/school.html","challenges"],
     ["Axolotl RPG","rpg/index.html","challenges"]]},
   {title:"Research & Surveys",links:[
