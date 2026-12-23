@@ -1,13 +1,13 @@
 import {SONG_PUBLICATION_FIELDS} from "./song-publication.js";
-import {mountShowBuilder} from "./admin-radio-show-builder.js?v=streaming-date-metadata-1";
+import {mountShowBuilder} from "./admin-radio-show-builder.js?v=show-songs-ads-2";
 
 import {auth,db} from "./firebase.js";
 import {verifyStaff} from "./staff-auth.js";
 import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,FieldPath} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=streaming-date-metadata-1";
+import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=show-songs-ads-2";
 import {stationWrite} from "./admin-song-radio.js?v=streaming-date-metadata-1";
 import {readRadioSetting} from "./radio-song-settings.js?v=streaming-date-metadata-1";
-import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=streaming-date-metadata-1";
+import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=show-songs-ads-2";
 import {mountRadioManager} from "./radio-station-manager-ui.js?v=streaming-date-metadata-1";
 import {mountStoreStations} from "./admin-store-radio-stations.js";
 import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";
@@ -47,7 +47,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  if(!panel)return;
  const registryRef=doc(db,"enums","rpgRadioStations");
  let loadedRegistry={},loadedCatalog=null;
- const showRoot=document.querySelector("#radio-show-builder"),showBuilder=showRoot?mountShowBuilder(showRoot):null;
+ const showRoot=document.querySelector("#radio-show-builder"),showBuilder=showRoot?mountShowBuilder(showRoot,document.querySelector("#radio-commercial-builder")??showRoot):null;
  const storePanel=mountStoreStations(document.querySelector("#radio-store-stations"),{async save(edits){
   const uid=await staff(),choices=new Map(loadedCatalog?.choices);
   return runTransaction(db,async tx=>{

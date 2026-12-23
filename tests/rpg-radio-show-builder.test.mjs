@@ -66,3 +66,26 @@ test("canonical Worker track wins even when local show music differs",async()=>{
  const served=resolve({id:"metal"},now+2000,[fixture()],local,now);
  assert.equal(served.key,"server-show");assert.equal(served.track.title,"Track 8");assert.equal(served.offsetSeconds,2);
 });
+
+
+import {readUploadedStationAds,withUploadedStationAds,stationPresentation} from "../rpg/script/radio-station-ads.js";
+import {radioMusicSlot,RADIO_MUSIC_EPOCH} from "../rpg/script/radio-music-clock.js";
+test("one uploaded ad plays on two chosen stations as a single full scheduled slot, not others",()=>{
+ const ad={id:"ad-abcdefgh",path:"radio-shows/abcdef123456.mp3",title:"Shared ad",durationSeconds:22.5,stations:["pop","metal","metal"]};
+ const ads=readUploadedStationAds([ad]);assert.deepEqual(ads[0].stations,["metal","pop"]);
+ const base={ads:[]},other=withUploadedStationAds("rock",stationPresentation("rock",base),ads);
+ assert.ok(!other.rotationAds.some(x=>x.path===ad.path));
+ for(const id of ["metal","pop"]){
+  const station={id,tracks},presentation=withUploadedStationAds(id,stationPresentation(id,base),ads);
+  assert.ok(presentation.rotationAds.some(x=>x.path===ad.path));assert.ok(presentation.rotationAds.length>=2);
+  let time=RADIO_MUSIC_EPOCH,found=0;
+  for(let i=0;i<250;i++){
+   const slot=radioMusicSlot(station,time,presentation);
+   const otherListener=radioMusicSlot(station,time+1,presentation);assert.equal(otherListener.key,slot.key);
+   if(slot.track.path===ad.path){found++;assert.equal(slot.end-slot.start,22500);assert.equal(radioMusicSlot(station,slot.end-1,presentation).track.path,ad.path);}
+   time=slot.end;
+  }
+  assert.ok(found,"Uploaded ad absent from "+id);
+ }
+ assert.equal(readUploadedStationAds([{...ad,stations:[]},{...ad,path:"https://evil.invalid"}]).length,0);
+});

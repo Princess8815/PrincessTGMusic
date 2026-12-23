@@ -1347,7 +1347,7 @@ service cloud.firestore {
 
     // Radio Show Builder: staff-only draft content. Published schedules contain
     // only public track metadata/object identifiers in enums/rpgRadioStations.
-    // radioShowAssets maps a single show-only MP3 filename to its release time.
+    // radioShowAssets maps a single broadcast clip/commercial MP3 filename to its release time.
     function validRadioShowDraft(data,id) {
       return data.keys().hasOnly(['draft','updatedAt'])
         && data.draft is map
@@ -1366,7 +1366,7 @@ service cloud.firestore {
     function validRadioShowAsset(data) {
       return data.keys().hasOnly(['enabled','availableAt','showId'])
         && data.enabled is bool && data.availableAt is timestamp
-        && data.showId is string && data.showId.matches('show-[a-z0-9-]{8,64}');
+        && data.showId is string && data.showId.matches('(show|ad)-[a-z0-9-]{8,64}');
     }
     match /radioShowAssets/{assetId} {
       allow get, list, delete: if isStaff();

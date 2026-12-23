@@ -3,6 +3,7 @@ import {verifyStaff} from "./staff-auth.js";
 import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,setDoc,Timestamp} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getMetadata} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-storage.js";
 import {encode} from "./admin-song-audio.js?v=radio-show-builder-1";
+import {readUploadedStationAds} from "../rpg/script/radio-station-ads.js?v=show-songs-ads-2";
 import {radioProfile} from "../rpg/script/radio-branding.js";
 import {readShow,validateShowSchedule,wallTime,maxShowMs,stationOccurrences} from "../rpg/script/radio-show-schedule.js";
 const zone="America/Chicago";
@@ -26,15 +27,79 @@ async function clipDuration(blob){
 const clone=value=>structuredClone(value);
 function blank(){return {id:"show-"+uid(),title:"",segments:[],airings:[]};}
 function nextLocalDate(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(Date.now()+86400000).map(i=>[i.type,i.value]));return p.year+"-"+p.month+"-"+p.day;}
+function mountCommercials(root,getStations){
+ const box=E("details",{className:"radio-manager-crud radio-commercials"}),summary=E("summary",{textContent:"Station commercials — upload one ad to one or many stations"}),status=E("p",{className:"helper",role:"status"}),existing=E("select"),name=E("input",{type:"text",maxLength:120,placeholder:"Commercial title"}),file=E("input",{type:"file",accept:".mp3,.wav,audio/mpeg,audio/wav"}),choices=E("fieldset",{className:"radio-commercial-stations"}),save=B("Upload and assign commercial"),fresh=B("New commercial"),remove=B("Stop this commercial");
+ let ads=[],selected="",selectedStations=new Set(),busy=false;
+ const info=msg=>status.textContent=msg;
+ function show(){
+  const prior=selected,ad=ads.find(a=>a.id===prior);
+  existing.replaceChildren(new Option("New commercial",""),...ads.map(a=>new Option(a.title,a.id)));existing.value=prior;
+  const legend=E("legend",{textContent:"Broadcast on these stations (select one or multiple)"});choices.replaceChildren(legend);
+  for(const station of getStations()){
+   const check=E("input",{type:"checkbox",checked:selectedStations.has(station.id),disabled:busy});
+   check.onchange=()=>{if(check.checked)selectedStations.add(station.id);else selectedStations.delete(station.id);sync();};
+   const item=label(station.label,check);item.title=station.genreHint??"";item.style.display="inline-flex";item.style.maxWidth="100%";item.style.flexWrap="wrap";item.style.margin="0 .8rem .55rem 0";choices.append(item);
+  }
+  save.textContent=ad?"Save station assignments":"Upload and assign commercial";
+  file.disabled=!!ad||busy;name.disabled=busy;existing.disabled=fresh.disabled=busy;sync();
+ }
+ function sync(){save.disabled=busy||!name.value.trim()||!selectedStations.size||(!selected&&!file.files?.length);remove.disabled=busy||!selected;}
+ const choose=()=>{selected=existing.value;const ad=ads.find(a=>a.id===selected);name.value=ad?.title??"";selectedStations=new Set(ad?.stations??[]);file.value="";show();};
+ existing.onchange=choose;fresh.onclick=()=>{existing.value="";choose();};name.oninput=file.onchange=sync;
+ async function load(){
+  if(busy)return;busy=true;show();try{await gate();const snap=await getDocFromServer(registryRef);ads=readUploadedStationAds(snap.data()?.stationAds);if(selected&&!ads.some(a=>a.id===selected))selected="";
+   info("Choose a new commercial or edit its assigned stations. Ads join the existing scheduled rotation, not a second audio player.");
+  }catch(e){info("Could not load station commercials: "+e.message);}finally{busy=false;show();}
+ }
+ save.onclick=async()=>{
+  if(save.disabled)return;busy=true;show();
+  try{
+   const u=await gate(),current=ads.find(a=>a.id===selected),stations=[...selectedStations];
+   if(!stations.length||stations.some(id=>!getStations().some(s=>s.id===id)))throw Error("Select one or more available stations.");
+   let ad=current?{...current,title:titleText(name.value),stations}:null;
+   if(!ad){
+    const f=file.files?.[0];if(!f||!/[.](wav|mp3)$/i.test(f.name)||f.size>100*1024*1024)throw Error("Select a WAV or MP3 under 100 MB.");
+    info("Converting commercial to MP3…");const blob=await encode(f,320,p=>info("Converting "+Math.round(p*100)+"%"));const durationSeconds=await clipDuration(blob);
+    if(durationSeconds>90)throw Error("Commercials must be between 1 and 90 seconds.");
+    const id="ad-"+uid(),path="radio-shows/"+uid()+".mp3";check(u);
+    await uploadBytes(ref(storage,path),blob,{contentType:"audio/mpeg",cacheControl:"private,no-store"});
+    ad={id,path,title:titleText(name.value),durationSeconds,stations};
+   }
+   check(u);ads=await runTransaction(db,async tx=>{
+    const snap=await tx.get(registryRef);check(u);const old=readUploadedStationAds(snap.data()?.stationAds);
+    if(current&&!old.some(a=>a.id===current.id&&a.path===current.path))throw Error("Commercial changed. Refresh the list.");
+    if(!current&&old.length>=200)throw Error("Maximum of 200 uploaded commercials.");
+    const all=readUploadedStationAds([...old.filter(a=>a.id!==ad.id),ad]);if(!all.some(a=>a.id===ad.id))throw Error("Invalid commercial.");if(JSON.stringify(all).length>240000)throw Error("Commercial assignment library exceeds the size limit.");
+    tx.set(registryRef,{stationAds:all},{mergeFields:["stationAds"]});
+    tx.set(doc(db,"radioShowAssets",ad.path.split("/").at(-1)),{enabled:true,availableAt:Timestamp.now(),showId:ad.id});
+    return all;
+   });selected=ad.id;file.value="";info("Commercial saved to "+stations.length+" station(s). Allow up to a minute for the broadcast feed to refresh.");
+  }catch(e){info(e.message);}finally{busy=false;show();}
+ };
+ remove.onclick=async()=>{
+  const current=ads.find(a=>a.id===selected);if(!current||!confirm("Stop this commercial on all assigned stations?"))return;
+  busy=true;show();try{const u=await gate();ads=await runTransaction(db,async tx=>{
+   const snap=await tx.get(registryRef);check(u);const all=readUploadedStationAds(snap.data()?.stationAds),old=all.find(a=>a.id===current.id);
+   if(!old||old.path!==current.path)throw Error("Commercial changed. Refresh the list.");
+   const remaining=all.filter(a=>a.id!==current.id);tx.set(registryRef,{stationAds:remaining},{mergeFields:["stationAds"]});
+   tx.set(doc(db,"radioShowAssets",old.path.split("/").at(-1)),{enabled:false,availableAt:Timestamp.now(),showId:old.id});return remaining;
+  });selected="";selectedStations.clear();name.value="";info("Commercial removed from station rotation. The source audio remains stored privately.");
+  }catch(e){info(e.message);}finally{busy=false;show();}
+ };
+ box.append(summary,E("p",{className:"helper",textContent:"Upload a single MP3/WAV (up to 90 seconds), select any stations, and save. Existing commercials and the normal music/ad schedule remain intact."}),label("Uploaded commercials",existing),fresh,label("Commercial title",name),label("Commercial MP3/WAV",file),choices,save,remove,status);
+ root.append(box);box.addEventListener("toggle",()=>{if(box.open)void load();});show();return {refresh:show};
+}
 function rowTrack(row){return {path:row.path,title:row.title,durationSeconds:Number(row.duration??row.durationSeconds)};}
-export function mountShowBuilder(root){
- const status=E("p",{className:"helper",role:"status"}),library=E("select"),newButton=B("New show"),refresh=B("Refresh shows"),name=E("input",{type:"text",maxLength:120,placeholder:"Show title"}),segments=E("ol",{className:"radio-show-segments"}),airings=E("div",{className:"radio-show-airings"}),source=E("select"),song=E("select"),audioFile=E("input",{type:"file",accept:".mp3,.wav,audio/mpeg,audio/wav"}),clipTitle=E("input",{type:"text",maxLength:120,placeholder:"Optional clip title"}),add=B("Add segment"),addAiring=B("Add airtime / encore"),save=B("Save private draft"),publish=B("Publish schedule"),unpublish=B("Stop future airings"),overview=E("p",{className:"helper"}),showEditor=E("div",{className:"radio-show-editor"}),listLine=E("div",{className:"radio-manager-line"}),sourceLine=E("div",{className:"radio-manager-line"});
- source.replaceChildren(...[["audio","Upload voice or audio"],["music","Normal broadcast song"],["song","Choose a specific song"]].map(a=>new Option(a[1],a[0])));
+export function mountShowBuilder(root,commercialRoot=root){
+ const status=E("p",{className:"helper",role:"status"}),library=E("select"),newButton=B("New show"),refresh=B("Refresh shows"),name=E("input",{type:"text",maxLength:120,placeholder:"Show title"}),segments=E("ol",{className:"radio-show-segments"}),airings=E("div",{className:"radio-show-airings"}),source=E("select"),song=E("select"),songSearch=E("input",{type:"search",placeholder:"Search your songs by title or genre"}),songCount=E("p",{className:"helper",role:"status"}),audioFile=E("input",{type:"file",accept:".mp3,.wav,audio/mpeg,audio/wav"}),clipTitle=E("input",{type:"text",maxLength:120,placeholder:"Optional clip title"}),add=B("Add segment"),addAiring=B("Add airtime / encore"),save=B("Save private draft"),publish=B("Publish schedule"),unpublish=B("Stop future airings"),overview=E("p",{className:"helper"}),showEditor=E("div",{className:"radio-show-editor"}),listLine=E("div",{className:"radio-manager-line"}),sourceLine=E("div",{className:"radio-manager-line"});
+ source.replaceChildren(...[["audio","Upload recorded audio"],["song","Choose from my songs"],["music","Insert a normal broadcast song"]].map(a=>new Option(a[1],a[0])));
+ const modeButtons=E("div",{className:"radio-manager-line radio-show-modes"}),modeChoices=[["audio","1. Upload a recorded audio piece"],["song","2. Choose one of my songs"],["music","3. Insert normal broadcast music"]];
+ const modeButtonsById=new Map(modeChoices.map(([id,text])=>{const b=B(text);b.onclick=()=>{source.value=id;sync();};modeButtons.append(b);return [id,b];}));
  listLine.append(label("Saved shows",library),newButton,refresh);
- const songLabel=label("Song",song),fileLabel=label("Audio file (MP3 or WAV)",audioFile),titleLabel=label("Clip title",clipTitle);
- sourceLine.append(label("Segment type",source),songLabel,fileLabel,titleLabel,add);
+ const songLabel=label("Choose a song",song),searchLabel=label("Search your music library",songSearch),normalHelp=E("p",{className:"helper",textContent:"Insert one full song from the scheduled station’s ordinary broadcast rotation. Each airing uses its station’s eligible catalogue, not a fixed recording."}),fileLabel=label("Audio file (MP3 or WAV)",audioFile),titleLabel=label("Clip title",clipTitle);
+ sourceLine.append(label("Segment type",source),searchLabel,songLabel,fileLabel,titleLabel,normalHelp,add);
  const controls=E("div",{className:"radio-manager-line"});controls.append(save,publish,unpublish);
- showEditor.append(label("Show name",name),E("h4",{textContent:"1. Assemble show segments"}),sourceLine,segments,overview,E("h4",{textContent:"2. Schedule airings and optional reruns"}),E("p",{className:"helper",textContent:"Dates and times are in the selected zone; Central is the default. Add separate times or encore stations. Monthly airs on the same day of the month; missing dates and skipped daylight-saving hours are skipped. Regular broadcasting resumes at the original station clock when the show ends."}),airings,addAiring,controls);
+ showEditor.append(label("Show name",name),E("h4",{textContent:"1. Assemble show segments"}),modeButtons,sourceLine,songCount,segments,overview,E("h4",{textContent:"2. Schedule airings and optional reruns"}),E("p",{className:"helper",textContent:"Dates and times are in the selected zone; Central is the default. Add separate times or encore stations. Monthly airs on the same day of the month; missing dates and skipped daylight-saving hours are skipped. Regular broadcasting resumes at the original station clock when the show ends."}),airings,addAiring,controls);
  root.append(E("p",{className:"helper",textContent:"Build a show from individually uploaded parts, rotating broadcast songs or chosen recordings. Drafts and uploaded parts are private until publication; selected parts become accessible at the first scheduled airtime. Each published show runs as one synchronized stream. Publish at least two minutes before the first planned airtime. Publishing never starts local playback."}),listLine,status,showEditor);
  let catalog=null,registry={},draft=blank(),savedDrafts=new Map(),published=[],busy=false,loaded=false;
  function stations(){
@@ -44,11 +109,28 @@ export function mountShowBuilder(root){
   for(const [id,p] of [["harbor-drive",/pop|dance|disco|soul|funk|folk|acoustic/i],["summit-sessions",/metal|punk|grunge|rock/i],["grandtour-afterhours",/cinematic|electronic|ambient|jazz|blues|orchestral|classical|instrumental/i]])if(!list.some(s=>s.id===id)) list.push({id,label:radioProfile(id,id,registry.profiles).name,regular:mix.filter(t=>p.test((t.genres??[]).join(" "))),genreHint:radioProfile(id,id,registry.profiles).genreHint});
   return list;
  }
- function songs(){return (catalog?.rows??[]).filter(r=>r.stream&&!r.future&&r.radio?.mode!=="off"&&r.editable&&Number.isFinite(r.duration)&&r.duration>=1&&r.duration<=3600);}
+ const commercials=mountCommercials(commercialRoot,stations);
+ function songs(){return Array.isArray(catalog?.showSongs)?catalog.showSongs:(catalog?.rows??[]).filter(r=>r.stream&&!r.future&&r.radio?.mode!=="off");}
+ function renderSongs(){
+  const previous=song.value,query=songSearch.value.trim().toLowerCase(),all=songs();
+  const filtered=all.filter(r=>[r.title,r.genres,r.song?.genre,r.song?.genres].flat().filter(Boolean).join(" ").toLowerCase().includes(query)).sort((a,b)=>a.title.localeCompare(b.title)||a.path.localeCompare(b.path));
+  song.replaceChildren(new Option(catalog?"Select a recording":"Loading music library…",""),...filtered.map(r=>new Option(r.title+(r.genres?" — "+r.genres:""),r.path)));
+  if(filtered.some(r=>r.path===previous))song.value=previous;
+  songCount.textContent=catalog?filtered.length+" of "+all.length+" available recordings."+(filtered.length?"":" No matching public radio-eligible songs. Try changing the search."):"Music library is loading. Use Refresh lineup if it does not appear.";
+ }
+ async function selectedDuration(row){
+  if(Number.isFinite(row.duration)&&row.duration>=1&&row.duration<=3600)return row.duration;
+  const probe=new Audio();probe.preload="metadata";let timer;
+  try{return await new Promise((ok,no)=>{timer=setTimeout(()=>no(Error("Could not confirm the length of "+row.title)),10000);probe.onloadedmetadata=()=>{const d=probe.duration;Number.isFinite(d)&&d>=1&&d<=3600?ok(Math.round(d*1000)/1000):no(Error("Song duration is invalid."));};probe.onerror=()=>no(Error("Cannot read this recording."));probe.src=row.stream;});}
+  finally{clearTimeout(timer);probe.removeAttribute("src");probe.load();}
+ }
  const message=t=>status.textContent=t;
- function lock(value){busy=value;for(const node of [library,newButton,refresh,name,source,song,audioFile,clipTitle,add,addAiring,save,publish,unpublish,...segments.querySelectorAll("button"),...airings.querySelectorAll("input,select,button")])node.disabled=busy;if(!busy)render();else sync();}
+ function lock(value){busy=value;for(const node of [library,newButton,refresh,name,source,song,songSearch,...modeButtonsById.values(),audioFile,clipTitle,add,addAiring,save,publish,unpublish,...segments.querySelectorAll("button"),...airings.querySelectorAll("input,select,button")])node.disabled=busy;if(!busy)render();else sync();}
  function sync(){
-  fileLabel.hidden=titleLabel.hidden=source.value!=="audio";songLabel.hidden=source.value!=="song";
+  fileLabel.hidden=titleLabel.hidden=source.value!=="audio";
+  searchLabel.hidden=songLabel.hidden=songCount.hidden=source.value!=="song";normalHelp.hidden=source.value!=="music";
+  for(const [id,b] of modeButtonsById)b.setAttribute("aria-pressed",String(id===source.value));
+  add.textContent=source.value==="music"?"Insert normal broadcast song":source.value==="song"?"Add selected song":"Upload and add audio piece";
   showEditor.hidden=!loaded;
   add.disabled=busy||!loaded||(source.value==="audio"&&!audioFile.files?.length)||(source.value==="song"&&!song.value)||draft.segments.length>=40;
   addAiring.disabled=busy||draft.airings.length>=24;
@@ -62,7 +144,7 @@ export function mountShowBuilder(root){
  function list(){const items=new Map([...published.map(s=>[s.id,{...s,published:true}]),...savedDrafts]);library.replaceChildren(new Option("Choose a saved show",""),...Array.from(items.values()).map(s=>new Option((s.title||"Untitled")+(published.some(p=>p.id===s.id)?" (published)":" (draft)"),s.id)));library.value=items.has(draft.id)?draft.id:"";}
  function render(){
   name.value=draft.title;list();
-  song.replaceChildren(new Option("Select a song",""),...songs().sort((a,b)=>a.title.localeCompare(b.title)).map(r=>new Option(r.title,r.path)));
+  renderSongs();
   segments.replaceChildren(...draft.segments.map((s,i)=>{
    const li=E("li"),up=B("Move up"),down=B("Move down"),drop=B("Remove");up.disabled=i===0;down.disabled=i===draft.segments.length-1;
    const swap=j=>{[draft.segments[i],draft.segments[j]]=[draft.segments[j],draft.segments[i]];render();};up.onclick=()=>swap(i-1);down.onclick=()=>swap(i+1);drop.onclick=()=>{draft.segments.splice(i,1);render();};
@@ -124,7 +206,7 @@ export function mountShowBuilder(root){
    tx.set(registryRef,{shows:normalized},{mergeFields:["shows"]});
   });
  }
- source.onchange=audioFile.onchange=song.onchange=sync;name.oninput=changeName;
+ source.onchange=audioFile.onchange=song.onchange=sync;songSearch.oninput=()=>{renderSongs();sync();};name.oninput=changeName;
  refresh.onclick=()=>void load();
  library.onchange=()=>{const v=savedDrafts.get(library.value)??published.find(s=>s.id===library.value);if(v){draft=clone(v);render();message("Show opened. Changes do not air until Publish schedule.");}};
  newButton.onclick=()=>{draft=blank();render();message("New private draft.");};
@@ -132,8 +214,8 @@ export function mountShowBuilder(root){
  add.onclick=async()=>{
   if(add.disabled)return;lock(true);
   try{
-   if(source.value==="music")draft.segments.push({type:"music"});
-   else if(source.value==="song"){const selected=songs().find(r=>r.path===song.value);if(!selected)throw Error("Choose a valid song.");draft.segments.push({type:"song",...rowTrack(selected)});}
+   if(source.value==="music"){draft.segments.push({type:"music"});message("One full normal broadcast song inserted.");}
+   else if(source.value==="song"){const selected=songs().find(r=>r.path===song.value);if(!selected)throw Error("Choose a valid song.");const durationSeconds=await selectedDuration(selected);draft.segments.push({type:"song",...rowTrack({...selected,duration:durationSeconds})});message("Selected recording added without modifying station rotation.");}
    else {
     const f=audioFile.files?.[0],u=await gate();if(!f||!/[.](wav|mp3)$/i.test(f.name)||f.size>100*1024*1024)throw Error("Select an MP3/WAV file under 100 MB.");
     message("Converting audio if necessary…");const blob=await encode(f,320,p=>message("Converting audio "+Math.round(p*100)+"%"));const durationSeconds=await clipDuration(blob);
@@ -149,5 +231,5 @@ export function mountShowBuilder(root){
  publish.onclick=async()=>{if(!confirm("Publish this schedule? Audio becomes accessible when its first scheduled airing begins. No audio will play in this admin page."))return;lock(true);try{await publishChange();message("Published schedule saved. Refreshing…");}catch(e){message(e.message);lock(false);return;}lock(false);await load();};
  unpublish.onclick=async()=>{if(!confirm("Remove this show from future schedules? Its private draft and audio remain saved."))return;lock(true);try{await publishChange(true);message("Future airings removed.");}catch(e){message(e.message);lock(false);return;}lock(false);await load();};
  root.addEventListener("toggle",()=>{if(root.open&&!loaded)void load();});
- render();return {setCatalog(value,config){catalog=value;registry=config??registry;if(loaded)render();}};
+ render();return {setCatalog(value,config){catalog=value;registry=config??registry;commercials.refresh();if(loaded)render();}};
 }

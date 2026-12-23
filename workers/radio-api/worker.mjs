@@ -1,11 +1,11 @@
 import {SONG_PUBLICATION_FIELDS,songPublicationRestricted} from "../../script/song-publication.js";
-import {radioShowSlot,showAudioUrl,beforeShowSlot} from "../../rpg/script/radio-show-schedule.js";
+import {radioShowSlot,showAudioUrl,beforeShowSlot,readShow} from "../../rpg/script/radio-show-schedule.js";
 import {brandStation} from "../../rpg/script/radio-branding.js";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from '../../rpg/script/radio-music-clock.js';
 import {buildFixedRadioStations,applyRadioSongSettings,radioPublicLinks,radioReleaseDay,radioStationChoices,addShowOnlyStations,manifestRadioTrack,YEAR_ALBUM_PATHS} from '../../rpg/script/radio-catalog.js';
 import {RADIO_ADS,RADIO_STATION_IDS,STARLIGHT_EP2_PROMO,YEAR_ALBUM_PROMOS} from '../../rpg/script/radio-ads.js';
 import {RADIO_DJ} from '../../rpg/script/radio-dj.js';
-import {assignedStationPresentation,stationPresentation} from '../../rpg/script/radio-station-ads.js';
+import {assignedStationPresentation,stationPresentation,readUploadedStationAds,withUploadedStationAds} from '../../rpg/script/radio-station-ads.js';
 import {STARLIGHT_STATION,EPISODE_2_AIRINGS,currentStarlightAiring,starlightProgramUrl,addStarlightRadio,episode2PromoActive} from '../../rpg/script/radio-program.js';
 import {readRadioSetting,isCustomRadioKey} from '../../script/radio-song-settings.js';
 
@@ -82,11 +82,11 @@ const compare=(a,b)=>a===b?0:a<b?-1:1;
 const titleKey=t=>t.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // The released radio manifest, the public index, and access flags must all
 // agree. Live song settings may remove or reassign an approved track only.
-export function assemble({lineup,index,songs,settings={},names={},profiles={},shows=[]},now){
+export function assemble({lineup,index,songs,settings={},names={},profiles={},shows=[],stationAds=[]},now){
   if(lineup?.version!==1||!Array.isArray(lineup.tracks)||lineup.tracks.length>2000||
     !Array.isArray(index)||!Array.isArray(songs))throw Error('Invalid source feed');
   lineup={...lineup,tracks:lineup.tracks.map(manifestRadioTrack)};
-  const today=centralDay(now),songsByPath=new Map(),indexByPath=new Map(),blocked=new Set(),airBlocked=new Set(),earlyBlocked=new Set(),earlyLinks=new Map(),editRows=[];
+  const today=centralDay(now),songsByPath=new Map(),showRowsByPath=new Map(),indexByPath=new Map(),blocked=new Set(),airBlocked=new Set(),earlyBlocked=new Set(),earlyLinks=new Map(),editRows=[];
   const sourceNames=Object.entries(names).filter(([id,name])=>typeof name==='string'&&isCustomRadioKey(id))
     .map(([id,name])=>({id,radio:{mode:'station',id:'custom',key:id,name,durationSeconds:2}}));
   for(const raw of songs){
@@ -100,6 +100,7 @@ export function assemble({lineup,index,songs,settings={},names={},profiles={},sh
     if(edit?.mode==='off'){blocked.add(path);airBlocked.add(path);earlyBlocked.add(path);}
     if(edit&&['off','station'].includes(edit.mode))editRows.push({...row,id,radio:settings[id]});
     if(edit?.mode==='station'&&!songsByPath.has(path))songsByPath.set(path,edit);
+    if(!showRowsByPath.has(path)&&clean(row.title))showRowsByPath.set(path,row);
   }
   for(const raw of index){
     const row=entries(raw.fields);
@@ -135,6 +136,16 @@ export function assemble({lineup,index,songs,settings={},names={},profiles={},sh
   // New website-published songs explicitly assigned by staff are approved through the exact public index, verified song row and registry. Never expose arbitrary index-only records or embargoed manifest tracks.
   const manifestPaths=new Set(lineup.tracks.map(t=>t.path));
   for(const t of music.find(s=>s.id==="mix")?.tracks??[]){if(!manifestPaths.has(t.path)&&songsByPath.has(t.path)&&!airBlocked.has(t.path)&&earlyLinks.has(t.path))onAir.set(t.path,earlyLinks.get(t.path));if(manifestPaths.has(t.path)||!songsByPath.has(t.path)||blocked.has(t.path)||!indexByPath.has(t.path))continue;const row={...t,id:t.path.slice(6,-4),artist:"PrincessTG",audioUrl:indexByPath.get(t.path)};approved.set(t.path,row);tracks.push(row);}
+  // A deliberately selected, publicly available song need not already be a
+  // rotating station member. Approve only the exact published show reference
+  // and do not add it to the normal rotation or public station catalogue.
+  for(const raw of Array.isArray(shows)?shows:[])for(const part of readShow(raw)?.segments??[]){
+    if(part.type!=="song"||approved.has(part.path)||scheduled.has(part.path)||blocked.has(part.path)||airBlocked.has(part.path)||!indexByPath.has(part.path))continue;
+    const row=showRowsByPath.get(part.path);
+    if(!row||!Number.isFinite(part.durationSeconds)||part.durationSeconds<1||part.durationSeconds>3600)continue;
+    const title=clean(row.title);if(!title)continue;
+    approved.set(part.path,{id:part.path.slice(6,-4),path:part.path,title,artist:"PrincessTG",genres:[],durationSeconds:part.durationSeconds,audioUrl:indexByPath.get(part.path)});
+  }
   const choices=new Map(radioStationChoices(all,[...sourceNames,...editRows],profiles));
   for(const rawBroadcast of addStarlightRadio(addShowOnlyStations(music,shows,choices,profiles))){
     const broadcast=brandStation(rawBroadcast,profiles);
@@ -157,7 +168,7 @@ export function assemble({lineup,index,songs,settings={},names={},profiles={},sh
       if((pattern.test(genre)||(id==='grandtour-afterhours'&&afterhoursSelection.has(t.title)))&&!tList.includes(t))tList.push(t);
     }
   }
-  return {tracks,approved,onAir,advanceHoliday,shows,stations:new Map([...stations].filter(([,s])=>s.tracks.length>0||s.broadcast?.tracks.length||s.broadcast?.yearAlbum?.length))};
+  return {tracks,approved,onAir,advanceHoliday,shows,stationAds:readUploadedStationAds(stationAds),stations:new Map([...stations].filter(([,s])=>s.tracks.length>0||s.broadcast?.tracks.length||s.broadcast?.yearAlbum?.length))};
 }
 async function read(fetcher,url,signal,allowMissing=false){
   const source=new URL(url).pathname.split('/').pop();
@@ -191,9 +202,9 @@ async function load(fetcher,now){
       read(fetcher,LINEUP,controller.signal),
       documents(fetcher,INDEX,INDEX_FIELDS,controller.signal),
       documents(fetcher,SONGS,SONG_FIELDS,controller.signal),
-      read(fetcher,CONFIG+'?mask.fieldPaths=songs&mask.fieldPaths=names&mask.fieldPaths=profiles&mask.fieldPaths=shows',controller.signal,true)
+      read(fetcher,CONFIG+'?mask.fieldPaths=songs&mask.fieldPaths=names&mask.fieldPaths=profiles&mask.fieldPaths=shows&mask.fieldPaths=stationAds',controller.signal,true)
     ]);
-    return assemble({lineup,index,songs,settings:decode(config?.fields?.songs)??{},names:decode(config?.fields?.names)??{},profiles:decode(config?.fields?.profiles)??{},shows:decode(config?.fields?.shows)??[]},now);
+    return assemble({lineup,index,songs,settings:decode(config?.fields?.songs)??{},names:decode(config?.fields?.names)??{},profiles:decode(config?.fields?.profiles)??{},shows:decode(config?.fields?.shows)??[],stationAds:decode(config?.fields?.stationAds)??[]},now);
   }finally{clearTimeout(timer);}
 }
 function track(t){const {path,...publicTrack}=t;return publicTrack;}
@@ -220,8 +231,8 @@ const sanctuaryStationPresentation=assignedStationPresentation([
   {station:'summit-sessions',file:'ad-sanctuary-refridge.mp3',title:'Refridge',durationSeconds:28.18},
   {station:'grandtour-afterhours',file:'ad-sanctuary-starlight-show.mp3',title:'Starlight Show',durationSeconds:39.98},
 ]);
-function legacySlot(selected,now){
-  if(!selected.broadcast)return radioMusicSlot(selected,now,sanctuaryStationPresentation(selected.id));
+function legacySlot(selected,now,ads=[]){
+  if(!selected.broadcast)return radioMusicSlot(selected,now,withUploadedStationAds(selected.id,sanctuaryStationPresentation(selected.id),ads));
   const airing=selected.broadcast.program?currentStarlightAiring(now,selected.broadcast.program):null;
   if(airing?.live){
     const audioUrl=starlightProgramUrl(airing.program);
@@ -230,15 +241,15 @@ function legacySlot(selected,now){
     return {key:STARLIGHT_STATION+':show:'+airing.start,start:airing.start,end:Math.ceil(airing.end),offsetSeconds:airing.offsetSeconds,track:{id:path,path,title,artist:'PrincessTG',durationSeconds,audioUrl,program:true}};
   }
   const base=presentations[Number(episode2PromoActive(now))][yearAlbumPromoPhase(now)];
-  const slot=radioMusicSlot(selected.broadcast,now,stationPresentation(selected.id,base));
+  const slot=radioMusicSlot(selected.broadcast,now,withUploadedStationAds(selected.id,stationPresentation(selected.id,base),ads));
   if(selected.id!==STARLIGHT_STATION)return slot;
   if(!slot)return null;
   const nextSpecial=EPISODE_2_AIRINGS.find(at=>at>now)??Infinity;
   return {...slot,end:Math.min(slot.end,airing?.next??Infinity,nextSpecial)};
 }
 function scheduledSlot(selected,now,snapshot){
- const result=radioShowSlot(selected.broadcast??selected,now,snapshot.shows,at=>legacySlot(selected,at));
- const old=legacySlot(selected,now);
+ const result=radioShowSlot(selected.broadcast??selected,now,snapshot.shows,at=>legacySlot(selected,at,snapshot.stationAds));
+ const old=legacySlot(selected,now,snapshot.stationAds);
  // Existing fixed Starlight events/holiday album blocks retain priority.
  if(old?.track?.program||old?.key?.startsWith("holiday:year:"))return old;
  if(result.slot)return result.slot;
@@ -251,7 +262,7 @@ function publicSlotTrack(selected,slot,snapshot){
   if(t.program)return t;
   if(t.ad||t.announcement||t.stationId){
     if(t.announcement&&!snapshot.onAir.has(djPaths.get(t.path)))return null;
-    const audioUrl=normalizeClip(t);
+    const audioUrl=t.uploadedAd?showAudioUrl(t):normalizeClip(t);
     if(!audioUrl)return null;
     return {id:'clip:'+new URL(audioUrl).pathname.split('/').at(-1),path:t.path,title:t.title,artist:'PrincessTG',durationSeconds:t.durationSeconds,audioUrl,kind:t.ad?'break':t.announcement?'intro':'station-id'};
   }

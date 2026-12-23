@@ -60,8 +60,8 @@ function upstream(data=fixture()){
       return Response.json({documents:data.songs});
     }
     if(u.pathname.endsWith('/enums/rpgRadioStations')){
-      assert.deepEqual(u.searchParams.getAll('mask.fieldPaths'),['songs','names','profiles','shows']);
-      return Response.json({fields:fields({songs:data.settings,profiles:data.profiles??{},shows:data.shows??[],unrelated:'do not return this'})});
+      assert.deepEqual(u.searchParams.getAll('mask.fieldPaths'),['songs','names','profiles','shows','stationAds']);
+      return Response.json({fields:fields({songs:data.settings,profiles:data.profiles??{},shows:data.shows??[],stationAds:data.stationAds??[],unrelated:'do not return this'})});
     }
     assert.fail('Unexpected upstream URL: '+u);
   }};
@@ -257,4 +257,36 @@ test("staff-assigned TBD and future streaming dates can play on-demand and on-ai
  const f=fixture(),path="audio/Undated Assigned.mp3";f.index.push(document("undated-assigned",{path,url:url(path),releaseDate:"tbd"}));f.songs.push(document("undated-assigned",{file:path,title:"Undated Assigned",genre:"Industrial Metal",releaseDate:"tbd"}));f.settings["undated-assigned"]={mode:"station",id:"metal",additionalStations:[{id:"custom",key:"custom-ptg-metal-wcgyg5",name:"PTG Metal"}],durationSeconds:120};
  const s=assemble(f,now);assert.ok(s.approved.has(path));assert.ok(s.onAir.has(path));for(const id of ["metal","custom-ptg-metal-wcgyg5"])assert.ok(s.stations.get(id).broadcast.tracks.some(t=>t.path===path));
  f.songs.at(-1).fields.private={booleanValue:true};const revoked=assemble(f,now);assert.ok(!revoked.onAir.has(path)); delete f.songs.at(-1).fields.private; f.songs.at(-1).fields.releaseDate={stringValue:"2027-01-05"}; const futureStream=assemble(f,now);assert.ok(futureStream.onAir.has(path));assert.ok(futureStream.approved.has(path)); f.songs.at(-1).fields.websiteAvailableFrom={stringValue:"2027-01-05"}; assert.ok(!assemble(f,now).onAir.has(path)); assert.ok(!assemble(f,now).approved.has(path)); delete f.songs.at(-1).fields.websiteAvailableFrom; f.songs.at(-1).fields.releaseDate={stringValue:"tbd"}; f.settings["undated-assigned"]={mode:"off"}; assert.ok(!assemble(f,now).onAir.has(path));
+});
+
+
+test("show may select a public catalogue song absent from normal rotation without leaking private/off songs",async()=>{
+ const data=fixture(),title="Show only song",path="audio/"+title+".mp3";
+ data.songs.push(document("show-only",{file:path,title,releaseDate:"tbd"}));data.index.push(document("show-only",{path,url:url(path)}));
+ const part={type:"song",path,title,durationSeconds:72};
+ data.shows=[{id:"show-choice-1234",title:"Chosen recording",segments:[part],airings:[{station:"metal",zone:"America/Chicago",date:"2026-12-21",time:"09:20",repeat:"once"}],pools:{metal:[]}}];
+ const api=createRadioApi({fetcher:upstream(data).fetcher,clock:()=>now});
+ const live=await (await call(api,"now-playing?station=metal")).json();
+ assert.equal(live.track.title,title);assert.equal(live.track.audioUrl,url(path));assert.equal(live.track.kind,"show-song");
+ assert.equal((await (await call(api,"catalogue?q=Show%20only")).json()).total,0);
+ data.settings["show-only"]={mode:"off"};
+ const restricted=createRadioApi({fetcher:upstream(data).fetcher,clock:()=>now});
+ assert.equal((await (await call(restricted,"now-playing?station=metal")).json()).track,null);
+});
+test("uploaded commercial uses one gated recording for two station schedules and does not alter unassigned stations",async()=>{
+ const data=fixture(),path="radio-shows/123456789abc.mp3",title="Shared commercial";
+ data.stationAds=[{id:"ad-multiple123",path,title,durationSeconds:21.5,stations:["metal","pop"]}];
+ let time=now;
+ const api=createRadioApi({fetcher:upstream(data).fetcher,clock:()=>time});
+ for(const station of ["metal","pop"]){
+  time=now;let found=false;
+  for(let i=0;i<160;i++){
+   const live=await (await call(api,"now-playing?station="+station)).json();
+   if(live.track?.title===title){found=true;assert.equal(live.track.kind,"break");assert.equal(live.track.audioUrl,url(path));assert.equal(live.slot.endMs-live.slot.startMs,21500);time=live.slot.endMs-1;assert.equal((await (await call(api,"now-playing?station="+station)).json()).track.title,title);break;}
+   time=live.slot.endMs;
+  }
+  assert.ok(found,"No assigned ad played on "+station);
+ }
+ const plain=assemble({...data,stationAds:[]},now),changed=assemble(data,now);
+ assert.deepEqual(changed.stations.get("rock").tracks,plain.stations.get("rock").tracks);
 });

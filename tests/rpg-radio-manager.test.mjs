@@ -86,3 +86,15 @@ test("writes retain names for more than one custom station and use literal Fires
  assert.equal(mergeFields.length,3);
  assert.deepEqual(mergeFields[0].parts,["songs",song.id]);
 });
+
+
+test("show picker includes unassigned public recordings even with unknown duration or shared metadata, but excludes private/embargoed/off",()=>{
+ const unassigned={id:"unassigned",file:"audio/Unassigned.mp3",title:"Unassigned",genre:"Metal",releaseDate:"tbd"};
+ const hidden={id:"hidden",file:"audio/Hidden.mp3",title:"Hidden",private:true};
+ const off={id:"off",file:"audio/Off.mp3",title:"Off"};
+ const waiting={id:"waiting",file:"audio/Waiting.mp3",title:"Waiting",radioAvailableFrom:"2026-12-25"};
+ const model=buildManagerCatalog({baseline:all,all,streams:new Map([song,unassigned,hidden,off,waiting].map(row=>[row.file,"public-url"])),songs:[song,unassigned,{...unassigned,id:"duplicate"},hidden,off,waiting],registry:{songs:{off:{mode:"off"}}},today});
+ const selected=model.showSongs.find(r=>r.path===unassigned.file);
+ assert.ok(selected);assert.equal(selected.duration,undefined);assert.equal(model.rows.find(r=>r.path===unassigned.file).editable,false);
+ assert.deepEqual(model.showSongs.map(r=>r.path),[file,unassigned.file]);
+});

@@ -1,6 +1,6 @@
 import {radioProfile,readStationProfile} from "../rpg/script/radio-branding.js";
 
-import {applyRadioSongSettings,radioStationChoices,validRadioPath,radioTrackRestricted} from "../rpg/script/radio-catalog.js?v=streaming-date-metadata-1";
+import {applyRadioSongSettings,radioStationChoices,validRadioPath,radioTrackRestricted} from "../rpg/script/radio-catalog.js?v=show-songs-ads-2";
 import {christianGenre,isRadioDuration,radioStationRefs,radioStationKey,readRadioSetting,customStationId,isCustomRadioKey,stationName} from "./radio-song-settings.js?v=streaming-date-metadata-1";
 
 const key=s=>String(s??"").trim().normalize("NFKC").toLowerCase();
@@ -35,6 +35,7 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
  for(const s of stations)for(const t of s.regular)membership(existing,t.path,s.id);
  for(const s of all)for(const t of s.tracks)membership(defaults,t.path,s.id);
  const blocked=new Set(songs.filter(s=>radioTrackRestricted(s,"9999-12-31")&&validRadioPath(s.file)).map(s=>s.file));
+ const showBlocked=new Set(songs.filter(s=>validRadioPath(s.file)&&(radioTrackRestricted(s,today)||readRadioSetting(get(settings,s.id))?.mode==="off")).map(s=>s.file));
  for(const s of songs){
   if(!radioId(s.id)||typeof s.title!=="string"||!s.title.trim()||radioTrackRestricted(s,"9999-12-31"))continue;
   const filename=String(s.file??"").replace(/^\.\.\//,"");
@@ -55,6 +56,18 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
   if(t)result.push({id:null,title:t.title,path,stations,editable:false,reason:"Save this recording in Edit Songs before assigning stations."});
  }
  result.sort((a,b)=>a.title.localeCompare(b.title)||a.path.localeCompare(b.path));
+ // Show selections are playback choices, not station assignment edits.
+ // Multiple metadata records or an unknown duration do not make a released
+ // recording unplayable; select by its unique public audio object instead.
+ const showSongs=new Map();
+ for(const row of result){
+  if(row.future||scheduled.has(row.path)||showBlocked.has(row.path)||!streams.has(row.path)||row.radio?.mode==="off")continue;
+  const track=byPath.get(row.path),title=row.title;
+  if(title)showSongs.set(row.path,{path:row.path,title,stream:streams.get(row.path),duration:row.duration??track?.durationSeconds,genres:genreText(row.song??{})});
+ }
+ for(const track of baselineTracks){
+  if(!showSongs.has(track.path)&&!showBlocked.has(track.path)&&!scheduled.has(track.path)&&streams.has(track.path))showSongs.set(track.path,{path:track.path,title:track.title,stream:streams.get(track.path),duration:track.durationSeconds,genres:(track.genres??[]).join(" ")});
+ }
  const catalogByPath=new Map(result.map(row=>[row.path,row]));
  for(const station of stations){
   const scheduled=new Set(station.special.map(track=>track.path));
@@ -68,7 +81,7 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
   station.count=station.lineup.length;
  }
  const profileStations=[...stations,...["starlight-radio","harbor-drive","summit-sessions","grandtour-afterhours"].map(id=>({id,label:radioProfile(id,id,registry.profiles).name,genreHint:radioProfile(id,id,registry.profiles).genreHint}))];
- return {stations,choices,rows:result,profileStations,profiles:registry.profiles??{}};
+ return {stations,choices,rows:result,showSongs:[...showSongs.values()].sort((a,b)=>a.title.localeCompare(b.title)),profileStations,profiles:registry.profiles??{}};
 }
 
 export function planRadioChanges(catalog,rows,{action,source,targets}){

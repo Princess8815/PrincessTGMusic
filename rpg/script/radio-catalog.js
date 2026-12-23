@@ -1,3 +1,4 @@
+import {readUploadedStationAds} from "./radio-station-ads.js?v=show-songs-ads-2";
 import {songPublicationRestricted,SONG_PUBLICATION_FIELDS} from "../../script/song-publication.js";
 import {readShow} from "./radio-show-schedule.js";
 import {brandStation,radioProfile} from "./radio-branding.js";
@@ -128,9 +129,10 @@ const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry
 const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
 const LINKS_TTL=5*60*1000;
 let links=new Map(),linksChecked=0,linksPending,lineupPending;
-let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map(),radioProfiles={},radioShows=[];
+let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map(),radioProfiles={},radioShows=[],uploadedAds=[];
 export const currentRadioProfiles=()=>radioProfiles;
 export const currentRadioShows=()=>radioShows;
+export const currentUploadedStationAds=()=>uploadedAds;
 export const currentStoreStations=()=>storeStations;
 const songIndex=publicIndex.replace(/audioIndex$/,"songs");
 const decode=v=>v?.stringValue??v?.booleanValue??v?.doubleValue??(v?.integerValue!=null?Number(v.integerValue):undefined)
@@ -146,7 +148,7 @@ export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
   const config=await fetcher(configUrl,{cache:"no-store",credentials:"omit",signal:controller.signal});
   if(!config.ok&&config.status!==404)throw Error("Radio station settings unavailable.");
   const data=config.ok?decodeFields((await config.json()).fields):{};
-  storeStations=readStoreStations(data.storeStations);radioProfiles=data.profiles??{};radioShows=Array.isArray(data.shows)?data.shows:[];
+  storeStations=readStoreStations(data.storeStations);radioProfiles=data.profiles??{};radioShows=Array.isArray(data.shows)?data.shows:[];uploadedAds=readUploadedStationAds(data.stationAds);
   const settings=data.songs??{};
   // Name-only records keep empty stations selectable by staff but not on air.
   const names=Object.entries(data.names??{}).filter(([id,name])=>typeof name==="string"&&isCustomRadioKey(id)).map(([id,name])=>({id,radio:{mode:"station",id:"custom",key:id,name,durationSeconds:2}}));

@@ -61,3 +61,30 @@ export function stationSpotIndex(station){
 }
 export const stationPresentation=assignedStationPresentation(STATION_AD_CATALOG,station=>
  ptgSpots.get(STATION_AD_CATALOG[stationSpotIndex(station)].station));
+
+
+// Uploaded commercials are one immutable audio object with one or more
+// station assignments. Keep existing signature spots and generic breaks.
+export function readUploadedStationAds(raw){
+ const seen=new Set(),paths=new Set(),out=[];
+ for(const a of Array.isArray(raw)?raw.slice(0,200):[]){
+  if(!a||typeof a.id!=="string"||!/^ad-[a-z0-9-]{8,64}$/.test(a.id)||seen.has(a.id)||
+     typeof a.path!=="string"||!/^radio-shows\/[a-z0-9-]{8,64}\.mp3$/.test(a.path)||paths.has(a.path)||
+     typeof a.title!=="string"||!a.title.trim()||a.title.length>120||
+     !Number.isFinite(a.durationSeconds)||a.durationSeconds<1||a.durationSeconds>90||!Array.isArray(a.stations))continue;
+  const stations=[...new Set(a.stations.filter(id=>typeof id==="string"&&/^[a-z0-9][a-z0-9-]{0,69}$/.test(id)))].sort();
+  if(!stations.length||stations.length>100)continue;
+  seen.add(a.id);paths.add(a.path);out.push({id:a.id,path:a.path,title:a.title.trim(),durationSeconds:Math.round(a.durationSeconds*1000)/1000,stations});
+ }
+ return out.sort((a,b)=>a.id.localeCompare(b.id,"en"));
+}
+const uploadedCache=new WeakMap();
+export function withUploadedStationAds(station,base,ads){
+ if(!Array.isArray(ads)||!ads.length)return base;
+ let byBase=uploadedCache.get(ads);if(!byBase){byBase=new WeakMap();uploadedCache.set(ads,byBase);}
+ let byStation=byBase.get(base);if(!byStation){byStation=new Map();byBase.set(base,byStation);}
+ if(byStation.has(station))return byStation.get(station);
+ const extra=ads.filter(a=>a.stations.includes(station)).map(a=>({path:a.path,title:a.title,durationSeconds:a.durationSeconds,ad:true,uploadedAd:true}));
+ const value=extra.length?{...base,rotationAds:[...(base.rotationAds??[]),...extra]}:base;
+ byStation.set(station,value);return value;
+}

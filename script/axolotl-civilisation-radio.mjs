@@ -1,10 +1,10 @@
 import {createCanonicalRadioSlot} from "../rpg/script/radio-show-canonical.js";
 import {radioShowSlot,showAudioUrl,beforeShowSlot} from "../rpg/script/radio-show-schedule.js";
 import {bindSiteMusic} from "./site-music-tabs.mjs?v=explicit-radio-owner-1";
-import {loadRadioStations,radioTrackUrl,currentRadioShows} from "../rpg/script/radio-catalog.js?v=streaming-date-metadata-1";
+import {loadRadioStations,radioTrackUrl,currentRadioShows,currentUploadedStationAds} from "../rpg/script/radio-catalog.js?v=show-songs-ads-2";
 import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=streaming-date-metadata-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=rotation-ads-3-cadence";
-import {stationPresentation} from "../rpg/script/radio-station-ads.js?v=3";
+import {stationPresentation,withUploadedStationAds} from "../rpg/script/radio-station-ads.js?v=show-songs-ads-2";
 
 export const cityRadioStations=stations=>stations.filter(station=>station.id!==STARLIGHT_STATION);
 async function loadPresentation(){
@@ -35,7 +35,7 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
     if(!tabs.owns()){stop(false);note("Radio paused.");return;}
     const wall=clock(), station=stations.find(s=>s.id===select.value);
     if(wall>=nextRefresh){nextRefresh=wall+60000;void catalog({refresh:true}).then(list=>{if(!disposed)stations=cityRadioStations(list);}).catch(()=>{});}
-    const base=at=>radioMusicSlot(station,at,stationPresentation(station?.id??"",schedule[Number(episode2PromoActive(at))]?.[yearAlbumPromoPhase(at)]));
+    const base=at=>radioMusicSlot(station,at,withUploadedStationAds(station?.id??"",stationPresentation(station?.id??"",schedule[Number(episode2PromoActive(at))]?.[yearAlbumPromoPhase(at)]),currentUploadedStationAds()));
     const old=base(wall),planned=radioShowSlot(station,wall,currentRadioShows(),base);
     const fallback=old?.key?.startsWith("holiday:year:")?old:planned.slot??beforeShowSlot(old,planned.next,planned.lastEnd);
     const slot=canonicalShow(station,wall,currentRadioShows(),fallback,planned.possibleStart);

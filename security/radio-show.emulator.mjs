@@ -36,3 +36,15 @@ assert.ok((await fetch(media)).ok,"scheduled published clip available anonymousl
 assert.equal((await put("radioShowAssets/"+asset,{enabled:false,availableAt:new Date(Date.now()-10000),showId:id},staff)).status,200);
 assert.equal((await fetch(media)).status,403,"unpublish revokes anonymous rule access");
 console.log("Local emulator: drafts and uploads staff-only; public media denied before airtime, allowed after, denied on unpublish.");
+
+const adId="ad-fixture123456",adAsset="commercial123456.mp3",adPath="radio-shows/"+adAsset;
+const createAd=await fetch(store+"?uploadType=media&name="+encodeURIComponent(adPath),{method:"POST",headers:headers(staff,"audio/mpeg"),body:new Uint8Array([0xff,0xfb,0x90,0x64])});
+assert.ok(createAd.ok);
+const adMedia=store+"/"+encodeURIComponent(adPath)+"?alt=media";
+assert.equal((await fetch(adMedia)).status,403);
+assert.equal((await put("radioShowAssets/"+adAsset,{enabled:true,availableAt:new Date(),showId:adId},member)).status,403);
+assert.equal((await put("radioShowAssets/"+adAsset,{enabled:true,availableAt:new Date(Date.now()-1000),showId:adId},staff)).status,200);
+assert.ok((await fetch(adMedia)).ok);
+assert.equal((await put("radioShowAssets/"+adAsset,{enabled:false,availableAt:new Date(),showId:adId},staff)).status,200);
+assert.equal((await fetch(adMedia)).status,403);
+console.log("Commercial upload: staff-only until assigned; single public file; stopping revokes anonymous retrieval.");

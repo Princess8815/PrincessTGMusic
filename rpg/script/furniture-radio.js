@@ -1,12 +1,12 @@
 import {createCanonicalRadioSlot} from "./radio-show-canonical.js";
 import {radioShowSlot,showAudioUrl,beforeShowSlot} from "./radio-show-schedule.js";
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows} from "./radio-catalog.js?v=streaming-date-metadata-1";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows,currentUploadedStationAds} from "./radio-catalog.js?v=show-songs-ads-2";
 import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "./radio-music-clock.js?v=rotation-ads-3-cadence";
-import {stationPresentation} from "./radio-station-ads.js?v=3";
+import {stationPresentation,withUploadedStationAds} from "./radio-station-ads.js?v=show-songs-ads-2";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
@@ -118,7 +118,7 @@ export class FurnitureRadio{
   if(a?.live)return {key:station.id+":show:"+a.start,track:a.program,start:a.start,end:a.end,offsetSeconds:a.offsetSeconds};
   const phase=yearAlbumPromoPhase(now),spotlight=this.promoPresentation&&episode2PromoActive(now);
   const presentation=spotlight?this.combinedPresentations?.[phase]??this.promoPresentation:this.albumPresentations?.[phase]??this.presentation;
-  return radioMusicSlot(station,now,stationPresentation(station.id,presentation));
+  return radioMusicSlot(station,now,withUploadedStationAds(station.id,stationPresentation(station.id,presentation),currentUploadedStationAds()));
  }
  desiredSlot(station,now=this.wallTime()){
   const old=this.legacySlot(station,now),show=radioShowSlot(station,now,currentRadioShows(),at=>this.legacySlot(station,at));
@@ -127,7 +127,7 @@ export class FurnitureRadio{
  }
  loadSlot(slot){
   if(!slot||!this.audible||!this.canListen())return;
-  const chosen=slot.track,addr=chosen.canonical?chosen.audioUrl:chosen.show&&chosen.program?showAudioUrl(chosen):chosen.program?starlightProgramUrl(chosen):chosen.ad||chosen.announcement||chosen.stationId?radioClipUrl(chosen):this.trackUrl(chosen);
+  const chosen=slot.track,addr=chosen.canonical?chosen.audioUrl:chosen.uploadedAd?showAudioUrl(chosen):chosen.show&&chosen.program?showAudioUrl(chosen):chosen.program?starlightProgramUrl(chosen):chosen.ad||chosen.announcement||chosen.stationId?radioClipUrl(chosen):this.trackUrl(chosen);
   this.serial++;this.slot=slot;this.track=chosen;this.endedSlot=null;this.failedSlot=null;this.notice="";this.nextAlign=0;
   this.started=false;this.starting=false;this.blocked=false;this.liveTarget=null;
   if(!addr){if(chosen.silent){this.failedSlot=slot.key;this.preroll?.cancel(false);if(this.media){this.media.pause();this.media.removeAttribute("src");this.media.load();}this.notice=chosen.title;this.game.audio.setRadioActive?.(false);return;}this.trackFailed();return;}
