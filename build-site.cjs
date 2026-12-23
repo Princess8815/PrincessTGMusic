@@ -103,6 +103,11 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
     const ui=source.replace(/"(\.\/(?:mobile-core\.mjs|music-playlists\.js))"/g,'"$1?v=app-view-1"');
     fs.writeFileSync(path.join(output,"script/app-playlists-ui.js"),ui);
   }
+  // Crawl discovery files are public static assets on the production host.
+  if(mode==="cloudflare")for(const name of ["sitemap.xml","robots.txt"]){
+    const source=path.join(root,name);
+    if(fs.existsSync(source))fs.copyFileSync(source,path.join(output,name));
+  }
   const headers=path.join(root,"_headers");
   if(mode==="cloudflare"&&fs.existsSync(headers))fs.copyFileSync(headers,path.join(output,"_headers"));
   const redirectFile=path.join(root,"_redirects");
