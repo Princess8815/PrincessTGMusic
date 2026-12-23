@@ -1,12 +1,13 @@
+import {mountShowBuilder} from "./admin-radio-show-builder.js?v=radio-show-builder-1";
 
 import {auth,db} from "./firebase.js";
 import {verifyStaff} from "./staff-auth.js";
 import {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,FieldPath} from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=store-radio-1";
-import {stationWrite} from "./admin-song-radio.js?v=radio-manager-1";
-import {readRadioSetting} from "./radio-song-settings.js?v=radio-manager-1";
-import {buildManagerCatalog,buildManagerSetting,changeCustomStation} from "./radio-station-manager-model.js?v=show-counted-tracks-1";
-import {mountRadioManager} from "./radio-station-manager-ui.js?v=show-counted-tracks-1";
+import {loadFixedRadioStations,refreshRadioLinks,radioReleaseDay} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
+import {stationWrite} from "./admin-song-radio.js?v=radio-show-builder-1";
+import {readRadioSetting} from "./radio-song-settings.js?v=radio-show-builder-1";
+import {buildManagerCatalog,buildManagerSetting,changeCustomStation,stationProfileChange} from "./radio-station-manager-model.js?v=radio-show-builder-1";
+import {mountRadioManager} from "./radio-station-manager-ui.js?v=radio-show-builder-1";
 import {mountStoreStations} from "./admin-store-radio-stations.js";
 import {applyStoreStationEdits,readStoreStations} from "../rpg/script/radio-store-stations.js";
 
@@ -45,6 +46,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  if(!panel)return;
  const registryRef=doc(db,"enums","rpgRadioStations");
  let loadedRegistry={},loadedCatalog=null;
+ const showRoot=document.querySelector("#radio-show-builder"),showBuilder=showRoot?mountShowBuilder(showRoot):null;
  const storePanel=mountStoreStations(document.querySelector("#radio-store-stations"),{async save(edits){
   const uid=await staff(),choices=new Map(loadedCatalog?.choices);
   return runTransaction(db,async tx=>{
@@ -69,7 +71,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    const registry=config.data()??{};
    const catalog=buildManagerCatalog({baseline,all,streams,registry,today,songs:songs.docs.map(d=>({...d.data(),id:d.id}))});
    loadedRegistry=registry;loadedCatalog=catalog;
-   storePanel.setData(catalog.stations,registry.storeStations);
+   storePanel.setData(catalog.stations,registry.storeStations);showBuilder?.setCatalog(catalog,registry);
    return catalog;
   },
   async save(updates){
@@ -108,12 +110,17 @@ document.addEventListener("DOMContentLoaded",()=>{
    const id=await runTransaction(db,async tx=>{
     const snap=await tx.get(registryRef);
     assertUser(uid);
-    const registry=snap.data()??{}, {id,names,songs}=changeCustomStation(registry,change,choices);
+    const registry=snap.data()??{};
+    if(change.action==="profile"){const profiles=stationProfileChange(registry,change,choices);tx.set(registryRef,{profiles},{mergeFields:["profiles"]});return change.id;}
+    if(change.action==="rename"||change.action==="delete"){const stored=registry.names?.[change.id];if(stored)change={...change,expected:stored};}
+    const {id,names,songs}=changeCustomStation(registry,change,choices);
     const data={names,songs},fields=["names","songs"];
+    if(change.action==="create"||change.action==="rename"){const h=String(change.genreHint??"").trim();if(h){data.profiles={...registry.profiles,[id]:{name:change.name.trim(),genreHint:h.slice(0,180)}};fields.push("profiles");}}
     if(change.action==="delete"){
      const stores=readStoreStations(registry.storeStations);
      for(const [location,station] of stores)if(station===id)stores.delete(location);
      data.storeStations=Object.fromEntries(stores);fields.push("storeStations");
+     if(registry.profiles?.[id]){data.profiles={...registry.profiles};delete data.profiles[id];fields.push("profiles");}
     }
     tx.set(registryRef,data,{mergeFields:fields});
     return id;

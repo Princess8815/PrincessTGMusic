@@ -1,5 +1,6 @@
-import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices} from "../rpg/script/radio-catalog.js?v=radio-manager-1";
-import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL,radioStationRefs,radioStationKey} from "./radio-song-settings.js?v=radio-manager-1";
+import {radioProfile,RADIO_BRANDS} from "../rpg/script/radio-branding.js";
+import {loadFixedRadioStations,refreshRadioSongRows,radioStationChoices,currentRadioProfiles} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
+import {customStationId,stationName,readRadioSetting,isRadioDuration,christianGenre,MAX_STATION_LABEL,radioStationRefs,radioStationKey} from "./radio-song-settings.js?v=radio-show-builder-1";
 
 const elem=(tag,props={})=>Object.assign(document.createElement(tag),props);
 const norm=v=>String(v??"").normalize("NFKC").trim().toLowerCase();
@@ -13,6 +14,7 @@ export function stationWrite(id,radio,FieldPath){
  for(const ref of radioStationRefs(radio))if(ref.id==="custom"){
   const key=radioStationKey(ref);
   (data.names??={})[key]=ref.name;fields.push(new FieldPath("names",key));
+  if(radio.newStationProfile?.key===key&&ref.genreHint){(data.profiles??={})[key]={name:ref.name,genreHint:ref.genreHint};fields.push(new FieldPath("profiles",key));}
  }
  return [data,{mergeFields:fields}];
 }
@@ -22,27 +24,29 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
  panel.style.gridColumn="1 / -1";
  const select=elem("select",{disabled:true}),name=elem("input",{type:"text",maxLength:MAX_STATION_LABEL,placeholder:"e.g. Willowfin After Dark"});
  const label=(text,node)=>{const l=elem("label",{textContent:text+" "});l.append(node);return l;};
- const nameLabel=label("New station name",name),status=elem("p",{className:"helper",role:"status"});
+ const hint=elem("input",{type:"text",maxLength:180,placeholder:"e.g. Industrial metal and hard rock"});
+ const nameLabel=label("New station name",name),hintLabel=label("Genre / hover text",hint),genreNote=elem("small",{className:"helper",role:"status"}),status=elem("p",{className:"helper",role:"status"});
  const refresh=elem("button",{type:"button",textContent:"Refresh stations"});
- panel.append(elem("legend",{textContent:"RPG radio"}),label("Station",select),nameLabel,refresh,
+ panel.append(elem("legend",{textContent:"RPG radio"}),label("Station",select),genreNote,nameLabel,hintLabel,refresh,
   elem("p",{className:"helper",textContent:"Choose a station or start one with this song. For multiple stations, use Music → Radio Stations. Assigned songs also play on PrincessTG Mix. The radio needs public audio. A future release date delays airplay; TBD does not."}),status);
  (anchor.closest(".form-field")||anchor.parentElement).after(panel);
- let baseline=[],choices=new Map(),settings=new Map(),current=null,previous=null,loaded=false,touched=false;
+ let baseline=[],choices=new Map(),settings=new Map(),localHints=new Map(),current=null,previous=null,loaded=false,touched=false;
+ const profile=(id,title)=>radioProfile(id,title,{...Object.fromEntries(localHints),...currentRadioProfiles()});
  const saved=()=>previous?.mode==="off"?"off":previous?.mode==="station"?(radioStationKey(previous)):"auto";
  function render(value=saved()){
   select.replaceChildren(new Option("Automatic (by genre)","auto"),new Option("Do not play on radio","off"));
   const options=new Map(choices);
   if(previous?.mode==="station"&&!options.has(saved()))options.set(saved(),previous.name??previous.id);
-  for(const [id,title] of options)select.add(new Option(title,id));
+  for(const [id,title] of options){const o=new Option(title,id);o.title=profile(id,title).genreHint;select.add(o);}
   select.add(new Option("Create a new station...","new"));
   select.value=Array.from(select.options).some(o=>o.value===value)?value:saved();
-  nameLabel.hidden=select.value!=="new";name.disabled=nameLabel.hidden||!loaded;
+  nameLabel.hidden=hintLabel.hidden=select.value!=="new";name.disabled=hint.disabled=nameLabel.hidden||!loaded;genreNote.textContent=options.has(select.value)?profile(select.value,options.get(select.value)).genreHint:"";
  }
  async function reload(force=false){
   status.textContent="Loading radio stations...";refresh.disabled=true;
   try{
    const [fixed,songs]=await Promise.all([loadFixed(),loadRows({refresh:force})]);
-   baseline=fixed;settings=new Map(songs.map(s=>[s.id,s.radio]));if(!touched)previous=readRadioSetting(settings.get(current?.pageId));choices=new Map(radioStationChoices(fixed,songs));loaded=true;
+   baseline=fixed;settings=new Map(songs.map(s=>[s.id,s.radio]));if(!touched)previous=readRadioSetting(settings.get(current?.pageId));choices=new Map(radioStationChoices(fixed,songs,currentRadioProfiles()));loaded=true;
    render(touched?select.value:saved());select.disabled=false;status.textContent="";
   }catch{status.textContent="Could not load stations. Refresh to try again.";}
   finally{refresh.disabled=false;}
@@ -51,7 +55,7 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
  document.addEventListener("rpg-radio-registry-changed",()=>void reload(true));
  select.onchange=()=>{touched=true;render(select.value);if(!nameLabel.hidden)name.focus();};
  function reset(song=null){
-  current=song;previous=readRadioSetting(settings.get(song?.pageId));touched=false;name.value="";render();
+  current=song;previous=readRadioSetting(settings.get(song?.pageId));touched=false;name.value="";hint.value="";render();
  }
  form.addEventListener("reset",()=>queueMicrotask(()=>reset()));
  reset();void reload();
@@ -71,8 +75,9 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
   if(pick==="new"){
    const title=stationName(name.value);
    if(!title)throw radioError("Enter a valid radio station name (up to 60 characters).");
-   if([...choices.values(),"Starlight Radio"].some(s=>norm(s)===norm(title)))throw radioError("That station already exists. Choose it from the list.");
-   return keepExtras({id:"custom",name:title});
+   if([...choices.values(),...Object.values(RADIO_BRANDS).map(v=>v[0]),"Starlight Radio"].some(s=>norm(s)===norm(title)))throw radioError("That station already exists. Choose it from the list.");
+   const genreHint=hint.value.trim();if(genreHint.length>180||/[\p{Cc}\p{Cf}]/u.test(genreHint))throw radioError("Enter valid genre hover text.");
+   const result=keepExtras({id:"custom",name:title,...(genreHint?{genreHint}:{})});if(genreHint)result.newStationProfile={key:customStationId(title)};return result;
   }
   if(pick.startsWith("custom-"))return keepExtras({id:"custom",key:pick,name:choices.get(pick)??previous?.name});
   return keepExtras({id:pick});
@@ -93,7 +98,7 @@ export function mountSongRadio(form,anchor,{loadFixed=()=>loadFixedRadioStations
  document.addEventListener("rpg-radio-setting-saved",({detail:{id,radio}})=>{
   settings.set(id,radio);
   if(radioStationRefs(radio).some(ref=>ref.id==="custom")){
-   for(const ref of radioStationRefs(radio))if(ref.id==="custom")choices.set(radioStationKey(ref),ref.name);
+   for(const ref of radioStationRefs(radio))if(ref.id==="custom"){const id=radioStationKey(ref);choices.set(id,ref.name);if(ref.genreHint)localHints.set(id,{name:ref.name,genreHint:ref.genreHint});}
    render(touched?select.value:saved());
   }
  });

@@ -29,3 +29,5 @@
 .radio-store-rows select { width:100%; min-width:0; }
 
 .radio-manager-scheduled { border-inline-start:2px solid #a595dc; }
+
+.radio-show-editor{display:grid;gap:.8rem;min-width:0}.radio-show-segments{display:grid;gap:.6rem;padding-inline-start:1.5rem}.radio-show-segments li{padding:.7rem;border:1px solid #625685;border-radius:.5rem}.radio-show-segments li strong{display:block;margin-bottom:.4rem;overflow-wrap:anywhere}.radio-show-segments li button{margin:.15rem}.radio-show-airings{display:grid;gap:.75rem}.radio-show-airing{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.6rem;padding:.7rem;border:1px solid #625685;border-radius:.5rem;min-width:0}.radio-show-editor label{display:flex;flex-direction:column;gap:.25rem;min-width:0}.radio-show-editor input,.radio-show-editor select{max-width:100%;min-width:0}.radio-manager-targets label small{display:block;font-size:.72rem;opacity:.8}.radio-show-editor [hidden]{display:none!important}.radio-show-editor .radio-manager-line{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem}

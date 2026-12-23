@@ -10,7 +10,7 @@ const key=x=>{const p=String(x||"").replace(/^(?:\.\.\/|\.\/)+/g,"");return vali
 const MAX=100*1024*1024;
 function el(tag,props={},text=""){const node=document.createElement(tag);Object.assign(node,props);if(text)node.textContent=text;return node;}
 async function staff(){if(usingLocalFirebaseEmulators)throw Error("Switch local preview to LIVE Firebase before managing real music.");if(!await verifyStaff())throw Error("Active administrator access required.");return auth.currentUser.uid;}
-async function encode(file,rate,progress){
+export async function encode(file,rate,progress){
  if(/\.mp3$/i.test(file.name))return new Blob([file],{type:"audio/mpeg"});
  if(!/\.wav$/i.test(file.name))throw Error("Select an MP3 or WAV file.");
  if(file.size>MAX)throw Error("WAV exceeds the 100 MB browser conversion limit.");

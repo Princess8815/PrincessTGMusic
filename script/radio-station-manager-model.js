@@ -1,6 +1,7 @@
+import {radioProfile,readStationProfile} from "../rpg/script/radio-branding.js";
 
-import {applyRadioSongSettings,radioStationChoices,validRadioPath,radioTrackRestricted} from "../rpg/script/radio-catalog.js?v=radio-manager-1";
-import {christianGenre,isRadioDuration,radioStationRefs,radioStationKey,readRadioSetting,customStationId,isCustomRadioKey,stationName} from "./radio-song-settings.js?v=radio-manager-1";
+import {applyRadioSongSettings,radioStationChoices,validRadioPath,radioTrackRestricted} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
+import {christianGenre,isRadioDuration,radioStationRefs,radioStationKey,readRadioSetting,customStationId,isCustomRadioKey,stationName} from "./radio-song-settings.js?v=radio-show-builder-1";
 
 const key=s=>String(s??"").trim().normalize("NFKC").toLowerCase();
 const ids=s=>s.map(radioStationKey);
@@ -22,12 +23,12 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
  for(const t of tracks){const list=byTitle.get(key(t.title))??[];list.push(t);byTitle.set(key(t.title),list);}
  const active=new Set(baselineTracks.map(t=>t.path));
  const scheduled=new Set(tracks.map(t=>t.path).filter(p=>!active.has(p)));
- const applied=applyRadioSongSettings(baseline,rows,streams,today,scheduled,all);
+ const applied=applyRadioSongSettings(baseline,rows,streams,today,scheduled,all,registry.profiles);
  const byId=new Map(applied.map(s=>[s.id,s]));
- const choices=new Map([["mix","PrincessTG Mix"],...radioStationChoices(all,rows)]);
+ const choices=new Map([["mix",radioProfile("mix","PrincessTG Mix",registry.profiles).name],...radioStationChoices(all,rows,registry.profiles)]);
  const stations=[...choices].map(([id,label])=>{
   const station=byId.get(id),regular=station?.tracks??[],special=station?.yearAlbum??[];
-  return {id,label,regular,special};
+  return {id,label,genreHint:radioProfile(id,label,registry.profiles).genreHint,regular,special};
  }).sort((a,b)=>a.id==="mix"?-1:b.id==="mix"?1:a.label.localeCompare(b.label));
  const matches=new Map(),existing=new Map(),defaults=new Map();
  const membership=(map,path,id)=>{if(!map.has(path))map.set(path,[]);map.get(path).push(id);};
@@ -66,7 +67,8 @@ export function buildManagerCatalog({baseline,all,streams,songs,registry={},toda
   });
   station.count=station.lineup.length;
  }
- return {stations,choices,rows:result};
+ const profileStations=[...stations,...["starlight-radio","harbor-drive","summit-sessions","grandtour-afterhours"].map(id=>({id,label:radioProfile(id,id,registry.profiles).name,genreHint:radioProfile(id,id,registry.profiles).genreHint}))];
+ return {stations,choices,rows:result,profileStations,profiles:registry.profiles??{}};
 }
 
 export function planRadioChanges(catalog,rows,{action,source,targets}){
@@ -129,4 +131,12 @@ export function changeCustomStation(registry,{action,id,name,expected},choices){
   }
  }
  return {names,songs,id};
+}
+
+export function stationProfileChange(registry,{id,name,genreHint},choices){
+ if(!choices.has(id)&&!["starlight-radio","harbor-drive","summit-sessions","grandtour-afterhours"].includes(id))throw fail("Station not found.");
+ const profile=readStationProfile({name,genreHint});
+ if(!profile.name||!profile.genreHint||profile.name!==String(name).trim()||profile.genreHint!==String(genreHint).trim())throw fail("Enter a valid name and genre tooltip.");
+ for(const [other,title] of choices)if(other!==id&&key(title)===key(profile.name))throw fail("That station name is already in use.");
+ return {...registry.profiles,[id]:profile};
 }

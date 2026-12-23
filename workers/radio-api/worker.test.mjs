@@ -60,8 +60,8 @@ function upstream(data=fixture()){
       return Response.json({documents:data.songs});
     }
     if(u.pathname.endsWith('/enums/rpgRadioStations')){
-      assert.deepEqual(u.searchParams.getAll('mask.fieldPaths'),['songs','names']);
-      return Response.json({fields:fields({songs:data.settings,unrelated:'do not return this'})});
+      assert.deepEqual(u.searchParams.getAll('mask.fieldPaths'),['songs','names','profiles','shows']);
+      return Response.json({fields:fields({songs:data.settings,profiles:data.profiles??{},shows:data.shows??[],unrelated:'do not return this'})});
     }
     assert.fail('Unexpected upstream URL: '+u);
   }};
@@ -232,4 +232,23 @@ test('the three Sanctuary recordings stay on their respective car stations',asyn
    const catalogue=await (await call(api,'catalogue?station='+station.id)).json();
    assert.ok(!catalogue.tracks?.some(t=>t.audioUrl.includes('/ad-sanctuary-')));
  }
+});
+
+test("published show joins exact ordered segments across independent worker listeners, no leakage in catalogue",async()=>{
+ const f=fixture(),start=Date.UTC(2026,11,21,16,30),pool=f.lineup.tracks.slice(0,4);
+ f.shows=[{id:"show-fixture",title:"Fixture radio show",segments:[{type:"audio",path:"radio-shows/abcdef12345.mp3",title:"Opening",durationSeconds:20},{type:"music"},{type:"song",path:"audio/Hush.mp3",title:"Hush",durationSeconds:60}],airings:[{station:"mix",zone:"America/Chicago",date:"2026-12-21",time:"10:30",repeat:"once"}],pools:{mix:pool}}];
+ let time=start-1000;const one=createRadioApi({fetcher:upstream(f).fetcher,clock:()=>time}),two=createRadioApi({fetcher:upstream(f).fetcher,clock:()=>time});
+ const play=async api=>{const r=await api(new Request(BASE+"now-playing?station=mix"));assert.equal(r.status,200);return r.json();};
+ const before=await play(one);assert.ok(before.slot.endMs<=start);assert.notEqual(before.track?.title,"Opening");
+ time=start+1000;const a=await play(one),b=await play(two);assert.equal(a.slot.id,b.slot.id);assert.equal(a.track.title,"Opening");assert.equal(a.slot.offsetSeconds,1);assert.match(a.track.audioUrl,/radio-shows%2Fabcdef12345[.]mp3[?]alt=media$/);assert.ok(!a.track.audioUrl.includes("token="));
+ time=start+20000;const normal=await play(one);assert.equal(normal.track.showTitle,"Fixture radio show");assert.notEqual(normal.track.title,"Opening");assert.equal(normal.slot.startMs,start+20000);
+ time=normal.slot.endMs;const selected=await play(two);assert.equal(selected.track.title,"Hush");assert.equal(selected.slot.startMs,time);
+ time=selected.slot.endMs;const after=await play(one);assert.ok(!after.track?.show);assert.ok(after.slot.endMs>time);
+ const catalogue=await (await one(new Request(BASE+"catalogue?station=mix"))).json();assert.ok(!catalogue.tracks.some(t=>t.title==="Opening"));
+});
+test("released explicitly assigned uploads work before the curated manifest refresh, while index-only uploads stay excluded",()=>{
+ const f=fixture(),path="audio/New Release.mp3";f.index.push(document("new-release",{path,url:url(path)}));f.songs.push(document("new-release",{file:path,title:"New Release",genre:"Industrial Metal"}));f.settings["new-release"]={mode:"station",id:"metal",additionalStations:[{id:"custom",key:"custom-ptg-metal-wcgyg5",name:"PTG Metal"}],durationSeconds:180};
+ const result=assemble(f,now);
+ assert.ok(result.approved.has(path));assert.ok(result.stations.get("metal").tracks.some(t=>t.path===path));assert.ok(result.stations.get("custom-ptg-metal-wcgyg5").tracks.some(t=>t.path===path));
+ assert.ok(!result.approved.has("audio/Index-only.mp3"));
 });

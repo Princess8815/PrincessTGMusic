@@ -28,11 +28,14 @@ try{
  const input=root(first).querySelector("input");
  check(!input.disabled&&input.closest("label").hidden===false,"New station name is not editable");
  input.value=name;
+ const hint=root(first).querySelector("input[placeholder*=Industrial]");check(hint&&!hint.disabled,"New station hover text missing");hint.value="Fixture rock";
  const fields=await a.prepare(a.intent("Rock"),{file},audio,title);
+ check(fields.radio.genreHint==="Fixture rock","Hover text not saved with new station");
  check(fields.radio.name===name&&fields.radio.durationSeconds===123,"Creation did not use the song and audio length");
  const song={pageId:"fixture",title,file,genre:"Rock",releaseDate:"2026-12-16"};
  a.savedSong(song,fields.radio);e.reset(song);
  check(select(second).selectedOptions[0].text===name,"Edit Song did not restore the assigned station");
+ check(select(second).selectedOptions[0].title==="Fixture rock","Genre tooltip not shown in Edit Song");
  let stations=applyRadioSongSettings(fixed,[{...song,...fields}],new Map(),"2026-12-17");
  check(stations.some(s=>s.label===name&&s.tracks[0].title===title),"New station did not get a playable track");
  pick(second,"pop");

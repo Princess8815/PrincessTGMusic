@@ -57,7 +57,7 @@ test("Lobster Party starts with Lobster Party and Detour Dreamin, and accepts la
  const lobsterTracks=["Lobster Party","Detour Dreamin"].map(title=>({...old,title,path:"audio/"+title+".mp3"}));
  const built=buildFixedRadioStations({version:1,tracks:[old,...lobsterTracks]});
  assert.deepEqual(built.find(s=>s.id==="lobster-party").tracks.map(t=>t.title),["Lobster Party","Detour Dreamin"]);
- assert.ok(radioStationChoices(built,[]).some(([id,name])=>id==="lobster-party"&&name==="Lobster Party"));
+ assert.ok(radioStationChoices(built,[]).some(([id,name])=>id==="lobster-party"&&name==="Lobster Beach 98.3"));
  const updated=applyRadioSongSettings(built,[{...row,releaseDate:"tbd",radio:{mode:"station",id:"lobster-party",durationSeconds:189}}],new Map(),today);
  assert.equal(updated.find(s=>s.id==="lobster-party").tracks.length,3);
 });

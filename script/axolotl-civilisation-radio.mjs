@@ -1,6 +1,8 @@
+import {createCanonicalRadioSlot} from "../rpg/script/radio-show-canonical.js";
+import {radioShowSlot,showAudioUrl,beforeShowSlot} from "../rpg/script/radio-show-schedule.js";
 import {bindSiteMusic} from "./site-music-tabs.mjs?v=explicit-radio-owner-1";
-import {loadRadioStations,radioTrackUrl} from "../rpg/script/radio-catalog.js?v=station-editorial-1";
-import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=store-radio-1";
+import {loadRadioStations,radioTrackUrl,currentRadioShows} from "../rpg/script/radio-catalog.js?v=radio-show-builder-1";
+import {broadcastTime,syncStarlightClock,episode2PromoActive,STARLIGHT_STATION} from "../rpg/script/radio-program.js?v=radio-show-builder-1";
 import {radioMusicSlot,radioClipUrl,yearAlbumPromoPhase} from "../rpg/script/radio-music-clock.js?v=rotation-ads-3-cadence";
 import {stationPresentation} from "../rpg/script/radio-station-ads.js?v=3";
 
@@ -21,7 +23,7 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
   const events=new AbortController(), signal=events.signal;let disposed=false;
   const listen=(node,type,callback)=>node?.addEventListener(type,callback,{signal});
   let stations=[], schedule=[], loading=false, wanted=false, started=false, slotKey="", serial=0, loop=null;
-  let selected="", activeAd=null;
+  let selected="", activeAd=null, nextRefresh=Infinity;const canonicalShow=createCanonicalRadioSlot();
   try {selected=localStorage.getItem("civ-radio-station")||"";volume.value=localStorage.getItem("civ-radio-volume")??volume.value;}catch{}
   const note=value=>{status.textContent=value;};
   const show=()=>{button.textContent=wanted?"Pause":"Play";button.disabled=loading||!stations.some(s=>s.id===select.value&&s.tracks?.length);};
@@ -32,21 +34,25 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
     if(!wanted)return;
     if(!tabs.owns()){stop(false);note("Radio paused.");return;}
     const wall=clock(), station=stations.find(s=>s.id===select.value);
-    const slot=radioMusicSlot(station,wall,stationPresentation(station?.id??"",schedule[Number(episode2PromoActive(wall))]?.[yearAlbumPromoPhase(wall)]));
+    if(wall>=nextRefresh){nextRefresh=wall+60000;void catalog({refresh:true}).then(list=>{if(!disposed)stations=cityRadioStations(list);}).catch(()=>{});}
+    const base=at=>radioMusicSlot(station,at,stationPresentation(station?.id??"",schedule[Number(episode2PromoActive(at))]?.[yearAlbumPromoPhase(at)]));
+    const old=base(wall),planned=radioShowSlot(station,wall,currentRadioShows(),base);
+    const fallback=old?.key?.startsWith("holiday:year:")?old:planned.slot??beforeShowSlot(old,planned.next,planned.lastEnd);
+    const slot=canonicalShow(station,wall,currentRadioShows(),fallback,planned.possibleStart);
     if(!slot){stop();note("Nothing is scheduled on this station.");return;}
     const key=slot.key+"|"+slot.track.path;
     if(key===slotKey)return;
     // A commercial already in progress owns the media until its natural ending.
     // A live listener who tunes in mid-ad still joins at the scheduled offset.
-    if(activeAd?.station===station.id&&!audio.ended&&!audio.error&&!activeAd.failed){
+    if(!slot.track.show&&activeAd?.station===station.id&&!audio.ended&&!audio.error&&!activeAd.failed){
       if(audio.currentTime>activeAd.position){activeAd.position=audio.currentTime;activeAd.progressAt=performance.now();}
       if(performance.now()-activeAd.progressAt<30000)return;
     }
     const continuing=Boolean(slotKey);
     activeAd=null;
     slotKey=key;
-    const url=radioClipUrl(slot.track)||trackURL(slot.track);
-    if(!url){audio.pause();note("This part of the broadcast is unavailable. Waiting for the next track.");return;}
+    const url=slot.track.canonical?slot.track.audioUrl:showAudioUrl(slot.track)||radioClipUrl(slot.track)||trackURL(slot.track);
+    if(!url){audio.pause();if(slot.track.silent){note(slot.track.title);return;}note("This part of the broadcast is unavailable. Waiting for the next track.");return;}
     const version=++serial;
     const adOffset=slot.track.ad?(continuing&&wall-slot.start<=350?0:Math.max(0,(wall-slot.start)/1000)):null;
     if(slot.track.ad)activeAd={station:station.id,position:0,progressAt:performance.now(),failed:false};
@@ -108,7 +114,7 @@ export function mountCityRadio(root,{catalog=loadRadioStations,trackURL=radioTra
         option.disabled=!station.tracks?.length;select.append(option);
       }
       select.value=(stations.find(station=>station.id===selected&&station.tracks?.length)||stations.find(s=>s.tracks?.length))?.id||"";
-      started=true;note(select.value?"Choose a station and press Play.":"No stations are available.");
+      started=true;nextRefresh=clock()+60000;note(select.value?"Choose a station and press Play.":"No stations are available.");
     }catch{if(!disposed)note("Could not load stations. Close and reopen the radio to try again.");}
     finally{loading=false;if(!disposed)show();}
   }

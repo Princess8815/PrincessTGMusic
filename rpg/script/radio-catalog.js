@@ -1,3 +1,5 @@
+import {readShow} from "./radio-show-schedule.js";
+import {brandStation,radioProfile} from "./radio-branding.js";
 import {readStoreStations} from "./radio-store-stations.js";
 import {isCustomRadioKey,readRadioSetting,christianGenre,isRadioDuration,radioStationRefs,radioStationKey} from "../../script/radio-song-settings.js?v=radio-manager-1";
 // Furniture receives only the public website's track keys, never member/private music.
@@ -57,7 +59,7 @@ export function buildRadioStations(paths,details,{today=new Date().toISOString()
   const matching=tracks.filter(t=>t.genres.some(g=>pattern.test(g))||(id==="holiday"&&HOLIDAY_STARTER_TRACKS.has(t.path)));
   if(matching.length)stations.push({id,label,tracks:matching});
  }
- return tracks.length?[...stations,...[...other.values()].sort((a,b)=>a.label.localeCompare(b.label))]:[];
+ return tracks.length?[...stations,...[...other.values()].sort((a,b)=>a.label.localeCompare(b.label))].map(s=>brandStation(s)):[];
 }
 const centralDate=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"});
 export function radioReleaseDay(time=Date.now()){
@@ -76,18 +78,18 @@ export function buildFixedRadioStations(snapshot,{today=radioReleaseDay()}={}){
  // index merely resolves playable URLs and never affects anyone’s schedule.
  return buildRadioStations([...paths],snapshot.tracks.map(t=>({...t,file:t.path})),{today});
 }
-export function radioStationChoices(baseline, songs) {
+export function radioStationChoices(baseline, songs, profiles={}) {
  const choices=new Map([[LOBSTER_STATION.id,LOBSTER_STATION.label],...GROUPS.map(([id,name])=>[id,name]),...baseline.map(s=>[s.id,s.label])]);
  for(const song of songs){
   const radio=readRadioSetting(song.radio);
   for(const ref of radioStationRefs(radio))if(ref.id==="custom")choices.set(radioStationKey(ref),ref.name);
  }
- return [...choices].filter(([id])=>id!=="starlight-radio").sort((a,b)=>a[1].localeCompare(b[1]));
+ return [...choices].filter(([id])=>id!=="starlight-radio").map(([id,label])=>[id,radioProfile(id,label,profiles).name]).sort((a,b)=>a[1].localeCompare(b[1]));
 }
-export function applyRadioSongSettings(baseline, songs, streams, today=radioReleaseDay(),scheduled=null,albumSource=baseline){
+export function applyRadioSongSettings(baseline, songs, streams, today=radioReleaseDay(),scheduled=null,albumSource=baseline,profiles={}){
  const fixed=new Map(baseline.find(s=>s.id==="mix")?.tracks.map(t=>[t.path,t])??[]);
  const stations=new Map(baseline.map(s=>[s.id,{...s,tracks:s.tracks.slice()}]));
- const choices=new Map(radioStationChoices(albumSource,songs));
+ const choices=new Map(radioStationChoices(albumSource,songs,profiles));
  const remove=path=>{for(const s of stations.values())s.tracks=s.tracks.filter(t=>t.path!==path);};
  const insert=(id,track)=>{if(!choices.has(id))return;const s=stations.get(id)??{id,label:choices.get(id),tracks:[]};s.tracks.push(track);stations.set(id,s);};
  const blocked=new Set(songs.filter(s=>validRadioPath(s.file)&&radioTrackRestricted(s,today)).map(s=>s.file));
@@ -118,13 +120,15 @@ export function applyRadioSongSettings(baseline, songs, streams, today=radioRele
   const albumPaths=new Set(YEAR_ALBUM_PATHS);
   stations.set("holiday",{...holiday,tracks:holiday.tracks.filter(track=>!albumPaths.has(track.path)),yearAlbum});
  }
- return [...stations.values()].filter(s=>s.tracks.length||s.yearAlbum?.length);
+ return [...stations.values()].filter(s=>s.tracks.length||s.yearAlbum?.length).map(s=>brandStation(s,profiles));
 }
 const publicIndex="https://firestore.googleapis.com/v1/projects/music-and-poetry/databases/(default)/documents/audioIndex";
 const bucket="https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/";
 const LINKS_TTL=5*60*1000;
 let links=new Map(),linksChecked=0,linksPending,lineupPending;
-let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map();
+let stationRows=[],stationRowsChecked=0,stationRowsPending,storeStations=new Map(),radioProfiles={},radioShows=[];
+export const currentRadioProfiles=()=>radioProfiles;
+export const currentRadioShows=()=>radioShows;
 export const currentStoreStations=()=>storeStations;
 const songIndex=publicIndex.replace(/audioIndex$/,"songs");
 const decode=v=>v?.stringValue??v?.booleanValue??v?.doubleValue??(v?.integerValue!=null?Number(v.integerValue):undefined)
@@ -140,7 +144,7 @@ export function refreshRadioSongRows({refresh=false,fetcher=fetch}={}){
   const config=await fetcher(configUrl,{cache:"no-store",credentials:"omit",signal:controller.signal});
   if(!config.ok&&config.status!==404)throw Error("Radio station settings unavailable.");
   const data=config.ok?decodeFields((await config.json()).fields):{};
-  storeStations=readStoreStations(data.storeStations);
+  storeStations=readStoreStations(data.storeStations);radioProfiles=data.profiles??{};radioShows=Array.isArray(data.shows)?data.shows:[];
   const settings=data.songs??{};
   // Name-only records keep empty stations selectable by staff but not on air.
   const names=Object.entries(data.names??{}).filter(([id,name])=>typeof name==="string"&&isCustomRadioKey(id)).map(([id,name])=>({id,radio:{mode:"station",id:"custom",key:id,name,durationSeconds:2}}));
@@ -206,6 +210,13 @@ export async function loadRadioStations({refresh=false,today=radioReleaseDay()}=
  const [stations,all,streams,rows]=await Promise.all([loadFixedRadioStations({today}),loadFixedRadioStations({today:"9999-12-31"}),refreshRadioLinks({refresh}),refreshRadioSongRows({refresh}).catch(()=>stationRows)]);
  const active=new Set(stations.find(s=>s.id==="mix")?.tracks.map(t=>t.path));
  const scheduled=new Set((all.find(s=>s.id==="mix")?.tracks??[]).map(t=>t.path).filter(path=>!active.has(path)));
- return structuredClone(applyRadioSongSettings(stations,rows,streams,today,scheduled,all));
+ const applied=applyRadioSongSettings(stations,rows,streams,today,scheduled,all,radioProfiles);
+ return structuredClone(addShowOnlyStations(applied,radioShows,new Map(radioStationChoices(all,rows,radioProfiles)),radioProfiles));
+}
+export function addShowOnlyStations(stations,shows,choices,profiles={}){
+ const result=stations.slice(),existing=new Set(result.map(s=>s.id)),mix=result.find(s=>s.id==="mix")?.tracks??[];
+ for(const raw of Array.isArray(shows)?shows:[]){const show=readShow(raw);if(!show)continue;for(const {station:id} of show.airings){if(existing.has(id)||!choices.has(id)||["starlight-radio","harbor-drive","summit-sessions","grandtour-afterhours"].includes(id))continue;
+   result.push(brandStation({id,label:choices.get(id),tracks:mix,showOnly:true},profiles));existing.add(id);
+ }}return result;
 }
 export function radioTrackUrl(track){return links.get(track?.path)??null;}

@@ -1,3 +1,4 @@
+import {brandStation} from "./radio-branding.js";
 // Shared broadcast schedule, independent of game time or a player's listening history.
 export const STARLIGHT_STATION="starlight-radio";
 export const STARLIGHT_EPISODE=Object.freeze({"path":"starlight-show-ep-1","title":"The Starlight Show · Episode 1","program":true,"durationSeconds":3634.896,"url":"https://firebasestorage.googleapis.com/v0/b/music-and-poetry.firebasestorage.app/o/rpg-radio%2Fstarlight-show-ep-1.mp3?alt=media&token=eda9cd3a-ea9c-4bfa-9655-c62a75c1cc91"});
@@ -75,11 +76,11 @@ export function syncStarlightClock(){
   if(r.ok&&Number.isFinite(stamp))serverClock={time:stamp+500+(received-before)/2,sample:received};
  }).catch(()=>{}).finally(()=>{clearTimeout(timer);clockRequest=null;});
 }
-export function addStarlightRadio(stations,program=STARLIGHT_EPISODE){
+export function addStarlightRadio(stations,program=STARLIGHT_EPISODE,profiles={}){
  if(!starlightProgramUrl(program)||!program.title||!Number.isFinite(program.durationSeconds)||program.durationSeconds<=0)return stations;
  const songs=stations.find(s=>s.id==="mix")?.tracks;
  if(!songs?.length)return stations;
- return [...stations,{id:STARLIGHT_STATION,label:"Starlight Radio (Music & Shows)",tracks:songs,program}];
+ return [...stations,brandStation({id:STARLIGHT_STATION,label:"Starlight Radio (Music & Shows)",tracks:songs,program},profiles)];
 }
 export function starlightProgramUrl(track){
  if(track?.program!==true||!track.url)return null;

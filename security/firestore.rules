@@ -1345,6 +1345,35 @@ service cloud.firestore {
     // DATABASE ENUMS
     // ======================================
 
+    // Radio Show Builder: staff-only draft content. Published schedules contain
+    // only public track metadata/object identifiers in enums/rpgRadioStations.
+    // radioShowAssets maps a single show-only MP3 filename to its release time.
+    function validRadioShowDraft(data,id) {
+      return data.keys().hasOnly(['draft','updatedAt'])
+        && data.draft is map
+        && data.draft.keys().hasOnly(['id','title','segments','airings','pools'])
+        && data.draft.id == id
+        && data.draft.title is string && data.draft.title.size() > 0 && data.draft.title.size() <= 120
+        && data.draft.segments is list && data.draft.segments.size() <= 40
+        && data.draft.airings is list && data.draft.airings.size() <= 24
+        && data.updatedAt is timestamp;
+    }
+    match /radioShowDrafts/{showId} {
+      allow get, list: if isStaff();
+      allow create, update: if isStaff() && showId.matches('show-[a-z0-9-]{8,64}') && validRadioShowDraft(request.resource.data,showId);
+      allow delete: if isStaff();
+    }
+    function validRadioShowAsset(data) {
+      return data.keys().hasOnly(['enabled','availableAt','showId'])
+        && data.enabled is bool && data.availableAt is timestamp
+        && data.showId is string && data.showId.matches('show-[a-z0-9-]{8,64}');
+    }
+    match /radioShowAssets/{assetId} {
+      allow get, list, delete: if isStaff();
+      allow create, update: if isStaff() && assetId.matches('[a-z0-9-]{8,64}[.]mp3')
+        && validRadioShowAsset(request.resource.data);
+    }
+
     match /enums/{enumId} {
       allow get: if true;
       allow list: if false;

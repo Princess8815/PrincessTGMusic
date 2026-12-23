@@ -1,5 +1,7 @@
+import {createCanonicalRadioSlot} from "./radio-show-canonical.js";
+import {radioShowSlot,showAudioUrl,beforeShowSlot} from "./radio-show-schedule.js";
 import {musicPreroll} from "../../script/music-preroll.js";
-import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations} from "./radio-catalog.js?v=store-radio-1";
+import {loadRadioStations,radioTrackUrl,refreshRadioLinks,radioReleaseDay,currentStoreStations,currentRadioProfiles,currentRadioShows} from "./radio-catalog.js?v=radio-show-builder-1";
 import {storeRadioKey} from "./radio-store-stations.js";
 import {FURNITURE,nearbyRadio} from "./construction.js";
 import {isStarlightBusiness} from "./starlight-poster.js?v=starlight-ep2-1";
@@ -8,7 +10,7 @@ import {stationPresentation} from "./radio-station-ads.js?v=3";
 const emptyPresentation=Object.freeze({ads:Object.freeze([]),dj:Object.freeze({}),ids:Object.freeze({})});
 let presentationPromise;
 const loadPresentation=()=>presentationPromise??=Promise.all([import("./radio-ads.js?v=radio-year-album-1-year-voice-1"),import("./radio-dj.js")]).then(([ads,dj])=>Object.freeze({ads:ads.RADIO_ADS,dj:dj.RADIO_DJ,ids:ads.RADIO_STATION_IDS,episodePromo:ads.STARLIGHT_EP2_PROMO,yearAlbumPromos:ads.YEAR_ALBUM_PROMOS})).catch(error=>{presentationPromise=null;throw error;});
-import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=store-radio-1";
+import {addStarlightRadio,broadcastTime,currentStarlightAiring,starlightProgramUrl,syncStarlightClock,STARLIGHT_SCHEDULE,STARLIGHT_EPISODE_2,STARLIGHT_STATION,businessRadioStation,episode2LocalSchedule,episode2PromoActive} from "./radio-program.js?v=radio-show-builder-1";
 
 import {audibleRadio,farmhouseRadio,outdoorStoreRadio,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
 export {audibleRadio,RADIO_RANGE,RADIO_KINDS} from "./radio-acoustics.js?v=asset-preview-1";
@@ -18,7 +20,7 @@ const validId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id);
 const element=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
 export class FurnitureRadio{
  constructor(game,{catalog=loadRadioStations,trackUrl=radioTrackUrl,audioFactory=()=>new Audio(),prerollFactory=musicPreroll,wallTime=broadcastTime,presentation=loadPresentation,storeStations=currentStoreStations}={}){
-  this.game=game;this.getCatalog=catalog;this.trackUrl=trackUrl;this.audioFactory=audioFactory;this.prerollFactory=prerollFactory;this.wallTime=wallTime;this.getPresentation=presentation;this.presentation=emptyPresentation;this.promoPresentation=null;this.nextClock=0;this.nextCatalog=0;this.nextReleaseCheck=0;this.nextMusicRefresh=0;this.getStoreStations=storeStations;
+  this.canonicalShow=createCanonicalRadioSlot();this.game=game;this.getCatalog=catalog;this.trackUrl=trackUrl;this.audioFactory=audioFactory;this.prerollFactory=prerollFactory;this.wallTime=wallTime;this.getPresentation=presentation;this.presentation=emptyPresentation;this.promoPresentation=null;this.nextClock=0;this.nextCatalog=0;this.nextReleaseCheck=0;this.nextMusicRefresh=0;this.getStoreStations=storeStations;
   this.stations=[];this.media=null;this.nextTick=0;this.serial=0;this.reset();
   document.addEventListener("visibilitychange",()=>this.tick(performance.now(),true));
   window.addEventListener("pagehide",()=>this.suspend());
@@ -28,8 +30,8 @@ export class FurnitureRadio{
   if(!refresh&&this.stations.length&&this.catalogReleaseDay===releaseDay)return Promise.resolve(this.stations);
   if(this.catalogPending)return this.catalogPending;
   this.catalogPending=Promise.all([this.getCatalog({today:releaseDay,refresh}),this.getPresentation()]).then(([music,presentation])=>{
-   const stations=addStarlightRadio(music);if(stations.length||!this.stations.length)this.stations=stations;
-   this.nextMusicRefresh=performance.now()+300000;this.catalogReleaseDay=releaseDay;this.presentation=presentation;
+   const stations=addStarlightRadio(music,undefined,currentRadioProfiles());if(stations.length||!this.stations.length)this.stations=stations;
+   this.nextMusicRefresh=performance.now()+60000;this.catalogReleaseDay=releaseDay;this.presentation=presentation;
    this.promoPresentation=presentation.episodePromo?{...presentation,featuredPromo:presentation.episodePromo}:null;
    const spots=presentation.yearAlbumPromos??[];
    this.albumPresentations=spots.map(releasePromo=>({...presentation,releasePromo}));
@@ -111,19 +113,24 @@ export class FurnitureRadio{
   if(visible)caption.textContent="The Starlight Show: Episode 2 on Starlight Radio. Your local airings: "+episode2LocalSchedule();
  }
  airing(station=this.station,now=this.wallTime()){return station?.program?currentStarlightAiring(now,station.program):null;}
- desiredSlot(station,now=this.wallTime()){
+ legacySlot(station,now=this.wallTime()){
   const a=this.airing(station,now);
   if(a?.live)return {key:station.id+":show:"+a.start,track:a.program,start:a.start,end:a.end,offsetSeconds:a.offsetSeconds};
   const phase=yearAlbumPromoPhase(now),spotlight=this.promoPresentation&&episode2PromoActive(now);
   const presentation=spotlight?this.combinedPresentations?.[phase]??this.promoPresentation:this.albumPresentations?.[phase]??this.presentation;
   return radioMusicSlot(station,now,stationPresentation(station.id,presentation));
  }
+ desiredSlot(station,now=this.wallTime()){
+  const old=this.legacySlot(station,now),show=radioShowSlot(station,now,currentRadioShows(),at=>this.legacySlot(station,at));
+  if(old?.track?.program||old?.key?.startsWith("holiday:year:"))return old;
+  const fallback=show.slot??beforeShowSlot(old,show.next,show.lastEnd);return this.canonicalShow(station,now,currentRadioShows(),fallback,show.possibleStart);
+ }
  loadSlot(slot){
   if(!slot||!this.audible||!this.canListen())return;
-  const chosen=slot.track,addr=chosen.program?starlightProgramUrl(chosen):chosen.ad||chosen.announcement||chosen.stationId?radioClipUrl(chosen):this.trackUrl(chosen);
+  const chosen=slot.track,addr=chosen.canonical?chosen.audioUrl:chosen.show&&chosen.program?showAudioUrl(chosen):chosen.program?starlightProgramUrl(chosen):chosen.ad||chosen.announcement||chosen.stationId?radioClipUrl(chosen):this.trackUrl(chosen);
   this.serial++;this.slot=slot;this.track=chosen;this.endedSlot=null;this.failedSlot=null;this.notice="";this.nextAlign=0;
   this.started=false;this.starting=false;this.blocked=false;this.liveTarget=null;
-  if(!addr){this.trackFailed();return;}
+  if(!addr){if(chosen.silent){this.failedSlot=slot.key;this.preroll?.cancel(false);if(this.media){this.media.pause();this.media.removeAttribute("src");this.media.load();}this.notice=chosen.title;this.game.audio.setRadioActive?.(false);return;}this.trackFailed();return;}
   const m=this.ensureMedia();
   this.preroll.cancel(false);
   this.liveTarget=new URL(addr,document.baseURI).href;
@@ -171,7 +178,7 @@ export class FurnitureRadio{
   const job=++this.serial,m=this.media,preroll=this.preroll;
   this.starting=true;
   this.alignBroadcast(true);
-  const done=this.started||this.track.program||this.track.ad||this.track.announcement||this.track.stationId?m.play():preroll.start();this.started=true;
+  const done=this.started||this.track.program||this.track.show||this.track.canonical||this.track.ad||this.track.announcement||this.track.stationId?m.play():preroll.start();this.started=true;
   Promise.resolve(done).catch(e=>{
    if(job!==this.serial)return;
    if(e?.name==="NotAllowedError"){this.blocked=true;this.started=false;this.notice="Select Resume radio to allow playback.";this.render();}
@@ -197,8 +204,8 @@ export class FurnitureRadio{
    this.nextReleaseCheck=now+1000;
    if(this.stations.length&&this.catalogReleaseDay!==radioReleaseDay(this.wallTime()))void this.ensureCatalog().then(()=>this.render()).catch(()=>{});
   }
-  if((business||store)&&this.stations.length&&now>=this.nextMusicRefresh){
-   this.nextMusicRefresh=now+300000;void this.ensureCatalog({refresh:true}).catch(()=>{});
+  if(this.stations.length&&now>=this.nextMusicRefresh){
+   this.nextMusicRefresh=now+60000;void this.ensureCatalog({refresh:true}).catch(()=>{});
   }
   const saved=this.getStoreStations(),wall=this.wallTime(),shopStation=business?businessRadioStation(this.stations,scene.id,wall,saved.get(storeRadioKey(scene))):null;
   let near=local;

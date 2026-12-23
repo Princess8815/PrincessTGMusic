@@ -20,7 +20,8 @@ export function stationReference(value) {
   if(id==="custom") {
     const name=stationName(value.name),key=value.key;
     if(!name||(key!==undefined&&!isCustomRadioKey(key)))return null;
-    return {id,name,...(key&&key!==customStationId(name)?{key}:{})};
+    const genreHint=typeof value.genreHint==="string"&&value.genreHint.trim().length<=180&&!CLEAN.test(value.genreHint)?value.genreHint.trim():"";
+    return {id,name,...(key&&key!==customStationId(name)?{key}:{}),...(genreHint?{genreHint}:{})};
   }
   return typeof id==="string" && /^[a-z0-9][a-z0-9-]{0,69}$/.test(id) && !id.startsWith("custom-") && id!=="starlight-radio"?{id}:null;
 }

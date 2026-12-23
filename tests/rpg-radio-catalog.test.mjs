@@ -29,7 +29,7 @@ test("PTG Christian Radio does not infer Christianity from a generic religion ta
  const paths=["audio/Christian song.mp3","audio/Faith.mp3","audio/Gospel.mp3"];
  const entries=["Christian","Faith","Gospel"].map((genre,i)=>({file:paths[i],title:genre,genre}));
  const faith=buildRadioStations(paths,entries).find(s=>s.id==="faith");
- assert.equal(faith.label,"PTG Christian Radio");
+ assert.equal(faith.label,"Grace FM 91.5");
  assert.deepEqual(faith.tracks.map(t=>t.title),["Christian"]);
 });
 
