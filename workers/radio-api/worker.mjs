@@ -228,8 +228,9 @@ const presentations=[false,true].map(featured=>YEAR_ALBUM_PROMOS.map(releaseProm
 })));
 // The car stations exist only in Sanctuary. Never feed these ads into the RPG broadcast.
 const sanctuaryStationPresentation=assignedStationPresentation(SANCTUARY_STATION_ADS);
+const SANCTUARY_ID_PRESENTATION=Object.freeze({ads:Object.freeze([]),ids:RADIO_STATION_IDS});
 function legacySlot(selected,now,ads=[]){
-  if(!selected.broadcast)return radioMusicSlot(selected,now,withUploadedStationAds(selected.id,sanctuaryStationPresentation(selected.id),ads));
+  if(!selected.broadcast)return radioMusicSlot(selected,now,withUploadedStationAds(selected.id,sanctuaryStationPresentation(selected.id,SANCTUARY_ID_PRESENTATION),ads));
   const airing=selected.broadcast.program?currentStarlightAiring(now,selected.broadcast.program):null;
   if(airing?.live){
     const audioUrl=starlightProgramUrl(airing.program);
