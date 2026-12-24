@@ -31,6 +31,11 @@ class SkillRulesTest {
    assertEquals(120,level(Long.MAX_VALUE));assertEquals(threshold(120),addXp(Long.MAX_VALUE,Integer.MAX_VALUE));
    assertEquals(0,addXp(-1,-10));assertEquals(1,level(0));
  }
+ @Test void knownRuneScapeThresholdsAndBonuses(){
+   assertEquals(83,threshold(2));assertEquals(1154,threshold(10));assertEquals(13034431,threshold(99));assertEquals(104273167,threshold(120));
+   assertEquals(0,healthBonus(10));assertEquals(1,healthBonus(16));assertEquals(18,healthBonus(120));
+   assertEquals(0,strengthBonus(1));assertEquals(1,strengthBonus(13));assertEquals(9,strengthBonus(120));
+ }
  @Test void resourceGatesAndHands(){
    Resource oak=resource("oak_log"),pale=resource("pale_oak_log"),diamond=resource("diamond_ore");
    assertEquals(1,oak.level());assertEquals(120,pale.level());

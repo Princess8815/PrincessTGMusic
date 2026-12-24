@@ -21,6 +21,13 @@ class ProgressStoreTest{
    assertTrue(next.placed(1234L));next.forgetPlaced(1234L);next.flush();
    assertFalse(new ProgressStore(file).placed(1234L));
  }
+ @Test void oldRecordsMigrateHealthOnceAndKeepXp()throws Exception{
+   Path file=dir.resolve("skills.json");UUID a=UUID.randomUUID();
+   Files.writeString(file,"{\"schema\":1,\"players\":{\""+a+"\":{\"attack\":45}},\"placed\":[]}");
+   ProgressStore s=new ProgressStore(file);assertEquals(1154,s.player(a).health);assertEquals(45,s.player(a).attack);assertEquals(0,s.player(a).strength);
+   s.award(a,Skill.HEALTH,100);s.award(a,Skill.STRENGTH,200);s.flush();
+   s=new ProgressStore(file);assertEquals(1254,s.player(a).health);assertEquals(200,s.player(a).strength);
+ }
  @Test void cooldownPersistsAcrossRestart()throws Exception{
    Path file=dir.resolve("skills.json");UUID a=UUID.randomUUID(),b=UUID.randomUUID();
    ProgressStore s=new ProgressStore(file);assertTrue(s.reserveMidas(a,100000L));

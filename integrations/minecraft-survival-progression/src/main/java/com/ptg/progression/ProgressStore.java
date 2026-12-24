@@ -10,9 +10,10 @@ import static com.ptg.progression.SkillRules.*;
 
 public final class ProgressStore {
     public static final class PlayerData {
-        public long attack,woodcutting,mining,midasReadyAt;
-        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;};}
-        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;}}
+        public long attack,woodcutting,mining,strength,midasReadyAt;
+        public long health=threshold(10);
+        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;case HEALTH->health;case STRENGTH->strength;};}
+        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;case HEALTH->health=xp;case STRENGTH->strength=xp;}}
     }
     public static final class Data {
         public int schema=1;
@@ -31,11 +32,11 @@ public final class ProgressStore {
                 if(data==null||data.schema!=1||data.players==null||data.placed==null||data.players.values().stream().anyMatch(Objects::isNull)||data.placed.contains(null))
                     throw new IllegalArgumentException("Invalid progression store");
                 for(PlayerData player:data.players.values())for(Skill skill:Skill.values())
-                    player.setXp(skill,Math.max(0,Math.min(threshold(MAX_LEVEL),player.xp(skill))));
+                    player.setXp(skill,Math.max(skill==Skill.HEALTH?threshold(10):0,Math.min(threshold(MAX_LEVEL),player.xp(skill))));
             }catch(RuntimeException e){throw new IOException("Invalid progression save; refusing to replace it.",e);}
         }else data=new Data();
     }
-    public PlayerData player(UUID id){return data.players.computeIfAbsent(id.toString(),k->new PlayerData());}
+    public PlayerData player(UUID id){return data.players.computeIfAbsent(id.toString(),k->{dirty=true;return new PlayerData();});}
     public int level(UUID id,Skill s){return SkillRules.level(player(id).xp(s));}
     public void award(UUID id,Skill s,int amount){
         PlayerData p=player(id);long next=addXp(p.xp(s),amount);

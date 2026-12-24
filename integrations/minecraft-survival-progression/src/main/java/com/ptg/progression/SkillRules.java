@@ -6,7 +6,11 @@ public final class SkillRules {
     public static final long MIDAS_COOLDOWN_MS=60000;
     public static final int GOLD_SWIPE_COST=16;
     public static final int MAX_TREE_LOGS=256;
-    public enum Skill { ATTACK, WOODCUTTING, MINING }
+    public enum Skill { ATTACK, WOODCUTTING, MINING, HEALTH, STRENGTH }
+    public static final int XP_RATE=20;
+    public static int healthBonus(int level){return Math.max(0,(Math.min(MAX_LEVEL,level)-10)/6);}
+    public static int strengthBonus(int level){return Math.max(0,(Math.min(MAX_LEVEL,level)-1)/12);}
+    public static int scaledXp(int base){return Math.max(0,base)*XP_RATE;}
     public enum Kind {
         SWORD(Skill.ATTACK), AXE(Skill.WOODCUTTING), PICKAXE(Skill.MINING);
         public final Skill skill;
@@ -87,9 +91,16 @@ public final class SkillRules {
         return null;
     }
     public static boolean canUse(Gear gear,int level){return gear==null||level>=gear.tier().required;}
+    private static final long[] XP_THRESHOLDS=new long[MAX_LEVEL+1];
+    static {
+        long points=0;
+        for(int level=2;level<=MAX_LEVEL;level++){
+            int n=level-1; points+=(long)Math.floor(n+300d*Math.pow(2d,n/7d));
+            XP_THRESHOLDS[level]=points/4;
+        }
+    }
     public static long threshold(int level){
-        long n=Math.max(1,Math.min(MAX_LEVEL,level))-1L;
-        return 10*n*n+25*n;
+        return XP_THRESHOLDS[Math.max(1,Math.min(MAX_LEVEL,level))];
     }
     public static int level(long xp){
         if(xp<=0)return 1;

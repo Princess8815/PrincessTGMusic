@@ -24,6 +24,12 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameType;
@@ -40,6 +46,9 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static final Logger LOG=LoggerFactory.getLogger("PrincessTG Survival Progression");
     private static ProgressStore store;
     private static int ticks;
+    private static final Identifier HEALTH_ID=Identifier.fromNamespaceAndPath("ptg_survival_progression","health_training");
+    private static final Identifier STRENGTH_ID=Identifier.fromNamespaceAndPath("ptg_survival_progression","strength_training");
+    private static final Map<LivingEntity,Integer> strengthBudget=new WeakHashMap<>();
     private record Attempt(long packed,Skill skill,int xp) {}
     private static final Map<UUID,Attempt> attempts=new HashMap<>();
     public static boolean inOverworld(Level level){return level.dimension().equals(Level.OVERWORLD);}
@@ -60,7 +69,30 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static void award(ServerPlayer p,Skill skill,int amount){
         if(store==null||amount<=0)return;
         int before=level(p,skill);store.award(p.getUUID(),skill,amount);int after=level(p,skill);
-        if(after>before)p.sendSystemMessage(Component.literal(cap(skill.name())+" reached level "+after+"!"));
+        if(after>before){p.sendSystemMessage(Component.literal(cap(skill.name())+" reached level "+after+"!"));syncAttributes(p);}
+    }
+    public static void syncAttributes(ServerPlayer p){
+        boolean enabled=store!=null&&active(p);
+        int health=enabled?healthBonus(level(p,Skill.HEALTH)):0;
+        int strength=enabled?strengthBonus(level(p,Skill.STRENGTH)):0;
+        updateModifier(p.getAttribute(Attributes.MAX_HEALTH),HEALTH_ID,health);
+        updateModifier(p.getAttribute(Attributes.ATTACK_DAMAGE),STRENGTH_ID,strength);
+        if(p.getHealth()>p.getMaxHealth())p.setHealth(p.getMaxHealth());
+    }
+    private static void updateModifier(AttributeInstance attr,Identifier id,int bonus){
+        if(attr==null)return;
+        AttributeModifier old=attr.getModifier(id);
+        if(old!=null&&old.amount()==bonus)return;
+        if(old!=null)attr.removeModifier(id);
+        if(bonus>0)attr.addTransientModifier(new AttributeModifier(id,bonus,AttributeModifier.Operation.ADD_VALUE));
+    }
+    private static boolean validHostileMelee(LivingEntity enemy,ServerPlayer p){
+        return enemy instanceof Enemy&&enemy!=p&&active(p)&&enemy.level()==p.level()&&ClaimsBridge.allowed(p,p.level(),enemy.blockPosition());
+    }
+    private static void strengthXp(LivingEntity enemy,ServerPlayer p,int damage){
+        int max=Math.max(1,Math.min(400,(int)Math.ceil(enemy.getMaxHealth()*2)));
+        int used=strengthBudget.getOrDefault(enemy,0),gain=Math.max(0,Math.min(max-used,damage));
+        if(gain>0){strengthBudget.put(enemy,used+gain);award(p,Skill.STRENGTH,scaledXp(gain));}
     }
     private static String cap(String s){return s.substring(0,1)+s.substring(1).toLowerCase(Locale.ROOT);}
     private static void flush(){
@@ -79,9 +111,11 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server->{
             try{store=new ProgressStore(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("ptg_survival_progression.json"));}
             catch(IOException e){store=null;LOG.error("Progression save unavailable; gates fail closed until the existing file is repaired.",e);}
-            ticks=0;attempts.clear();
+            ticks=0;attempts.clear();strengthBudget.clear();
         });
-        ServerTickEvents.END_SERVER_TICK.register(server->{if(++ticks%200==0)flush();});
+        ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers())syncAttributes(p);if(++ticks%200==0)flush();});
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer,newPlayer,alive)->syncAttributes(newPlayer));
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player,origin,destination)->syncAttributes(player));
         ServerLifecycleEvents.SERVER_STOPPING.register(server->{flush();attempts.clear();});
         ServerLifecycleEvents.SERVER_STOPPED.register(server->store=null);
 
@@ -119,15 +153,22 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             if(!(raw instanceof ServerPlayer p)||!inOverworld(world)||store==null)return;
             Attempt a=attempts.remove(p.getUUID());
             boolean wasPlaced=store.placed(pos.asLong());store.forgetPlaced(pos.asLong());
-            if(!wasPlaced&&active(p)&&a!=null&&a.packed==pos.asLong())award(p,a.skill,a.xp);
+            if(!wasPlaced&&active(p)&&a!=null&&a.packed==pos.asLong())award(p,a.skill,scaledXp(a.xp));
         });
         // Combat XP is awarded once per genuine hostile-mob death from a
         // direct melee attack, including fists. No PvP/armor stand boosting.
         ServerLivingEntityEvents.AFTER_DEATH.register((dead,damage)->{
-            if(dead instanceof Enemy&&damage.getEntity() instanceof ServerPlayer p
-                &&damage.getDirectEntity()==p&&active(p)&&dead.level()==p.level()){
-                award(p,Skill.ATTACK,Math.min(150,20+Math.max(1,(int)dead.getMaxHealth())));
+            if(damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&validHostileMelee(dead,p)){
+                int max=Math.max(1,(int)dead.getMaxHealth());
+                award(p,Skill.ATTACK,scaledXp(Math.min(150,20+max)));
+                award(p,Skill.HEALTH,scaledXp(Math.min(60,10+max)));
+                strengthXp(dead,p,4);
             }
+            strengthBudget.remove(dead);
+        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,damage,base,taken,blocked)->{
+            if(!blocked&&taken>0&&damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&validHostileMelee(entity,p))
+                strengthXp(entity,p,Math.max(1,Math.min(12,(int)Math.ceil(taken))));
         });
         UseBlockCallback.EVENT.register((raw,world,hand,hit)->{
             if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel sl)||!active(p)
@@ -251,7 +292,9 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             long xp=store.player(p.getUUID()).xp(skill);int lvl=level(p,skill);
             p.sendSystemMessage(Component.literal(cap(skill.name())+" "+lvl+"/120 · "+xp+" XP"+(lvl==MAX_LEVEL?" · MAX":" · next: "+threshold(lvl+1))));
         }
-        p.sendSystemMessage(Component.literal("Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
+        p.sendSystemMessage(Component.literal("Attack: kill hostile mobs; weapons unlock at 1/10/20/30/50/70/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
+        p.sendSystemMessage(Component.literal("Health: hostile melee kills; begins at 10, +half-heart every 6 levels after 10. Strength: successful hostile melee hits; +1 damage every 12 levels after 1."));
+        p.sendSystemMessage(Component.literal("All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
         return 1;
     }
     private static int grant(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

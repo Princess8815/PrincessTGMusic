@@ -26,6 +26,7 @@ public final class ProgressionGameTests {
     private static ServerPlayer player(GameTestHelper h){
         ServerPlayer p=h.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.SURVIVAL);
+        h.assertTrue(ProgressionMod.active(p),"fixture inactive: mode="+p.gameMode()+", dimension="+p.level().dimension());
         h.moveTo(p,2,2,2);
         p.setOnGround(true);
         p.setSprinting(false);
@@ -70,6 +71,16 @@ public final class ProgressionGameTests {
         }
         h.succeed();
     }
+    @GameTest public void trainedStatsAreScopedAndDoNotHeal(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.HEALTH,120);level(p,Skill.STRENGTH,120);
+        float original=p.getHealth();ProgressionMod.syncAttributes(p);
+        h.assertTrue(Math.abs(p.getMaxHealth()-38f)<0.001f,"incorrect Health 120 maximum");
+        h.assertTrue(p.getHealth()<=original,"leveling healed the player for free");
+        h.assertTrue(p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)>=10,"Strength bonus absent");
+        p.setGameMode(GameType.CREATIVE);ProgressionMod.syncAttributes(p);
+        h.assertTrue(Math.abs(p.getMaxHealth()-20f)<0.001f,"Health persisted outside Survival");
+        h.succeed();
+    }
     @GameTest public void rewardsUseVerifiedComponents(GameTestHelper h){
         for(Tier t:Tier.values())if(t.rewardOnly)
            for(Kind k:Kind.values()){
@@ -89,7 +100,7 @@ public final class ProgressionGameTests {
         p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.WOODEN_PICKAXE));
         long xp=ProgressionMod.skillXp(p.getUUID(),"mining");
         h.assertTrue(p.gameMode.destroyBlock(natural),"level one stone could not be mined");
-        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"mining")==xp+5,"successful stone mining did not award exact XP");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"mining")==xp+scaledXp(5),"successful stone mining did not award exact XP");
         h.setBlock(4,1,2,Blocks.DIRT);
         BlockPos support=h.absolutePos(new BlockPos(4,1,2)),placed=support.above();
         ItemStack stone=new ItemStack(Items.STONE);
@@ -129,7 +140,7 @@ public final class ProgressionGameTests {
         special(p,root);
         h.assertTrue(p.getMainHandItem().isEmpty(),"Tree Feller failed to consume axe");
         for(int y=2;y<=5;y++)h.assertTrue(p.level().getBlockState(h.absolutePos(new BlockPos(4,y,4))).isAir(),"a connected log remained");
-        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"woodcutting")==xp+40,"tree logs did not award exactly four valid breaks");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"woodcutting")==xp+scaledXp(40),"tree logs did not award exactly four valid breaks");
         h.succeed();
     }
     @GameTest public void swipeDropsVictimsHeldItemWithDurabilityCost(GameTestHelper h){

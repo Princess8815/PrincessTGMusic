@@ -18,7 +18,9 @@ public abstract class PlayerAttackMixin {
     @Unique private boolean ptg$insideAttack;
     @Inject(method="attack",at=@At("HEAD"),cancellable=true)
     private void ptg$skillAttack(Entity target,CallbackInfo ci){
-        if(ptg$insideAttack||!((Object)this instanceof ServerPlayer p)||!ProgressionMod.active(p))return;
+        if(ptg$insideAttack||!((Object)this instanceof ServerPlayer p))return;
+        ProgressionMod.syncAttributes(p);
+        if(!ProgressionMod.active(p))return;
         ItemStack held=p.getMainHandItem();
         SkillRules.Gear gear=RewardGear.read(held);
         if(gear==null)return;
