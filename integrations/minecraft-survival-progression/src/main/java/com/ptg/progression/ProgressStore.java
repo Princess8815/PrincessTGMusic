@@ -19,7 +19,8 @@ public final class ProgressStore {
     public static final class Data {
         public int schema=1;
         public Map<String,PlayerData> players=new HashMap<>();
-        public Set<Long> placed=new HashSet<>();
+        public Set<Long> placed=new HashSet<>(); // legacy/current Overworld
+        public Map<String,Set<Long>> dimensionPlaced=new HashMap<>();
     }
     private final Path file;
     private final Gson gson=new GsonBuilder().create();
@@ -30,7 +31,7 @@ public final class ProgressStore {
         if(Files.exists(file)){
             try{
                 data=gson.fromJson(Files.readString(file,StandardCharsets.UTF_8),Data.class);
-                if(data==null||data.schema!=1||data.players==null||data.placed==null||data.players.values().stream().anyMatch(Objects::isNull)||data.placed.contains(null))
+                if(data==null||data.schema!=1||data.players==null||data.placed==null||data.players.values().stream().anyMatch(Objects::isNull)||data.placed.contains(null)||data.dimensionPlaced==null||data.dimensionPlaced.values().stream().anyMatch(s->s==null||s.contains(null)))
                     throw new IllegalArgumentException("Invalid progression store");
                 for(PlayerData player:data.players.values())for(Skill skill:Skill.values())
                     player.setXp(skill,Math.max(skill==Skill.HEALTH?threshold(10):0,Math.min(threshold(MAX_LEVEL),player.xp(skill))));
@@ -45,9 +46,13 @@ public final class ProgressStore {
         PlayerData p=player(id);long next=addXp(p.xp(s),amount);
         if(next!=p.xp(s)){p.setXp(s,next);dirty=true;}
     }
-    public boolean placed(long pos){return data.placed.contains(pos);}
-    public void markPlaced(long pos){if(data.placed.add(pos))dirty=true;}
-    public void forgetPlaced(long pos){if(data.placed.remove(pos))dirty=true;}
+    private Set<Long> placedSet(String dim){return dim.equals("overworld")?data.placed:data.dimensionPlaced.computeIfAbsent(dim,k->new HashSet<>());}
+    public boolean placed(String dim,long pos){return placedSet(dim).contains(pos);}
+    public void markPlaced(String dim,long pos){if(placedSet(dim).add(pos))dirty=true;}
+    public void forgetPlaced(String dim,long pos){if(placedSet(dim).remove(pos))dirty=true;}
+    public boolean placed(long pos){return placed("overworld",pos);}
+    public void markPlaced(long pos){markPlaced("overworld",pos);}
+    public void forgetPlaced(long pos){forgetPlaced("overworld",pos);}
     public boolean reserveMidas(UUID id,long now) throws IOException{
         PlayerData p=player(id);
         if(now<p.midasReadyAt)return false;

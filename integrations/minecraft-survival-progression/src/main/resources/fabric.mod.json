@@ -3,7 +3,7 @@
   "id": "ptg-survival-progression",
   "version": "1.0.1",
   "name": "PrincessTG Survival Progression",
-  "description": "Persistent Attack, Woodcutting and Mining levels, custom reward gear and gold abilities.",
+  "description": "Persistent Attack, Strength, Defence, Health, Woodcutting and Mining levels, custom reward gear and gold abilities.",
   "environment": "server",
   "entrypoints": {
     "server": [

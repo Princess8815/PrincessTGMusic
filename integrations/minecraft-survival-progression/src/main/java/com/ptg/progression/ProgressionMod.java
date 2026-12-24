@@ -51,8 +51,9 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static final Map<LivingEntity,Integer> combatBudget=new WeakHashMap<>();
     private record Attempt(long packed,Skill skill,int xp) {}
     private static final Map<UUID,Attempt> attempts=new HashMap<>();
-    public static boolean inOverworld(Level level){return level.dimension().equals(Level.OVERWORLD);}
-    public static boolean active(ServerPlayer player){return inOverworld(player.level())&&player.gameMode()==GameType.SURVIVAL;}
+    public static boolean inSurvival(Level level){var d=level.dimension();return d.equals(Level.OVERWORLD)||d.equals(Level.NETHER)||d.equals(Level.END);}
+    private static String dimensionId(Level level){return level.dimension().equals(Level.NETHER)?"nether":level.dimension().equals(Level.END)?"end":"overworld";}
+    public static boolean active(ServerPlayer player){return inSurvival(player.level())&&player.gameMode()==GameType.SURVIVAL;}
     public static int skillLevel(UUID id,String skill){
         try{return store==null?0:store.level(id,Skill.valueOf(skill.toUpperCase(Locale.ROOT)));}
         catch(IllegalArgumentException e){return 0;}
@@ -113,7 +114,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     public static void recordPlacement(ServerLevel level,BlockPos pos,BlockState state){
         // Includes creative/admin placed blocks; no skill XP can be earned by
         // moving a natural resource into a player's inventory and re-placing it.
-        if(store!=null&&inOverworld(level)&&resource(blockPath(state))!=null)store.markPlaced(pos.asLong());
+        if(store!=null&&inSurvival(level)&&resource(blockPath(state))!=null)store.markPlaced(dimensionId(level),pos.asLong());
     }
 
     @Override public void onInitializeServer(){
@@ -129,13 +130,13 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server->store=null);
 
         PlayerBlockBreakEvents.BEFORE.register((world,raw,pos,state,blockEntity)->{
-            if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel serverLevel)||!inOverworld(world))return true;
+            if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel serverLevel)||!inSurvival(world))return true;
             attempts.remove(p.getUUID());
             Resource r=resource(blockPath(state));
             if(r==null||!active(p))return true;
             if(store==null){hint(p,"Skill progress unavailable. Try again later.");return false;}
             if(!ClaimsBridge.allowed(p,serverLevel,pos)){hint(p,"This resource is protected.");return false;}
-            if(store.placed(pos.asLong()))return true; // no XP from placed resources
+            if(store.placed(dimensionId(world),pos.asLong()))return true; // no XP from placed resources
             Gear gear=RewardGear.read(p.getMainHandItem());
             int skillLevel=level(p,r.skill());
             boolean correct=p.hasCorrectToolForDrops(state);
@@ -159,9 +160,9 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             if(raw instanceof ServerPlayer p)attempts.remove(p.getUUID());
         });
         PlayerBlockBreakEvents.AFTER.register((world,raw,pos,state,blockEntity)->{
-            if(!(raw instanceof ServerPlayer p)||!inOverworld(world)||store==null)return;
+            if(!(raw instanceof ServerPlayer p)||!inSurvival(world)||store==null)return;
             Attempt a=attempts.remove(p.getUUID());
-            boolean wasPlaced=store.placed(pos.asLong());store.forgetPlaced(pos.asLong());
+            boolean wasPlaced=store.placed(pos.asLong());store.forgetPlaced(dimensionId(world),pos.asLong());
             if(!wasPlaced&&active(p)&&a!=null&&a.packed==pos.asLong())award(p,a.skill,scaledXp(a.xp));
         });
         // Combat XP is awarded once per genuine hostile-mob death from a
@@ -207,7 +208,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         TreePlan.Grid grid=new TreePlan.Grid(){
             public boolean loaded(TreePlan.Point p){return level.hasChunkAt(pos(p));}
             public boolean sameLog(TreePlan.Point p){return tree.equals(blockPath(level.getBlockState(pos(p))));}
-            public boolean playerPlaced(TreePlan.Point p){return store.placed(pos(p).asLong());}
+            public boolean playerPlaced(TreePlan.Point p){return store.placed(dimensionId(level),pos(p).asLong());}
             public boolean permitted(TreePlan.Point p){return ClaimsBridge.allowed(player,level,pos(p));}
             public boolean leaves(TreePlan.Point p){BlockState s=level.getBlockState(pos(p));return s.is(BlockTags.LEAVES)||s.is(Blocks.NETHER_WART_BLOCK)||s.is(Blocks.WARPED_WART_BLOCK);}
             public boolean soil(TreePlan.Point p){
