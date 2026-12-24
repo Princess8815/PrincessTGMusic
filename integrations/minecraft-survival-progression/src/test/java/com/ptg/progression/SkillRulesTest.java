@@ -40,7 +40,7 @@ class SkillRulesTest {
  }
  @Test void resourceGatesAndHands(){
    Resource oak=resource("oak_log"),pale=resource("pale_oak_log"),diamond=resource("diamond_ore");
-   assertEquals(1,oak.level());assertEquals(120,pale.level());
+   assertEquals(1,oak.level());assertEquals(15,resource("poplar_log").level());assertEquals(120,pale.level());
    assertEquals(120,resource("amethyst_block").level());
    assertTrue(canHarvest(oak,null,1,true,false));
    assertFalse(canHarvest(pale,new Gear(Tier.GOD,Kind.AXE),119,true,false));

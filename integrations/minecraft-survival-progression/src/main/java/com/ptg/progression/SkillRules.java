@@ -35,6 +35,7 @@ public final class SkillRules {
     static {
         tree("oak",1);
         tree("birch",10);
+        tree("poplar",15);
         tree("spruce",20);
         tree("jungle",30);
         tree("acacia",40);
