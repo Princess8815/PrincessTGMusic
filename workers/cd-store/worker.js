@@ -1,4 +1,5 @@
 import {chessService} from "./chess.mjs";
+import {minecraftSiteLink,minecraftServerProof,cleanupMinecraftLinks} from "./minecraft-links.mjs";
 import {gameRewardPreview} from "./game-coin-rewards.mjs";
 // Authoritative CD checkout. No Firebase Admin credentials, no Blaze functions.
 import {storeProducts} from "../../script/store-catalog.js";
@@ -305,12 +306,14 @@ export default {
   const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
   try{
    if(url.pathname==="/webhook"&&req.method==="POST")return json(await webhook(req,env,ctx));
+   if(url.pathname==="/minecraft/server-verify"&&req.method==="POST")return json(await minecraftServerProof(env,req,await body(req,2048)));
    if(!allowed)fail("Origin not allowed.",403);
    if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
    if(url.pathname==="/catalog"&&req.method==="GET")return json({...await catalog(env),inventory:await inventoryList(env)});
    if(url.pathname==="/config"&&req.method==="GET"){configured(env);return json({mode:env.STORE_MODE,carrierShipping:shippingEnabled(env),zones:shippingEnabled(env)?shippingSettings(env).countries.map(country=>({country,state:"*",city:"*"})):zones(env).map(({country,state,city})=>({country,state,city}))});}
    if(req.method!=="POST")fail("Not found.",404);
    const b=await body(req,url.pathname==="/surveys/submit"?80000:url.pathname==="/games/shiny-light-editor"?60000:20000);
+   if(url.pathname==="/minecraft/account-link")return json(await minecraftSiteLink(env,b));
    if(url.pathname==="/surveys/submit")return json(await submitSurvey(env,b));
    if(url.pathname==="/games/checkers")return json(await chessService(env,b,gameRewardPreview(origin),true));
    if(url.pathname==="/games/javascript-school")return json(await chessService(env,{...b,javascriptSchool:true},gameRewardPreview(origin)));
@@ -355,6 +358,7 @@ export default {
   }catch(e){console.warn("Expired checkout cleanup will retry",row.id);}}catch(e){console.warn("Inventory cleanup unavailable");}
   if(shippingEnabled(env))try{await env.ORDERS.prepare("DELETE FROM shipping_quotes WHERE expires<=?").bind(Date.now()).run();}catch(e){console.warn("Shipping quote cleanup unavailable",e.message);}
   try{await env.ORDERS.prepare("DELETE FROM verification_sends WHERE created<=?").bind(Date.now()-86400000).run();}catch(e){console.warn("Verification rate-limit cleanup unavailable");}
+  try{await cleanupMinecraftLinks(env);}catch{console.warn("Minecraft link cleanup unavailable");}
   await retryRefunds(env,stripe);
   const rows=await env.ORDERS.prepare("SELECT id FROM orders WHERE status='paid' AND notice_sent=0 AND notice_lock<? LIMIT 5").bind(Date.now()-120000).all();
   for(const row of rows.results||[])await fulfill(env,row.id);

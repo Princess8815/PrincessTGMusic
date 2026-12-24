@@ -42,6 +42,8 @@
   <link rel="stylesheet" href="../styles/profile-health.css">
   <script type="module" src="../script/profile-tabs.js"></script>
   <script type="module" src="../script/profile-achievements.js"></script>
+  <script type="module" src="../script/profile-minecraft.js"></script>
+  <link rel="stylesheet" href="../styles/profile-minecraft.css">
 
   <link rel="stylesheet" href="./profile.attributes.css">
 </head>
@@ -62,6 +64,7 @@
       <nav class="profile-tabs" role="tablist" aria-label="Profile sections">
         <button type="button" id="profile-tab-account" role="tab" aria-controls="profile-panel-account" aria-selected="true" tabindex="0" data-profile-tab="account">Overview</button>
         <button type="button" id="profile-tab-email" role="tab" aria-controls="profile-panel-email" aria-selected="false" tabindex="-1" data-profile-tab="email">Email & Security</button>
+        <button type="button" id="profile-tab-minecraft" role="tab" aria-controls="profile-panel-minecraft" aria-selected="false" tabindex="-1" data-profile-tab="minecraft">Minecraft</button>
         <button type="button" id="profile-tab-playlists" role="tab" aria-controls="profile-panel-playlists" aria-selected="false" tabindex="-1" data-profile-tab="playlists">Playlists</button>
         <button type="button" id="profile-tab-achievements" role="tab" aria-controls="profile-panel-achievements" aria-selected="false" tabindex="-1" data-profile-tab="achievements">Achievements</button>
         <button type="button" id="profile-tab-collections" role="tab" aria-controls="profile-panel-collections" aria-selected="false" tabindex="-1" data-profile-tab="collections">Collections</button>
@@ -261,6 +264,14 @@
         <section id="sl-owned-section" class="sl-profile-owned" hidden>
 <h3 id="sl-owned-heading">Starlight Store purchases</h3><p id="sl-owned-status" role="status"></p>
 <div id="sl-owned-grid" class="sl-grid"></div></section>
+      </section>
+      <section class="profile-card profile-panel" id="profile-panel-minecraft" role="tabpanel" aria-labelledby="profile-tab-minecraft" data-profile-panel="minecraft" hidden>
+        <h2>Minecraft Account Linking</h2>
+        <p>Connect your PrincessTG account to your own Minecraft Java and/or Bedrock account. Ownership must be verified in the Minecraft server; entering a username alone never links an account.</p>
+        <p><a href="minecraft-server.html">Minecraft Server &mdash; Coming Soon</a></p>
+        <p id="minecraft-link-status" role="status" aria-live="polite">Minecraft linking is coming soon. No account is linked until verification is complete.</p>
+        <div id="minecraft-link-accounts"></div>
+        <button type="button" id="minecraft-link-refresh" hidden>Refresh link status</button>
       </section>
       <section class="profile-card profile-panel" id="profile-panel-email" role="tabpanel" aria-labelledby="profile-tab-email" data-profile-panel="email" hidden>
         <h2>Email Address</h2>
