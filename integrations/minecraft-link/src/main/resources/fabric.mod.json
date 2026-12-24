@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "princesstg_account_link",
+  "version": "1.0.0",
+  "name": "PrincessTG Account Link",
+  "description": "Server-only proof of ownership for PrincessTG website accounts.",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "com.princesstg.minecraftlink.AccountLinkMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "floodgate": "*"
+  }
+}
