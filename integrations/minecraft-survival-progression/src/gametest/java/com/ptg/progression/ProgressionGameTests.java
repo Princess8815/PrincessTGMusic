@@ -103,6 +103,15 @@ public final class ProgressionGameTests {
         h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"defence")==before,"indirect magic gave melee training XP");
         h.succeed();
     }
+    @GameTest public void smithingCreatesOnlyAuthorizedMetalTiers(GameTestHelper h){
+        for(Tier t:new Tier[]{Tier.BRONZE,Tier.STEEL})for(Kind kind:Kind.values()){
+            ItemStack item=RewardGear.smithing(t.name(),kind.name());
+            h.assertTrue(new Gear(t,kind).equals(RewardGear.read(item)),"smithing metal not recognized");
+            h.assertTrue(item.getMaxDamage()==(t==Tier.BRONZE?100:350),"custom smithing durability mismatch");
+        }
+        boolean rejected=false;try{RewardGear.smithing("GOD","SWORD");}catch(IllegalArgumentException e){rejected=true;}
+        h.assertTrue(rejected,"smithing granted boss reward");h.succeed();
+    }
     @GameTest public void rewardsUseVerifiedComponents(GameTestHelper h){
         for(Tier t:Tier.values())if(t.rewardOnly)
            for(Kind k:Kind.values()){

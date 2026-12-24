@@ -5,13 +5,13 @@ import static com.ptg.progression.SkillRules.*;
 
 class SkillRulesTest {
  @Test void tiersExact(){
-   assertEquals(1,Tier.WOOD.required);assertEquals(10,Tier.STONE.required);
+   assertEquals(1,Tier.WOOD.required);assertEquals(5,Tier.BRONZE.required);assertEquals(25,Tier.STEEL.required);assertEquals(10,Tier.STONE.required);
    assertEquals(20,Tier.IRON.required);assertEquals(30,Tier.GOLD.required);
    assertEquals(30,Tier.EMERALD.required);assertEquals(50,Tier.DIAMOND.required);
    assertEquals(70,Tier.OBSIDIAN.required);assertEquals(90,Tier.NETHERITE.required);
    assertEquals(99,Tier.TITANS.required);assertEquals(120,Tier.GOD.required);
    assertTrue(Tier.EMERALD.rewardOnly);assertTrue(Tier.OBSIDIAN.rewardOnly);
-   assertTrue(Tier.TITANS.rewardOnly);assertTrue(Tier.GOD.rewardOnly);
+   assertTrue(Tier.TITANS.rewardOnly);assertTrue(Tier.GOD.rewardOnly);assertTrue(Tier.BRONZE.smithable());assertTrue(Tier.STEEL.smithable());assertFalse(Tier.GOD.smithable());
  }
  @Test void gateAllKinds(){
    for(Tier tier:Tier.values())for(Kind kind:Kind.values()){

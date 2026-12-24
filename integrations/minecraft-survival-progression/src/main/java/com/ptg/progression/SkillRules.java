@@ -19,8 +19,8 @@ public final class SkillRules {
         Kind(Skill s){skill=s;}
     }
     public enum Tier {
-        WOOD(1,"Wooden",false), STONE(10,"Stone",false),
-        COPPER(20,"Copper",false), IRON(20,"Iron",false), GOLD(30,"Golden",false),
+        WOOD(1,"Wooden",false), BRONZE(5,"Bronze",false), STONE(10,"Stone",false),
+        COPPER(20,"Copper",false), IRON(20,"Iron",false), STEEL(25,"Steel",false), GOLD(30,"Golden",false),
         EMERALD(30,"Emerald",true), DIAMOND(50,"Diamond",false),
         OBSIDIAN(70,"Obsidian",true), NETHERITE(90,"Netherite",false),
         TITANS(99,"Titans",true), GOD(120,"God",true);
@@ -28,6 +28,8 @@ public final class SkillRules {
         public final String label;
         public final boolean rewardOnly;
         Tier(int r,String l,boolean reward){required=r;label=l;rewardOnly=reward;}
+        public boolean smithable(){return this==BRONZE||this==STEEL;}
+        public boolean custom(){return rewardOnly||smithable();}
     }
     public record Gear(Tier tier,Kind kind) {}
     public record Resource(Skill skill,int level,int xp,boolean ordinaryMidas) {}
