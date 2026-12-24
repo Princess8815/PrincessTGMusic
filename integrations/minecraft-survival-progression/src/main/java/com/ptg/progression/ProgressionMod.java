@@ -162,7 +162,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         PlayerBlockBreakEvents.AFTER.register((world,raw,pos,state,blockEntity)->{
             if(!(raw instanceof ServerPlayer p)||!inSurvival(world)||store==null)return;
             Attempt a=attempts.remove(p.getUUID());
-            boolean wasPlaced=store.placed(pos.asLong());store.forgetPlaced(dimensionId(world),pos.asLong());
+            boolean wasPlaced=store.placed(dimensionId(world),pos.asLong());store.forgetPlaced(dimensionId(world),pos.asLong());
             if(!wasPlaced&&active(p)&&a!=null&&a.packed==pos.asLong())award(p,a.skill,scaledXp(a.xp));
         });
         // Combat XP is awarded once per genuine hostile-mob death from a
@@ -245,7 +245,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         if(store==null){hint(player,"Skill progress unavailable.");return InteractionResult.FAIL;}
         Resource r=resource(blockPath(level.getBlockState(pos)));
         long now=System.currentTimeMillis(),readyAt=store.player(player.getUUID()).midasReadyAt;
-        if(!canMidas(r,store.placed(pos.asLong()),ClaimsBridge.allowed(player,level,pos),level(player,Skill.MINING),now,readyAt)
+        if(!canMidas(r,store.placed(dimensionId(level),pos.asLong()),ClaimsBridge.allowed(player,level,pos),level(player,Skill.MINING),now,readyAt)
             ||level.getBlockEntity(pos)!=null||!level.getFluidState(pos).isEmpty()){
             if(now<readyAt)hint(player,"Midas Touch ready in "+Math.max(1,(readyAt-now+999)/1000)+"s.");
             else hint(player,"Midas Touch needs Mining 30 and natural, unprotected ordinary stone.");
