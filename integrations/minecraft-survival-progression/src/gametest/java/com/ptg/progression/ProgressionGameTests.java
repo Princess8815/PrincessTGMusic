@@ -125,9 +125,9 @@ public final class ProgressionGameTests {
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,diamond);charged(p);ArmorGate.enforce(p);
         h.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)==diamond,"full-inventory armor lost");
         h.assertTrue(p.getArmorValue()==0,"locked armor provided armor protection");
-        ServerPlayer bare=player(h);bare.setInvulnerable(false);bare.getAbilities().invulnerable=false;bare.setHealth(20);
+        ServerPlayer bare=player(h);bare.getAbilities().invulnerable=false;bare.setHealth(20);
         boolean bareHit=bare.hurtServer(bare.level(),bare.damageSources().generic(),4f);
-        p.setInvulnerable(false);p.getAbilities().invulnerable=false;p.setHealth(20);
+        p.getAbilities().invulnerable=false;p.setHealth(20);
         boolean hit=p.hurtServer(p.level(),p.damageSources().generic(),4f);
         h.assertTrue(bareHit&&bare.getHealth()<20,"fixture bare player could not be damaged; HP="+bare.getHealth());
         h.assertTrue(hit&&Math.abs(p.getHealth()-bare.getHealth())<.001f&&p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)==diamond,"locked armor differs from bare damage or was lost: hit="+hit+", locked HP="+p.getHealth()+", bare HP="+bare.getHealth()+", intact="+(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)==diamond));
