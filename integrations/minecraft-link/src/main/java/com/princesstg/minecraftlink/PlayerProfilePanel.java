@@ -502,6 +502,8 @@ public final class PlayerProfilePanel {
                     card(11,Items.BOW,"Offensive prayers","Eagle Eye 44: 15% ranged damage","Mystic Might 45: 15% magic damage","Piety 70: 20% melee / protection","Rigour 74: 20% ranged /15% protection","Augury 77: 20% magic /15% protection");
                     card(13,Items.GOLDEN_APPLE,"Elite prayers","Devotion 99: 25% hostile reduction.","Transcendence 120: 30% reduction","and 20% eligible damage.");
                     card(15,Items.PAPER,"Limits","Survival only; no PvP benefit.","Deactivates outside Survival.","No points, no active prayer.");
+                    card(19,Items.BONE,"Genuine bone drops","Regular: small mammals/fish/humanoids.","Big: livestock/large mammals/turtles.","Ancient: Wither/Warden/giant/wither skeleton.","Dragon: Ender Dragon. Eligible player kills only.","Artificial, familiar, practice/PvP excluded.");
+                    card(21,Items.BONE,"Burying only","Vanilla death bone loot is replaced by","one tagged genuine bone of its tier.","Old untagged bones cannot be buried.","No XP on drop; XP only by burying.");
                     card(17,Items.BONE,"Open Prayer controls",prayerStatus(owner),"Toggle in native Prayer menu.","Use /prayer to open directly.");
                 }
                 case "AGILITY" -> {
