@@ -1,3 +1,4 @@
+import {CHAT_CHANNELS,parseChatChannels,filterChatChannels} from "./chat-channels.mjs";
 import {rpgChatPortrait,enhanceRpgChatPortrait} from "./rpg-chat-portrait.mjs";
 import {CHAT_MESSAGE_LIMIT,chatMessageLength} from "./chat-message-limit.mjs";
 import {watchChatEvents} from "./chat-event-stream.mjs";
@@ -12,15 +13,15 @@ const useDemoChat=isLocalCommunity&&new URLSearchParams(location.search).get("ch
 const useLocalChat=useDemoChat||isLocalCommunity&&new URLSearchParams(location.search).get("chatLocal")==="1";
 
 const rpgRoom=location.pathname.startsWith(new URL("../rpg/",import.meta.url).pathname);
-const liveRpgChat=rpgRoom&&location.origin==="https://princesstg-creations.com";
-const API=useLocalChat?localCommunityAPI:liveRpgChat?"https://princesstg-rpg-chat.transgirl1991.workers.dev":"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
-const roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";
+const liveSiteChat=location.origin==="https://princesstg-creations.com";
+const API=useLocalChat?localCommunityAPI:liveSiteChat?"https://princesstg-rpg-chat.transgirl1991.workers.dev":"https://princesstg-site-chat-preview.transgirl1991.workers.dev";
+let roomTitle=rpgRoom?"Axolotl RPG Chat":"Global Chat";
 const reasons=[["harassment","Harassment"],["hate","Hate or threats"],["sexual","Sexual content"],["personal-info","Personal information"],["spam","Spam"],["other","Other"]];
 const el=(tag, text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
 function button(text,action){const n=el("button",text);n.type="button";n.onclick=action;return n;}
 function mount(auth,onAuthStateChanged,watchMembership=null){
  if(document.querySelector(".ptg-global-chat"))return;
- const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css"+(rpgRoom?"?v=rpg-chat-menu-visibility-1":""),import.meta.url);document.head.append(style);
+ const style=el("link");style.rel="stylesheet";style.href=new URL("../styles/site-global-chat.css?v=universal-chat-1",import.meta.url);document.head.append(style);
  const gameScreen=rpgRoom?document.getElementById("game-screen"):null;
  const mobileChat=()=>document.body.classList.contains("touch-rpg")||matchMedia("(pointer: coarse)").matches;
  let overlayVisible=true,chatInteractive=false,arrivalFeed=null;
@@ -64,6 +65,8 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  if(rpgRoom)rulesList.append(el("li","When you post in RPG Chat, your saved character name and appearance can be shown to other players. Names are also screened before being shown. Don't put private information in your character name."));
  const accept=button("Accept Chat Rules");accept.disabled=true;
  const screeningRule=el("li","When screening is enabled, your message text is sent to OpenAI before posting. Flagged messages are held for staff review.");screeningRule.hidden=true;rulesList.append(screeningRule);
+ const universalRule=el("li","When Universal Chat is enabled, your public posts and display name may be shown on the website, Axolotl RPG, Minecraft and the configured Discord channel. Do not share private information, commands, account-link codes or private messages. External platforms may retain copies after in-chat deletion. Choose which channels to see in Chat Settings.");
+ universalRule.hidden=true;rulesList.append(universalRule);
  rules.append(rulesTitle,rulesList,accept,rulesBack);
  const draft=el("input");draft.maxLength=CHAT_MESSAGE_LIMIT*2;draft.placeholder="Write a message";draft.setAttribute("aria-label",`Message, maximum ${CHAT_MESSAGE_LIMIT} characters`);
  const overLimit=()=>chatMessageLength(draft.value)>CHAT_MESSAGE_LIMIT;
@@ -87,7 +90,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  const moderation=el("details");moderation.append(el("summary","Staff moderation"));const queue=el("ul");moderation.append(queue);moderation.hidden=true;
  moderation.ontoggle=()=>{if(moderation.open)loadReports().catch(show);};
  tools.append(blocked,moderation);
- const policy=el("p","Verified site accounts only. Don’t share private information. Messages are kept for up to 14 days before scheduled cleanup.");policy.className="gc-policy";
+ const policy=el("p","Verified site accounts only for website and RPG posting. Don’t share private information. Messages are kept here for up to 14 days before scheduled cleanup.");policy.className="gc-policy";
  const direct=el("form");direct.className="gc-report";direct.hidden=true;
  const directCaption=el("p");const directReason=el("input");directReason.maxLength=220;directReason.required=true;
  const directWhy=el("label","Mute reason");directWhy.append(directReason);
@@ -113,7 +116,24 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   if(moderation.open)loadReports().catch(show);
   load(true).catch(show);
  };
- settings.append(settingsTitle,identity,filterLabel,filterNote,button("View Chat Rules",()=>setView("rules")),button("Chat codes",()=>setView("codes")),toolsTop,tools,policy,
+ const channels=el("fieldset");channels.className="gc-channels";channels.hidden=true;
+ channels.append(el("legend","Visible channels"),el("p","Choose which public channels appear in your feed. This does not change where your own public posts can be shared."));
+ const checkboxes={};
+ for(const [id,label] of Object.entries(CHAT_CHANNELS)){
+  const checkbox=el("input");checkbox.type="checkbox";checkbox.checked=true;checkbox.dataset.controllerKey="chat-channel-"+id;
+  const option=el("label");option.append(checkbox,document.createTextNode(" "+label));channels.append(option);checkboxes[id]=checkbox;
+  checkbox.onchange=()=>{
+   if(!user||!universalActive)return;
+   selectedChannels=Object.keys(checkboxes).filter(key=>checkboxes[key].checked);
+   try{localStorage.setItem(channelsKey(),JSON.stringify(selectedChannels));}catch{}
+   lastMessages=filterChatChannels(lastMessages,selectedChannels,rpgRoom?"rpg":"website");
+   arrivalFeed=null;lastFeed="";
+   // Filter instantly; refresh from the server to fill the feed with the chosen channels.
+   list.replaceChildren(...lastMessages.map(row));showUnread();
+   load(true).catch(show);
+  };
+ }
+ settings.append(settingsTitle,identity,filterLabel,filterNote,channels,button("View Chat Rules",()=>setView("rules")),button("Chat codes",()=>setView("codes")),toolsTop,tools,policy,
   button("Back to chat",()=>setView("chat")),button("Close chat",()=>setOpen(false)));
  const actionView=el("section");actionView.className="gc-view gc-action-view";actionView.hidden=true;actionView.append(report,direct);
  panel.append(head,state,signInLink,chat,settings,rules,shortcuts,actionView);
@@ -132,6 +152,10 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   toggle.classList.toggle("gc-gradient",style.gradient);
  }});
  toolsTop.append(button("Reset bubble position",()=>position.reset()));
+ let universalActive=false,selectedChannels=parseChatChannels(null);
+ const channelsKey=()=>`ptg-chat-channels-v1:${user?.uid}`;
+ function readChannels(){try{return parseChatChannels(localStorage.getItem(channelsKey()));}catch{return parseChatChannels(null);}}
+ function syncChannels(){for(const [id,checkbox] of Object.entries(checkboxes))checkbox.checked=selectedChannels.includes(id);channels.hidden=!universalActive;}
  let membership=null,lastMessages=[],ownCode=null,localSeen={},view="chat",stopStream=null,streamLive=false,pushTimer=null;
  let user=null, current=0, timer=null, busy=false, pendingReport=null, reportReturn=null, pendingDirect=null, directReturn=null, currentStaff=false, mute=null, rulesStatus=null, lastFeed="",lastBlocks="";
  watchMembership?.(tier=>{membership=tier;if(user&&user.uid===tier.uid)appearance.setAccount(user.uid,tier.tier);});
@@ -157,7 +181,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   }
  }
 
- const seenKey=()=>"ptg-chat-seen-v1:"+user?.uid+":"+(rpgRoom?"rpg":"site");
+ const seenKey=()=>"ptg-chat-seen-v1:"+user?.uid+":"+(universalActive?"universal":rpgRoom?"rpg":"site");
  function readSeen(){
   try{const stored=JSON.parse(localStorage.getItem(seenKey()));if(stored&&stored.at>=((localSeen?.at)??-1))return stored;}catch{}
   return localSeen;
@@ -204,7 +228,12 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   if(chatMessageLength(left+insert+right)>CHAT_MESSAGE_LIMIT)return;
   draft.setRangeText(insert,start,end,"end");draft.dispatchEvent(new Event("input"));if(view!=="chat")setView("chat",false);draft.focus();
  }
- window.addEventListener("storage",event=>{if(user&&event.key===seenKey())showUnread();});
+ window.addEventListener("storage",event=>{
+  if(user&&event.key===seenKey())showUnread();
+  if(user&&universalActive&&event.key===channelsKey()){
+   selectedChannels=readChannels();syncChannels();lastMessages=filterChatChannels(lastMessages,selectedChannels,rpgRoom?"rpg":"website");arrivalFeed=null;lastFeed="";list.replaceChildren(...lastMessages.map(row));showUnread();load(true).catch(show);
+  }
+ });
  const overlayKey=()=>"ptg-rpg-chat-overlay:"+user?.uid;
  function setRpgOverlayVisible(visible){
   overlayVisible=visible;
@@ -318,7 +347,10 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   if(expected!==user)throw Error("Sign in again.");
   const endpoint=rpgRoom?path.replace(/^\/chat(?=\/|$)/,"/rpg-chat"):path;
   let response;
-  try{response=await fetch(API+endpoint+(!body&&prefersUnfiltered()?"?profanity=off":""),{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});}
+  const query=new URLSearchParams();
+  if(!body&&prefersUnfiltered())query.set("profanity","off");
+  if(!body&&path==="/chat")query.set("sources",selectedChannels.join(","));
+  try{response=await fetch(API+endpoint+(query.size?"?"+query:""),{cache:"no-store",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{method:"POST",body:JSON.stringify(body)}:{})});}
   catch(error){if(useLocalChat)throw Error("Start the local service in VS Code: node scripts/community-local-server.mjs");throw Error("Could not connect to hosted chat. Try again shortly.");}
   const data=await response.json().catch(()=>null);
   if(expected!==user)throw Error("Sign in again.");
@@ -326,7 +358,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   return data;
  }
  function row(m){
-  const li=el("li"),meta=el("span",m.own?"You · "+m.name:m.name), time=el("time");
+  const li=el("li");if(m.source)li.dataset.chatSource=m.source;const meta=el("span",m.own?"You · "+m.name:m.name), time=el("time");
   time.dateTime=new Date(m.created).toISOString();time.textContent=new Date(m.created).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
   const content=el("p");content.dir="auto";
   for(const part of chatMessageParts(m.body)){
@@ -366,7 +398,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
     action.append(muteButton);
    }
   }
-  const top=el("div");top.className="gc-meta";if(rpgRoom){const portrait=rpgChatPortrait(document,m.portrait);top.append(portrait);void enhanceRpgChatPortrait(document,portrait,m.portrait);}top.append(meta,time,details);
+  const top=el("div");top.className="gc-meta";if(rpgRoom){const portrait=rpgChatPortrait(document,m.portrait);top.append(portrait);void enhanceRpgChatPortrait(document,portrait,m.portrait);}if(m.source&&CHAT_CHANNELS[m.source]){const sourceTag=el("span","["+CHAT_CHANNELS[m.source]+"]");sourceTag.className="gc-source-tag";sourceTag.dataset.source=m.source;top.append(sourceTag);}top.append(meta,time,details);
   li.append(top,content);return li;
  }
  function updateComposer(){
@@ -387,6 +419,11 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   const work=(async()=>{
    const data=await call("/chat",null,u);
    if(u!==user||ticket!==current)return;
+   const modeChanged=universalActive!==(data.universal===true);
+   universalActive=data.universal===true;roomTitle=universalActive?"Universal Chat":rpgRoom?"Axolotl RPG Chat":"Global Chat";title.textContent=roomTitle;widget.setAttribute("aria-label",roomTitle);syncChannels();universalRule.hidden=!universalActive;
+   if(modeChanged){lastFeed="";arrivalFeed=null;localSeen={};}
+   if(universalActive)data.messages=filterChatChannels(data.messages,selectedChannels,rpgRoom?"rpg":"website");
+   if(liveSiteChat&&!rpgRoom)widget.hidden=false;
    lastMessages=data.messages;ownCode=data.mentionCode||memberCode(data.name);
    if(rpgRoom){
     const arrival=rpgChatArrival(arrivalFeed,lastMessages,ownCode);arrivalFeed=lastMessages;
@@ -404,7 +441,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
    }
    if(panel.hidden||document.hidden||rpgRoom&&!chatInteractive){showUnread();return;}
    currentStaff=data.staff===true;
-   identity.textContent="Posting as "+data.name+(ownCode?" · @"+ownCode:"")+(useDemoChat?" (demo)":"");
+   identity.textContent=(universalActive?"Posting from "+(rpgRoom?"Axolotl RPG":"Website")+" as ":"Posting as ")+data.name+(ownCode?" · @"+ownCode:"")+(useDemoChat?" (demo)":"");
    const previousAcceptance=rulesStatus?.accepted;
    form.hidden=false;mute=data.mute;rulesStatus=data.rules;filter.disabled=data.profanityLocked!==false;filter.checked=data.profanity!==false;filterNote.textContent=filter.disabled?"Always on for minors and accounts without a confirmed adult age.":"";screeningRule.hidden=data.screening!==true;
    if(rulesStatus?.accepted===false&&view!=="rules")setView("rules");
@@ -471,7 +508,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
  async function loadReports(){
   const {reports}=await call("/chat/moderation");if(moderation.hidden||!moderation.open)return;
   queue.replaceChildren(...reports.map(r=>{
-   const item=el("li"),author=el("strong",r.name+" · "+(r.held?"Held for review":r.count+" report"+(r.count===1?"":"s")));
+   const item=el("li"),author=el("strong",(r.source&&CHAT_CHANNELS[r.source]?"["+CHAT_CHANNELS[r.source]+"] ":"")+r.name+" · "+(r.held?"Held for review":r.count+" report"+(r.count===1?"":"s")));
    const body=el("p",r.body), labels=el("p",r.reasons);
    const modReason=el("input");modReason.maxLength=220;modReason.placeholder="Reason shown to this member";
    const duration=el("select");for(const [min,name] of [[15,"15 minutes"],[60,"1 hour"],[1440,"24 hours"],[10080,"7 days"]]){
@@ -497,11 +534,11 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
   if(!reports.length)queue.append(el("li","No open reports."));
  }
  onAuthStateChanged(auth,u=>{
-  current++;user=u;lastFeed=lastBlocks="";lastMessages=[];ownCode=null;localSeen={};arrivalFeed=null;
+  current++;user=u;universalActive=false;selectedChannels=readChannels();syncChannels();universalRule.hidden=true;lastFeed=lastBlocks="";lastMessages=[];ownCode=null;localSeen={};arrivalFeed=null;
   clearInterval(timer);timer=null;clearTimeout(pushTimer);stopStream?.();stopStream=null;streamLive=false;
   appearance.setAccount(u?.uid,useDemoChat?u?.tier||"bubbles":u&&membership?.uid===u.uid?membership.tier:"bubbles");
   showUnread();mute=rulesStatus=null;setView("chat",false);updateComposer();
-  widget.hidden=!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;
+  widget.hidden=liveSiteChat&&!rpgRoom||!u&&!isLocalCommunity;signInLink.hidden=!!u;chat.hidden=!u;
   if(!u&&!rpgRoom&&!panel.hidden)setOpen(false);
   if(rpgRoom){
    overlayVisible=true;
@@ -524,7 +561,7 @@ function mount(auth,onAuthStateChanged,watchMembership=null){
 if(window.top!==window.self&&!rpgRoom){/* Chat is in the outer site, not its embedded content. */}
 else if(useDemoChat){
  mount(localCommunityAuth,onLocalCommunityAuth);
-}else if(liveRpgChat||isLocalCommunity||location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
+}else if(liveSiteChat||isLocalCommunity||location.protocol==="https:"&&location.hostname===PREVIEW_HOST){
  Promise.all([import("./firebase.js"),import("https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js")]).then(([{auth},{onAuthStateChanged}])=>{
   mount(auth,onAuthStateChanged,apply=>{
    Promise.all([import("./staff-membership.js"),import("./membership-presentation.mjs")]).then(([{watchSelfMembership},{currentTier}])=>{
