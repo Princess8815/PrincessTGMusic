@@ -101,7 +101,35 @@ public final class ProgressionGameTests {
         LivingEntity magicTarget=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,4,2,4);
         magicTarget.hurtServer(p.level(),p.damageSources().indirectMagic(p,p),4f);
         h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"defence")==before,"indirect magic gave melee training XP");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"magic")>0,"actual magic hit gave no Magic XP");
         h.succeed();
+    }
+    @GameTest public void rangedActualDamageAndEquipmentGate(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.RANGED,1);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CROSSBOW));
+        h.assertTrue(net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker().interact(p,p.level(),InteractionHand.MAIN_HAND)==InteractionResult.FAIL,"locked crossbow use succeeded");
+        level(p,Skill.RANGED,10);
+        h.assertTrue(net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker().interact(p,p.level(),InteractionHand.MAIN_HAND)==InteractionResult.PASS,"unlocked crossbow not allowed");
+        LivingEntity target=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,3,2,3);
+        var arrow=h.spawn(EntityTypes.ARROW,3,3,3);long before=ProgressionMod.skillXp(p.getUUID(),"ranged");
+        target.hurtServer(p.level(),p.damageSources().arrow(arrow,p),4f);
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"ranged")>before,"actual ranged hit gave no XP");
+        h.succeed();
+    }
+    @GameTest public void lockedArmorPreservedAndNoProtection(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.DEFENCE,1);
+        ItemStack diamond=new ItemStack(Items.DIAMOND_CHESTPLATE);
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,diamond);ArmorGate.enforce(p);
+        h.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()&&p.getInventory().contains(diamond),"locked armor was not safely retained in inventory");
+        for(int i=0;i<36;i++)p.getInventory().setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,diamond);charged(p);ArmorGate.enforce(p);
+        h.assertTrue(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)==diamond,"full-inventory armor lost");
+        h.assertTrue(p.getArmorValue()==0,"locked armor provided armor protection");
+        LivingEntity enemy=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,3,2,3);
+        p.setHealth(20);p.hurtServer(p.level(),p.damageSources().mobAttack(enemy),4f);
+        h.assertTrue(p.getHealth()<=16.001f&&p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)==diamond,"locked armor protected damage or was lost");
+        level(p,Skill.DEFENCE,50);ArmorGate.enforce(p);
+        h.assertTrue(p.getArmorValue()>0,"unlocked armor not restored");h.succeed();
     }
     @GameTest public void smithingCreatesOnlyAuthorizedMetalTiers(GameTestHelper h){
         for(Tier t:new Tier[]{Tier.BRONZE,Tier.STEEL,Tier.MITHRIL,Tier.ADAMANT,Tier.RUNITE})for(Kind kind:Kind.values()){
@@ -110,7 +138,13 @@ public final class ProgressionGameTests {
             h.assertTrue(item.getMaxDamage()==switch(t){case BRONZE->100;case STEEL->350;case MITHRIL->900;case ADAMANT->1700;case RUNITE->1950;default->0;},"custom smithing durability mismatch");
         }
         boolean rejected=false;try{RewardGear.smithing("GOD","SWORD");}catch(IllegalArgumentException e){rejected=true;}
-        h.assertTrue(rejected,"smithing granted boss reward");h.succeed();
+        h.assertTrue(rejected,"smithing granted boss reward");
+        for(Tier t:new Tier[]{Tier.BRONZE,Tier.STEEL,Tier.MITHRIL,Tier.ADAMANT,Tier.RUNITE})for(String slot:new String[]{"helmet","chestplate","leggings","boots"}){
+            ItemStack armor=RewardGear.smithArmor(t.name(),slot);h.assertTrue(ArmorGate.requirement(armor)==t.required,"smith armor tier not recognized");
+        }
+        ItemStack dagger=RewardGear.smithing("steel","dagger"),sword=RewardGear.smithing("steel","sword"),heavy=RewardGear.smithing("steel","heavy");
+        h.assertTrue(RewardGear.read(dagger).kind()==Kind.DAGGER&&RewardGear.read(heavy).kind()==Kind.HEAVY,"weapon style not retained");
+        h.assertTrue(!dagger.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).equals(sword.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS))&&!heavy.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).equals(sword.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS)),"weapon styles do not vary");h.succeed();
     }
     @GameTest public void rewardsUseVerifiedComponents(GameTestHelper h){
         for(Tier t:Tier.values())if(t.rewardOnly)

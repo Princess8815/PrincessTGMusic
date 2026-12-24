@@ -10,11 +10,11 @@ import static com.ptg.progression.SkillRules.*;
 
 public final class ProgressStore {
     public static final class PlayerData {
-        public long attack,woodcutting,mining,strength,defence,midasReadyAt;
+        public long attack,woodcutting,mining,strength,defence,ranged,magic,midasReadyAt;
         public String combatStyle="ATTACK";
         public long health=threshold(10);
-        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;case HEALTH->health;case STRENGTH->strength;case DEFENCE->defence;};}
-        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;case HEALTH->health=xp;case STRENGTH->strength=xp;case DEFENCE->defence=xp;}}
+        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;case HEALTH->health;case STRENGTH->strength;case DEFENCE->defence;case RANGED->ranged;case MAGIC->magic;};}
+        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;case HEALTH->health=xp;case STRENGTH->strength=xp;case DEFENCE->defence=xp;case RANGED->ranged=xp;case MAGIC->magic=xp;}}
     }
     public static final class Data {
         public int schema=1;

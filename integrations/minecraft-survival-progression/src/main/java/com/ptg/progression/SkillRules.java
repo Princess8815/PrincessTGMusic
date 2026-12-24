@@ -6,7 +6,7 @@ public final class SkillRules {
     public static final long MIDAS_COOLDOWN_MS=60000;
     public static final int GOLD_SWIPE_COST=16;
     public static final int MAX_TREE_LOGS=256;
-    public enum Skill { ATTACK, WOODCUTTING, MINING, HEALTH, STRENGTH, DEFENCE }
+    public enum Skill { ATTACK, WOODCUTTING, MINING, HEALTH, STRENGTH, DEFENCE, RANGED, MAGIC }
     public static final int XP_RATE=20;
     public static int healthBonus(int level){return Math.max(0,(Math.min(MAX_LEVEL,level)-10)/6);}
     public static int strengthBonus(int level){return Math.max(0,(Math.min(MAX_LEVEL,level)-1)/12);}
@@ -14,7 +14,7 @@ public final class SkillRules {
     public static boolean validCombatStyle(Skill s){return s==Skill.ATTACK||s==Skill.STRENGTH||s==Skill.DEFENCE;}
     public static int scaledXp(int base){return Math.max(0,base)*XP_RATE;}
     public enum Kind {
-        SWORD(Skill.ATTACK), AXE(Skill.WOODCUTTING), PICKAXE(Skill.MINING);
+        SWORD(Skill.ATTACK), DAGGER(Skill.ATTACK), HEAVY(Skill.ATTACK), AXE(Skill.WOODCUTTING), PICKAXE(Skill.MINING);
         public final Skill skill;
         Kind(Skill s){skill=s;}
     }
@@ -30,6 +30,7 @@ public final class SkillRules {
         Tier(int r,String l,boolean reward){required=r;label=l;rewardOnly=reward;}
         public boolean smithable(){return this==BRONZE||this==STEEL||this==MITHRIL||this==ADAMANT||this==RUNITE;}
         public boolean custom(){return rewardOnly||smithable();}
+        public boolean forgeable(){return smithable()||this==COPPER||this==IRON||this==GOLD;}
     }
     public record Gear(Tier tier,Kind kind) {}
     public record Resource(Skill skill,int level,int xp,boolean ordinaryMidas) {}

@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -62,6 +65,9 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         try{return store==null?0:store.player(id).xp(Skill.valueOf(skill.toUpperCase(Locale.ROOT)));}
         catch(IllegalArgumentException e){return 0;}
     }
+    public static int rangedRequirement(ItemStack item){return RangedGate.requirement(item);}
+    public static boolean allowedRanged(ServerPlayer p,ItemStack item){return !active(p)||level(p,Skill.RANGED)>=rangedRequirement(item);}
+    public static boolean allowedArmor(ServerPlayer p,ItemStack item){return !active(p)||level(p,Skill.DEFENCE)>=ArmorGate.requirement(item);}
     public static String combatStyle(UUID id){return (store==null?Skill.ATTACK:store.combatStyle(id)).name().toLowerCase(Locale.ROOT);}
     public static boolean setCombatStyle(UUID id,String style){
         if(store==null||style==null)return false;
@@ -96,13 +102,20 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         if(old!=null)attr.removeModifier(id);
         if(bonus>0)attr.addTransientModifier(new AttributeModifier(id,bonus,AttributeModifier.Operation.ADD_VALUE));
     }
-    private static boolean validHostileMelee(LivingEntity enemy,ServerPlayer p){
+    private static boolean validHostileCombat(LivingEntity enemy,ServerPlayer p){
         return enemy instanceof Enemy&&enemy!=p&&active(p)&&enemy.level()==p.level()&&ClaimsBridge.allowed(p,p.level(),enemy.blockPosition());
     }
-    private static void combatXp(LivingEntity enemy,ServerPlayer p,int damage){
+    private static Skill combatSkill(DamageSource damage,ServerPlayer p){
+        if(damage.getEntity()!=p)return null;
+        if(damage.is(DamageTypes.PLAYER_ATTACK)&&damage.getDirectEntity()==p)return store==null?Skill.ATTACK:store.combatStyle(p.getUUID());
+        if(damage.is(DamageTypes.ARROW)||damage.is(DamageTypes.TRIDENT)||damage.is(DamageTypes.FIREWORKS))return Skill.RANGED;
+        if(damage.is(DamageTypes.INDIRECT_MAGIC))return Skill.MAGIC;
+        return null;
+    }
+    private static void combatXp(LivingEntity enemy,ServerPlayer p,Skill skill,int damage){
         int max=Math.max(1,Math.min(400,(int)Math.ceil(enemy.getMaxHealth()*2)));
         int used=combatBudget.getOrDefault(enemy,0),gain=Math.max(0,Math.min(max-used,damage));
-        if(gain>0){combatBudget.put(enemy,used+gain);if(store!=null)award(p,store.combatStyle(p.getUUID()),scaledXp(gain));}
+        if(gain>0){combatBudget.put(enemy,used+gain);if(store!=null)award(p,skill,scaledXp(gain));}
     }
     private static String cap(String s){return s.substring(0,1)+s.substring(1).toLowerCase(Locale.ROOT);}
     private static void flush(){
@@ -131,7 +144,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             catch(IOException e){store=null;LOG.error("Progression save unavailable; gates fail closed until the existing file is repaired.",e);}
             ticks=0;attempts.clear();combatBudget.clear();
         });
-        ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers())syncAttributes(p);if(++ticks%200==0)flush();});
+        ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers()){syncAttributes(p);ArmorGate.enforce(p);}if(++ticks%200==0)flush();});
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer,newPlayer,alive)->syncAttributes(newPlayer));
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player,origin,destination)->syncAttributes(player));
         ServerLifecycleEvents.SERVER_STOPPING.register(server->{flush();attempts.clear();});
@@ -176,16 +189,24 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         // Combat XP is awarded once per genuine hostile-mob death from a
         // direct melee attack, including fists. No PvP/armor stand boosting.
         ServerLivingEntityEvents.AFTER_DEATH.register((dead,damage)->{
-            if(damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&damage.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)&&validHostileMelee(dead,p)){
+            if(damage.getEntity() instanceof ServerPlayer p&&combatSkill(damage,p)!=null&&validHostileCombat(dead,p)){
                 int max=Math.max(1,(int)dead.getMaxHealth());
                 award(p,Skill.HEALTH,scaledXp(Math.min(60,10+max)));
-                combatXp(dead,p,4);
+                combatXp(dead,p,combatSkill(damage,p),4);
             }
             combatBudget.remove(dead);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,damage,base,taken,blocked)->{
-            if(!blocked&&taken>0&&damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&damage.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)&&validHostileMelee(entity,p))
-                combatXp(entity,p,Math.max(1,Math.min(12,(int)Math.ceil(taken))));
+            if(!blocked&&taken>0&&damage.getEntity() instanceof ServerPlayer p&&combatSkill(damage,p)!=null&&validHostileCombat(entity,p))
+                combatXp(entity,p,combatSkill(damage,p),Math.max(1,Math.min(12,(int)Math.ceil(taken))));
+        });
+        UseItemCallback.EVENT.register((raw,world,hand)->{
+            if(!(raw instanceof ServerPlayer p)||!active(p))return InteractionResult.PASS;
+            ItemStack item=p.getItemInHand(hand);
+            if(!allowedArmor(p,item)){hint(p,"Defence level "+ArmorGate.requirement(item)+" required for that armour.");return InteractionResult.FAIL;}
+            if(!allowedRanged(p,item)){hint(p,"Ranged level "+rangedRequirement(item)+" required for that equipment.");return InteractionResult.FAIL;}
+            if(!RangedGate.allowedAmmo(p,item)){hint(p,"Ranged level too low for selected ammunition.");return InteractionResult.FAIL;}
+            return InteractionResult.PASS;
         });
         UseBlockCallback.EVENT.register((raw,world,hand,hit)->{
             if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel sl)||!active(p)
@@ -311,8 +332,8 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             p.sendSystemMessage(Component.literal(cap(skill.name())+" "+lvl+"/120 · "+xp+" XP"+(lvl==MAX_LEVEL?" · MAX":" · next: "+threshold(lvl+1))));
         }
         p.sendSystemMessage(Component.literal("Attack: select /skills style attack; successful hostile melee hits train that skill. Weapons unlock at 1/5/10/20/25/30/45/50/65/70/85/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
-        p.sendSystemMessage(Component.literal("Health: hostile melee kills; begins at 10, +half-heart every 6 levels after 10. Strength: choose strength style, +1 damage every 12 levels after 1. Defence: choose defence style, up to 30% hostile attack reduction at 120."));
-        p.sendSystemMessage(Component.literal("Current combat XP style: "+cap(combatStyle(p.getUUID()))+". All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
+        p.sendSystemMessage(Component.literal("Health: hostile combat kills; begins at 10, +half-heart every 6 levels after 10. Strength: choose strength style, +1 damage every 12 levels after 1. Defence: choose defence style, up to 30% hostile attack reduction at 120."));
+        p.sendSystemMessage(Component.literal("Ranged: accurate ranged hits; Magic: successful spells. Current melee XP style: "+cap(combatStyle(p.getUUID()))+". All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
         return 1;
     }
     private static int selectStyle(CommandContext<CommandSourceStack> context)throws CommandSyntaxException{
