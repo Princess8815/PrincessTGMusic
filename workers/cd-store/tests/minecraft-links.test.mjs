@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {DatabaseSync} from "node:sqlite";
 import {minecraftSiteLink,minecraftServerProof,minecraftLinkAvailability,cleanupMinecraftLinks} from "../minecraft-links.mjs";
-const schema=readFileSync(new URL("../migrations/0007_minecraft_account_links.sql",import.meta.url),"utf8");
+const schema=readFileSync(new URL("../migrations/0007_minecraft_account_links.sql",import.meta.url),"utf8")+readFileSync(new URL("../migrations/0008_minecraft_link_rewards.sql",import.meta.url),"utf8");
 const secret="a".repeat(64);
 const uuid1="1b661044-c145-4687-8266-3550b847e42c",uuid2="db0804b9-119c-4aac-8f26-a2faf6d57f01";
 const XUID="2533274879058350";
@@ -130,3 +130,4 @@ test("site HTML has a native accessible Minecraft tab; worker isolates trusted g
  assert.ok(w.indexOf('url.pathname==="/minecraft/account-link"')>w.indexOf('if(!allowed)'));
  assert.doesNotMatch(s,/MINECRAFT_LINK_SECRET|innerHTML|localStorage/);
 });
+

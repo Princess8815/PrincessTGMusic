@@ -1,5 +1,7 @@
 import {chessService} from "./chess.mjs";
-import {minecraftSiteLink,minecraftServerProof,cleanupMinecraftLinks} from "./minecraft-links.mjs";
+import {minecraftSiteLink,minecraftServerProof,minecraftServerProfile,minecraftServerMembership,cleanupMinecraftLinks} from "./minecraft-links.mjs";
+import {bankSlotsEndpoint,bankSlotsCheckoutWebhook,bankSlotsIntentWebhook} from "./minecraft-bank-slots.mjs";
+import {processPendingLinkRewards} from "./minecraft-link-rewards.mjs";
 import {gameRewardPreview} from "./game-coin-rewards.mjs";
 // Authoritative CD checkout. No Firebase Admin credentials, no Blaze functions.
 import {storeProducts} from "../../script/store-catalog.js";
@@ -234,7 +236,7 @@ async function webhook(req,env,ctx){
  const event=await verifyWebhook(req,env);
  if(event.livemode!==(env.STORE_MODE==="live"))fail("Wrong Stripe environment.");
  const digitalStripe=(path,params,key,method)=>stripe(env,path,params,key,method);
- if(event.type==="checkout.session.completed"||event.type==="checkout.session.async_payment_succeeded"){if(event.data.object.metadata?.digital_order_id)await digitalWebhook(env,digitalStripe,event.data.object.id);return {received:true};}
+ if(event.type==="checkout.session.completed"||event.type==="checkout.session.async_payment_succeeded"||event.type==="checkout.session.async_payment_failed"){if(event.data.object.metadata?.minecraft_bank_order){await bankSlotsCheckoutWebhook(env,digitalStripe,event.data.object.id,{failed:event.type==="checkout.session.async_payment_failed"});return {received:true};}if(event.type!=="checkout.session.async_payment_failed"&&event.data.object.metadata?.digital_order_id)await digitalWebhook(env,digitalStripe,event.data.object.id);return {received:true};}
  if(event.type==="invoice.paid"||event.type==="invoice.payment_succeeded"){
   const invoice=event.data.object,details=invoice.parent?.subscription_details;
   if(details?.metadata?.ptg_membership==="calendar_v1"||invoice.subscription||details?.subscription)
@@ -243,6 +245,7 @@ async function webhook(req,env,ctx){
  }
  if(event.type==="payment_intent.succeeded"){
   const intent=await stripe(env,"payment_intents/"+event.data.object.id);
+  if(intent.metadata?.minecraft_bank_order){await bankSlotsIntentWebhook(env,digitalStripe,intent);return {received:true};}
   if(intent.metadata?.digital_order_id){await digitalIntentWebhook(env,digitalStripe,intent);return {received:true};}
   if(uuid(intent.metadata?.store_order_id)){
    const summary=await syncRefunds(env,stripe,intent.id);
@@ -251,7 +254,7 @@ async function webhook(req,env,ctx){
  }else if(refundEvents.has(event.type)||event.type==="charge.dispute.created"){
   const intent=await intentFromRefundEvent(env,stripe,event);
   if(intent){
-   const pi=await stripe(env,"payment_intents/"+intent);if(pi.metadata?.digital_order_id){await digitalIntentWebhook(env,digitalStripe,pi);return {received:true};}
+   const pi=await stripe(env,"payment_intents/"+intent);if(pi.metadata?.minecraft_bank_order){await bankSlotsIntentWebhook(env,digitalStripe,pi,{forceRevoked:event.type==="charge.dispute.created"});return {received:true};}if(pi.metadata?.digital_order_id){await digitalIntentWebhook(env,digitalStripe,pi);return {received:true};}
    if(!uuid(pi.metadata?.store_order_id)){
     const result=await digitalRecurringRefundWebhook(env,digitalStripe,intent);
     if(result&&result.status!=="ignored")return {received:true};
@@ -307,12 +310,15 @@ export default {
   try{
    if(url.pathname==="/webhook"&&req.method==="POST")return json(await webhook(req,env,ctx));
    if(url.pathname==="/minecraft/server-verify"&&req.method==="POST")return json(await minecraftServerProof(env,req,await body(req,2048)));
+   if(url.pathname==="/minecraft/server-profile"&&req.method==="POST")return json(await minecraftServerProfile(env,req,await body(req,2048)));
+   if(url.pathname==="/minecraft/server-membership"&&req.method==="POST")return json(await minecraftServerMembership(env,req,await body(req,2048)));
    if(!allowed)fail("Origin not allowed.",403);
    if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
    if(url.pathname==="/catalog"&&req.method==="GET")return json({...await catalog(env),inventory:await inventoryList(env)});
    if(url.pathname==="/config"&&req.method==="GET"){configured(env);return json({mode:env.STORE_MODE,carrierShipping:shippingEnabled(env),zones:shippingEnabled(env)?shippingSettings(env).countries.map(country=>({country,state:"*",city:"*"})):zones(env).map(({country,state,city})=>({country,state,city}))});}
    if(req.method!=="POST")fail("Not found.",404);
    const b=await body(req,url.pathname==="/surveys/submit"?80000:url.pathname==="/games/shiny-light-editor"?60000:20000);
+   if(url.pathname==="/minecraft/bank-slots")return json(await bankSlotsEndpoint(env,b,(path,params,key,method)=>stripe(env,path,params,key,method),origin));
    if(url.pathname==="/minecraft/account-link")return json(await minecraftSiteLink(env,b));
    if(url.pathname==="/surveys/submit")return json(await submitSurvey(env,b));
    if(url.pathname==="/games/checkers")return json(await chessService(env,b,gameRewardPreview(origin),true));
@@ -359,6 +365,7 @@ export default {
   if(shippingEnabled(env))try{await env.ORDERS.prepare("DELETE FROM shipping_quotes WHERE expires<=?").bind(Date.now()).run();}catch(e){console.warn("Shipping quote cleanup unavailable",e.message);}
   try{await env.ORDERS.prepare("DELETE FROM verification_sends WHERE created<=?").bind(Date.now()-86400000).run();}catch(e){console.warn("Verification rate-limit cleanup unavailable");}
   try{await cleanupMinecraftLinks(env);}catch{console.warn("Minecraft link cleanup unavailable");}
+  try{await processPendingLinkRewards(env);}catch{console.warn("Minecraft link reward reconciliation unavailable");}
   await retryRefunds(env,stripe);
   const rows=await env.ORDERS.prepare("SELECT id FROM orders WHERE status='paid' AND notice_sent=0 AND notice_lock<? LIMIT 5").bind(Date.now()-120000).all();
   for(const row of rows.results||[])await fulfill(env,row.id);
