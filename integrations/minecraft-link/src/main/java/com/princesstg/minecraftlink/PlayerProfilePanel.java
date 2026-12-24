@@ -136,6 +136,13 @@ public final class PlayerProfilePanel {
                 int level=((Number)c.getMethod("constructionLevel",UUID.class).invoke(null,player)).intValue();
                 return xp<0||level<1?null:new Skill(xp,level);
             }
+            if(key.equals("SAILING")){
+                if(!FabricLoader.getInstance().isModLoaded("ptg_sailing"))return null;
+                Class<?> c=Class.forName("com.ptg.sailing.SailingProgression");
+                long xp=((Number)c.getMethod("getXp",UUID.class,String.class).invoke(null,player,"sailing")).longValue();
+                int level=((Number)c.getMethod("getLevel",UUID.class,String.class).invoke(null,player,"sailing")).intValue();
+                return xp<0||level<1?null:new Skill(xp,level);
+            }
             if(key.equals("AGILITY")){
                 if(!FabricLoader.getInstance().isModLoaded("ptg-agility"))return null;
                 Class<?> c=Class.forName("com.ptg.agility.AgilityMod");
@@ -260,7 +267,7 @@ public final class PlayerProfilePanel {
             display.setItem(14,skillLabel(owner,Items.IRON_PICKAXE,"Mining","MINING"));
             display.setItem(15,skillLabel(owner,Items.BOW,"Ranged","RANGED"));
             display.setItem(16,skillLabel(owner,Items.BLAZE_ROD,"Magic","MAGIC"));
-            display.setItem(17,label(Items.ANVIL,"More skills →",ChatFormatting.AQUA,"Construction, Fishing, Cooking, Smithing","Fletching, Runecrafting, Farming","Summoning, Prayer and Agility."));
+            display.setItem(17,label(Items.ANVIL,"More skills →",ChatFormatting.AQUA,"Construction, Fishing, Cooking, Smithing","Fletching, Runecrafting, Farming","Summoning, Prayer, Agility and Sailing."));
             display.setItem(8,label(Items.APPLE,"Health & food",ChatFormatting.RED,
                 String.format(Locale.US,"Health: %.1f / %.1f",owner.getHealth(),owner.getMaxHealth()),
                 "Food heals directly in Survival.","Click for the food guide."));
@@ -350,7 +357,7 @@ public final class PlayerProfilePanel {
             display.setItem(26,label(Items.BARRIER,"Close menu",ChatFormatting.RED));
             if(page.equals("home")){
                 card(4,Items.CLOCK,"Player menu","RuneScape-inspired native game tabs.","Select a tab with mouse or controller.");
-                card(9,Items.EXPERIENCE_BOTTLE,"Skills","All 18 skills, levels and XP.");
+                card(9,Items.EXPERIENCE_BOTTLE,"Skills","All 19 skills, levels and XP.");
                 card(10,Items.IRON_SWORD,"Combat","Select combat XP mode.");
                 card(11,Items.BONE,"Prayer","Activate a prayer in the native menu.",prayerStatus(owner));
                 card(12,Items.BLAZE_ROD,"Magic","Spell gates, runes and inscriptions.");
@@ -387,7 +394,7 @@ public final class PlayerProfilePanel {
                 card(19,Items.AMETHYST_SHARD,"Wands & rune altars","Find altars, create runes and cast.");
                 card(22,Items.ANVIL,"Smithing","Alloy preparation, smelting and forging.");
                 card(23,Items.BOW,"Fletching","Craft bows, inert wands and arrows.");
-                card(25,Items.BOOK,"More skill guides","Prayer and Agility guides.");
+                card(25,Items.BOOK,"More skill guides","Prayer, Agility and Sailing guides.");
                 return;
             }
             card(23,Items.EXPERIENCE_BOTTLE,"XP curve","RuneScape curve for levels 1–120.","L10: 1,154 XP","L99: 13,034,431 XP","L120: 104,273,167 XP");
@@ -475,23 +482,25 @@ public final class PlayerProfilePanel {
                 case "TRADE_STATS" -> {
                     card(19,Items.ANVIL,"Life & special skills","Skill stats • page 2","Click a skill to open its guide.");
                     Skill construction=skill(owner.getUUID(),"CONSTRUCTION");
-                    display.setItem(0,construction==null?skillLabel(owner,Items.BRICKS,"Construction","CONSTRUCTION"):
+                    display.setItem(1,construction==null?skillLabel(owner,Items.BRICKS,"Construction","CONSTRUCTION"):
                       label(Items.BRICKS,"Construction • Level "+construction.level(),ChatFormatting.AQUA,"XP: "+format(construction.xp()),xpProgress(construction),
                       "Claims: "+claimCount(owner.getUUID())+" / "+Math.max(1,construction.level()*construction.level()/10),"Click for your construction guide."));
                     display.setItem(2,skillLabel(owner,Items.WHEAT,"Farming","FARMING"));
-                    display.setItem(4,skillLabel(owner,Items.FISHING_ROD,"Fishing","FISHING"));
-                    display.setItem(11,skillLabel(owner,Items.ANVIL,"Smithing","SMITHING"));
-                    display.setItem(15,skillLabel(owner,Items.BOW,"Fletching","FLETCHING"));
+                    display.setItem(3,skillLabel(owner,Items.FISHING_ROD,"Fishing","FISHING"));
+                    display.setItem(5,skillLabel(owner,Items.ANVIL,"Smithing","SMITHING"));
+                    display.setItem(6,skillLabel(owner,Items.BOW,"Fletching","FLETCHING"));
                     display.setItem(13,skillLabel(owner,Items.BONE,"Prayer","PRAYER"));
-                    display.setItem(8,skillLabel(owner,Items.AMETHYST_SHARD,"Runecrafting","RUNECRAFTING"));
-                    display.setItem(9,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
-                    display.setItem(6,skillLabel(owner,Items.COOKED_SALMON,"Cooking","COOKING"));
-                    display.setItem(17,skillLabel(owner,Items.FEATHER,"Agility","AGILITY"));
+                    display.setItem(11,skillLabel(owner,Items.AMETHYST_SHARD,"Runecrafting","RUNECRAFTING"));
+                    display.setItem(12,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
+                    display.setItem(4,skillLabel(owner,Items.COOKED_SALMON,"Cooking","COOKING"));
+                    display.setItem(14,skillLabel(owner,Items.FEATHER,"Agility","AGILITY"));
+                    display.setItem(15,skillLabel(owner,Items.OAK_BOAT,"Sailing","SAILING"));
                     card(20,Items.WRITABLE_BOOK,"All guides","Open the complete guide directory.");
                 }
                 case "GUIDES_MORE" -> {
                     card(3,Items.BONE,"Prayer","Bury bones, activate prayers, refill points.");
                     card(5,Items.FEATHER,"Agility","Obstacle courses, shortcuts and stamina.");
+                    card(7,Items.OAK_BOAT,"Sailing","Ship tiers, actual docks and voyages.");
                 }
                 case "PRAYER" -> {
                     display.setItem(1,skillLabel(owner,Items.BONE,"Prayer","PRAYER"));
@@ -505,6 +514,15 @@ public final class PlayerProfilePanel {
                     card(19,Items.BONE,"Genuine bone drops","Regular: small mammals/fish/humanoids.","Big: livestock/large mammals/turtles.","Ancient: Wither/Warden/giant/wither skeleton.","Dragon: Ender Dragon. Eligible player kills only.","Artificial, familiar, practice/PvP excluded.");
                     card(21,Items.BONE,"Burying only","Vanilla death bone loot is replaced by","one tagged genuine bone of its tier.","Old untagged bones cannot be buried.","No XP on drop; XP only by burying.");
                     card(17,Items.BONE,"Open Prayer controls",prayerStatus(owner),"Toggle in native Prayer menu.","Use /prayer to open directly.");
+                }
+                case "SAILING" -> {
+                    display.setItem(1,skillLabel(owner,Items.OAK_BOAT,"Sailing","SAILING"));
+                    card(3,Items.OAK_BOAT,"Train Sailing","Real main Overworld docks, 64+ blocks apart.","Validated cross-dock journey earns XP.","No same-dock or stationary XP.","Exact RuneScape curve, level 1–120.");
+                    card(5,Items.COMPASS,"Ship tiers: level / materials / hull","Reed Skiff 1: 12 oak planks / 30","Harbor Sloop 20: 32 spruce planks / 55","Corsair Cutter 45: 24 iron ingots / 90","Tide Frigate 75: 36 gold ingots / 140","Starlight Galleon 99: 32 diamonds / 220");
+                    card(7,Items.COMPASS,"Dock and launch","At registered dock, sneak-use compass","to purchase/unlock ship tier permanently.","Use compass to launch or dock aboard.","Right-click boat for native steering.");
+                    card(11,Items.BLAZE_ROD,"Ship combat and repairs","Aim/use blaze rod to fire cannon.","Iron ingot use repairs 12 hull.","Actual encounter after real journey.","Range/aim/LOS/cooldown checked.","Lost ship: returning to dock launches fresh hull.");
+                    card(13,Items.PAPER,"Sailing commands","/sailing, /sailing ships","/sailing select <id>","/sailing launch /dock /fire /repair","Ship status and hull in Sailing module.");
+                    card(15,Items.GRASS_BLOCK,"Docks and islands","Actual docks/sites must be registered.","No teleport or automatic island placement.","Existing native steering unchanged.");
                 }
                 case "AGILITY" -> {
                     display.setItem(1,skillLabel(owner,Items.FEATHER,"Agility","AGILITY"));
@@ -657,8 +675,8 @@ public final class PlayerProfilePanel {
                     if(page.equals("PRAYER")&&index==17){openPrayerControls();return;}
                     String next=null;
                     if(page.equals("home"))next=switch(index){case 9->"profile";case 10->"STYLE";case 12->"MAGIC";case 13->"SUMMONING";case 14->"CHARACTER";case 15->"BANK";case 16->"QUESTS";case 17->"guides";default->null;};
-                    else if(page.equals("TRADE_STATS"))next=switch(index){case 0->"CONSTRUCTION";case 2->"FARMING";case 4->"FISHING";case 6->"COOKING";case 8->"RUNECRAFTING";case 9->"SUMMONING";case 11->"SMITHING";case 13->"PRAYER";case 15->"FLETCHING";case 17->"AGILITY";case 20->"guides";default->null;};
-                    else if(page.equals("GUIDES_MORE"))next=switch(index){case 3->"PRAYER";case 5->"AGILITY";default->null;};
+                    else if(page.equals("TRADE_STATS"))next=switch(index){case 1->"CONSTRUCTION";case 2->"FARMING";case 3->"FISHING";case 4->"COOKING";case 5->"SMITHING";case 6->"FLETCHING";case 11->"RUNECRAFTING";case 12->"SUMMONING";case 13->"PRAYER";case 14->"AGILITY";case 15->"SAILING";case 20->"guides";default->null;};
+                    else if(page.equals("GUIDES_MORE"))next=switch(index){case 3->"PRAYER";case 5->"AGILITY";case 7->"SAILING";default->null;};
                     else if((page.equals("MAGIC")||page.equals("WANDS"))&&index==17)next="ENCHANT";
                     else if(page.equals("ENCHANT")&&index==17)next="JEWELRY";
                     else if(page.equals("STYLE")){String select=switch(index){case 3->"attack";case 4->"strength";case 5->"defence";default->null;};if(select!=null)selectStyle(select);}
