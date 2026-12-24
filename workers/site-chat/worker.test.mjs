@@ -321,3 +321,124 @@ test("production RPG chat must be explicitly enabled, with moderation and dedica
  assert.equal((await f.request("a","/rpg-chat",{id:crypto.randomUUID(),body:"Hello"},prod)).status,201);
  assert.equal(f.sql.prepare("SELECT body FROM chat_messages WHERE room='axolotl-rpg'").get().body,"Hello");
 });
+function universalFixture(){
+ const f=fixture({screenMessage:async body=>({flagged:body.includes("held message"),severe:false}),rpgNames:{b:"RPG Axolotl"}});
+ Object.assign(f.env,{CHAT_UNIVERSAL_ENABLED:"yes",CHAT_OPENAI_MODERATION:"yes",OPENAI_API_KEY:"test-screen",CHAT_ACTOR_SECRET:"actor-key-very-long-not-a-real-secret",CHAT_MINECRAFT_BRIDGE_SECRET:"minecraft-key-very-long-not-a-real-secret",CHAT_DISCORD_BRIDGE_SECRET:"discord-key-very-long-not-a-real-secret"});
+ const bridge=(source,path,data,opts={})=>f.worker.fetch(new Request("https://chat.test/chat/bridge/"+path,{method:data?"POST":"GET",headers:{
+  Authorization:"Bearer "+(opts.secret??f.env[source==="minecraft"?"CHAT_MINECRAFT_BRIDGE_SECRET":"CHAT_DISCORD_BRIDGE_SECRET"]),
+  ...(data?{"Content-Type":"application/json"}:{}),...(opts.origin?{Origin:opts.origin}:{})
+ },body:data?JSON.stringify(data):undefined}),f.env);
+ const actorId="746e5f34-f212-4a1e-9eec-8ecbf2650cd0";
+ const external=(body,id=crypto.randomUUID(),extra={})=>({id,actorId,name:"Minecraft Player",body,acceptedRules:true,...extra});
+ return {...f,bridge,external};
+}
+test("universal activation renews consent, unifies new posts, and does not export old room-only history",async()=>{
+ const f=universalFixture();f.env.CHAT_UNIVERSAL_ENABLED="no";
+ await f.accept("a");const old=crypto.randomUUID();assert.equal((await f.send("a","Old room history",old)).status,201);
+ f.env.CHAT_UNIVERSAL_ENABLED="yes";f.advance(2600);
+ assert.equal((await f.get("a")).rules.accepted,false);
+ assert.equal((await f.get("a")).messages.length,0);
+ assert.equal((await f.send("a","Must reaccept")).status,403);
+ await f.accept("a");await f.accept("b");
+ assert.equal((await f.get("a")).messages[0].id,old);
+ assert.equal((await f.get("b","/rpg-chat")).messages.length,0);
+ const website=crypto.randomUUID(),rpg=crypto.randomUUID();
+ assert.equal((await f.request("a","/chat",{id:website,body:"Website public",source:"discord"})).status,201);
+ assert.equal((await f.request("b","/rpg-chat",{id:rpg,body:"RPG public",source:"minecraft"})).status,201);
+ const all=await f.get("a");
+ assert.deepEqual(all.messages.filter(m=>m.id!==old).map(m=>m.source).sort(),["rpg","website"]);
+ assert.equal(all.messages.find(m=>m.id===rpg).name,"RPG Axolotl");assert.equal((await f.get("b","/rpg-chat")).messages.length,2);
+ assert.deepEqual((await f.get("a","/chat?sources=rpg")).messages.map(m=>m.id),[rpg]);
+ assert.equal((await f.get("a","/chat?sources=")).messages.length,0);
+ assert.equal((await f.get("a","/chat?sources=unknown")).messages.length,0);
+ assert.equal((await f.get("a","/chat?sources=minecraft")).messages.length,0);
+ const relayed=await (await f.bridge("minecraft","feed?after=0")).json();
+ assert.deepEqual(relayed.messages.map(m=>m.id),[website,rpg]);
+ assert.ok(!relayed.messages.some(m=>m.id===old));
+ assert.equal((await f.request("b","/rpg-chat/report",{id:website,reason:"other"})).status,200);
+ assert.equal((await f.request("a","/rpg-chat/delete",{id:website})).status,200);
+});
+test("bridge requires distinct server keys, explicit acceptance, genuine platform IDs and no browser origin",async()=>{
+ const f=universalFixture();
+ assert.equal((await f.bridge("minecraft","feed",null,{secret:"wrong"})).status,401);
+ assert.equal((await f.bridge("minecraft","feed",null,{origin})).status,401);
+ assert.equal((await f.bridge("minecraft","publish",f.external("Public",crypto.randomUUID(),{acceptedRules:false}))).status,403);
+ assert.equal((await f.bridge("minecraft","publish",f.external("Public",crypto.randomUUID(),{actorId:"bad"}))).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("Public",crypto.randomUUID(),{source:"discord"}))).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("/ptglink private-code"))).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("Try /ptglink private-code"))).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("secret@example.com"))).status,400);
+ assert.equal((await f.bridge("discord","publish",f.external("Invalid Discord ID"))).status,400);
+ f.env.CHAT_DISCORD_BRIDGE_SECRET=f.env.CHAT_MINECRAFT_BRIDGE_SECRET;
+ assert.equal((await f.bridge("minecraft","feed")).status,401);
+ f.env.CHAT_UNIVERSAL_ENABLED="no";assert.equal((await f.bridge("minecraft","feed")).status,404);
+ assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_messages").get().n,0);
+});
+test("bridges publish once, exclude their own source, retain no raw IDs, and enforce viewer profanity",async()=>{
+ const f=universalFixture();await f.accept("a");await f.accept("b");
+ const start=await (await f.bridge("minecraft","feed")).json();assert.deepEqual(start,{messages:[],cursor:"0"});
+ const data=f.external("damn Minecraft message");
+ assert.equal((await f.bridge("minecraft","publish",data)).status,201);
+ assert.equal((await f.bridge("minecraft","publish",data)).status,200);
+ const discord={id:crypto.randomUUID(),actorId:"123456789012345678",name:"Discord Member",body:"Discord damn",acceptedRules:true};
+ assert.equal((await f.bridge("discord","publish",discord)).status,201);
+ const mc=await (await f.bridge("minecraft","feed?after="+start.cursor)).json();
+ const dc=await (await f.bridge("discord","feed?after=0")).json();
+ assert.equal(mc.messages.length,1);assert.equal(mc.messages[0].source,"discord");assert.equal(mc.messages[0].body,"Discord ****");
+ assert.equal(dc.messages.length,1);assert.equal(dc.messages[0].source,"minecraft");assert.equal(dc.messages[0].body,"**** Minecraft message");assert.equal(dc.messages[0].name,"Minecraft Player");
+ assert.deepEqual(Object.keys(dc.messages[0]).sort(),["actor","body","created","id","name","source"]);
+ assert.doesNotMatch(JSON.stringify(dc),/746e5f34/);assert.match(dc.messages[0].actor,/^[a-f0-9]{40}$/);
+ assert.deepEqual((await (await f.bridge("discord","feed?after="+dc.cursor)).json()).messages,[]);
+ assert.deepEqual((await (await f.bridge("minecraft","feed")).json()).messages,[]);
+ assert.equal((await f.get("b","/chat?profanity=off")).messages.find(m=>m.id===data.id).body,"**** Minecraft message");
+ assert.equal((await f.get("a","/rpg-chat?profanity=off")).messages.find(m=>m.id===data.id).body,"damn Minecraft message");
+ const linkedActor=dc.messages[0].actor;
+ assert.equal((await f.request("b","/rpg-chat/block",{target:linkedActor})).status,200);
+ assert.ok(!(await f.get("b")).messages.some(m=>m.id===data.id));
+ assert.equal((await f.request("staff","/rpg-chat/moderation",{id:data.id,action:"mute",reason:"Cross-platform mute",durationMinutes:15})).status,200);
+ f.advance(2700);
+ assert.equal((await f.bridge("minecraft","publish",f.external("Trying again"))).status,403);
+});
+test("held messages relay only when approved even after newer relay cursor advanced",async()=>{
+ const f=universalFixture();await f.accept("a");await f.accept("staff");
+ const held=f.external("held message");
+ assert.equal((await f.bridge("minecraft","publish",held)).status,202);
+ assert.equal((await f.send("a","Later accepted message")).status,201);
+ const feed=await (await f.bridge("discord","feed?after=0")).json();
+ assert.equal(feed.messages.length,1);assert.equal(feed.messages[0].source,"website");
+ assert.equal((await f.get("staff","/rpg-chat/moderation")).reports[0].id,held.id);
+ assert.equal((await f.request("staff","/rpg-chat/moderation",{id:held.id,action:"approve"})).status,200);
+ const approved=await (await f.bridge("discord","feed?after="+feed.cursor)).json();
+ assert.equal(approved.messages.length,1);assert.equal(approved.messages[0].id,held.id);
+ assert.equal((await f.request("staff","/chat/moderation",{id:held.id,action:"hide"})).status,200);
+ assert.ok(!(await (await f.bridge("discord","feed?after=0")).json()).messages.some(m=>m.id===held.id));
+});
+test("universal production site route is explicit and fails closed when the moderation gate is off",async()=>{
+ const f=universalFixture();Object.assign(f.env,{RPG_CHAT_DEPLOYMENT:"production",RPG_CHAT_PUBLIC_ENABLED:"yes",CHAT_PREVIEW_SIGNED_IN_OPEN:"yes"});
+ assert.equal((await f.request("a","/chat",null,"https://princesstg-creations.com")).status,200);
+ assert.equal((await f.request("a","/chat",null,"https://bad.example")).status,404);
+ f.env.CHAT_UNIVERSAL_ENABLED="no";assert.equal((await f.request("a","/chat",null,"https://princesstg-creations.com")).status,404);
+ assert.equal((await f.request("a","/rpg-chat",null,"https://princesstg-creations.com")).status,200);
+ f.env.CHAT_UNIVERSAL_ENABLED="yes";f.env.CHAT_OPENAI_MODERATION="no";
+ assert.equal((await f.request("a","/rpg-chat",null,"https://princesstg-creations.com")).status,404);
+});
+test("authenticated Bedrock XUID identity stays distinct from Java and rejects overflow",async()=>{
+ const f=universalFixture();
+ const bedrock=f.external("Bedrock public",crypto.randomUUID(),{actorId:"bedrock:2535471623345601"});
+ assert.equal((await f.bridge("minecraft","publish",bedrock)).status,201);
+ assert.equal((await f.bridge("minecraft","publish",f.external("bad xuid",crypto.randomUUID(),{actorId:"bedrock:18446744073709551616"}))).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("zero xuid",crypto.randomUUID(),{actorId:"bedrock:0"}))).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("java public"))).status,201);
+ const feed=await (await f.bridge("discord","feed?after=0")).json();
+ assert.equal(new Set(feed.messages.map(m=>m.actor)).size,2);
+});
+test("private raw account-link codes are rejected and relay metadata expires with source text",async()=>{
+ const f=universalFixture();await f.accept("a");
+ assert.equal((await f.send("a","0123456789abcdef0123456789abcdef")).status,400);
+ assert.equal((await f.bridge("minecraft","publish",f.external("0123456789abcdef0123456789abcdef"))).status,400);
+ assert.equal((await f.send("a","public text")).status,201);
+ assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_universal_relay").get().n,1);
+ f.advance(14*86400000+10);await f.worker.scheduled(null,f.env);
+ assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_universal_messages").get().n,0);
+ assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM chat_universal_relay").get().n,0);
+});
