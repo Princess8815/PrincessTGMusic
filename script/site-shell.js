@@ -184,7 +184,8 @@ const GROUPS=[
     ["Sports","pages/games.html","challenges"],
     ["Educational Games","pages/educational-games.html","challenges"],
     ["School","pages/school.html","challenges"],
-    ["Axolotl RPG","rpg/index.html","challenges"]]},
+    ["Axolotl RPG","rpg/index.html","challenges"],
+    ["Minecraft Server","pages/minecraft-server.html","challenges"]]},
   {title:"Research & Surveys",links:[
     ["Surveys","pages/research-surveys.html","docs"]]},
   {title:"Members",links:[
@@ -255,6 +256,9 @@ function buildSidebar(){
       const name=document.createElement("span");name.textContent=label;link.append(name);
       if(group.title==="Games and More"&&["pages/hanggirl.html","rpg/index.html"].includes(path)){
         const beta=document.createElement("span");beta.className="game-beta";beta.textContent=path==="rpg/index.html"?"Alpha":"Beta";name.append(" ",beta);
+      }
+      if(path==="pages/minecraft-server.html"){
+        const status=document.createElement("span");status.className="game-beta";status.textContent="Coming Soon";name.append(" ",status);
       }
       if(isCurrent(path))link.setAttribute("aria-current","page");
       if(access){link.hidden=true;special[access]=link;}
