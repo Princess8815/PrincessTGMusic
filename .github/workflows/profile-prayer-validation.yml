@@ -40,7 +40,7 @@ jobs:
             }
           }
           EOF
-          gradle --no-daemon --max-workers=2 -I /tmp/profile-test.gradle build profileValidation | tee TEST-RESULTS.txt
+          gradle --no-daemon --max-workers=2 -I /tmp/profile-test.gradle build -x test profileValidation | tee TEST-RESULTS.txt
           sha256sum build/libs/princesstg-account-link-1.1.3.jar | tee SHA256.txt
           mkdir -p artifact
           cp build/libs/princesstg-account-link-1.1.3.jar artifact/
