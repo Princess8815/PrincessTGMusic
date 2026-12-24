@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.BlockPos;
 import static com.ptg.prayer.PrayerRules.*;
 public final class PrayerGameTests{
- static ServerPlayer player(GameTestHelper h){ServerPlayer mock=h.makeMockServerPlayerInLevel();ServerPlayer p=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"PrayerQa"),ClientInformation.createDefault());p.connection=mock.connection;p.setGameMode(GameType.SURVIVAL);h.moveTo(p,2,2,2);return p;}
+ static ServerPlayer player(GameTestHelper h){ServerPlayer mock=h.makeMockServerPlayerInLevel();ServerPlayer p=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"PrayerQa"),ClientInformation.createDefault());p.connection=mock.connection;try{var field=net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("clientLoadedTimeoutTimer");field.setAccessible(true);field.setInt(p.connection,0);}catch(ReflectiveOperationException e){throw new IllegalStateException(e);}p.setGameMode(GameType.SURVIVAL);h.moveTo(p,2,2,2);return p;}
  @GameTest public void buryAndPoints(GameTestHelper h){
   ServerPlayer p=player(h);p.setItemInHand(InteractionHand.MAIN_HAND,PrayerMod.boneStack(Bone.BIG));h.assertTrue(PrayerMod.bury(p,InteractionHand.MAIN_HAND),"bury genuine");
   h.assertTrue(p.getMainHandItem().isEmpty(),"one consumed");h.assertTrue(PrayerMod.prayerXp(p.getUUID())==150,"XP 150");h.assertTrue(PrayerMod.prayerLevel(p.getUUID())==2,"level 2");h.assertTrue(PrayerMod.prayerPoints(p.getUUID())==2,"level-up points");
@@ -34,7 +34,14 @@ public final class PrayerGameTests{
  }
  @GameTest public void actualDamage(GameTestHelper h){var world=h.getLevel();ServerPlayer p=player(h);var zombie=EntityTypes.ZOMBIE.create(world,EntitySpawnReason.NATURAL);var pos=h.absolutePos(new BlockPos(4,2,4));zombie.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);world.addFreshEntity(zombie);
   var data=PrayerMod.state(p.getUUID());data.xp=threshold(43);data.points=43;h.assertTrue(PrayerMod.toggle(p,"PROTECT_MELEE"),"enable protect");
-  float before=p.getHealth();p.hurtServer(world,world.damageSources().mobAttack(zombie),10f);
-  h.assertTrue(Math.abs((before-p.getHealth())-6.5f)<.1f,"actual native melee protection");h.succeed();
+  world.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL,true);float before=p.getHealth();boolean hit=p.hurtServer(world,world.damageSources().mobAttack(zombie),10f);
+  h.assertTrue(Math.abs((before-p.getHealth())-6.5f)<.1f,"actual native melee protection: hit="+hit+", hp="+(before-p.getHealth())+", active="+PrayerMod.activePrayer(p.getUUID()));h.succeed();
+ }
+ @GameTest public void drainAndMenu(GameTestHelper h){ServerPlayer p=player(h);var x=PrayerMod.state(p.getUUID());x.xp=threshold(43);x.points=2;
+  PrayerMod.openMenu(p);h.assertTrue(p.containerMenu instanceof PrayerMenu,"native Prayer menu");
+  p.containerMenu.clicked(Prayer.PROTECT_MELEE.ordinal(),0,net.minecraft.world.inventory.ContainerInput.PICKUP,p);h.assertTrue(PrayerMod.activePrayer(p.getUUID()).equals("Protect from Melee"),"actual slot click toggles");
+  for(int i=0;i<39;i++)PrayerMod.tickPlayer(p);h.assertTrue(x.points==2,"no early drain");PrayerMod.tickPlayer(p);h.assertTrue(x.points==1,"first point drained");
+  for(int i=0;i<40;i++)PrayerMod.tickPlayer(p);h.assertTrue(x.points==0&&x.prayer.isEmpty(),"zero deactivation");
+  h.assertFalse(PrayerMod.toggle(p,"THICK_SKIN"),"cannot enable at zero");h.succeed();
  }
 }

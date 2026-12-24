@@ -62,13 +62,14 @@ public final class PrayerMod implements DedicatedServerModInitializer {
  }
  static void tick(MinecraftServer server){ticks++;
   if(store==null)return;
-  boolean changed=false;for(ServerPlayer p:server.getPlayerList().getPlayers()){
-   PrayerStore.PlayerState x=state(p.getUUID());Prayer v=selected(x);if(v==null)continue;
-   if(!active(p)||!p.isAlive()){x.prayer="";changed=true;continue;}
-   x.drain++;if(x.drain>=v.drainTicks){x.drain=0;x.points--;changed=true;if(x.points<=0){x.points=0;x.prayer="";p.sendSystemMessage(Component.literal("Prayer points depleted."));continue;}}
-   if(v.heal){if(++x.heal>=200){x.heal=0;if(p.getHealth()<p.getMaxHealth())p.heal(1f);changed=true;}}else x.heal=0;
-  }
+  boolean changed=false;for(ServerPlayer p:server.getPlayerList().getPlayers())changed|=tickPlayer(p);
   if(changed||ticks%200==0)save();
+ }
+ static boolean tickPlayer(ServerPlayer p){PrayerStore.PlayerState x=state(p.getUUID());Prayer v=selected(x);if(v==null)return false;
+  if(!active(p)||!p.isAlive()){x.prayer="";return true;}
+  boolean changed=false;x.drain++;if(x.drain>=v.drainTicks){x.drain=0;x.points--;changed=true;if(x.points<=0){x.points=0;x.prayer="";p.sendSystemMessage(Component.literal("Prayer points depleted."));return true;}}
+  if(v.heal){if(++x.heal>=200){x.heal=0;if(p.getHealth()<p.getMaxHealth())p.heal(1f);changed=true;}}else x.heal=0;
+  return changed;
  }
  public static ItemStack boneStack(Bone b){ItemStack item=new ItemStack(Items.BONE);CompoundTag tag=new CompoundTag();tag.putString("ptg_prayer_bone",b.name());
   item.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));item.set(DataComponents.CUSTOM_NAME,Component.literal(b.label));item.set(DataComponents.LORE,new ItemLore(List.of(Component.literal("Bury: +"+b.xp+" Prayer XP"))));return item;}
