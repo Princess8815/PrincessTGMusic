@@ -1,0 +1,34 @@
+package com.ptg.progression;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.*;
+import java.io.IOException;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
+import static com.ptg.progression.SkillRules.*;
+
+class ProgressStoreTest{
+ @TempDir Path dir;
+ @Test void persistedIsolatedXpAndPlacement()throws Exception{
+   Path file=dir.resolve("skills.json");
+   UUID a=UUID.randomUUID(),b=UUID.randomUUID();
+   ProgressStore s=new ProgressStore(file);
+   s.award(a,Skill.ATTACK,40);s.award(a,Skill.MINING,120);
+   s.award(b,Skill.WOODCUTTING,100);s.markPlaced(1234L);s.flush();
+   ProgressStore next=new ProgressStore(file);
+   assertEquals(40,next.player(a).attack);assertEquals(120,next.player(a).mining);
+   assertEquals(0,next.player(b).attack);assertEquals(100,next.player(b).woodcutting);
+   assertTrue(next.placed(1234L));next.forgetPlaced(1234L);next.flush();
+   assertFalse(new ProgressStore(file).placed(1234L));
+ }
+ @Test void cooldownPersistsAcrossRestart()throws Exception{
+   Path file=dir.resolve("skills.json");UUID a=UUID.randomUUID(),b=UUID.randomUUID();
+   ProgressStore s=new ProgressStore(file);assertTrue(s.reserveMidas(a,100000L));
+   ProgressStore next=new ProgressStore(file);assertFalse(next.reserveMidas(a,159999L));
+   assertTrue(next.reserveMidas(b,100001L));assertTrue(next.reserveMidas(a,160000L));
+ }
+ @Test void corruptFileNeverSilentlyOverwritten()throws Exception{
+   Path file=dir.resolve("skills.json");Files.writeString(file,"invalid");
+   assertThrows(IOException.class,()->new ProgressStore(file));assertEquals("invalid",Files.readString(file));
+ }
+}

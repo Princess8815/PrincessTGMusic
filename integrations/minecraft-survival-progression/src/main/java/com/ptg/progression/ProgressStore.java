@@ -1,0 +1,63 @@
+package com.ptg.progression;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import static com.ptg.progression.SkillRules.*;
+
+public final class ProgressStore {
+    public static final class PlayerData {
+        public long attack,woodcutting,mining,midasReadyAt;
+        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;};}
+        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;}}
+    }
+    public static final class Data {
+        public int schema=1;
+        public Map<String,PlayerData> players=new HashMap<>();
+        public Set<Long> placed=new HashSet<>();
+    }
+    private final Path file;
+    private final Gson gson=new GsonBuilder().create();
+    private Data data;
+    public boolean dirty;
+    public ProgressStore(Path file) throws IOException {
+        this.file=file;
+        if(Files.exists(file)){
+            try{
+                data=gson.fromJson(Files.readString(file,StandardCharsets.UTF_8),Data.class);
+                if(data==null||data.schema!=1||data.players==null||data.placed==null||data.players.values().stream().anyMatch(Objects::isNull)||data.placed.contains(null))
+                    throw new IllegalArgumentException("Invalid progression store");
+                for(PlayerData player:data.players.values())for(Skill skill:Skill.values())
+                    player.setXp(skill,Math.max(0,Math.min(threshold(MAX_LEVEL),player.xp(skill))));
+            }catch(RuntimeException e){throw new IOException("Invalid progression save; refusing to replace it.",e);}
+        }else data=new Data();
+    }
+    public PlayerData player(UUID id){return data.players.computeIfAbsent(id.toString(),k->new PlayerData());}
+    public int level(UUID id,Skill s){return SkillRules.level(player(id).xp(s));}
+    public void award(UUID id,Skill s,int amount){
+        PlayerData p=player(id);long next=addXp(p.xp(s),amount);
+        if(next!=p.xp(s)){p.setXp(s,next);dirty=true;}
+    }
+    public boolean placed(long pos){return data.placed.contains(pos);}
+    public void markPlaced(long pos){if(data.placed.add(pos))dirty=true;}
+    public void forgetPlaced(long pos){if(data.placed.remove(pos))dirty=true;}
+    public boolean reserveMidas(UUID id,long now) throws IOException{
+        PlayerData p=player(id);
+        if(now<p.midasReadyAt)return false;
+        long old=p.midasReadyAt;p.midasReadyAt=now+MIDAS_COOLDOWN_MS;dirty=true;
+        try{flush();}catch(IOException e){p.midasReadyAt=old;dirty=true;throw e;}
+        return true;
+    }
+    public void flush() throws IOException {
+        if(!dirty)return;
+        Files.createDirectories(file.getParent());
+        Path temp=file.resolveSibling(file.getFileName()+".tmp");
+        Files.writeString(temp,gson.toJson(data),StandardCharsets.UTF_8,StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING);
+        try{Files.move(temp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+        catch(AtomicMoveNotSupportedException ignored){Files.move(temp,file,StandardCopyOption.REPLACE_EXISTING);}
+        dirty=false;
+    }
+}

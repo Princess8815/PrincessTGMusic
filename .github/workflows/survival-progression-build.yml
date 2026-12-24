@@ -1,0 +1,37 @@
+name: Compile Survival progression module
+on:
+  push:
+    branches: ['feat/minecraft-survival-progression']
+    paths:
+      - 'integrations/minecraft-survival-progression/**'
+      - '.github/workflows/survival-progression-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            integrations/minecraft-survival-progression
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.8.0'
+          cache-disabled: true
+      - name: Compile and test the isolated module
+        working-directory: integrations/minecraft-survival-progression
+        run: gradle --no-daemon --max-workers=2 build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: princesstg-survival-progression-fabric-26.4.1
+          path: integrations/minecraft-survival-progression/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
