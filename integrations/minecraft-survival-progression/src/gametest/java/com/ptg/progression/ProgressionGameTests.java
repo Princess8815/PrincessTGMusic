@@ -8,7 +8,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -57,12 +57,12 @@ public final class ProgressionGameTests {
 
     @GameTest public void lockedToolsUseActualFistDamage(GameTestHelper h){
         ServerPlayer p=player(h);level(p,Skill.ATTACK,1);
-        LivingEntity first=h.spawnWithNoFreeWill(EntityType.PIG,3,2,3);
+        LivingEntity first=h.spawnWithNoFreeWill(EntityTypes.PIG,3,2,3);
         p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);charged(p);
         float before=first.getHealth();p.attack(first);float fist=before-first.getHealth();
         h.assertTrue(fist>0,"real fists did not deal damage");
         for(ItemStack held:new ItemStack[]{new ItemStack(Items.DIAMOND_SWORD),new ItemStack(Items.DIAMOND_AXE),new ItemStack(Items.DIAMOND_PICKAXE)}){
-            LivingEntity next=h.spawnWithNoFreeWill(EntityType.PIG,3,2,3);
+            LivingEntity next=h.spawnWithNoFreeWill(EntityTypes.PIG,3,2,3);
             p.setItemInHand(InteractionHand.MAIN_HAND,held);charged(p);before=next.getHealth();
             p.attack(next);
             h.assertTrue(Math.abs(before-next.getHealth()-fist)<0.001f,"locked tool damage differs from the actual fist");
@@ -134,7 +134,7 @@ public final class ProgressionGameTests {
     }
     @GameTest public void swipeDropsVictimsHeldItemWithDurabilityCost(GameTestHelper h){
         ServerPlayer p=player(h);level(p,Skill.ATTACK,30);
-        LivingEntity target=h.spawnWithNoFreeWill(EntityType.ZOMBIE,3,2,3);
+        LivingEntity target=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,3,2,3);
         target.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.WOODEN_SWORD));
         ItemStack gold=new ItemStack(Items.GOLDEN_SWORD);
         p.setItemInHand(InteractionHand.MAIN_HAND,gold);p.setShiftKeyDown(true);charged(p);

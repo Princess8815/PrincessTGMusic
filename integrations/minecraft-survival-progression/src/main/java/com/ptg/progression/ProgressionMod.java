@@ -204,7 +204,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         ItemStack pick=player.getMainHandItem();
         try{if(!store.reserveMidas(player.getUUID(),now))return InteractionResult.FAIL;}
         catch(IOException error){LOG.error("Could not persist Midas cooldown",error);hint(player,"Midas Touch unavailable; your tool is safe.");return InteractionResult.FAIL;}
-        if(!level.setBlockAndUpdate(pos,Blocks.GOLD_BLOCK.defaultBlockState())){
+        if(!ClaimsBridge.mutate(player,()->level.setBlockAndUpdate(pos,Blocks.GOLD_BLOCK.defaultBlockState()))){
             hint(player,"The block did not change; your pickaxe was preserved.");return InteractionResult.FAIL;
         }
         // One real gold block; no skill XP and no overflow/drop duplication.
