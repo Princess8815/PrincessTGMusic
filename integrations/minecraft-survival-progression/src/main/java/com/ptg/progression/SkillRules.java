@@ -38,9 +38,11 @@ public final class SkillRules {
         tree("crimson",99);
         tree("warped",120);
         tree("pale_oak",120);
-        rock(1,5,true,"stone","cobblestone","granite","diorite","andesite");
+        rock(1,5,true,"stone","granite","diorite","andesite");
+        rock(1,5,false,"cobblestone");
         rock(5,9,false,"coal_ore","deepslate_coal_ore");
-        rock(10,7,true,"deepslate","cobbled_deepslate","tuff");
+        rock(10,7,true,"deepslate","tuff");
+        rock(10,7,false,"cobbled_deepslate");
         rock(10,12,false,"copper_ore","deepslate_copper_ore");
         rock(20,18,false,"iron_ore","deepslate_iron_ore");
         rock(30,23,false,"gold_ore","deepslate_gold_ore","nether_gold_ore","emerald_ore","deepslate_emerald_ore");

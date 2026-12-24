@@ -1,0 +1,147 @@
+package com.ptg.progression;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import com.ptg.progression.mixin.LivingEquipmentInvoker;
+import java.lang.reflect.Field;
+import static com.ptg.progression.SkillRules.*;
+
+public final class ProgressionGameTests {
+    private static ServerPlayer player(GameTestHelper h){
+        ServerPlayer p=h.makeMockServerPlayerInLevel();
+        p.setGameMode(GameType.SURVIVAL);
+        h.moveTo(p,2,2,2);
+        p.setOnGround(true);
+        p.setSprinting(false);
+        return p;
+    }
+    private static ProgressStore store(){
+        try{
+            Field field=ProgressionMod.class.getDeclaredField("store");field.setAccessible(true);return (ProgressStore)field.get(null);
+        }catch(ReflectiveOperationException e){throw new IllegalStateException(e);}
+    }
+    private static void level(ServerPlayer p,Skill skill,int lvl){
+        ProgressStore data=store();
+        data.player(p.getUUID()).setXp(skill,threshold(lvl));data.dirty=true;
+    }
+    private static void charged(ServerPlayer p){
+        ((LivingEquipmentInvoker)p).ptg$refreshEquipment();
+        try{
+            for(String name:new String[]{"attackStrengthTicker","itemSwapTicker"}){
+                Field f=LivingEntity.class.getDeclaredField(name);f.setAccessible(true);f.setInt(p,100);
+            }
+        }catch(ReflectiveOperationException e){throw new IllegalStateException(e);}
+        p.setOnGround(true);p.setSprinting(false);
+    }
+    private static BlockHitResult blockHit(BlockPos p){return new BlockHitResult(Vec3.atCenterOf(p),Direction.UP,p,false);}
+    private static InteractionResult special(ServerPlayer p,BlockPos target){
+        p.setShiftKeyDown(true);
+        return UseBlockCallback.EVENT.invoker().interact(p,p.level(),InteractionHand.MAIN_HAND,blockHit(target));
+    }
+
+    @GameTest public void lockedToolsUseActualFistDamage(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.ATTACK,1);
+        LivingEntity first=h.spawnWithNoFreeWill(EntityType.PIG,3,2,3);
+        p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);charged(p);
+        float before=first.getHealth();p.attack(first);float fist=before-first.getHealth();
+        h.assertTrue(fist>0,"real fists did not deal damage");
+        for(ItemStack held:new ItemStack[]{new ItemStack(Items.DIAMOND_SWORD),new ItemStack(Items.DIAMOND_AXE),new ItemStack(Items.DIAMOND_PICKAXE)}){
+            LivingEntity next=h.spawnWithNoFreeWill(EntityType.PIG,3,2,3);
+            p.setItemInHand(InteractionHand.MAIN_HAND,held);charged(p);before=next.getHealth();
+            p.attack(next);
+            h.assertTrue(Math.abs(before-next.getHealth()-fist)<0.001f,"locked tool damage differs from the actual fist");
+            h.assertTrue(p.getMainHandItem()==held&&held.getDamageValue()==0,"locked tool was not restored or suffered durability");
+        }
+        h.succeed();
+    }
+    @GameTest public void rewardsUseVerifiedComponents(GameTestHelper h){
+        for(Tier t:Tier.values())if(t.rewardOnly)
+           for(Kind k:Kind.values()){
+               ItemStack s=RewardGear.reward(t,k);
+               h.assertTrue(new Gear(t,k).equals(RewardGear.read(s)),"custom tier identity not retained");
+               h.assertTrue(s.getMaxDamage()>0&&s.getDamageValue()==0,"invalid special tool durability");
+           }
+        ItemStack ordinary=new ItemStack(Items.NETHERITE_SWORD);
+        ordinary.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,net.minecraft.network.chat.Component.literal("God Sword"));
+        h.assertTrue(RewardGear.read(ordinary).tier()==Tier.NETHERITE,"anvil name must not elevate tier");
+        h.succeed();
+    }
+    @GameTest public void realBlockBreakAndPlacementHooks(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.MINING,1);
+        h.setBlock(3,1,2,Blocks.STONE);
+        BlockPos natural=h.absolutePos(new BlockPos(3,1,2));
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.WOODEN_PICKAXE));
+        long xp=ProgressionMod.skillXp(p.getUUID(),"mining");
+        h.assertTrue(p.gameMode.destroyBlock(natural),"level one stone could not be mined");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"mining")==xp+5,"successful stone mining did not award exact XP");
+        h.setBlock(4,1,2,Blocks.DIRT);
+        BlockPos support=h.absolutePos(new BlockPos(4,1,2)),placed=support.above();
+        ItemStack stone=new ItemStack(Items.STONE);
+        p.setItemInHand(InteractionHand.MAIN_HAND,stone);
+        ((BlockItem)Items.STONE).place(new BlockPlaceContext(p,InteractionHand.MAIN_HAND,stone,blockHit(support)));
+        h.assertTrue(p.level().getBlockState(placed).is(Blocks.STONE)&&store().placed(placed.asLong()),"actual placement was not tracked");
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.WOODEN_PICKAXE));
+        long afterMining=ProgressionMod.skillXp(p.getUUID(),"mining");
+        h.assertTrue(p.gameMode.destroyBlock(placed),"placed material could not be reclaimed");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"mining")==afterMining,"placed stone gave duplicate XP");
+        h.setBlock(5,1,2,Blocks.DIAMOND_ORE);
+        h.assertFalse(p.gameMode.destroyBlock(h.absolutePos(new BlockPos(5,1,2))),"locked ore was mined");
+        h.succeed();
+    }
+    @GameTest public void midasRealGoldAndCooldown(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.MINING,30);store().player(p.getUUID()).midasReadyAt=0;
+        h.setBlock(3,1,2,Blocks.STONE);h.setBlock(4,1,2,Blocks.STONE);
+        BlockPos a=h.absolutePos(new BlockPos(3,1,2)),b=h.absolutePos(new BlockPos(4,1,2));
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.GOLDEN_PICKAXE));
+        long xp=ProgressionMod.skillXp(p.getUUID(),"mining");
+        special(p,a);
+        h.assertTrue(p.level().getBlockState(a).is(Blocks.GOLD_BLOCK),"Midas did not create one real gold block");
+        h.assertTrue(p.getMainHandItem().isEmpty(),"Midas did not consume the whole gold pick");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"mining")==xp,"Midas improperly awarded mining XP");
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.GOLDEN_PICKAXE));special(p,b);
+        h.assertTrue(p.level().getBlockState(b).is(Blocks.STONE)&&!p.getMainHandItem().isEmpty(),"cooldown failed or wrongly consumed pick");
+        h.succeed();
+    }
+    @GameTest public void wholeTreeConsumesOneAxe(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.WOODCUTTING,30);
+        h.setBlock(4,1,4,Blocks.DIRT);
+        for(int y=2;y<=5;y++)h.setBlock(4,y,4,Blocks.OAK_LOG);
+        h.setBlock(5,5,4,Blocks.OAK_LEAVES);
+        BlockPos root=h.absolutePos(new BlockPos(4,2,4));
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.GOLDEN_AXE));
+        long xp=ProgressionMod.skillXp(p.getUUID(),"woodcutting");
+        special(p,root);
+        h.assertTrue(p.getMainHandItem().isEmpty(),"Tree Feller failed to consume axe");
+        for(int y=2;y<=5;y++)h.assertTrue(p.level().getBlockState(h.absolutePos(new BlockPos(4,y,4))).isAir(),"a connected log remained");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"woodcutting")==xp+40,"tree logs did not award exactly four valid breaks");
+        h.succeed();
+    }
+    @GameTest public void swipeDropsVictimsHeldItemWithDurabilityCost(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.ATTACK,30);
+        LivingEntity target=h.spawnWithNoFreeWill(EntityType.ZOMBIE,3,2,3);
+        target.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.WOODEN_SWORD));
+        ItemStack gold=new ItemStack(Items.GOLDEN_SWORD);
+        p.setItemInHand(InteractionHand.MAIN_HAND,gold);p.setShiftKeyDown(true);charged(p);
+        float before=target.getHealth();p.attack(target);
+        h.assertTrue(target.isAlive()&&target.getHealth()<before,"gold swipe must perform a real successful hit");
+        h.assertTrue(target.getMainHandItem().isEmpty(),"gold swipe did not disarm");
+        h.assertTrue(gold.getDamageValue()>=GOLD_SWIPE_COST,"gold swipe missing heavy durability cost");
+        h.succeed();
+    }
+}

@@ -13,7 +13,12 @@ public final class TreePlan {
         boolean leaves(Point p);
         boolean soil(Point p);
     }
-    private static final int[][] DIR={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+    private static final List<int[]> DIR=neighbors();
+    private static List<int[]> neighbors(){
+        List<int[]> result=new ArrayList<>();
+        for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++)if(x!=0||y!=0||z!=0)result.add(new int[]{x,y,z});
+        return result;
+    }
     public static List<Point> collect(Grid grid,Point start){
         if(!grid.loaded(start)||!grid.sameLog(start))return List.of();
         Set<Point> found=new HashSet<>();ArrayDeque<Point> queue=new ArrayDeque<>();

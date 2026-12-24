@@ -15,3 +15,13 @@ dependencies {
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
 test { useJUnitPlatform() }
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "ptg-survival-progression-test"
+        enableGameTests = true
+        enableClientGameTests = false
+        eula = true // Authorized disposable hosted test; no production server state.
+    }
+}
