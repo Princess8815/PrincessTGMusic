@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "princesstg_account_link",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "name": "PrincessTG Account Link",
   "description": "Server-only verified PrincessTG account linking and private player profile.",
   "environment": "server",

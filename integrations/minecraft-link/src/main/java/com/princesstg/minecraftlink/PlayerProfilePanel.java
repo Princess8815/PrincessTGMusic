@@ -305,7 +305,7 @@ public final class PlayerProfilePanel {
         private void backPage(){page=history.isEmpty()?"profile":history.pop();draw(view);}
         private void drawGuide(){
             String back=history.peek();
-            String backLabel="guides".equals(back)?"Back to guides":"TRADE_STATS".equals(back)?"Back to life & trade":"Back to stats";
+            String backLabel=switch(back==null?"profile":back){case "guides"->"Back to guides";case "TRADE_STATS"->"Back to life & trade";case "MAGIC"->"Back to Magic";case "WANDS"->"Back to wands";case "ENCHANT"->"Back to inscriptions";default->"Back to stats";};
             display.setItem(24,label(Items.ARROW,backLabel,ChatFormatting.AQUA));
             display.setItem(26,label(Items.BARRIER,"Close menu",ChatFormatting.RED));
             if(page.equals("guides")){
@@ -381,7 +381,7 @@ public final class PlayerProfilePanel {
                     card(13,Items.PAPER,"Construction commands","/construction status","/construction rooms","/construction hammer","/construction recoverportal","/construction removeportal","/construction leave","/construction leaveclaims");
                     card(15,Items.LODESTONE,"Returning home","Use the house's return lodestone","to return to your saved portal.","/construction leaveclaims returns","to your originating town.");
                     card(17,Items.FURNACE,"Personal stations • 30–60","Furnace 30 • Smoker 40","Brewing 50 • Blast furnace 60","Public facilities remain usable.");
-                    card(19,Items.SMITHING_TABLE,"Personal stations • 65–80","Smithing table 65 • Anvil 70","Linked private bank 80","Enchanting design pending.");
+                    card(19,Items.SMITHING_TABLE,"Personal stations • 65–80","Smithing table 65 • Anvil 70","Enchanting table 75","Linked private bank 80.");
                     card(21,Items.ENDER_CHEST,"Build your linked private bank","Requires Construction 80.","Crouch + hammer twice on an empty","vanilla single chest, or use bank","hotspot in your starter house.");
                 }
                 case "FISHING" -> {
@@ -458,6 +458,7 @@ public final class PlayerProfilePanel {
                     card(7,Items.DARK_OAK_PLANKS,"Wood wand levels 50–120","Mangrove 50 • Dark Oak 70","Pale Oak 90 • Warped 99","Crimson 120");
                     card(11,Items.FIRE_CHARGE,"Element requirements","Air 1 • Water 5 • Earth 9 • Fire 14.","Both wood and element Magic levels.","Attune wand at matching rune altar.");
                     card(13,Items.BLAZE_ROD,"Casting","Use wand on hostile target in sight.","12 blocks; one rune on successful hit.","Shared 2-second cooldown.","No PvP or protected areas.");
+                    card(17,Items.ENCHANTING_TABLE,"Rune inscriptions & jewelry","Select to view deterministic enchanting.");
                 }
                 case "SUMMONING" -> {
                     display.setItem(1,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
@@ -503,6 +504,30 @@ public final class PlayerProfilePanel {
                     card(11,Items.COMPASS,"Find rune altars","Locators drop 3% from genuine kills.","Hold or use for direction and distance.","No teleport.");
                     card(13,Items.SHIELD,"Combat protection","No PvP spell hits.","Protected areas remain protected.","Altars have a 2-chunk exclusion zone.");
                     card(15,Items.BOW,"Wood & elemental damage","Wood tiers and element change damage.","Air 1× • Water 1.07×","Earth 1.14× • Fire 1.20×.","Range across woods: 3.8–13.7 HP.");
+                    card(17,Items.ENCHANTING_TABLE,"Rune inscriptions & jewelry","Select to view deterministic enchanting.");
+                }
+                case "ENCHANT" -> {
+                    card(1,Items.ENCHANTING_TABLE,"Rune inscriptions","Hold equipment and use registered altar","center lodestone, or owned Construction75","enchant table. Fixed Magic level + runes.","No random lapis or XP roll.");
+                    card(3,Items.IRON_SWORD,"Sharpness I / III / V","Magic 10 / 45 / 90","Air 3 / 8 / 18 • Fire 4 / 12 / 28","Magic XP 120 / 220 / 350");
+                    card(5,Items.IRON_CHESTPLATE,"Protection I / III / IV","Magic 15 / 50 / 85","Water 4 / 12 / 22 • Earth 5 / 16 / 30","Magic XP 120 / 220 / 330");
+                    card(7,Items.IRON_PICKAXE,"Efficiency I / III / V","Magic 10 / 45 / 90","Air 3 / 10 / 20 • Earth 4 / 14 / 30","Magic XP 120 / 220 / 350");
+                    card(9,Items.ANVIL,"Unbreaking I / III","Magic 20 / 70","Water 3 / 15 • Earth 6 / 24","Magic XP 130 / 260");
+                    card(11,Items.BOW,"Power I / III / V","Magic 15 / 50 / 90","Air 5 / 16 / 30 • Fire 3 / 9 / 20","Magic XP 120 / 220 / 350");
+                    card(13,Items.PAPER,"Boss scroll recipes","Mending99: A12/W32/E40/F0, XP450","Fortune III90: A18/E45/F12, XP420","Looting III90: A24/E12/F40, XP420","Actual boss encounters not built.");
+                    card(15,Items.BOOK,"Permanent recipe unlock","Read genuine scroll once to unlock.","/runeenchant readscroll; runes still required.","Scroll issue is future boss/admin hook only.");
+                    card(17,Items.EMERALD,"Rings & amulets","Select for materials, charges and effects.");
+                    card(19,Items.GRINDSTONE,"Survival restrictions","Random enchanting and new anvil","enchant additions blocked; repair/rename","without new enchant remains available.","Existing/loot enchants preserved.");
+                    card(21,Items.AMETHYST_SHARD,"Actual rune costs","Menu shows exact costs and Magic XP.","Failed/incompatible upgrades spend none.","Books and wands excluded.");
+                }
+                case "JEWELRY" -> {
+                    card(1,Items.GOLD_INGOT,"Craft and charge","At altar craft plain ingot + gemstone.","Hold jewelry; select Enchant/recharge.","Costs shown in Air/Water/Earth/Fire.","Refill half original runes, rounded up.");
+                    card(3,Items.EMERALD,"Emerald Ward Ring","Gold + emerald • Magic30","A0/W4/E8/F0 • XP180 • 40 charges","+2 armor offhand; one charge on hurt","at least 2 seconds between debits.");
+                    card(5,Items.LAPIS_LAZULI,"Lapis Diver Ring","Copper + lapis • Magic15","A4/W6/E0/F0 • XP120 • 30 charges","Underwater air refill offhand.","One charge per 30s air window.");
+                    card(7,Items.ENDER_PEARL,"Lapis Wayfarer Amulet","Iron + lapis • Magic40","A10/W0/E8/F2 • XP220 • 5 charges","Return to safe actual public Air altar","in Adventure Overworld only.");
+                    card(9,Items.DIAMOND,"Diamond Renewal Amulet","Gold + diamond • Magic65","A0/W10/E10/F6 • XP280 • 12 charges","Heals 6 HP; no use at full health.");
+                    card(11,Items.CLOCK,"Equipment and cooldown","One ring in offhand. Hold amulet","and right-click or /runeenchant activate.","Shared 30s utility cooldown.","No passive benefits in storage.");
+                    card(13,Items.PAPER,"Bind or recharge","Trade recipient binds held jewelry","at altar; previous bearer loses use.","Refill below full, same Magic gate.","Actual legitimate charge actions train XP.");
+                    card(15,Items.COMPASS,"Return safely","Absent, unsafe, already nearby: no teleport.","Failed teleport refunds charge.","Teleport XP100; healing XP60.");
                 }
                 case "GE" -> {
                     card(3,Items.GOLD_NUGGET,"In-game Gold Coins","Distinct from website Star Coins.","100 starter Gold Coins once.","1 per eligible natural hostile kill,","up to 100 earned per UTC day.");
@@ -535,6 +560,8 @@ public final class PlayerProfilePanel {
                     if(index==24){backPage();broadcastFullState();return;}
                     String next=null;
                     if(page.equals("TRADE_STATS"))next=switch(index){case 9->"CONSTRUCTION";case 10->"FARMING";case 11->"FISHING";case 12->"COOKING";case 13->"RUNECRAFTING";case 14->"SUMMONING";case 15->"SMITHING";case 17->"FLETCHING";case 20->"guides";default->null;};
+                    else if((page.equals("MAGIC")||page.equals("WANDS"))&&index==17)next="ENCHANT";
+                    else if(page.equals("ENCHANT")&&index==17)next="JEWELRY";
                     else if(page.equals("STYLE")){String select=switch(index){case 3->"attack";case 4->"strength";case 5->"defence";default->null;};if(select!=null)selectStyle(select);}
                     else if(page.equals("guides"))next=switch(index){case 0->"ATTACK";case 1->"STRENGTH";case 2->"DEFENCE";case 3->"HEALTH";case 4->"WOODCUTTING";case 5->"MINING";case 6->"CONSTRUCTION";case 7->"FISHING";case 8->"COOKING";case 9->"STYLE";case 10->"RANGED";case 11->"ACCOUNT";case 12->"MAGIC";case 13->"CHAT";case 14->"RUNECRAFTING";case 15->"MENU";case 16->"FARMING";case 17->"BOWS";case 18->"GE";case 19->"WANDS";case 20->"SUMMONING";case 21->"BANK";case 22->"SMITHING";case 23->"FLETCHING";default->null;};
                     if(next!=null)openPage(next);
