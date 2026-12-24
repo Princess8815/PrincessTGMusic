@@ -8,7 +8,9 @@
     "PlayerAttackMixin",
     "BlockItemPlacementMixin",
     "DefenceDamageMixin",
-    "RangedReleaseMixin"
+    "RangedReleaseMixin",
+    "SaplingGrowthMixin",
+    "OtherTreeGrowthMixin"
   ],
   "injectors": {
     "defaultRequire": 1

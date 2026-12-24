@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -48,6 +49,7 @@ import static com.ptg.progression.SkillRules.*;
 public final class ProgressionMod implements DedicatedServerModInitializer {
     private static final Logger LOG=LoggerFactory.getLogger("PrincessTG Survival Progression");
     private static ProgressStore store;
+    private static GroveStore groves;
     private static int ticks;
     private static final Identifier HEALTH_ID=Identifier.fromNamespaceAndPath("ptg_survival_progression","health_training");
     private static final Identifier STRENGTH_ID=Identifier.fromNamespaceAndPath("ptg_survival_progression","strength_training");
@@ -140,15 +142,16 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
 
     @Override public void onInitializeServer(){
         ServerLifecycleEvents.SERVER_STARTED.register(server->{
-            try{store=new ProgressStore(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("ptg_survival_progression.json"));}
-            catch(IOException e){store=null;LOG.error("Progression save unavailable; gates fail closed until the existing file is repaired.",e);}
+            try{store=new ProgressStore(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("ptg_survival_progression.json"));
+                groves=new GroveStore(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("ptg_survival_groves.json"));}
+            catch(IOException e){store=null;groves=null;LOG.error("Progression save unavailable; gates fail closed until the existing file is repaired.",e);}
             ticks=0;attempts.clear();combatBudget.clear();
         });
-        ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers()){syncAttributes(p);ArmorGate.enforce(p);}if(++ticks%200==0)flush();});
+        ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers()){syncAttributes(p);ArmorGate.enforce(p);}if(++ticks%20==0&&groves!=null){try{groves.tick(server);}catch(IOException e){LOG.error("Grove regrowth save failed",e);}}if(ticks%200==0)flush();});
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer,newPlayer,alive)->syncAttributes(newPlayer));
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player,origin,destination)->syncAttributes(player));
-        ServerLifecycleEvents.SERVER_STOPPING.register(server->{flush();attempts.clear();});
-        ServerLifecycleEvents.SERVER_STOPPED.register(server->store=null);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server->{flush();if(groves!=null)try{groves.flush();}catch(IOException e){LOG.error("Grove save failed",e);}attempts.clear();});
+        ServerLifecycleEvents.SERVER_STOPPED.register(server->{store=null;groves=null;});
 
         PlayerBlockBreakEvents.BEFORE.register((world,raw,pos,state,blockEntity)->{
             if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel serverLevel)||!inSurvival(world))return true;
@@ -158,6 +161,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             if(store==null){hint(p,"Skill progress unavailable. Try again later.");return false;}
             if(!ClaimsBridge.allowed(p,serverLevel,pos)){hint(p,"This resource is protected.");return false;}
             if(store.placed(dimensionId(world),pos.asLong()))return true; // no XP from placed resources
+            if(r.skill()==Skill.WOODCUTTING&&!validTreeLog(serverLevel,pos,state)){hint(p,"Harvest trees only at registered woodcutting groves or your verified grown farm trees.");return false;}
             Gear gear=RewardGear.read(p.getMainHandItem());
             int skillLevel=level(p,r.skill());
             boolean correct=p.hasCorrectToolForDrops(state);
@@ -184,7 +188,13 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             if(!(raw instanceof ServerPlayer p)||!inSurvival(world)||store==null)return;
             Attempt a=attempts.remove(p.getUUID());
             boolean wasPlaced=store.placed(dimensionId(world),pos.asLong());store.forgetPlaced(dimensionId(world),pos.asLong());
-            if(!wasPlaced&&active(p)&&a!=null&&a.packed==pos.asLong())award(p,a.skill,scaledXp(a.xp));
+            if(!wasPlaced&&active(p)&&a!=null&&a.packed==pos.asLong()){
+                award(p,a.skill,scaledXp(a.xp));
+                if(a.skill==Skill.WOODCUTTING&&world instanceof ServerLevel sl){
+                    if(FarmTreeBridge.grown(sl,pos))FarmTreeBridge.consume(sl,pos);
+                    if(groves!=null)try{groves.finishIfEmpty(sl,pos);}catch(IOException e){LOG.error("Grove cooldown save failed",e);}
+                }
+            }
         });
         // Combat XP is awarded once per genuine hostile-mob death from a
         // direct melee attack, including fists. No PvP/armor stand boosting.
@@ -209,14 +219,15 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             return InteractionResult.PASS;
         });
         UseBlockCallback.EVENT.register((raw,world,hand,hit)->{
-            if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel sl)||!active(p)
-                ||hand!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown())return InteractionResult.PASS;
+            if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel sl)||!active(p))return InteractionResult.PASS;
+            if(p.getItemInHand(hand).is(net.minecraft.world.item.Items.BONE_MEAL)&&isTreePlant(sl.getBlockState(hit.getBlockPos()))&&(!FarmTreeBridge.canGrow(sl,hit.getBlockPos())||!ClaimsBridge.allowed(p,sl,hit.getBlockPos()))){hint(p,"This tree is not an authorized planted tree in your own claim.");return InteractionResult.FAIL;}
+            if(hand!=InteractionHand.MAIN_HAND||!p.isShiftKeyDown())return InteractionResult.PASS;
             Gear gear=RewardGear.read(p.getMainHandItem());
             if(gear==null||gear.tier()!=Tier.GOLD)return InteractionResult.PASS;
             BlockPos pos=hit.getBlockPos();
             Resource r=resource(blockPath(sl.getBlockState(pos)));
             if(gear.kind()==Kind.AXE&&r!=null&&r.skill()==Skill.WOODCUTTING)
-                return fellTree(p,sl,pos);
+                return goldenHarvest(p,sl,pos);
             if(gear.kind()==Kind.PICKAXE&&r!=null&&r.ordinaryMidas())
                 return midas(p,sl,pos);
             return InteractionResult.PASS;
@@ -226,48 +237,66 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
 
     private static TreePlan.Point point(BlockPos p){return new TreePlan.Point(p.getX(),p.getY(),p.getZ());}
     private static BlockPos pos(TreePlan.Point p){return new BlockPos(p.x(),p.y(),p.z());}
-    private static InteractionResult fellTree(ServerPlayer player,ServerLevel level,BlockPos start){
-        if(store==null){hint(player,"Skill progress unavailable.");return InteractionResult.FAIL;}
-        String tree=blockPath(level.getBlockState(start));Resource r=resource(tree);
-        int wc=level(player,Skill.WOODCUTTING);
-        if(!treeLog(tree)||r==null||wc<Math.max(Tier.GOLD.required,r.level())){
-            hint(player,"Gold Tree Feller requires Woodcutting "+Math.max(Tier.GOLD.required,r==null?1:r.level())+" and a natural tree.");
-            return InteractionResult.FAIL;
-        }
+    public static boolean isTreePlant(BlockState state){
+        String path=blockPath(state);
+        return path.endsWith("_sapling")||path.equals("mangrove_propagule")||path.equals("azalea")||path.equals("flowering_azalea")||path.equals("crimson_fungus")||path.equals("warped_fungus");
+    }
+    public static boolean blockPlanting(ServerPlayer player,ServerLevel level,BlockPos pos,BlockState state){
+        return active(player)&&((isTreePlant(state)&&!FarmTreeBridge.canPlant(player,level,pos,state.getBlock()))||groves!=null&&groves.protectedPiece(level,pos));
+    }
+    public static boolean allowTreeGrowth(ServerLevel level,BlockPos pos){return !inSurvival(level)||FarmTreeBridge.canGrow(level,pos);}
+    private static boolean validTreeLog(ServerLevel level,BlockPos pos,BlockState state){return (groves!=null&&groves.eligible(level,pos,state))||FarmTreeBridge.grown(level,pos);}
+    public static boolean unregisterTree(ServerLevel level,BlockPos root){
+        if(groves==null||!inSurvival(level))return false;
+        try{return groves.unregister(level,root);}catch(IOException e){LOG.error("Unregister grove failed",e);return false;}
+    }
+    public static boolean registerTree(ServerLevel level,BlockPos start){
+        if(groves==null||store==null||!inSurvival(level)||!level.hasChunkAt(start))return false;
+        String tree=blockPath(level.getBlockState(start));Resource resource=resource(tree);
+        if(!treeLog(tree)||resource==null)return false;
         TreePlan.Grid grid=new TreePlan.Grid(){
             public boolean loaded(TreePlan.Point p){return level.hasChunkAt(pos(p));}
             public boolean sameLog(TreePlan.Point p){return tree.equals(blockPath(level.getBlockState(pos(p))));}
-            public boolean playerPlaced(TreePlan.Point p){return store.placed(dimensionId(level),pos(p).asLong());}
-            public boolean permitted(TreePlan.Point p){return ClaimsBridge.allowed(player,level,pos(p));}
+            public boolean playerPlaced(TreePlan.Point p){return false;} // trusted operator can register newly built grove nodes
+            public boolean permitted(TreePlan.Point p){return !groves.protectedPiece(level,pos(p));}
             public boolean leaves(TreePlan.Point p){BlockState s=level.getBlockState(pos(p));return s.is(BlockTags.LEAVES)||s.is(Blocks.NETHER_WART_BLOCK)||s.is(Blocks.WARPED_WART_BLOCK);}
-            public boolean soil(TreePlan.Point p){
-                String name=blockPath(level.getBlockState(pos(p)));
-                return Set.of("dirt","grass_block","coarse_dirt","rooted_dirt","podzol","mycelium","mud","moss_block","pale_moss_block","crimson_nylium","warped_nylium","netherrack").contains(name);
-            }
+            public boolean soil(TreePlan.Point p){String name=blockPath(level.getBlockState(pos(p)));return Set.of("dirt","grass_block","coarse_dirt","rooted_dirt","podzol","mycelium","mud","moss_block","pale_moss_block","crimson_nylium","warped_nylium","netherrack").contains(name);}
         };
-        List<TreePlan.Point> plan=TreePlan.collect(grid,point(start));
-        if(plan.isEmpty()){hint(player,"Tree Feller needs one complete, natural, unprotected tree.");return InteractionResult.FAIL;}
-        ItemStack original=player.getMainHandItem();
-        int broken=0;
+        List<BlockPos> plan=TreePlan.collect(grid,point(start)).stream().map(ProgressionMod::pos).toList();
+        if(plan.isEmpty())return false;
         try{
-            for(TreePlan.Point p:plan){
-                BlockPos target=pos(p);
-                if(!grid.sameLog(p)||grid.playerPlaced(p)||!grid.permitted(p))break;
-                // Vanilla drop rules, Fabric break listeners and each block's
-                // protection remain intact. A working copy prevents the
-                // flimsy axe breaking halfway; the one real axe is consumed
-                // once for the whole successful special.
-                ItemStack working=original.copy();working.setDamageValue(0);
-                player.setItemInHand(InteractionHand.MAIN_HAND,working);
-                if(!player.gameMode.destroyBlock(target)||grid.sameLog(p))break;
+            if(!groves.register(level,start,plan,resource.level()))return false;
+            for(BlockPos p:plan)store.forgetPlaced(dimensionId(level),p.asLong());
+            store.flush();return true;
+        }catch(IOException e){LOG.error("Register grove failed",e);return false;}
+    }
+    private static InteractionResult goldenHarvest(ServerPlayer player,ServerLevel level,BlockPos start){
+        if(store==null||groves==null){hint(player,"Grove progress unavailable.");return InteractionResult.FAIL;}
+        GroveStore.Node node=groves.at(level,start);Resource r=resource(blockPath(level.getBlockState(start)));
+        int wc=level(player,Skill.WOODCUTTING);
+        if(r==null||!validTreeLog(level,start,level.getBlockState(start))||wc<Math.max(Tier.GOLD.required,node==null?r.level():node.level)){
+            hint(player,"Golden Harvest requires Woodcutting 30 and an eligible registered or verified farm tree.");return InteractionResult.FAIL;
+        }
+        List<BlockPos> plan=node==null?FarmTreeBridge.node(level,start):groves.remaining(level,node);
+        if(plan.isEmpty()||plan.stream().anyMatch(p->store.placed(dimensionId(level),p.asLong())||!ClaimsBridge.allowed(player,level,p))){
+            hint(player,"Golden Harvest needs one unobstructed, permitted registered tree.");return InteractionResult.FAIL;
+        }
+        ItemStack original=player.getMainHandItem();int broken=0;
+        try{
+            for(BlockPos target:plan){
+                BlockState state=level.getBlockState(target);
+                if(!validTreeLog(level,target,state)||!ClaimsBridge.allowed(player,level,target))break;
+                ItemStack working=original.copy();working.setDamageValue(0);player.setItemInHand(InteractionHand.MAIN_HAND,working);
+                if(!player.gameMode.destroyBlock(target)||level.getBlockState(target).is(state.getBlock()))break;
                 broken++;
+                // Normal native break already awards one drop and one XP event. Only the bonus log is additional.
+                net.minecraft.world.level.block.Block.popResource(level,target,new ItemStack(state.getBlock().asItem()));
             }
         }finally{
-            if(broken>0)original.shrink(1);
-            player.setItemInHand(InteractionHand.MAIN_HAND,original);
+            if(broken>0)original.shrink(1);player.setItemInHand(InteractionHand.MAIN_HAND,original);
         }
-        if(broken>0){hint(player,"Tree Feller: "+broken+" logs. Your gold axe broke.");return InteractionResult.SUCCESS;}
-        hint(player,"Tree Feller was blocked; your axe was preserved.");return InteractionResult.FAIL;
+        if(broken>0){hint(player,"Golden Harvest: "+broken+" logs doubled. Your gold axe broke.");return InteractionResult.SUCCESS;}
+        hint(player,"Golden Harvest was blocked; your axe was preserved.");return InteractionResult.FAIL;
     }
 
     private static InteractionResult midas(ServerPlayer player,ServerLevel level,BlockPos pos){
@@ -317,6 +346,8 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             dispatcher.register(Commands.literal("skills").executes(ProgressionMod::show)
                 .then(Commands.literal("style").then(Commands.argument("style",StringArgument.word()).executes(ProgressionMod::selectStyle))));
             dispatcher.register(Commands.literal("ptgskills").executes(ProgressionMod::show)
+              .then(Commands.literal("registertree").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS)).then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->groveCommand(c,true))))
+              .then(Commands.literal("unregistertree").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS)).then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->groveCommand(c,false))))
               .then(Commands.literal("grant").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                 .then(Commands.argument("player",EntityArgument.player())
                   .then(Commands.argument("tier",StringArgument.word())
@@ -333,8 +364,14 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         }
         p.sendSystemMessage(Component.literal("Attack: select /skills style attack; successful hostile melee hits train that skill. Weapons unlock at 1/5/10/20/25/30/45/50/65/70/85/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
         p.sendSystemMessage(Component.literal("Health: hostile combat kills; begins at 10, +half-heart every 6 levels after 10. Strength: choose strength style, +1 damage every 12 levels after 1. Defence: choose defence style, up to 30% hostile attack reduction at 120."));
-        p.sendSystemMessage(Component.literal("Ranged: accurate ranged hits; Magic: successful spells. Current melee XP style: "+cap(combatStyle(p.getUUID()))+". All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
+        p.sendSystemMessage(Component.literal("Ranged: accurate ranged hits; Magic: successful spells. Current melee XP style: "+cap(combatStyle(p.getUUID()))+". All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe: Golden Harvest, sneak + use registered tree. Gold pickaxe: sneak + use natural stone."));
         return 1;
+    }
+    private static int groveCommand(CommandContext<CommandSourceStack> c,boolean add)throws CommandSyntaxException{
+        BlockPos pos=BlockPosArgument.getBlockPos(c,"pos");ServerLevel level=c.getSource().getLevel();
+        boolean ok=add?registerTree(level,pos):unregisterTree(level,pos);
+        if(!ok){c.getSource().sendFailure(Component.literal("Tree node operation failed; ensure a loaded complete isolated tree."));return 0;}
+        c.getSource().sendSuccess(()->Component.literal(add?"Tree node registered.":"Tree node unregistered."),true);return 1;
     }
     private static int selectStyle(CommandContext<CommandSourceStack> context)throws CommandSyntaxException{
         ServerPlayer player=context.getSource().getPlayerOrException();String style=StringArgument.getString(context,"style");

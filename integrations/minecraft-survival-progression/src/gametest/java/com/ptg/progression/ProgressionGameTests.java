@@ -27,6 +27,7 @@ public final class ProgressionGameTests {
         ServerPlayer mock=h.makeMockServerPlayerInLevel();
         ServerPlayer p=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"PTGTest"),net.minecraft.server.level.ClientInformation.createDefault());
         p.connection=mock.connection; // test-only no-op transport; actual Survival ServerPlayer, not creative mock subclass
+        try{Field loaded=net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("clientLoadedTimeoutTimer");loaded.setAccessible(true);loaded.setInt(p.connection,0);}catch(ReflectiveOperationException e){throw new IllegalStateException(e);}
         p.setGameMode(GameType.SURVIVAL);
         h.assertTrue(ProgressionMod.active(p),"fixture inactive: mode="+p.gameMode()+", dimension="+p.level().dimension());
         h.moveTo(p,2,2,2);
@@ -206,19 +207,36 @@ public final class ProgressionGameTests {
         h.assertTrue(p.level().getBlockState(b).is(Blocks.STONE)&&!p.getMainHandItem().isEmpty(),"cooldown failed or wrongly consumed pick");
         h.succeed();
     }
-    @GameTest public void wholeTreeConsumesOneAxe(GameTestHelper h){
+    @GameTest public void goldenHarvestDoublesRegisteredTree(GameTestHelper h){
         ServerPlayer p=player(h);level(p,Skill.WOODCUTTING,30);
         h.setBlock(4,1,4,Blocks.DIRT);
         for(int y=2;y<=5;y++)h.setBlock(4,y,4,Blocks.OAK_LOG);
         h.setBlock(5,5,4,Blocks.OAK_LEAVES);
         BlockPos root=h.absolutePos(new BlockPos(4,2,4));
         p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.GOLDEN_AXE));
+        h.assertFalse(p.gameMode.destroyBlock(root),"unregistered tree could be harvested");
+        h.assertTrue(ProgressionMod.registerTree(p.level(),root),"world-builder tree registration failed");
         long xp=ProgressionMod.skillXp(p.getUUID(),"woodcutting");
         special(p,root);
-        h.assertTrue(p.getMainHandItem().isEmpty(),"Tree Feller failed to consume axe");
+        h.assertTrue(p.getMainHandItem().isEmpty(),"Golden Harvest failed to consume axe");
         for(int y=2;y<=5;y++)h.assertTrue(p.level().getBlockState(h.absolutePos(new BlockPos(4,y,4))).isAir(),"a connected log remained");
         h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"woodcutting")==xp+scaledXp(40),"tree logs did not award exactly four valid breaks");
+        var drops=p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,new net.minecraft.world.phys.AABB(root).inflate(6));
+        int logs=drops.stream().filter(e->e.getItem().is(Items.OAK_LOG)).mapToInt(e->e.getItem().getCount()).sum();
+        h.assertTrue(logs==8,"Golden Harvest did not yield exactly double logs: "+logs);
+        try{Field field=ProgressionMod.class.getDeclaredField("groves");field.setAccessible(true);GroveStore data=(GroveStore)field.get(null);
+            GroveStore.Node node=data.at(p.level(),root);h.assertTrue(node!=null&&node.readyAt>System.currentTimeMillis(),"regrowth cooldown not persisted");
+            node.readyAt=System.currentTimeMillis()-1;data.tick(p.level().getServer());
+            h.assertTrue(p.level().getBlockState(root).is(Blocks.OAK_LOG)&&node.readyAt==0,"registered tree did not regrow");
+        }catch(Exception e){throw new IllegalStateException(e);}
         h.succeed();
+    }
+    @GameTest public void saplingPlantingAndGrowthDenied(GameTestHelper h){
+        ServerPlayer p=player(h);h.setBlock(3,1,2,Blocks.DIRT);BlockPos soil=h.absolutePos(new BlockPos(3,1,2));
+        h.assertTrue(ProgressionMod.blockPlanting(p,p.level(),soil.above(),Blocks.OAK_SAPLING.defaultBlockState()),"sapling placement not gated");
+        h.setBlock(3,2,2,Blocks.OAK_SAPLING);BlockPos sapling=soil.above();
+        ((net.minecraft.world.level.block.SaplingBlock)Blocks.OAK_SAPLING).advanceTree(p.level(),sapling,p.level().getBlockState(sapling),p.level().getRandom());
+        h.assertTrue(p.level().getBlockState(sapling).is(Blocks.OAK_SAPLING),"sapling growth was not prevented");h.succeed();
     }
     @GameTest public void swipeDropsVictimsHeldItemWithDurabilityCost(GameTestHelper h){
         ServerPlayer p=player(h);level(p,Skill.ATTACK,30);
