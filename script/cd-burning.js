@@ -1,3 +1,4 @@
+import {progressFromLog} from "./cd-burn-progress.mjs";
 import {auth,db,usingLocalFirebaseEmulators} from "./firebase.js";
 import {watchOwnerRole} from "./staff-auth.js";
 import {isActiveOwner} from "./owner-access.js";
@@ -37,6 +38,7 @@ $("export").onclick=async()=>{try{await owner();if(!allowed||!job||$("export").d
 watchOwnerRole(async ok=>{const g=++generation;allowed=false;job=null;overrides.clear();$("studio").hidden=true;$("export").disabled=true;if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}try{await owner();const [a,s,p]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true}),getAudioIndex({refresh:true})]);if(g!==generation)return;records=a.docs.map(d=>d.data()).filter(x=>x.name).sort((x,y)=>x.name.localeCompare(y.name));songs=s;paths=p;$("album").replaceChildren(new Option("Choose album","-1"),...records.map((x,i)=>new Option(x.name,String(i))));allowed=true;$("studio").hidden=false;$("status").textContent="Choose an album.";restorePair();}catch(e){$("status").textContent=e.message;}});
 
 const bridgeURL="http://127.0.0.1:47821";
+let progressState=null;
 let pairing="",connected=false,bridgeJob=null,pollTimer=null,polling=false,requestBusy=false;
 function updateBurnControls(){
  $("start-burn").disabled=!allowed||!connected||!job||$("export").disabled||requestBusy||!!bridgeJob?.running;
@@ -60,10 +62,14 @@ function showBridge(result){
  connected=true;bridgeJob=result.job;
  if(refresh)void refreshLibrary();
  const j=bridgeJob,p=j?.prompt;
- $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Album prepared and saved locally. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished. Read the verification output below."):"Stopped. Check the recording log before trying again.";
- const log=$("burn-log"),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
- log.textContent=j?.log||"";
- if(atBottom)log.scrollTop=log.scrollHeight;
+ $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Album prepared and saved locally. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished."):"Stopped. Check the error below before trying again.";
+ progressState=progressFromLog(j,progressState);
+ const {percent,errors}=progressState;
+ $("burn-progress").hidden=!j;
+ $("burn-percent-bar").value=percent;
+ $("burn-percent").textContent=percent+"%";
+ $("burn-errors").hidden=!errors.length;
+ $("burn-errors").textContent=errors.join("\n");
  $("burn-prompt").hidden=!p;
  if(p){$("prompt-text").textContent=p.message;$("confirm-burn").textContent=p.phase==="reload"?"Disc reloaded — continue":"Burn CD now";$("confirm-burn").disabled=requestBusy;$("cancel-burn").disabled=requestBusy;}
  updateBurnControls();
@@ -89,7 +95,7 @@ function restorePair(){
 }
 $("forget-pair").onclick=()=>{
  try{localStorage.removeItem("ptg-cd-pair:"+auth.currentUser.uid);}catch{}
- pairing="";connected=false;bridgeJob=null;$("burn-prompt").hidden=true;$("bridge-status").textContent="Pairing forgotten.";updateBurnControls();
+ pairing="";connected=false;bridgeJob=null; $("burn-progress").hidden=true;$("burn-errors").hidden=true;$("burn-prompt").hidden=true;$("bridge-status").textContent="Pairing forgotten.";updateBurnControls();
 };
 async function startBurn(dryRun){
  if($("start-burn").disabled)return;

@@ -7,6 +7,7 @@ param(
  [switch]$SkipSimulation,[switch]$DryRun,[ValidateRange(1,25)][int]$Copies=1,[string]$MasterDir
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'Wait-BlankDisc.ps1')
 function Quote-Text([string]$s){
  if([string]::IsNullOrWhiteSpace($s) -or $s -match '[\x00-\x1f\x7f]' -or $s.Contains('"') -or $s.Contains('\')){throw 'Unsupported CD-Text characters; no disc written.'}
  return '"'+$s+'"'
@@ -30,6 +31,17 @@ try{
  if([int]$probe.CurrentPhysicalMediaType -notin @(2,3)){throw 'Insert CD-R or CD-RW, not DVD. No disc written.'}
  return [long]$probe.FreeSectorsOnMedia
 }finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($probe)}
+}
+function Get-RecognizedBlankCapacity {
+ $capacity=Get-BlankCapacity
+ $previousPreference=$ErrorActionPreference
+ try{
+  $ErrorActionPreference='Continue'
+  $check=@(& $Engine disk-info --device $Device 2>&1 | ForEach-Object { $_.ToString() })
+  $checkExit=$LASTEXITCODE
+ }finally{$ErrorActionPreference=$previousPreference}
+ if($checkExit -ne 0 -or ($check -join ' ') -notmatch 'CD-R empty\s*:\s*yes'){throw 'Disc was not confirmed blank by the recording engine.'}
+ return $capacity
 }
 Push-Location -LiteralPath $Directory
 try{
@@ -65,34 +77,30 @@ try{
  for($copy=1;$copy -le $Copies;$copy++){
  if($copy -gt 1){
   if((Read-BurnAnswer 'reload' "Insert a NEW blank disc for copy $copy of $Copies." 'READY') -cne 'READY'){throw 'Batch cancelled; earlier discs unchanged.'}
-  Start-Sleep -Seconds 5
+  Write-Host 'PTG_PHASE reload'
  }
- $capacity=Get-BlankCapacity
+ Write-Host "PTG_DISC_START $copy $Copies"
+ $capacity=Wait-BlankDisc { Get-RecognizedBlankCapacity }
  if($sectors -gt $capacity){throw "Album exceeds available CD capacity ($sectors / $capacity sectors). No disc written."}
  Write-Host ("Album duration approximately {0:N2} minutes; capacity {1:N2} minutes." -f ($sectors/4500),($capacity/4500))
- Invoke-Dao @('disk-info','--device',$Device)
  if(!$SkipSimulation -and $copy -eq 1){
+ Write-Host 'PTG_PHASE simulate'
  Write-Host 'Starting laser-off simulation. This does not write music to the disc.'
  Invoke-Dao @('simulate','--device',$Device,'album.toc')
  Write-Host 'Simulation passed. CD-Text is included in the mastering layout.'
  Write-Host 'Manually eject the disc, reinsert the SAME disc, and close the tray fully.'
  if((Read-BurnAnswer 'reload' 'Eject and reinsert the same blank disc, then confirm that the tray is closed.' 'READY') -cne 'READY'){throw 'Cancelled; no disc written.'}
- Start-Sleep -Seconds 5
- $previousPreference=$ErrorActionPreference
- try{
-  $ErrorActionPreference='Continue'
-  $check=@(& $Engine disk-info --device $Device 2>&1 | ForEach-Object { $_.ToString() })
-  $checkExit=$LASTEXITCODE
- }finally{$ErrorActionPreference=$previousPreference}
- $check | ForEach-Object {Write-Host $_}
- if($checkExit -ne 0 -or ($check -join ' ') -notmatch 'CD-R empty\s*:\s*yes'){throw 'Reloaded disc was not confirmed blank. No disc written.'}
+ Write-Host 'PTG_PHASE reload'
+ $null=Wait-BlankDisc { Get-RecognizedBlankCapacity }
  }
- $capacity=Get-BlankCapacity
+ $capacity=Wait-BlankDisc { Get-RecognizedBlankCapacity }
  if($capacity -lt $sectors){throw 'Disc capacity changed; no further disc written.'}
  if((Read-BurnAnswer 'burn' "Confirm physical recording of copy $copy of $Copies with CD-Text." 'BURN') -cne 'BURN'){throw 'Cancelled; no disc written.'}
- $capacity=Get-BlankCapacity
+ $capacity=Wait-BlankDisc { Get-RecognizedBlankCapacity }
  if($capacity -lt $sectors){throw 'Disc capacity changed after confirmation; no further disc written.'}
+ Write-Host 'PTG_PHASE write'
  Invoke-Dao @('write','--device',$Device,'album.toc')
+ Write-Host 'PTG_PHASE verify'
  Write-Host 'Audio CD writing completed. Reading CD-Text back from disc.'
  try{
   Remove-Item -LiteralPath 'verified.toc' -Force -ErrorAction SilentlyContinue

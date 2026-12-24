@@ -4,11 +4,15 @@ on:
     paths:
       - 'tools/cd-burning/**'
       - 'script/cd-burning.js'
+      - 'script/cd-burn-progress.mjs'
+      - 'tests/cd-burn-progress.test.mjs'
       - '.github/workflows/cd-burning-checks.yml'
   pull_request:
     paths:
       - 'tools/cd-burning/**'
       - 'script/cd-burning.js'
+      - 'script/cd-burn-progress.mjs'
+      - 'tests/cd-burn-progress.test.mjs'
       - '.github/workflows/cd-burning-checks.yml'
   workflow_dispatch:
 jobs:
@@ -25,3 +29,6 @@ jobs:
       - name: Parse browser module
         shell: pwsh
         run: Get-Content -Raw script/cd-burning.js | node --input-type=module --check
+
+      - name: Test burn progress
+        run: node --test tests/cd-burn-progress.test.mjs
