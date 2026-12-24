@@ -28,7 +28,7 @@ public final class RangedGate {
         if(item.is(Items.ARROW)||item.is(Items.TIPPED_ARROW)||item.is(Items.SPECTRAL_ARROW))return Math.max(1,fletching(item));
         return 0;
     }
-    static boolean allowedAmmo(ServerPlayer player,ItemStack weapon){
+    public static boolean allowedAmmo(ServerPlayer player,ItemStack weapon){
         if(!weapon.is(Items.BOW)&&!weapon.is(Items.CROSSBOW))return true;
         ItemStack ammo=player.getProjectile(weapon);
         return ammo.isEmpty()||ProgressionMod.allowedRanged(player,ammo);
