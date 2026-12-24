@@ -111,6 +111,14 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         catch(IOException e){LOG.error("Survival progression save failed; will retry without replacing old save.",e);}
     }
     public static String blockPath(BlockState state){return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();}
+    /** Fail closed origin lookup for authoritative cooperating server mods. */
+    public static boolean isPlayerPlaced(ServerLevel level,BlockPos pos){return store==null||!inSurvival(level)||store.placed(dimensionId(level),pos.asLong());}
+    /** Snapshot BEFORE a real vanilla break; the caller must still await the AFTER event. */
+    public static boolean eligibleNaturalCopper(ServerPlayer player,ServerLevel level,BlockPos pos,BlockState state){
+        String path=blockPath(state);
+        if(!active(player)||player.level()!=level||(!path.equals("copper_ore")&&!path.equals("deepslate_copper_ore"))||isPlayerPlaced(level,pos)||!ClaimsBridge.allowed(player,level,pos))return false;
+        return canHarvest(resource(path),RewardGear.read(player.getMainHandItem()),level(player,Skill.MINING),player.hasCorrectToolForDrops(state),false);
+    }
     public static void recordPlacement(ServerLevel level,BlockPos pos,BlockState state){
         // Includes creative/admin placed blocks; no skill XP can be earned by
         // moving a natural resource into a player's inventory and re-placing it.
@@ -302,7 +310,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             long xp=store.player(p.getUUID()).xp(skill);int lvl=level(p,skill);
             p.sendSystemMessage(Component.literal(cap(skill.name())+" "+lvl+"/120 · "+xp+" XP"+(lvl==MAX_LEVEL?" · MAX":" · next: "+threshold(lvl+1))));
         }
-        p.sendSystemMessage(Component.literal("Attack: select /skills style attack; successful hostile melee hits train that skill. Weapons unlock at 1/10/20/30/50/70/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
+        p.sendSystemMessage(Component.literal("Attack: select /skills style attack; successful hostile melee hits train that skill. Weapons unlock at 1/5/10/20/25/30/45/50/65/70/85/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
         p.sendSystemMessage(Component.literal("Health: hostile melee kills; begins at 10, +half-heart every 6 levels after 10. Strength: choose strength style, +1 damage every 12 levels after 1. Defence: choose defence style, up to 30% hostile attack reduction at 120."));
         p.sendSystemMessage(Component.literal("Current combat XP style: "+cap(combatStyle(p.getUUID()))+". All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
         return 1;

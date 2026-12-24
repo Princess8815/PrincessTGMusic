@@ -15,8 +15,11 @@ Six separate skill XP balances saved per authenticated server player UUID (Flood
 | Steel (smithing) | 25 |
 | Gold | 30 |
 | Emerald (quest reward hook) | 30 |
+| Mithril (smithing) | 45 |
 | Diamond | 50 |
+| Adamant (smithing) | 65 |
 | Obsidian (minigame reward hook) | 70 |
+| Runite (smithing) | 85 |
 | Netherite | 90 |
 | Titans (boss reward hook) | 99 |
 | God (boss reward hook) | 120 |
@@ -25,7 +28,7 @@ Every sword, axe and pickaxe uses Attack when fighting. A locked tool executes t
 
 Natural tree levels: oak 1, birch 10, poplar 15, spruce 20, jungle 30, acacia 40, dark oak 50, cherry 70, mangrove 90, crimson 99, warped/pale oak 120. Nether-native trees use the same restrictions in the Nether. Mining natural rocks and ores progresses from stone 1, coal 5, copper/deepslate 10, iron 20, gold/emerald 30, lapis 35, redstone 40, diamond 50, obsidian 70, crying obsidian/ancient debris 90, amethyst clusters 99 and amethyst blocks 120. Vanilla Nether and End use the same progression; custom dimensions remain unchanged. Vanilla material/drop requirements still apply.
 
-Server-only smithing recipe authoring can call `RewardGear.smithing(String tier,String kind)` to supply Bronze/Steel tools. Bronze requires skill level 5, 100 durability; Steel 25, 350 durability. This hook cannot mint reward-only tools and does not grant items to players by itself; actual recipes are owned by the Smithing module. Reward-only Emerald/Obsidian/Titans/God items have unique immutable server-side custom-data tier tags, visible names/lore and improved durability, damage and gathering speed atop vanilla item data components. A renamed vanilla sword does not become a special item. Actual quest/minigame/boss content is not fabricated; administrators can test the reward hook `/ptgskills grant <player> <emerald|obsidian|titans|god> <sword|axe|pickaxe>`, or integrate `RewardGear.reward(Tier,Kind)` in their authoritative reward logic later.
+Server-only smithing recipe authoring can call `RewardGear.smithing(String tier,String kind)` to supply Bronze, Steel, Mithril, Adamant and Runite tools. They require level 5/25/45/65/85 and have durability 100/350/900/1700/1950 respectively. This hook cannot mint reward-only tools and does not grant items to players by itself; actual recipes are owned by the Smithing module. External cooperating drops can use `ProgressionMod.eligibleNaturalCopper(ServerPlayer,ServerLevel,BlockPos,BlockState)` before actual block break and award tin only after success; `isPlayerPlaced` fails closed if unavailable. Reward-only Emerald/Obsidian/Titans/God items have unique immutable server-side custom-data tier tags, visible names/lore and improved durability, damage and gathering speed atop vanilla item data components. A renamed vanilla sword does not become a special item. Actual quest/minigame/boss content is not fabricated; administrators can test the reward hook `/ptgskills grant <player> <emerald|obsidian|titans|god> <sword|axe|pickaxe>`, or integrate `RewardGear.reward(Tier,Kind)` in their authoritative reward logic later.
 
 ## Deliberate gold abilities
 - **Gold Swipe:** Sneak + attack at full vanilla charge with Attack 30; successful damage against a surviving target holding an item drops its main-hand stack intact on the ground, where it can be recovered. The sword suffers 16 extra durability beyond the ordinary swing. No effect on a blocked/failed hit. No extra durability to normal attacks.

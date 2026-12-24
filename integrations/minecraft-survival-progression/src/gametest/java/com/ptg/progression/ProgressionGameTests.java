@@ -104,10 +104,10 @@ public final class ProgressionGameTests {
         h.succeed();
     }
     @GameTest public void smithingCreatesOnlyAuthorizedMetalTiers(GameTestHelper h){
-        for(Tier t:new Tier[]{Tier.BRONZE,Tier.STEEL})for(Kind kind:Kind.values()){
+        for(Tier t:new Tier[]{Tier.BRONZE,Tier.STEEL,Tier.MITHRIL,Tier.ADAMANT,Tier.RUNITE})for(Kind kind:Kind.values()){
             ItemStack item=RewardGear.smithing(t.name(),kind.name());
             h.assertTrue(new Gear(t,kind).equals(RewardGear.read(item)),"smithing metal not recognized");
-            h.assertTrue(item.getMaxDamage()==(t==Tier.BRONZE?100:350),"custom smithing durability mismatch");
+            h.assertTrue(item.getMaxDamage()==switch(t){case BRONZE->100;case STEEL->350;case MITHRIL->900;case ADAMANT->1700;case RUNITE->1950;default->0;},"custom smithing durability mismatch");
         }
         boolean rejected=false;try{RewardGear.smithing("GOD","SWORD");}catch(IllegalArgumentException e){rejected=true;}
         h.assertTrue(rejected,"smithing granted boss reward");h.succeed();
@@ -145,6 +145,15 @@ public final class ProgressionGameTests {
         h.setBlock(5,1,2,Blocks.DIAMOND_ORE);
         h.assertFalse(p.gameMode.destroyBlock(h.absolutePos(new BlockPos(5,1,2))),"locked ore was mined");
         h.succeed();
+    }
+    @GameTest public void tinOriginProofRequiresNaturalAuthorizedCopper(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.MINING,10);
+        h.setBlock(3,1,2,Blocks.COPPER_ORE);BlockPos target=h.absolutePos(new BlockPos(3,1,2));
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.STONE_PICKAXE));
+        h.assertTrue(ProgressionMod.eligibleNaturalCopper(p,p.level(),target,p.level().getBlockState(target)),"eligible natural copper not detected");
+        ProgressionMod.recordPlacement(p.level(),target,p.level().getBlockState(target));
+        h.assertTrue(ProgressionMod.isPlayerPlaced(p.level(),target),"origin not tracked");
+        h.assertFalse(ProgressionMod.eligibleNaturalCopper(p,p.level(),target,p.level().getBlockState(target)),"placed copper would award tin");h.succeed();
     }
     @GameTest public void midasRealGoldAndCooldown(GameTestHelper h){
         ServerPlayer p=player(h);level(p,Skill.MINING,30);store().player(p.getUUID()).midasReadyAt=0;

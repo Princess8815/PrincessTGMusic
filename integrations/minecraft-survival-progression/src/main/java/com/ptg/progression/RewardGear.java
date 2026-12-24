@@ -37,16 +37,16 @@ public final class RewardGear {
         return customGear(tier,kind);
     }
     public static ItemStack smithing(String tier,String kind){return smithing(Tier.valueOf(tier.toUpperCase(Locale.ROOT)),Kind.valueOf(kind.toUpperCase(Locale.ROOT)));}
-    public static ItemStack smithing(Tier tier,Kind kind){if(!tier.smithable())throw new IllegalArgumentException("Only Bronze and Steel may use smithing output.");return customGear(tier,kind);}
+    public static ItemStack smithing(Tier tier,Kind kind){if(!tier.smithable())throw new IllegalArgumentException("Only Bronze, Steel, Mithril, Adamant or Runite may use smithing output.");return customGear(tier,kind);}
     private static Item carrierFor(Tier tier,Kind kind){return switch(tier){
             case BRONZE->switch(kind){case SWORD->Items.STONE_SWORD;case AXE->Items.STONE_AXE;case PICKAXE->Items.STONE_PICKAXE;};
-            case STEEL->switch(kind){case SWORD->Items.IRON_SWORD;case AXE->Items.IRON_AXE;case PICKAXE->Items.IRON_PICKAXE;};
+            case STEEL,MITHRIL->switch(kind){case SWORD->Items.IRON_SWORD;case AXE->Items.IRON_AXE;case PICKAXE->Items.IRON_PICKAXE;};
             case EMERALD->switch(kind){case SWORD->Items.IRON_SWORD;case AXE->Items.IRON_AXE;case PICKAXE->Items.IRON_PICKAXE;};
-            case OBSIDIAN->switch(kind){case SWORD->Items.DIAMOND_SWORD;case AXE->Items.DIAMOND_AXE;case PICKAXE->Items.DIAMOND_PICKAXE;};
+            case OBSIDIAN,ADAMANT,RUNITE->switch(kind){case SWORD->Items.DIAMOND_SWORD;case AXE->Items.DIAMOND_AXE;case PICKAXE->Items.DIAMOND_PICKAXE;};
             case TITANS,GOD->switch(kind){case SWORD->Items.NETHERITE_SWORD;case AXE->Items.NETHERITE_AXE;case PICKAXE->Items.NETHERITE_PICKAXE;};
             default->throw new IllegalArgumentException("Invalid reward tier");
         };}
-    private static int durability(Tier tier){return switch(tier){case BRONZE->100;case STEEL->350;case EMERALD->450;case OBSIDIAN->2200;case TITANS->3200;case GOD->6000;default->throw new IllegalArgumentException();};}
+    private static int durability(Tier tier){return switch(tier){case BRONZE->100;case STEEL->350;case MITHRIL->900;case ADAMANT->1700;case RUNITE->1950;case EMERALD->450;case OBSIDIAN->2200;case TITANS->3200;case GOD->6000;default->throw new IllegalArgumentException();};}
     private static ItemStack customGear(Tier tier,Kind kind){
         ItemStack s=new ItemStack(carrierFor(tier,kind));
         CompoundTag tag=new CompoundTag();
@@ -59,7 +59,7 @@ public final class RewardGear {
             Component.literal(tier.rewardOnly?"PrincessTG Survival reward gear":"PrincessTG Survival smithing gear")
         )));
         s.set(DataComponents.MAX_DAMAGE,durability(tier));
-        double swordDamage=switch(tier){case BRONZE->3.5;case STEEL->5.5;case EMERALD->6;case OBSIDIAN->10;case TITANS->13;case GOD->17;default->0;};
+        double swordDamage=switch(tier){case BRONZE->3.5;case STEEL->5.5;case MITHRIL->5.8;case ADAMANT->6.5;case RUNITE->6.85;case EMERALD->6;case OBSIDIAN->10;case TITANS->13;case GOD->17;default->0;};
         double damage=switch(kind){case SWORD->swordDamage;case AXE->swordDamage+(tier.smithable()?3:2);case PICKAXE->Math.max(2,swordDamage-(tier==Tier.BRONZE?1:2));};
         double speed=switch(kind){case SWORD->-2.4;case AXE->-3.0;case PICKAXE->-2.8;};
         s.set(DataComponents.ATTRIBUTE_MODIFIERS,ItemAttributeModifiers.builder()
@@ -68,7 +68,7 @@ public final class RewardGear {
             .build());
         if(kind!=Kind.SWORD){
             Tool original=s.get(DataComponents.TOOL);
-            float factor=switch(tier){case BRONZE->.85f;case STEEL->1.10f;case EMERALD->1.15f;case OBSIDIAN->1.3f;case TITANS->1.5f;case GOD->1.9f;default->1f;};
+            float factor=switch(tier){case BRONZE->.85f;case STEEL->1.10f;case MITHRIL->1.25f;case ADAMANT->1.10f;case RUNITE->1.2f;case EMERALD->1.15f;case OBSIDIAN->1.3f;case TITANS->1.5f;case GOD->1.9f;default->1f;};
             if(original!=null)s.set(DataComponents.TOOL,new Tool(
                 original.rules().stream().map(r->new Tool.Rule(r.blocks(),r.speed().map(v->v*factor),r.correctForDrops())).toList(),
                 original.defaultMiningSpeed(),original.damagePerBlock(),original.canDestroyBlocksInCreative()));
