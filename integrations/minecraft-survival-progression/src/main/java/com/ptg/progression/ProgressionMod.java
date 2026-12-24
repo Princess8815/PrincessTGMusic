@@ -54,8 +54,8 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static final Map<LivingEntity,Integer> combatBudget=new WeakHashMap<>();
     private record Attempt(long packed,Skill skill,int xp) {}
     private static final Map<UUID,Attempt> attempts=new HashMap<>();
-    public static boolean inSurvival(Level level){var d=level.dimension();return d.equals(Level.OVERWORLD)||d.equals(Level.NETHER)||d.equals(Level.END);}
-    private static String dimensionId(Level level){return level.dimension().equals(Level.NETHER)?"nether":level.dimension().equals(Level.END)?"end":"overworld";}
+    public static boolean inSurvival(Level level){var d=level.dimension();return d.equals(Level.OVERWORLD)||d.equals(Level.NETHER)||d.equals(Level.END)||d.identifier().toString().equals("ptg:claims")||d.identifier().toString().equals("ptg:houses");}
+    private static String dimensionId(Level level){return level.dimension().equals(Level.NETHER)?"nether":level.dimension().equals(Level.END)?"end":level.dimension().equals(Level.OVERWORLD)?"overworld":level.dimension().identifier().toString();}
     public static boolean active(ServerPlayer player){return inSurvival(player.level())&&player.gameMode()==GameType.SURVIVAL;}
     public static int skillLevel(UUID id,String skill){
         try{return store==null?0:store.level(id,Skill.valueOf(skill.toUpperCase(Locale.ROOT)));}
