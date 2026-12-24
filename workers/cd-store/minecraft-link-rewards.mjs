@@ -1,6 +1,7 @@
 // Trusted Worker only. The actual PrincessTG website wallet is the sole balance.
 // No client writes, membership multiplier, local Minecraft currency or user-provided amount.
 import {accessToken} from "./rewards.js";
+import {purchasedBankSlots} from "./minecraft-bank-slots.mjs";
 import {scheduledMembership,membershipGrants,asTime} from "../../script/membership-schedule.mjs";
 
 export const LINK_BONUS=500;
@@ -184,7 +185,7 @@ export function paidMembership(doc,now=Date.now()){
 export async function linkedMembership(env,{edition,id},{storageFactory=firebaseStorage,now=Date.now()}={}){
  if(!linkProfileEnabled(env)||env.MINECRAFT_MEMBERSHIP_ENABLED!=="yes")fail("Membership verification is not open yet.");
  const find=()=>env.ORDERS.prepare("SELECT uid,linked_at FROM minecraft_links WHERE edition=? AND minecraft_id=?").bind(edition,id).first();
- const free={tier:"free",validUntil:now+20000},row=await find();if(!row)return free;
+ const free={tier:"free",validUntil:now+20000,extraSlots:0},row=await find();if(!row)return free;
  const storage=await storageFactory(env);
  if(await storage.verifyAuth(row.uid)!=="active")return free;
  const p=paths(row.uid);
@@ -199,6 +200,7 @@ export async function linkedMembership(env,{edition,id},{storageFactory=firebase
   const mode=override?.fields?.mode?.stringValue;
   complimentary=!override||["actual","paid"].includes(mode);
  }
+ const extraSlots=await purchasedBankSlots(env,row.uid);
  const current=await find();if(!current||current.uid!==row.uid||current.linked_at!==row.linked_at)return free;
- return complimentary?{tier:"marina",validUntil:now+20000}:paidMembership(membership,now);
+ return {...(complimentary?{tier:"marina",validUntil:now+20000}:paidMembership(membership,now)),extraSlots};
 }

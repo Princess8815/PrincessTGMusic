@@ -9,7 +9,7 @@ const J1="1b661044-c145-4687-8266-3550b847e42c",J2="db0804b9-119c-4aac-8f26-a2fa
 const root="projects/fixture/databases/(default)/documents";
 const s=stringValue=>({stringValue});
 const integer=integerValue=>({integerValue:String(integerValue)});
-const schemas=["0007_minecraft_account_links.sql","0008_minecraft_link_rewards.sql"].map(f=>readFileSync(new URL("../migrations/"+f,import.meta.url),"utf8")).join("\n");
+const schemas=["0007_minecraft_account_links.sql","0008_minecraft_link_rewards.sql","0009_minecraft_bank_slots.sql"].map(f=>readFileSync(new URL("../migrations/"+f,import.meta.url),"utf8")).join("\n");
 function firestore(){
  let version=0,hook=null,throwNext=false,lostResponse=false;
  const docs=new Map(),auth=new Map(),commits=[];
@@ -225,4 +225,16 @@ test("private membership route verifies link/auth/current actual paid or live co
  assert.equal((await query()).tier,"marina");
  f.fs.auth.set("alice","inactive");assert.equal((await query()).tier,"free");
  f.fs.auth.set("alice","active");await f.site("alice","unlink",{edition:"java",minecraftId:J1});assert.equal((await query()).tier,"free");
+});
+
+
+test("verified membership lookup includes paid permanent bank slots even at free tier and excludes revoked/unlinked",async()=>{
+ const f=integration();f.fs.user("alice",0);await f.link("alice");f.env.MINECRAFT_MEMBERSHIP_ENABLED="yes";f.env.MINECRAFT_BANK_ENTITLEMENTS_ENABLED="yes";
+ const query=()=>linkedMembership(f.env,{edition:"java",id:J1},{now:t0,storageFactory:async()=>f.fs});
+ f.db.prepare("INSERT INTO minecraft_bank_slot_orders(id,uid,units,created_at,updated_at,status) VALUES(?,?,?,?,?,?)").run(J2,"alice",3,t0,t0,"paid");
+ assert.deepEqual(await query(),{tier:"free",validUntil:t0+20000,extraSlots:150});
+ f.db.prepare("UPDATE minecraft_bank_slot_orders SET status='revoked' WHERE id=?").run(J2);
+ assert.equal((await query()).extraSlots,0);
+ f.db.prepare("UPDATE minecraft_bank_slot_orders SET status='paid' WHERE id=?").run(J2);await f.site("alice","unlink",{edition:"java",minecraftId:J1});
+ assert.equal((await query()).extraSlots,0);
 });

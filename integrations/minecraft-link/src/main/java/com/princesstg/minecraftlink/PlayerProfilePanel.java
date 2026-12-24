@@ -136,6 +136,13 @@ public final class PlayerProfilePanel {
                 int level=((Number)c.getMethod("constructionLevel",UUID.class).invoke(null,player)).intValue();
                 return xp<0||level<1?null:new Skill(xp,level);
             }
+            if(key.equals("SUMMONING")){
+                if(!FabricLoader.getInstance().isModLoaded("ptg_summoning"))return null;
+                Class<?> c=Class.forName("com.ptg.summoning.SummoningProgression");
+                long xp=((Number)c.getMethod("getXp",UUID.class,String.class).invoke(null,player,"summoning")).longValue();
+                int level=((Number)c.getMethod("getLevel",UUID.class,String.class).invoke(null,player,"summoning")).intValue();
+                return xp<0||level<1?null:new Skill(xp,level);
+            }
             if(key.equals("FARMING")){
                 if(!FabricLoader.getInstance().isModLoaded("ptg-farming"))return null;
                 Class<?> c=Class.forName("com.ptg.farming.FarmingMod");
@@ -239,7 +246,7 @@ public final class PlayerProfilePanel {
             display.setItem(14,skillLabel(owner,Items.IRON_PICKAXE,"Mining","MINING"));
             display.setItem(15,skillLabel(owner,Items.BOW,"Ranged","RANGED"));
             display.setItem(16,skillLabel(owner,Items.BLAZE_ROD,"Magic","MAGIC"));
-            display.setItem(17,label(Items.ANVIL,"More skills →",ChatFormatting.AQUA,"Construction, Fishing, Cooking, Smithing","Fletching, Runecrafting and Farming."));
+            display.setItem(17,label(Items.ANVIL,"More skills →",ChatFormatting.AQUA,"Construction, Fishing, Cooking, Smithing","Fletching, Runecrafting, Farming","and Summoning."));
             display.setItem(8,label(Items.APPLE,"Health & food",ChatFormatting.RED,
                 String.format(Locale.US,"Health: %.1f / %.1f",owner.getHealth(),owner.getMaxHealth()),
                 "Food heals directly in Survival.","Click for the food guide."));
@@ -321,6 +328,8 @@ public final class PlayerProfilePanel {
                 card(15,Items.CLOCK,"Player Menu","Controls and free replacement.");
                 card(17,Items.BOW,"Wooden bows","Wood type determines bow properties.");
                 card(18,Items.GOLD_NUGGET,"Grand Exchange","Local Gold Coins, escrow and trading.");
+                card(20,Items.AXOLOTL_BUCKET,"Summoning","Actual axolotl familiars and buffs.");
+                card(21,Items.ENDER_CHEST,"Bank","Shared personal bank and slot upgrades.");
                 card(19,Items.AMETHYST_SHARD,"Wands & rune altars","Find altars, create runes and cast.");
                 card(22,Items.ANVIL,"Smithing","Alloy preparation, smelting and forging.");
                 card(23,Items.BOW,"Fletching","Craft bows, inert wands and arrows.");
@@ -405,6 +414,7 @@ public final class PlayerProfilePanel {
                     display.setItem(15,skillLabel(owner,Items.ANVIL,"Smithing","SMITHING"));
                     display.setItem(17,skillLabel(owner,Items.BOW,"Fletching","FLETCHING"));
                     display.setItem(13,skillLabel(owner,Items.AMETHYST_SHARD,"Runecrafting","RUNECRAFTING"));
+                    display.setItem(14,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
                     display.setItem(12,skillLabel(owner,Items.COOKED_SALMON,"Cooking","COOKING"));
                     card(20,Items.WRITABLE_BOOK,"All guides","Open the complete guide directory.");
                 }
@@ -445,14 +455,32 @@ public final class PlayerProfilePanel {
                     card(11,Items.FIRE_CHARGE,"Element requirements","Air 1 • Water 5 • Earth 9 • Fire 14.","Both wood and element Magic levels.","Attune wand at matching rune altar.");
                     card(13,Items.BLAZE_ROD,"Casting","Use wand on hostile target in sight.","12 blocks; one rune on successful hit.","Shared 2-second cooldown.","No PvP or protected areas.");
                 }
+                case "SUMMONING" -> {
+                    display.setItem(1,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
+                    card(3,Items.AMETHYST_SHARD,"Summon a familiar","Charms: 25% genuine hostile kill drop.","Craft charm + paper + named material.","Right-click held pouch to summon.","Consumes pouch; only one active.");
+                    card(5,Items.AXOLOTL_BUCKET,"Early familiars","Pondling 1 • 3m • Gold + cod","Lilyguard 10 • 4m • Gold + lily pad","Timberfin 25 • 5m • Green + oak log","Riverfang 40 • 6m • Green + iron ingot");
+                    card(7,Items.AXOLOTL_BUCKET,"Advanced familiars","Deepglow 55 • 7m • Crimson + redstone","Brookweaver 70 • 8m • Crimson + salmon","Tidewarden 90 • 10m • Blue + prismarine","Starlight 120 • 12m • Blue + amethyst");
+                    card(11,Items.IRON_SWORD,"Combat familiars","Pondling: 1.5 HP every 2s","Riverfang: 3 HP every 1.75s","Tidewarden: Resistance I + 4.5 HP/1.75s","Starlight: 6 HP/1.5s + heal 2 HP/6s");
+                    card(13,Items.IRON_AXE,"Utility familiars","Lilyguard heals 1 HP every 5s.","Timberfin: Haste I holding axe.","Deepglow: Haste II holding pickaxe.","Brookweaver: rod Luck, 15% faster bite.");
+                    card(15,Items.SHIELD,"Dismiss and limits","/summoning, /summoning list","/summoning dismiss or empty-hand sneak-use familiar.","Expires on death, logout, dimension change.","No PvP, protected damage or bucket capture.");
+                }
+                case "BANK" -> {
+                    card(1,Items.ENDER_CHEST,"Your private bank","Shared vault at linked town/waystation","registered bank chests.","Use chest or /bank nearby.","/bank find <text> to search.");
+                    card(3,Items.CHEST,"Storage and stacking","Each exact item identity uses one slot.","Different damage/enchantments/custom","components use separate slots.","Max identical amount: 2,147,483,647.");
+                    card(5,Items.NAME_TAG,"Membership allowance","Free 200 • Flowey 400","Aqualily 600 • Marina 800.","Only verified linked membership counts.");
+                    int extra=MembershipAccess.purchasedBankSlots(owner);
+                    card(7,Items.GOLD_INGOT,"Permanent purchased slots","50 additional slots per $5 plus tax.","Purchase only through website profile.","Verified extra slots: "+(MembershipAccess.membershipTier(owner)==null?"unavailable":format(extra)), "Additive to membership allowance.");
+                    card(13,Items.PAPER,"Downgrades and refunds","Existing goods are never destroyed.","Withdraw at any time; above the cap","no new item type slots, but existing","identities can still accept deposits.");
+                    card(15,Items.CHEST,"Deposits and withdrawals","Deposit from your inventory.","Withdraw 1, 5, 10, custom or all.","Full inventory never loses items.");
+                }
                 case "FARMING" -> {
                     display.setItem(1,skillLabel(owner,Items.WHEAT,"Farming","FARMING"));
-                    card(3,Items.WHEAT_SEEDS,"How to train Farming","Harvest naturally mature crops you grew.","No XP from seeds/replant or bonemeal loops.","Level cap 120.");
+                    card(3,Items.WHEAT_SEEDS,"How to train Farming","Harvest naturally mature crops you grew.","XP: 12 + 5 × crop tier level.","No crop bonemeal boost or seed XP.","Level cap 120.");
                     card(5,Items.CARROT,"Crop level requirements","Wheat 1 • Beetroot 10","Carrot 20 • Potato 30","Nether wart 50 • Cocoa 65");
                     card(7,Items.GRASS_BLOCK,"Where farming is allowed","Your own land in ptg:claims.","Your house garden and authorized sites.","Paid public gardens honor verified","membership rank.");
                     card(11,Items.OAK_SAPLING,"Claim-grown trees 15–60","Oak/Azalea 15 • Birch 20","Poplar 25 • Spruce 30","Jungle 40 • Acacia 50 • Dark Oak 60");
                     card(13,Items.CHERRY_SAPLING,"Claim-grown trees 75–120","Cherry 75 • Mangrove 90","Crimson fungus 99 • Warped fungus 110","Pale Oak 120");
-                    card(15,Items.OAK_LOG,"Tree growing rules","Only your owned claim land.","Whole growth space inside owned chunks.","Woodcutting level required for harvesting.","No XP from planting/breaking saplings.","Adventure groves remain preset.");
+                    card(15,Items.OAK_LOG,"Tree growing rules","Only your owned claim land.","Whole growth space inside owned chunks.","Woodcutting level required for harvesting.","Tree XP: 80 + 10 × tree tier level","on successful actual growth once.","No XP for planting or breaking sapling.","Adventure groves remain preset.");
                 }
                 case "RUNECRAFTING" -> {
                     display.setItem(1,skillLabel(owner,Items.AMETHYST_SHARD,"Runecrafting","RUNECRAFTING"));
@@ -501,9 +529,9 @@ public final class PlayerProfilePanel {
                 if(!page.equals("profile")){
                     if(index==24){backPage();broadcastFullState();return;}
                     String next=null;
-                    if(page.equals("TRADE_STATS"))next=switch(index){case 9->"CONSTRUCTION";case 10->"FARMING";case 11->"FISHING";case 12->"COOKING";case 13->"RUNECRAFTING";case 15->"SMITHING";case 17->"FLETCHING";case 20->"guides";default->null;};
+                    if(page.equals("TRADE_STATS"))next=switch(index){case 9->"CONSTRUCTION";case 10->"FARMING";case 11->"FISHING";case 12->"COOKING";case 13->"RUNECRAFTING";case 14->"SUMMONING";case 15->"SMITHING";case 17->"FLETCHING";case 20->"guides";default->null;};
                     else if(page.equals("STYLE")){String select=switch(index){case 3->"attack";case 4->"strength";case 5->"defence";default->null;};if(select!=null)selectStyle(select);}
-                    else if(page.equals("guides"))next=switch(index){case 0->"ATTACK";case 1->"STRENGTH";case 2->"DEFENCE";case 3->"HEALTH";case 4->"WOODCUTTING";case 5->"MINING";case 6->"CONSTRUCTION";case 7->"FISHING";case 8->"COOKING";case 9->"STYLE";case 10->"RANGED";case 11->"ACCOUNT";case 12->"MAGIC";case 13->"CHAT";case 14->"RUNECRAFTING";case 15->"MENU";case 16->"FARMING";case 17->"BOWS";case 18->"GE";case 19->"WANDS";case 22->"SMITHING";case 23->"FLETCHING";default->null;};
+                    else if(page.equals("guides"))next=switch(index){case 0->"ATTACK";case 1->"STRENGTH";case 2->"DEFENCE";case 3->"HEALTH";case 4->"WOODCUTTING";case 5->"MINING";case 6->"CONSTRUCTION";case 7->"FISHING";case 8->"COOKING";case 9->"STYLE";case 10->"RANGED";case 11->"ACCOUNT";case 12->"MAGIC";case 13->"CHAT";case 14->"RUNECRAFTING";case 15->"MENU";case 16->"FARMING";case 17->"BOWS";case 18->"GE";case 19->"WANDS";case 20->"SUMMONING";case 21->"BANK";case 22->"SMITHING";case 23->"FLETCHING";default->null;};
                     if(next!=null)openPage(next);
                     broadcastFullState();return;
                 }
