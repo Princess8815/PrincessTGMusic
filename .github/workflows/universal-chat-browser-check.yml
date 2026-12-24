@@ -1,0 +1,24 @@
+name: Universal chat browser check
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'script/site-global-chat.mjs'
+      - 'script/chat-channels.mjs'
+      - 'tests/universal-chat-browser-smoke.cjs'
+      - '.github/workflows/universal-chat-browser-check.yml'
+permissions:
+  contents: read
+jobs:
+  widget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install test browser client
+        run: npm install --prefix /tmp/ptg-universal-chat-ui --no-audit --no-fund playwright@1.62.1
+      - name: Check website and RPG widget with mocked local account and chat
+        run: CHROMIUM_PATH="$(command -v google-chrome)" NODE_PATH=/tmp/ptg-universal-chat-ui/node_modules node tests/universal-chat-browser-smoke.cjs
