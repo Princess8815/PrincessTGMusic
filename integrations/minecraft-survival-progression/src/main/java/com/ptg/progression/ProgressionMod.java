@@ -313,7 +313,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     }
     private static void commands(){
         CommandRegistrationCallback.EVENT.register((dispatcher,registry,environment)->{
-            if(!environment.includeDedicated)return;
+            if(environment==Commands.CommandSelection.INTEGRATED)return;
             dispatcher.register(Commands.literal("skills").executes(ProgressionMod::show)
                 .then(Commands.literal("style").then(Commands.argument("style",StringArgument.word()).executes(ProgressionMod::selectStyle))));
             dispatcher.register(Commands.literal("ptgskills").executes(ProgressionMod::show)
