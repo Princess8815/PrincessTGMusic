@@ -24,7 +24,9 @@ import static com.ptg.progression.SkillRules.*;
 
 public final class ProgressionGameTests {
     private static ServerPlayer player(GameTestHelper h){
-        ServerPlayer p=h.makeMockServerPlayerInLevel();
+        ServerPlayer mock=h.makeMockServerPlayerInLevel();
+        ServerPlayer p=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"PTGTest"),net.minecraft.server.level.ClientInformation.createDefault());
+        p.connection=mock.connection; // test-only no-op transport; actual Survival ServerPlayer, not creative mock subclass
         p.setGameMode(GameType.SURVIVAL);
         h.assertTrue(ProgressionMod.active(p),"fixture inactive: mode="+p.gameMode()+", dimension="+p.level().dimension());
         h.moveTo(p,2,2,2);

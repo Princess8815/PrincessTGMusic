@@ -29,7 +29,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameType;
@@ -124,7 +124,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers())syncAttributes(p);if(++ticks%200==0)flush();});
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer,newPlayer,alive)->syncAttributes(newPlayer));
-        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player,origin,destination)->syncAttributes(player));
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player,origin,destination)->syncAttributes(player));
         ServerLifecycleEvents.SERVER_STOPPING.register(server->{flush();attempts.clear();});
         ServerLifecycleEvents.SERVER_STOPPED.register(server->store=null);
 
