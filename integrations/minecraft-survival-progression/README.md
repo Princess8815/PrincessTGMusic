@@ -38,3 +38,5 @@ Server-only smithing recipe authoring can call `RewardGear.smithing(String tier,
 
 ## Saving, build and installation
 The mod maintains `world/data/ptg_survival_progression.json` with an atomic temp-file replacement (every ten seconds if modified, graceful server stop, and immediately before spending Midas cooldown); corrupt existing data is not overwritten. It never directly updates the user's existing world or settings during build. Back up the world before installation. Build using official JDK 25/Fabric 26.4.1 with Gradle 9.8.0: `gradle --no-daemon --max-workers=2 build`. Install the jar only after review and live staging validation. No client download needed.
+
+Rune Enchanting integration may call `ProgressionMod.awardMagicXp(ServerPlayer,int amount)` only AFTER a genuine paid deterministic inscription or charged utility action; positive fixed server recipe XP up to 500 per call, active Survival and server tick thread only. Nothing client-controlled can call it.

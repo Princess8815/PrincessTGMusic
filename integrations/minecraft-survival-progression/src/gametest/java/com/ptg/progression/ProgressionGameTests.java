@@ -150,6 +150,13 @@ public final class ProgressionGameTests {
         h.assertTrue(RewardGear.read(dagger).kind()==Kind.DAGGER&&RewardGear.read(heavy).kind()==Kind.HEAVY,"weapon style not retained");
         h.assertTrue(!dagger.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).equals(sword.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS))&&!heavy.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).equals(sword.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS)),"weapon styles do not vary");h.succeed();
     }
+    @GameTest public void boundedMagicActionXpHook(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.MAGIC,1);long before=ProgressionMod.skillXp(p.getUUID(),"magic");
+        h.assertTrue(ProgressionMod.awardMagicXp(p,100),"successful authoritative action award rejected");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"magic")==before+100,"Magic action XP incorrect");
+        h.assertFalse(ProgressionMod.awardMagicXp(p,501)||ProgressionMod.awardMagicXp(p,0)||ProgressionMod.awardMagicXp(p,-1),"invalid XP accepted");
+        p.setGameMode(GameType.CREATIVE);h.assertFalse(ProgressionMod.awardMagicXp(p,100),"Creative Magic XP accepted");h.succeed();
+    }
     @GameTest public void rewardsUseVerifiedComponents(GameTestHelper h){
         for(Tier t:Tier.values())if(t.rewardOnly)
            for(Kind k:Kind.values()){

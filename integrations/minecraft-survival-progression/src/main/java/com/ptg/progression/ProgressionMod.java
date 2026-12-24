@@ -79,6 +79,11 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         if(store==null||!active(p)||!(source.getEntity() instanceof LivingEntity enemy)||!(enemy instanceof Enemy)||enemy.level()!=p.level()||!ClaimsBridge.allowed(p,p.level(),p.blockPosition()))return amount;
         return (float)(amount*(1d-defenceReduction(level(p,Skill.DEFENCE))));
     }
+    /** Trusted server recipe/activation integration only. Caller must first complete a legitimate charged rune action. No client command exposes this hook. */
+    public static boolean awardMagicXp(ServerPlayer p,int amount){
+        if(p==null||store==null||!active(p)||amount<=0||amount>500||!p.level().getServer().isSameThread())return false;
+        award(p,Skill.MAGIC,amount);return true;
+    }
     private static int level(ServerPlayer p,Skill s){return store==null?0:store.level(p.getUUID(),s);}
     public static boolean allowedAttack(ServerPlayer p,Gear gear){
         return gear==null||canUse(gear,level(p,Skill.ATTACK));
