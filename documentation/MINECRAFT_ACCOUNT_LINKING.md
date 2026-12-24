@@ -8,7 +8,7 @@ Site users find the **Minecraft** tab in My Profile. The feature does not ask fo
 2. The member joins the Minecraft server as their own game account and enters `/ptglink <code>`.
 3. The server derives the actual identity from its authenticated player session. Mojang UUID for Java; authenticated Xbox XUID from the Floodgate player API for Bedrock. The player's name is display metadata only. No identity or account from the browser is trusted as proof.
 4. The server contacts a TLS-only private Worker route with a random 256-bit service secret. The site user refreshes the Minecraft profile tab, reviews the proven game name and confirms. A race-safe unique constraint prevents one Minecraft account from being claimed by multiple site accounts.
-5. The member may cancel or unlink their verified account. One Java and one Bedrock account may be linked to each site account. The linking feature does not grant server access, admin permission, ranks, purchases or currency; those features require separate authorized server code.
+5. The member may cancel or unlink their verified account. One Java and one Bedrock account may be linked to each site account. The game code is a short-lived proof challenge, not the server service secret. Some Minecraft server builds or command-logging mods may log commands; treat those logs as private, avoid third-party command logging for this command, and never print, paste or distribute them during linking. The linking feature does not grant server access, admin permission, ranks, purchases or currency; those features require separate authorized server code.
 
 ## Safe rollout checklist (not enabled by this commit)
 
