@@ -83,7 +83,7 @@ public final class SurvivalHud {
         float progress=prayer!=null?(float)prayer.points/prayer.max:p.getHealth()/Math.max(1,p.getMaxHealth());
         Bar b=BARS.get(id);
         if(b==null||b.player!=p){
-            remove(id);ServerBossEvent bar=new ServerBossEvent(name,BossEvent.BossBarColor.YELLOW,BossEvent.BossBarOverlay.PROGRESS);
+            remove(id);ServerBossEvent bar=new ServerBossEvent(UUID.randomUUID(),name,BossEvent.BossBarColor.YELLOW,BossEvent.BossBarOverlay.PROGRESS);
             bar.addPlayer(p);b=new Bar(p,bar);BARS.put(id,b);
         }
         b.event.setName(name);
