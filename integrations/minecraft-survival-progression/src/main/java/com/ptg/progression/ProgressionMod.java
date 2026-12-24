@@ -168,7 +168,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         // Combat XP is awarded once per genuine hostile-mob death from a
         // direct melee attack, including fists. No PvP/armor stand boosting.
         ServerLivingEntityEvents.AFTER_DEATH.register((dead,damage)->{
-            if(damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&validHostileMelee(dead,p)){
+            if(damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&damage.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)&&validHostileMelee(dead,p)){
                 int max=Math.max(1,(int)dead.getMaxHealth());
                 award(p,Skill.HEALTH,scaledXp(Math.min(60,10+max)));
                 combatXp(dead,p,4);
@@ -176,7 +176,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             combatBudget.remove(dead);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,damage,base,taken,blocked)->{
-            if(!blocked&&taken>0&&damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&validHostileMelee(entity,p))
+            if(!blocked&&taken>0&&damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&damage.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)&&validHostileMelee(entity,p))
                 combatXp(entity,p,Math.max(1,Math.min(12,(int)Math.ceil(taken))));
         });
         UseBlockCallback.EVENT.register((raw,world,hand,hit)->{

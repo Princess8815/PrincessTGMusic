@@ -89,6 +89,20 @@ public final class ProgressionGameTests {
         h.assertTrue(Math.abs(p.getMaxHealth()-20f)<0.001f,"Health persisted outside Survival");
         h.succeed();
     }
+    @GameTest public void onlySelectedMeleeStyleTrains(GameTestHelper h){
+        ServerPlayer p=player(h);level(p,Skill.ATTACK,1);level(p,Skill.STRENGTH,1);level(p,Skill.DEFENCE,1);
+        h.assertTrue(ProgressionMod.setCombatStyle(p.getUUID(),"defence"),"could not select Defence");
+        LivingEntity target=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,3,2,3);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.WOODEN_SWORD));charged(p);
+        p.attack(target);
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"defence")>0,"selected Defence did not train");
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"attack")==0&&ProgressionMod.skillXp(p.getUUID(),"strength")==0,"non-selected combat skill trained");
+        long before=ProgressionMod.skillXp(p.getUUID(),"defence");
+        LivingEntity magicTarget=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,4,2,4);
+        magicTarget.hurtServer(p.level(),p.damageSources().indirectMagic(p,p),4f);
+        h.assertTrue(ProgressionMod.skillXp(p.getUUID(),"defence")==before,"indirect magic gave melee training XP");
+        h.succeed();
+    }
     @GameTest public void rewardsUseVerifiedComponents(GameTestHelper h){
         for(Tier t:Tier.values())if(t.rewardOnly)
            for(Kind k:Kind.values()){
