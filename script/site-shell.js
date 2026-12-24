@@ -376,6 +376,8 @@ function init(){
   // Firebase may be slow or blocked. The public menu should still work.
   // Keep account-only links hidden until authentication is verified.
   void attachAccountVisibility(special);
+  // Universal Chat is mounted only in the outer site shell; RPG has its own game controls.
+  if(!location.pathname.startsWith(new URL("../rpg/",import.meta.url).pathname))void import("./site-global-chat.mjs?v=universal-chat-1").catch(()=>{});
   void import("./earned-reward-toasts.js").catch(e=>console.warn("Earned reward notifications unavailable",e));
   void import("./site-feedback.js").then(m=>m.attachNotifications(special.profile,special.admin,toggle)).catch(e=>console.warn("Notifications unavailable",e));
 }

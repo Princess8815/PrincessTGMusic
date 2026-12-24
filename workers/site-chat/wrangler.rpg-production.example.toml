@@ -11,6 +11,9 @@ FIREBASE_PROJECT = "music-and-poetry"
 CHAT_OPENAI_MODERATION = "yes"
 CHAT_PREVIEW_SIGNED_IN_OPEN = "yes"
 CHAT_PREVIEW_ENABLED = "no"
+# Opt in only after applying universal-chat-migration.sql and deploying the updated web clients.
+CHAT_UNIVERSAL_ENABLED = "no"
+# For external adapters configure distinct CHAT_MINECRAFT_BRIDGE_SECRET and CHAT_DISCORD_BRIDGE_SECRET via secrets, never vars.
 
 [[d1_databases]]
 binding = "CHAT_DB"
