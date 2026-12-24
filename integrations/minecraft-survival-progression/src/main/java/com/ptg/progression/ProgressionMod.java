@@ -1,5 +1,5 @@
 package com.ptg.progression;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.api.DedicatedServerModInitializer;
@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -91,8 +91,8 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             Resource r=resource(blockPath(state));
             if(r==null||!active(p))return true;
             if(store==null){hint(p,"Skill progress unavailable. Try again later.");return false;}
-            if(store.placed(pos.asLong()))return true; // no XP from placed resources
             if(!ClaimsBridge.allowed(p,serverLevel,pos)){hint(p,"This resource is protected.");return false;}
+            if(store.placed(pos.asLong()))return true; // no XP from placed resources
             Gear gear=RewardGear.read(p.getMainHandItem());
             int skillLevel=level(p,r.skill());
             boolean correct=p.hasCorrectToolForDrops(state);
@@ -237,10 +237,10 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             if(!environment.includeDedicated)return;
             dispatcher.register(Commands.literal("skills").executes(ProgressionMod::show));
             dispatcher.register(Commands.literal("ptgskills").executes(ProgressionMod::show)
-              .then(Commands.literal("grant").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+              .then(Commands.literal("grant").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                 .then(Commands.argument("player",EntityArgument.player())
-                  .then(Commands.argument("tier",StringArgumentType.word())
-                    .then(Commands.argument("kind",StringArgumentType.word()).executes(ProgressionMod::grant))))));
+                  .then(Commands.argument("tier",StringArgument.word())
+                    .then(Commands.argument("kind",StringArgument.word()).executes(ProgressionMod::grant))))));
         });
     }
     private static int show(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -257,8 +257,8 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static int grant(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player=EntityArgument.getPlayer(context,"player");
         try{
-            Tier t=Tier.valueOf(StringArgumentType.getString(context,"tier").toUpperCase(Locale.ROOT));
-            Kind k=Kind.valueOf(StringArgumentType.getString(context,"kind").toUpperCase(Locale.ROOT));
+            Tier t=Tier.valueOf(StringArgument.getString(context,"tier").toUpperCase(Locale.ROOT));
+            Kind k=Kind.valueOf(StringArgument.getString(context,"kind").toUpperCase(Locale.ROOT));
             ItemStack stack=RewardGear.reward(t,k);
             if(!player.getInventory().add(stack)){context.getSource().sendFailure(Component.literal("Target inventory is full. No item delivered."));return 0;}
             context.getSource().sendSuccess(()->Component.literal("Granted "+t.label+" "+cap(k.name())+" to "+player.getName().getString()+"."),true);
