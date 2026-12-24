@@ -376,9 +376,13 @@ public final class PlayerProfilePanel {
                     card(3,Items.GRASS_BLOCK,"Claim capacity","Maximum = floor(level² / 10),","minimum 1 chunk. New claims","must be adjacent to your land.");
                     card(5,Items.LODESTONE,"Your house portal","Enter ptg:claims via a town center.","Use /claim in the claims world.","Place first portal on solid ground","inside your first claim.","Use it to enter your starter room.");
                     card(7,Items.RAW_COPPER_BLOCK,"Construction hotspots","Use hammer twice on copper hotspot","to confirm materials and build.","15 rooms; 10 furniture tiers.");
+                    card(9,Items.BARREL,"Personal plot storage","Construction 1: 27 slots • 10: 54","25: 81 • 50: 108 • 80: 162","Use hammer twice on empty single chest.","Upgrades preserve local storage pages.","Not a linked bank.");
                     card(11,Items.WOODEN_AXE,"Claim / release land","Use hammer twice in unclaimed chunk.","Crouch + use twice to release.","Anchor must be removed first.");
                     card(13,Items.PAPER,"Construction commands","/construction status","/construction rooms","/construction hammer","/construction recoverportal","/construction removeportal","/construction leave","/construction leaveclaims");
                     card(15,Items.LODESTONE,"Returning home","Use the house's return lodestone","to return to your saved portal.","/construction leaveclaims returns","to your originating town.");
+                    card(17,Items.FURNACE,"Personal stations • 30–60","Furnace 30 • Smoker 40","Brewing 50 • Blast furnace 60","Public facilities remain usable.");
+                    card(19,Items.SMITHING_TABLE,"Personal stations • 65–80","Smithing table 65 • Anvil 70","Linked private bank 80","Enchanting design pending.");
+                    card(21,Items.ENDER_CHEST,"Build your linked private bank","Requires Construction 80.","Crouch + hammer twice on an empty","vanilla single chest, or use bank","hotspot in your starter house.");
                 }
                 case "FISHING" -> {
                     display.setItem(1,skillLabel(owner,Items.FISHING_ROD,"Fishing","FISHING"));
@@ -466,6 +470,7 @@ public final class PlayerProfilePanel {
                 }
                 case "BANK" -> {
                     card(1,Items.ENDER_CHEST,"Your private bank","Shared vault at linked town/waystation","registered bank chests.","Use chest or /bank nearby.","/bank find <text> to search.");
+                    card(11,Items.BARREL,"Plot chests are local storage","Ordinary plot chest upgrades do not","link to your bank.","At Construction 80 build your own","linked private bank on your plot.");
                     card(3,Items.CHEST,"Storage and stacking","Each exact item identity uses one slot.","Different damage/enchantments/custom","components use separate slots.","Max identical amount: 2,147,483,647.");
                     card(5,Items.NAME_TAG,"Membership allowance","Free 200 • Flowey 400","Aqualily 600 • Marina 800.","Only verified linked membership counts.");
                     int extra=MembershipAccess.purchasedBankSlots(owner);
