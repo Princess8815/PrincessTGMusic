@@ -10,10 +10,11 @@ import static com.ptg.progression.SkillRules.*;
 
 public final class ProgressStore {
     public static final class PlayerData {
-        public long attack,woodcutting,mining,strength,midasReadyAt;
+        public long attack,woodcutting,mining,strength,defence,midasReadyAt;
+        public String combatStyle="ATTACK";
         public long health=threshold(10);
-        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;case HEALTH->health;case STRENGTH->strength;};}
-        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;case HEALTH->health=xp;case STRENGTH->strength=xp;}}
+        public long xp(Skill s){return switch(s){case ATTACK->attack;case WOODCUTTING->woodcutting;case MINING->mining;case HEALTH->health;case STRENGTH->strength;case DEFENCE->defence;};}
+        void setXp(Skill s,long xp){switch(s){case ATTACK->attack=xp;case WOODCUTTING->woodcutting=xp;case MINING->mining=xp;case HEALTH->health=xp;case STRENGTH->strength=xp;case DEFENCE->defence=xp;}}
     }
     public static final class Data {
         public int schema=1;
@@ -37,6 +38,8 @@ public final class ProgressStore {
         }else data=new Data();
     }
     public PlayerData player(UUID id){return data.players.computeIfAbsent(id.toString(),k->{dirty=true;return new PlayerData();});}
+    public Skill combatStyle(UUID id){try{Skill s=Skill.valueOf(player(id).combatStyle);return validCombatStyle(s)?s:Skill.ATTACK;}catch(IllegalArgumentException|NullPointerException error){return Skill.ATTACK;}}
+    public boolean setCombatStyle(UUID id,Skill style){if(!validCombatStyle(style))return false;PlayerData p=player(id);if(!style.name().equals(p.combatStyle)){p.combatStyle=style.name();dirty=true;}return true;}
     public int level(UUID id,Skill s){return SkillRules.level(player(id).xp(s));}
     public void award(UUID id,Skill s,int amount){
         PlayerData p=player(id);long next=addXp(p.xp(s),amount);

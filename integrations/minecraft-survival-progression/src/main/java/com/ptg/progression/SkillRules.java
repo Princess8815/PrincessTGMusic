@@ -6,10 +6,12 @@ public final class SkillRules {
     public static final long MIDAS_COOLDOWN_MS=60000;
     public static final int GOLD_SWIPE_COST=16;
     public static final int MAX_TREE_LOGS=256;
-    public enum Skill { ATTACK, WOODCUTTING, MINING, HEALTH, STRENGTH }
+    public enum Skill { ATTACK, WOODCUTTING, MINING, HEALTH, STRENGTH, DEFENCE }
     public static final int XP_RATE=20;
     public static int healthBonus(int level){return Math.max(0,(Math.min(MAX_LEVEL,level)-10)/6);}
     public static int strengthBonus(int level){return Math.max(0,(Math.min(MAX_LEVEL,level)-1)/12);}
+    public static double defenceReduction(int level){return .30*Math.max(0,Math.min(MAX_LEVEL,level)-1)/119d;}
+    public static boolean validCombatStyle(Skill s){return s==Skill.ATTACK||s==Skill.STRENGTH||s==Skill.DEFENCE;}
     public static int scaledXp(int base){return Math.max(0,base)*XP_RATE;}
     public enum Kind {
         SWORD(Skill.ATTACK), AXE(Skill.WOODCUTTING), PICKAXE(Skill.MINING);

@@ -48,7 +48,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static int ticks;
     private static final Identifier HEALTH_ID=Identifier.fromNamespaceAndPath("ptg_survival_progression","health_training");
     private static final Identifier STRENGTH_ID=Identifier.fromNamespaceAndPath("ptg_survival_progression","strength_training");
-    private static final Map<LivingEntity,Integer> strengthBudget=new WeakHashMap<>();
+    private static final Map<LivingEntity,Integer> combatBudget=new WeakHashMap<>();
     private record Attempt(long packed,Skill skill,int xp) {}
     private static final Map<UUID,Attempt> attempts=new HashMap<>();
     public static boolean inOverworld(Level level){return level.dimension().equals(Level.OVERWORLD);}
@@ -60,6 +60,15 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     public static long skillXp(UUID id,String skill){
         try{return store==null?0:store.player(id).xp(Skill.valueOf(skill.toUpperCase(Locale.ROOT)));}
         catch(IllegalArgumentException e){return 0;}
+    }
+    public static String combatStyle(UUID id){return (store==null?Skill.ATTACK:store.combatStyle(id)).name().toLowerCase(Locale.ROOT);}
+    public static boolean setCombatStyle(UUID id,String style){
+        if(store==null||style==null)return false;
+        try{return store.setCombatStyle(id,Skill.valueOf(style.toUpperCase(Locale.ROOT)));}catch(IllegalArgumentException e){return false;}
+    }
+    public static float defend(ServerPlayer p,net.minecraft.world.damagesource.DamageSource source,float amount){
+        if(store==null||!active(p)||!(source.getEntity() instanceof LivingEntity enemy)||!(enemy instanceof Enemy)||enemy.level()!=p.level()||!ClaimsBridge.allowed(p,p.level(),p.blockPosition()))return amount;
+        return (float)(amount*(1d-defenceReduction(level(p,Skill.DEFENCE))));
     }
     private static int level(ServerPlayer p,Skill s){return store==null?0:store.level(p.getUUID(),s);}
     public static boolean allowedAttack(ServerPlayer p,Gear gear){
@@ -89,10 +98,10 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static boolean validHostileMelee(LivingEntity enemy,ServerPlayer p){
         return enemy instanceof Enemy&&enemy!=p&&active(p)&&enemy.level()==p.level()&&ClaimsBridge.allowed(p,p.level(),enemy.blockPosition());
     }
-    private static void strengthXp(LivingEntity enemy,ServerPlayer p,int damage){
+    private static void combatXp(LivingEntity enemy,ServerPlayer p,int damage){
         int max=Math.max(1,Math.min(400,(int)Math.ceil(enemy.getMaxHealth()*2)));
-        int used=strengthBudget.getOrDefault(enemy,0),gain=Math.max(0,Math.min(max-used,damage));
-        if(gain>0){strengthBudget.put(enemy,used+gain);award(p,Skill.STRENGTH,scaledXp(gain));}
+        int used=combatBudget.getOrDefault(enemy,0),gain=Math.max(0,Math.min(max-used,damage));
+        if(gain>0){combatBudget.put(enemy,used+gain);if(store!=null)award(p,store.combatStyle(p.getUUID()),scaledXp(gain));}
     }
     private static String cap(String s){return s.substring(0,1)+s.substring(1).toLowerCase(Locale.ROOT);}
     private static void flush(){
@@ -111,7 +120,7 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server->{
             try{store=new ProgressStore(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("ptg_survival_progression.json"));}
             catch(IOException e){store=null;LOG.error("Progression save unavailable; gates fail closed until the existing file is repaired.",e);}
-            ticks=0;attempts.clear();strengthBudget.clear();
+            ticks=0;attempts.clear();combatBudget.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(server->{for(ServerPlayer p:server.getPlayerList().getPlayers())syncAttributes(p);if(++ticks%200==0)flush();});
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer,newPlayer,alive)->syncAttributes(newPlayer));
@@ -160,15 +169,14 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register((dead,damage)->{
             if(damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&validHostileMelee(dead,p)){
                 int max=Math.max(1,(int)dead.getMaxHealth());
-                award(p,Skill.ATTACK,scaledXp(Math.min(150,20+max)));
                 award(p,Skill.HEALTH,scaledXp(Math.min(60,10+max)));
-                strengthXp(dead,p,4);
+                combatXp(dead,p,4);
             }
-            strengthBudget.remove(dead);
+            combatBudget.remove(dead);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,damage,base,taken,blocked)->{
             if(!blocked&&taken>0&&damage.getEntity() instanceof ServerPlayer p&&damage.getDirectEntity()==p&&validHostileMelee(entity,p))
-                strengthXp(entity,p,Math.max(1,Math.min(12,(int)Math.ceil(taken))));
+                combatXp(entity,p,Math.max(1,Math.min(12,(int)Math.ceil(taken))));
         });
         UseBlockCallback.EVENT.register((raw,world,hand,hit)->{
             if(!(raw instanceof ServerPlayer p)||!(world instanceof ServerLevel sl)||!active(p)
@@ -276,7 +284,8 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
     private static void commands(){
         CommandRegistrationCallback.EVENT.register((dispatcher,registry,environment)->{
             if(!environment.includeDedicated)return;
-            dispatcher.register(Commands.literal("skills").executes(ProgressionMod::show));
+            dispatcher.register(Commands.literal("skills").executes(ProgressionMod::show)
+                .then(Commands.literal("style").then(Commands.argument("style",StringArgument.word()).executes(ProgressionMod::selectStyle))));
             dispatcher.register(Commands.literal("ptgskills").executes(ProgressionMod::show)
               .then(Commands.literal("grant").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                 .then(Commands.argument("player",EntityArgument.player())
@@ -292,10 +301,15 @@ public final class ProgressionMod implements DedicatedServerModInitializer {
             long xp=store.player(p.getUUID()).xp(skill);int lvl=level(p,skill);
             p.sendSystemMessage(Component.literal(cap(skill.name())+" "+lvl+"/120 · "+xp+" XP"+(lvl==MAX_LEVEL?" · MAX":" · next: "+threshold(lvl+1))));
         }
-        p.sendSystemMessage(Component.literal("Attack: kill hostile mobs; weapons unlock at 1/10/20/30/50/70/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
-        p.sendSystemMessage(Component.literal("Health: hostile melee kills; begins at 10, +half-heart every 6 levels after 10. Strength: successful hostile melee hits; +1 damage every 12 levels after 1."));
-        p.sendSystemMessage(Component.literal("All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
+        p.sendSystemMessage(Component.literal("Attack: select /skills style attack; successful hostile melee hits train that skill. Weapons unlock at 1/10/20/30/50/70/90/99/120. Woodcutting: chop natural logs; Mining: mine natural rocks/ores with the right tool."));
+        p.sendSystemMessage(Component.literal("Health: hostile melee kills; begins at 10, +half-heart every 6 levels after 10. Strength: choose strength style, +1 damage every 12 levels after 1. Defence: choose defence style, up to 30% hostile attack reduction at 120."));
+        p.sendSystemMessage(Component.literal("Current combat XP style: "+cap(combatStyle(p.getUUID()))+". All skills use RuneScape XP thresholds. Gold sword: sneak + full-charge hit. Gold axe/pickaxe: sneak + use targeted natural resource."));
         return 1;
+    }
+    private static int selectStyle(CommandContext<CommandSourceStack> context)throws CommandSyntaxException{
+        ServerPlayer player=context.getSource().getPlayerOrException();String style=StringArgument.getString(context,"style");
+        if(!setCombatStyle(player.getUUID(),style)){context.getSource().sendFailure(Component.literal("Choose attack, strength or defence."));return 0;}
+        player.sendSystemMessage(Component.literal("Combat XP training: "+cap(combatStyle(player.getUUID()))));return 1;
     }
     private static int grant(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player=EntityArgument.getPlayer(context,"player");

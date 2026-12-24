@@ -72,11 +72,17 @@ public final class ProgressionGameTests {
         h.succeed();
     }
     @GameTest public void trainedStatsAreScopedAndDoNotHeal(GameTestHelper h){
-        ServerPlayer p=player(h);level(p,Skill.HEALTH,120);level(p,Skill.STRENGTH,120);
+        ServerPlayer p=player(h);level(p,Skill.HEALTH,120);level(p,Skill.STRENGTH,120);level(p,Skill.DEFENCE,120);
         float original=p.getHealth();ProgressionMod.syncAttributes(p);
         h.assertTrue(Math.abs(p.getMaxHealth()-38f)<0.001f,"incorrect Health 120 maximum");
         h.assertTrue(p.getHealth()<=original,"leveling healed the player for free");
         h.assertTrue(p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)>=10,"Strength bonus absent");
+        LivingEntity enemy=h.spawnWithNoFreeWill(EntityTypes.ZOMBIE,3,2,3);
+        p.setHealth(20);
+        float result=ProgressionMod.defend(p,p.damageSources().mobAttack(enemy),10);
+        h.assertTrue(Math.abs(result-7)<.001f,"Defence 120 mitigation incorrect");
+        h.assertTrue(ProgressionMod.setCombatStyle(p.getUUID(),"defence")&&ProgressionMod.combatStyle(p.getUUID()).equals("defence"),"Combat style persistence failed");
+        h.assertFalse(ProgressionMod.setCombatStyle(p.getUUID(),"mining"),"Invalid combat style accepted");
         p.setGameMode(GameType.CREATIVE);ProgressionMod.syncAttributes(p);
         h.assertTrue(Math.abs(p.getMaxHealth()-20f)<0.001f,"Health persisted outside Survival");
         h.succeed();

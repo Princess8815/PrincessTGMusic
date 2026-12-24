@@ -25,8 +25,8 @@ class ProgressStoreTest{
    Path file=dir.resolve("skills.json");UUID a=UUID.randomUUID();
    Files.writeString(file,"{\"schema\":1,\"players\":{\""+a+"\":{\"attack\":45}},\"placed\":[]}");
    ProgressStore s=new ProgressStore(file);assertEquals(1154,s.player(a).health);assertEquals(45,s.player(a).attack);assertEquals(0,s.player(a).strength);
-   s.award(a,Skill.HEALTH,100);s.award(a,Skill.STRENGTH,200);s.flush();
-   s=new ProgressStore(file);assertEquals(1254,s.player(a).health);assertEquals(200,s.player(a).strength);
+   s.award(a,Skill.HEALTH,100);s.award(a,Skill.STRENGTH,200);assertTrue(s.setCombatStyle(a,Skill.DEFENCE));assertFalse(s.setCombatStyle(a,Skill.MINING));s.award(a,Skill.DEFENCE,300);s.flush();
+   s=new ProgressStore(file);assertEquals(1254,s.player(a).health);assertEquals(200,s.player(a).strength);assertEquals(300,s.player(a).defence);assertEquals(Skill.DEFENCE,s.combatStyle(a));
  }
  @Test void cooldownPersistsAcrossRestart()throws Exception{
    Path file=dir.resolve("skills.json");UUID a=UUID.randomUUID(),b=UUID.randomUUID();

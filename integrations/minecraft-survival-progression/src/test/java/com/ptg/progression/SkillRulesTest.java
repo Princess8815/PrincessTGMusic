@@ -35,6 +35,8 @@ class SkillRulesTest {
    assertEquals(83,threshold(2));assertEquals(1154,threshold(10));assertEquals(13034431,threshold(99));assertEquals(104273167,threshold(120));
    assertEquals(0,healthBonus(10));assertEquals(1,healthBonus(16));assertEquals(18,healthBonus(120));
    assertEquals(0,strengthBonus(1));assertEquals(1,strengthBonus(13));assertEquals(9,strengthBonus(120));
+   assertEquals(0,defenceReduction(1));assertEquals(.30,defenceReduction(120),.00001);
+   assertTrue(validCombatStyle(Skill.DEFENCE));assertFalse(validCombatStyle(Skill.HEALTH));
  }
  @Test void resourceGatesAndHands(){
    Resource oak=resource("oak_log"),pale=resource("pale_oak_log"),diamond=resource("diamond_ore");
