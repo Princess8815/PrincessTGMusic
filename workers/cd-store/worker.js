@@ -1,5 +1,6 @@
 import {chessService} from "./chess.mjs";
-import {minecraftSiteLink,minecraftServerProof,cleanupMinecraftLinks} from "./minecraft-links.mjs";
+import {minecraftSiteLink,minecraftServerProof,minecraftServerProfile,minecraftServerMembership,cleanupMinecraftLinks} from "./minecraft-links.mjs";
+import {processPendingLinkRewards} from "./minecraft-link-rewards.mjs";
 import {gameRewardPreview} from "./game-coin-rewards.mjs";
 // Authoritative CD checkout. No Firebase Admin credentials, no Blaze functions.
 import {storeProducts} from "../../script/store-catalog.js";
@@ -307,6 +308,8 @@ export default {
   try{
    if(url.pathname==="/webhook"&&req.method==="POST")return json(await webhook(req,env,ctx));
    if(url.pathname==="/minecraft/server-verify"&&req.method==="POST")return json(await minecraftServerProof(env,req,await body(req,2048)));
+   if(url.pathname==="/minecraft/server-profile"&&req.method==="POST")return json(await minecraftServerProfile(env,req,await body(req,2048)));
+   if(url.pathname==="/minecraft/server-membership"&&req.method==="POST")return json(await minecraftServerMembership(env,req,await body(req,2048)));
    if(!allowed)fail("Origin not allowed.",403);
    if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
    if(url.pathname==="/catalog"&&req.method==="GET")return json({...await catalog(env),inventory:await inventoryList(env)});
@@ -359,6 +362,7 @@ export default {
   if(shippingEnabled(env))try{await env.ORDERS.prepare("DELETE FROM shipping_quotes WHERE expires<=?").bind(Date.now()).run();}catch(e){console.warn("Shipping quote cleanup unavailable",e.message);}
   try{await env.ORDERS.prepare("DELETE FROM verification_sends WHERE created<=?").bind(Date.now()-86400000).run();}catch(e){console.warn("Verification rate-limit cleanup unavailable");}
   try{await cleanupMinecraftLinks(env);}catch{console.warn("Minecraft link cleanup unavailable");}
+  try{await processPendingLinkRewards(env);}catch{console.warn("Minecraft link reward reconciliation unavailable");}
   await retryRefunds(env,stripe);
   const rows=await env.ORDERS.prepare("SELECT id FROM orders WHERE status='paid' AND notice_sent=0 AND notice_lock<? LIMIT 5").bind(Date.now()-120000).all();
   for(const row of rows.results||[])await fulfill(env,row.id);

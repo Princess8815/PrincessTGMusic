@@ -1,4 +1,5 @@
 import { accessToken, verifyFirebaseIdentity } from "./rewards.js";
+import {enqueueConfirmedReward,processConfirmedLinkReward,linkProfileEnabled,linkedProfile,linkedMembership} from "./minecraft-link-rewards.mjs";
 
 const EDITIONS=["java","bedrock"], TTL=10*60*1000, REISSUE=30*1000;
 const encoder=new TextEncoder();
@@ -102,6 +103,7 @@ export async function minecraftSiteLink(env,input,{now=Date.now(),getUid=verifyS
     SELECT uid,edition,minecraft_id,minecraft_name,?,? FROM minecraft_link_challenges
     WHERE uid=? AND edition=? AND expires_at>? AND verified_at IS NOT NULL AND minecraft_id=?
     ON CONFLICT DO NOTHING`).bind(now,now,uid,edition,now,input.minecraftId),
+   enqueueConfirmedReward(db,uid,edition,input.minecraftId),
    db.prepare(`DELETE FROM minecraft_link_challenges WHERE uid=? AND edition=? AND minecraft_id=?
     AND EXISTS(SELECT 1 FROM minecraft_links WHERE uid=? AND edition=? AND minecraft_id=?)`).bind(uid,edition,input.minecraftId,uid,edition,input.minecraftId)
   ]);
@@ -109,6 +111,9 @@ export async function minecraftSiteLink(env,input,{now=Date.now(),getUid=verifyS
    const current=await linkedRow(db,uid,edition);
    if(current?.minecraft_id!==input.minecraftId)fail("This Minecraft account is already linked or its verification expired.",409);
   }
+  // Queue and link confirmation were one D1 batch. A transient Firestore
+  // failure cannot undo the link; durable outbox and scheduled retry handle it.
+  try{await processConfirmedLinkReward(env,uid,edition,input.minecraftId,{now});}catch{console.warn("Minecraft link reward pending");}
   return ownState(env,uid,now);
  }
  // Unlink only the authenticated account's currently shown identity, not
@@ -146,6 +151,23 @@ export async function minecraftServerProof(env,request,input,{now=Date.now()}={}
   if(row?.minecraft_id!==id)fail("Invalid, expired or already used linking code.",409);
  }
  return {accepted:true};
+}
+async function authorizedProfileIdentity(env,request,input){
+ if(!linkProfileEnabled(env))fail("Minecraft profile verification is not open yet.",503);
+ if(request.headers.has("Origin"))fail("Server authorization required.",403);
+ const authorization=request.headers.get("Authorization")||"";
+ if(authorization.length!==71||!authorization.startsWith("Bearer ")||!equal(await hash(authorization.slice(7)),await hash(env.MINECRAFT_PROFILE_SECRET)))fail("Server authorization required.",403);
+ if(!input||Object.keys(input).some(k=>!["edition","minecraftId","minecraftName"].includes(k)))fail("Invalid profile request.");
+ const edition=editionOf(input.edition);
+ requireAvailable(env,edition);
+ const {id}=normalizeIdentity(edition,input.minecraftId,input.minecraftName);
+ return {edition,id};
+}
+export async function minecraftServerProfile(env,request,input,opts={}){
+ return linkedProfile(env,await authorizedProfileIdentity(env,request,input),opts);
+}
+export async function minecraftServerMembership(env,request,input,opts={}){
+ return linkedMembership(env,await authorizedProfileIdentity(env,request,input),opts);
 }
 // Old challenges expire even if the feature is switched off. Archived/deleted
 // website accounts must not indefinitely retain a game identity.
