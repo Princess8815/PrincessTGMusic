@@ -58,7 +58,7 @@ public final class PlayerProfilePanel {
         MinecraftServer server=player.level().getServer();
         if(!realSession(server,player))return 0;
         boolean opened=player.openMenu(new SimpleMenuProvider((id,inventory,owner)->new ProfileMenu(id,inventory,player),
-            Component.literal("PrincessTG | My Profile").withStyle(ChatFormatting.LIGHT_PURPLE,ChatFormatting.BOLD))).isPresent();
+            Component.literal("PrincessTG | Player Menu").withStyle(ChatFormatting.LIGHT_PURPLE,ChatFormatting.BOLD))).isPresent();
         if(opened&&player.containerMenu instanceof ProfileMenu menu) refresh(player,menu);
         return opened?1:0;
     }
@@ -136,6 +136,20 @@ public final class PlayerProfilePanel {
                 int level=((Number)c.getMethod("constructionLevel",UUID.class).invoke(null,player)).intValue();
                 return xp<0||level<1?null:new Skill(xp,level);
             }
+            if(key.equals("AGILITY")){
+                if(!FabricLoader.getInstance().isModLoaded("ptg-agility"))return null;
+                Class<?> c=Class.forName("com.ptg.agility.AgilityMod");
+                long xp=((Number)c.getMethod("agilityXp",UUID.class).invoke(null,player)).longValue();
+                int level=((Number)c.getMethod("agilityLevel",UUID.class).invoke(null,player)).intValue();
+                return xp<0||level<1?null:new Skill(xp,level);
+            }
+            if(key.equals("PRAYER")){
+                if(!FabricLoader.getInstance().isModLoaded("ptg-prayer"))return null;
+                Class<?> c=Class.forName("com.ptg.prayer.PrayerMod");
+                long xp=((Number)c.getMethod("prayerXp",UUID.class).invoke(null,player)).longValue();
+                int level=((Number)c.getMethod("prayerLevel",UUID.class).invoke(null,player)).intValue();
+                return xp<0||level<1?null:new Skill(xp,level);
+            }
             if(key.equals("SUMMONING")){
                 if(!FabricLoader.getInstance().isModLoaded("ptg_summoning"))return null;
                 Class<?> c=Class.forName("com.ptg.summoning.SummoningProgression");
@@ -202,7 +216,7 @@ public final class PlayerProfilePanel {
         private final SimpleContainer display=new SimpleContainer(27);
         private ProfileView view=ProfileView.UNAVAILABLE;
         private String edition="Game session";
-        private String page="profile";
+        private String page="home";
         private final java.util.ArrayDeque<String> history=new java.util.ArrayDeque<>();
         ProfileMenu(int id,Inventory inventory,ServerPlayer owner){
             super(MenuType.GENERIC_9x3,id);
@@ -246,7 +260,7 @@ public final class PlayerProfilePanel {
             display.setItem(14,skillLabel(owner,Items.IRON_PICKAXE,"Mining","MINING"));
             display.setItem(15,skillLabel(owner,Items.BOW,"Ranged","RANGED"));
             display.setItem(16,skillLabel(owner,Items.BLAZE_ROD,"Magic","MAGIC"));
-            display.setItem(17,label(Items.ANVIL,"More skills →",ChatFormatting.AQUA,"Construction, Fishing, Cooking, Smithing","Fletching, Runecrafting, Farming","and Summoning."));
+            display.setItem(17,label(Items.ANVIL,"More skills →",ChatFormatting.AQUA,"Construction, Fishing, Cooking, Smithing","Fletching, Runecrafting, Farming","Summoning, Prayer and Agility."));
             display.setItem(8,label(Items.APPLE,"Health & food",ChatFormatting.RED,
                 String.format(Locale.US,"Health: %.1f / %.1f",owner.getHealth(),owner.getMaxHealth()),
                 "Food heals directly in Survival.","Click for the food guide."));
@@ -261,9 +275,35 @@ public final class PlayerProfilePanel {
                 "One-time total for your verified linked account.","Visit your PrincessTG website profile to link.","Click for instructions."));
             display.setItem(21,label(Items.IRON_SWORD,"Combat XP • "+combatStyle(owner),ChatFormatting.GOLD,"Select Attack, Strength or Defence.","Health XP is trained separately."));
             display.setItem(20,label(Items.WRITABLE_BOOK,"Guides",ChatFormatting.LIGHT_PURPLE,"Click for all guides."));
+            display.setItem(23,label(Items.BONE,"Prayer controls",ChatFormatting.GOLD,prayerStatus(owner),"Open native prayer selection."));
             display.setItem(24,label(Items.COMPASS,"Refresh profile",ChatFormatting.AQUA,"Updates skills and verified website balance."));
+            display.setItem(25,label(Items.ARROW,"Back to Player Menu",ChatFormatting.AQUA));
             display.setItem(26,label(Items.BARRIER,"Close profile",ChatFormatting.RED,"Returns to the game."));
             broadcastChanges();
+        }
+        private static String prayerStatus(ServerPlayer p){
+            try{
+                if(!FabricLoader.getInstance().isModLoaded("ptg-prayer"))return "Prayer unavailable.";
+                Class<?> c=Class.forName("com.ptg.prayer.PrayerMod");
+                int points=((Number)c.getMethod("prayerPoints",UUID.class).invoke(null,p.getUUID())).intValue();
+                int max=((Number)c.getMethod("prayerLevel",UUID.class).invoke(null,p.getUUID())).intValue();
+                String active=(String)c.getMethod("activePrayer",UUID.class).invoke(null,p.getUUID());
+                return points<0||max<1?"Prayer unavailable.":"Points: "+points+" / "+max+" • "+(active==null||active.isBlank()?"None":active);
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError e){return "Prayer unavailable.";}
+        }
+        private void openPrayerControls(){
+            try{
+                if(!FabricLoader.getInstance().isModLoaded("ptg-prayer")||!realSession(owner.level().getServer(),owner))throw new IllegalStateException();
+                Class.forName("com.ptg.prayer.PrayerMod").getMethod("openMenu",ServerPlayer.class).invoke(null,owner);
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError e){owner.sendSystemMessage(Component.literal("Prayer controls are unavailable."));}
+        }
+        private void openBankControls(){
+            try{
+                if(!realSession(owner.level().getServer(),owner))throw new IllegalStateException();
+                // Executes exactly the normal player command; the bank module
+                // validates actual registered booth proximity and world scope.
+                owner.level().getServer().getCommands().performPrefixedCommand(owner.createCommandSourceStack(),"bank");
+            }catch(RuntimeException|LinkageError e){owner.sendSystemMessage(Component.literal("Bank is unavailable here. Visit a registered bank booth."));}
         }
         private static Long localGold(UUID who){
             try{
@@ -302,12 +342,26 @@ public final class PlayerProfilePanel {
         }
         private void card(int slot,Item icon,String title,String... lore){display.setItem(slot,label(icon,title,ChatFormatting.AQUA,lore));}
         private void openPage(String newPage){history.push(page);page=newPage;draw(view);}
-        private void backPage(){page=history.isEmpty()?"profile":history.pop();draw(view);}
+        private void backPage(){page=history.isEmpty()?"home":history.pop();draw(view);}
         private void drawGuide(){
             String back=history.peek();
-            String backLabel=switch(back==null?"profile":back){case "guides"->"Back to guides";case "TRADE_STATS"->"Back to life & trade";case "MAGIC"->"Back to Magic";case "WANDS"->"Back to wands";case "ENCHANT"->"Back to inscriptions";default->"Back to stats";};
-            display.setItem(24,label(Items.ARROW,backLabel,ChatFormatting.AQUA));
+            String backLabel=switch(back==null?"profile":back){case "guides"->"Back to guides";case "TRADE_STATS"->"Back to life & trade";case "MAGIC"->"Back to Magic";case "WANDS"->"Back to wands";case "ENCHANT"->"Back to inscriptions";case "home"->"Back to menu";default->"Back to stats";};
+            if(!page.equals("home"))display.setItem(24,label(Items.ARROW,backLabel,ChatFormatting.AQUA));
             display.setItem(26,label(Items.BARRIER,"Close menu",ChatFormatting.RED));
+            if(page.equals("home")){
+                card(4,Items.CLOCK,"Player menu","RuneScape-inspired native game tabs.","Select a tab with mouse or controller.");
+                card(9,Items.EXPERIENCE_BOTTLE,"Skills","All 18 skills, levels and XP.");
+                card(10,Items.IRON_SWORD,"Combat","Select combat XP mode.");
+                card(11,Items.BONE,"Prayer","Activate a prayer in the native menu.",prayerStatus(owner));
+                card(12,Items.BLAZE_ROD,"Magic","Spell gates, runes and inscriptions.");
+                card(13,Items.AXOLOTL_BUCKET,"Summoning","Familiar tiers and controls.");
+                card(14,Items.NAME_TAG,"Character & inventory","Health, identity and carried items.");
+                card(15,Items.ENDER_CHEST,"Bank","Bank information and booth access.");
+                card(16,Items.WRITABLE_BOOK,"Quests","Not implemented yet.");
+                card(17,Items.BOOK,"Guides","Complete guide directory.");
+                card(20,Items.CLOCK,"Survival HUD • "+(SurvivalHud.currentlyEnabled(owner)?"On":"Off"),"Toggle compact status strip.","Only shown in eligible Survival worlds.");
+                return;
+            }
             if(page.equals("guides")){
                 card(0,Items.IRON_SWORD,"Attack","Combat levels and gold sword.");
                 card(1,Items.BLAZE_POWDER,"Strength","Train melee damage.");
@@ -333,6 +387,7 @@ public final class PlayerProfilePanel {
                 card(19,Items.AMETHYST_SHARD,"Wands & rune altars","Find altars, create runes and cast.");
                 card(22,Items.ANVIL,"Smithing","Alloy preparation, smelting and forging.");
                 card(23,Items.BOW,"Fletching","Craft bows, inert wands and arrows.");
+                card(25,Items.BOOK,"More skill guides","Prayer and Agility guides.");
                 return;
             }
             card(23,Items.EXPERIENCE_BOTTLE,"XP curve","RuneScape curve for levels 1–120.","L10: 1,154 XP","L99: 13,034,431 XP","L120: 104,273,167 XP");
@@ -407,20 +462,55 @@ public final class PlayerProfilePanel {
                     card(12,Items.CRAFTING_TABLE,"Craft a wood bow","3 matching planks + 3 string.","Use vanilla bow shape; replace sticks","with the planks of the chosen wood.");
                     card(14,Items.ANVIL,"Repairs","Same-type repairs preserve variant.","Existing ordinary bows are unaffected.");
                 }
+                case "CHARACTER" -> {
+                    int filled=0;for(int i=0;i<36;i++)if(!owner.getInventory().getItem(i).isEmpty())filled++;
+                    card(3,Items.NAME_TAG,owner.getGameProfile().name(),"Edition: "+edition,"Mode: "+owner.gameMode.getGameModeForPlayer().getName(),"Your current character.");
+                    card(5,Items.APPLE,"Current condition","Health: "+String.format(Locale.US,"%.1f / %.1f",owner.getHealth(),owner.getMaxHealth()),"Vanilla XP Level: "+owner.experienceLevel,prayerStatus(owner));
+                    card(7,Items.CHEST,"Carried items","Inventory slots occupied: "+filled+" / 36","Main hand: "+owner.getMainHandItem().getHoverName().getString(),"Close the menu to access inventory.");
+                    card(13,Items.EXPERIENCE_BOTTLE,"Full stats and currencies","Open Skills to view all levels,","website Star Coins and local Gold Coins.");
+                }
+                case "QUESTS" -> {
+                    card(4,Items.WRITABLE_BOOK,"Quests","Adventure quest journal is not implemented yet.","No active quest list is shown.");
+                }
                 case "TRADE_STATS" -> {
-                    card(4,Items.ANVIL,"Life & trade skills","Skill stats • page 2","Click a skill to open its guide.");
+                    card(19,Items.ANVIL,"Life & special skills","Skill stats • page 2","Click a skill to open its guide.");
                     Skill construction=skill(owner.getUUID(),"CONSTRUCTION");
-                    display.setItem(9,construction==null?skillLabel(owner,Items.BRICKS,"Construction","CONSTRUCTION"):
+                    display.setItem(0,construction==null?skillLabel(owner,Items.BRICKS,"Construction","CONSTRUCTION"):
                       label(Items.BRICKS,"Construction • Level "+construction.level(),ChatFormatting.AQUA,"XP: "+format(construction.xp()),xpProgress(construction),
                       "Claims: "+claimCount(owner.getUUID())+" / "+Math.max(1,construction.level()*construction.level()/10),"Click for your construction guide."));
-                    display.setItem(10,skillLabel(owner,Items.WHEAT,"Farming","FARMING"));
-                    display.setItem(11,skillLabel(owner,Items.FISHING_ROD,"Fishing","FISHING"));
-                    display.setItem(15,skillLabel(owner,Items.ANVIL,"Smithing","SMITHING"));
-                    display.setItem(17,skillLabel(owner,Items.BOW,"Fletching","FLETCHING"));
-                    display.setItem(13,skillLabel(owner,Items.AMETHYST_SHARD,"Runecrafting","RUNECRAFTING"));
-                    display.setItem(14,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
-                    display.setItem(12,skillLabel(owner,Items.COOKED_SALMON,"Cooking","COOKING"));
+                    display.setItem(2,skillLabel(owner,Items.WHEAT,"Farming","FARMING"));
+                    display.setItem(4,skillLabel(owner,Items.FISHING_ROD,"Fishing","FISHING"));
+                    display.setItem(11,skillLabel(owner,Items.ANVIL,"Smithing","SMITHING"));
+                    display.setItem(15,skillLabel(owner,Items.BOW,"Fletching","FLETCHING"));
+                    display.setItem(13,skillLabel(owner,Items.BONE,"Prayer","PRAYER"));
+                    display.setItem(8,skillLabel(owner,Items.AMETHYST_SHARD,"Runecrafting","RUNECRAFTING"));
+                    display.setItem(9,skillLabel(owner,Items.AXOLOTL_BUCKET,"Summoning","SUMMONING"));
+                    display.setItem(6,skillLabel(owner,Items.COOKED_SALMON,"Cooking","COOKING"));
+                    display.setItem(17,skillLabel(owner,Items.FEATHER,"Agility","AGILITY"));
                     card(20,Items.WRITABLE_BOOK,"All guides","Open the complete guide directory.");
+                }
+                case "GUIDES_MORE" -> {
+                    card(3,Items.BONE,"Prayer","Bury bones, activate prayers, refill points.");
+                    card(5,Items.FEATHER,"Agility","Obstacle courses, shortcuts and stamina.");
+                }
+                case "PRAYER" -> {
+                    display.setItem(1,skillLabel(owner,Items.BONE,"Prayer","PRAYER"));
+                    card(3,Items.BONE,"Training Prayer","Right-click a genuine bone to bury one.","Bones 45 XP • Big bones 150","Ancient bones 300 • Dragon bones 720.","RuneScape 1–120 XP curve.");
+                    card(5,Items.QUARTZ_BLOCK,"Prayer points","Max points equals Prayer level.","One mutually exclusive prayer at a time.","Active prayers drain 1 point per 1–5s.","Use registered quartz altar to restore.","Altar cooldown: 10 seconds.");
+                    card(7,Items.SHIELD,"Early prayers • levels 1–19","Thick Skin 1 • Burst of Strength 4","Rock Skin 10 • Superhuman Strength 13","Rapid Restore 19 • periodic healing.");
+                    card(9,Items.SHIELD,"Protection prayers","Protect from Magic 37","Protect from Missiles 40","Protect from Melee 43","35% relevant hostile damage reduction.");
+                    card(11,Items.BOW,"Offensive prayers","Eagle Eye 44: 15% ranged damage","Mystic Might 45: 15% magic damage","Piety 70: 20% melee / protection","Rigour 74: 20% ranged /15% protection","Augury 77: 20% magic /15% protection");
+                    card(13,Items.GOLDEN_APPLE,"Elite prayers","Devotion 99: 25% hostile reduction.","Transcendence 120: 30% reduction","and 20% eligible damage.");
+                    card(15,Items.PAPER,"Limits","Survival only; no PvP benefit.","Deactivates outside Survival.","No points, no active prayer.");
+                    card(17,Items.BONE,"Open Prayer controls",prayerStatus(owner),"Toggle in native Prayer menu.","Use /prayer to open directly.");
+                }
+                case "AGILITY" -> {
+                    display.setItem(1,skillLabel(owner,Items.FEATHER,"Agility","AGILITY"));
+                    card(3,Items.FEATHER,"Train Agility","Complete an authored physical course.","Start at registered marker, pass ordered","balance, jump, climb, vault and gate","checkpoints by actual movement.","XP only on validated complete lap.");
+                    card(5,Items.LEATHER_BOOTS,"Sprint stamina","100% maximum; higher level helps.","Drain Lv1 3%/s; Lv120 1.4%/s.","Standing recovery Lv1 2%/s to Lv120 5%/s.","Walking recovers half pace.");
+                    card(7,Items.CLOCK,"Exhaustion","Sprint stops at exhausted stamina.","Resume sprint at 10%.","Normal walking, flying, riding and","swimming remain unchanged.");
+                    card(11,Items.GRASS_BLOCK,"Courses and shortcuts","Authors set level gates; starter level 1.","Only actual registered courses count.","Shortcuts require assigned skill level.","No automatic world placement.");
+                    card(13,Items.PAPER,"Agility guide","/agility displays status and guidance.","Teleporting/incomplete route earns no XP.");
                 }
                 case "FLETCHING" -> {
                     display.setItem(1,skillLabel(owner,Items.BOW,"Fletching","FLETCHING"));
@@ -478,6 +568,7 @@ public final class PlayerProfilePanel {
                     card(7,Items.GOLD_INGOT,"Permanent purchased slots","50 additional slots per $5 plus tax.","Purchase only through website profile.","Verified extra slots: "+(MembershipAccess.membershipTier(owner)==null?"unavailable":format(extra)), "Additive to membership allowance.");
                     card(13,Items.PAPER,"Downgrades and refunds","Existing goods are never destroyed.","Withdraw at any time; above the cap","no new item type slots, but existing","identities can still accept deposits.");
                     card(15,Items.CHEST,"Deposits and withdrawals","Deposit from your inventory.","Withdraw 1, 5, 10, custom or all.","Full inventory never loses items.");
+                    card(17,Items.ENDER_CHEST,"Open bank at booth","Only works at a registered bank.");
                 }
                 case "FARMING" -> {
                     display.setItem(1,skillLabel(owner,Items.WHEAT,"Farming","FARMING"));
@@ -557,18 +648,26 @@ public final class PlayerProfilePanel {
             if(player==owner&&(input==ContainerInput.PICKUP||input==ContainerInput.QUICK_MOVE)){
                 if(index==26){owner.closeContainer();return;}
                 if(!page.equals("profile")){
-                    if(index==24){backPage();broadcastFullState();return;}
+                    if(index==24&&!page.equals("home")){backPage();broadcastFullState();return;}
+                    if(page.equals("home")&&index==11){openPrayerControls();return;}
+                    if(page.equals("home")&&index==20){SurvivalHud.toggle(owner);draw(view);broadcastFullState();return;}
+                    if(page.equals("BANK")&&index==17){openBankControls();return;}
+                    if(page.equals("PRAYER")&&index==17){openPrayerControls();return;}
                     String next=null;
-                    if(page.equals("TRADE_STATS"))next=switch(index){case 9->"CONSTRUCTION";case 10->"FARMING";case 11->"FISHING";case 12->"COOKING";case 13->"RUNECRAFTING";case 14->"SUMMONING";case 15->"SMITHING";case 17->"FLETCHING";case 20->"guides";default->null;};
+                    if(page.equals("home"))next=switch(index){case 9->"profile";case 10->"STYLE";case 12->"MAGIC";case 13->"SUMMONING";case 14->"CHARACTER";case 15->"BANK";case 16->"QUESTS";case 17->"guides";default->null;};
+                    else if(page.equals("TRADE_STATS"))next=switch(index){case 0->"CONSTRUCTION";case 2->"FARMING";case 4->"FISHING";case 6->"COOKING";case 8->"RUNECRAFTING";case 9->"SUMMONING";case 11->"SMITHING";case 13->"PRAYER";case 15->"FLETCHING";case 17->"AGILITY";case 20->"guides";default->null;};
+                    else if(page.equals("GUIDES_MORE"))next=switch(index){case 3->"PRAYER";case 5->"AGILITY";default->null;};
                     else if((page.equals("MAGIC")||page.equals("WANDS"))&&index==17)next="ENCHANT";
                     else if(page.equals("ENCHANT")&&index==17)next="JEWELRY";
                     else if(page.equals("STYLE")){String select=switch(index){case 3->"attack";case 4->"strength";case 5->"defence";default->null;};if(select!=null)selectStyle(select);}
-                    else if(page.equals("guides"))next=switch(index){case 0->"ATTACK";case 1->"STRENGTH";case 2->"DEFENCE";case 3->"HEALTH";case 4->"WOODCUTTING";case 5->"MINING";case 6->"CONSTRUCTION";case 7->"FISHING";case 8->"COOKING";case 9->"STYLE";case 10->"RANGED";case 11->"ACCOUNT";case 12->"MAGIC";case 13->"CHAT";case 14->"RUNECRAFTING";case 15->"MENU";case 16->"FARMING";case 17->"BOWS";case 18->"GE";case 19->"WANDS";case 20->"SUMMONING";case 21->"BANK";case 22->"SMITHING";case 23->"FLETCHING";default->null;};
+                    else if(page.equals("guides"))next=switch(index){case 0->"ATTACK";case 1->"STRENGTH";case 2->"DEFENCE";case 3->"HEALTH";case 4->"WOODCUTTING";case 5->"MINING";case 6->"CONSTRUCTION";case 7->"FISHING";case 8->"COOKING";case 9->"STYLE";case 10->"RANGED";case 11->"ACCOUNT";case 12->"MAGIC";case 13->"CHAT";case 14->"RUNECRAFTING";case 15->"MENU";case 16->"FARMING";case 17->"BOWS";case 18->"GE";case 19->"WANDS";case 20->"SUMMONING";case 21->"BANK";case 22->"SMITHING";case 23->"FLETCHING";case 25->"GUIDES_MORE";default->null;};
                     if(next!=null)openPage(next);
                     broadcastFullState();return;
                 }
                 String next=switch(index){case 9->"ATTACK";case 10->"STRENGTH";case 11->"DEFENCE";case 12->"HEALTH";case 13->"WOODCUTTING";case 14->"MINING";case 15->"RANGED";case 16->"MAGIC";case 17->"TRADE_STATS";case 8->"COOKING";case 18->"GE";case 21->"STYLE";case 20->"guides";case 6->"ACCOUNT";default->null;};
                 if(next!=null){openPage(next);broadcastFullState();return;}
+                if(index==25){backPage();broadcastFullState();return;}
+                if(index==23){openPrayerControls();return;}
                 if(index==24)refresh(owner,this);
                 if(index==22){
                     owner.sendSystemMessage(Component.literal("Link: "+PROFILE_URL+" → My Profile → Minecraft."));

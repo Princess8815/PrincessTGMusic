@@ -38,11 +38,13 @@ public final class AccountLinkMod implements DedicatedServerModInitializer {
     @Override public void onInitializeServer() {
         PlayerMenuItem.register();
         MembershipAccess.register();
+        SurvivalHud.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             if (environment==Commands.CommandSelection.DEDICATED || environment==Commands.CommandSelection.ALL) {
                 dispatcher.register(Commands.literal("ptglink")
                   .then(Commands.argument("code", StringArgument.word())
                   .executes(this::link)));
+                dispatcher.register(Commands.literal("ptghud").executes(context -> SurvivalHud.toggle(context.getSource().getPlayerOrException())));
                 dispatcher.register(Commands.literal("ptgmenu").executes(context -> PlayerMenuItem.grant(context.getSource().getPlayerOrException(),true)));
                 dispatcher.register(Commands.literal("ptgprofile").executes(context -> {
                     ServerPlayer player=context.getSource().getPlayerOrException();
