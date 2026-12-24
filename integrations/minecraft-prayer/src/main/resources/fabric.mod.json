@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "ptg-prayer",
+  "version": "1.0.0",
+  "name": "PrincessTG Prayer",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "com.ptg.prayer.PrayerMod"
+    ]
+  },
+  "mixins": [
+    "ptg-prayer.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "ptg-construction": "*",
+    "ptg-survival-progression": "*"
+  }
+}

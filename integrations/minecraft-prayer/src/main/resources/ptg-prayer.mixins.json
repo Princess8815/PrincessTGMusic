@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ptg.prayer.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "DeathLootMixin",
+    "PrayerDamageMixin",
+    "MobSpawnMixin",
+    "PlayerSaveInvoker",
+    "PlayerPrayerDamageMixin",
+    "EntitySpawnMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
