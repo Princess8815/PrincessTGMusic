@@ -197,7 +197,9 @@ export async function createBowling3D(canvas,audio){
  function fitCamera(aspect){
  camera.aspect=aspect;
  // Frame every legal starting position and the complete pin deck, even on narrow displays.
- camera.position.set(0,1.55,-3.8);camera.lookAt(0,.48,4.8);camera.fov=48;
+ camera.position.set(0,1.55,-3.8);
+ // Frame the near ball and far pins instead of spending portrait space on empty ceiling.
+ const laneFirst=mobile||aspect<1;camera.lookAt(0,laneFirst?.30:.48,laneFirst?1.7:4.8);camera.fov=laneFirst?32:48;
  const corners=[];for(const x of [-.55,.55])for(const y of [0,.24])corners.push(new THREE.Vector3(x,y,launchZ));for(const x of [-.85,.85])for(const y of [0,1.25])corners.push(new THREE.Vector3(x,y,length+.95));
  for(let i=0;i<30;i++){camera.updateProjectionMatrix();camera.updateMatrixWorld(true);if(corners.every(p=>{const q=p.clone().project(camera);return Math.abs(q.x)<.92&&Math.abs(q.y)<.90&&q.z>-1&&q.z<1;}))break;camera.fov+=2;}
  camera.updateProjectionMatrix();
