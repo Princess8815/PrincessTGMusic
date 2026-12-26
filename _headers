@@ -23,3 +23,22 @@
   Referrer-Policy: no-referrer
 /script/site-shell.js
   Cache-Control: no-cache
+
+
+/downloads/ptg-write/beta
+  Cache-Control: no-cache
+/downloads/ptg-write/beta/
+  Cache-Control: no-cache
+/downloads/ptg-write/beta/index.html
+  Cache-Control: no-cache
+/downloads/ptg-write/beta/latest.json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/json; charset=utf-8
+/downloads/ptg-write/beta/PTG-Write-Android-0.1.22-beta.apk
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="PTG-Write-Android-0.1.22-beta.apk"
+/downloads/ptg-write/beta/PTG-Write-Android-0.1.22-beta.ptgupdate
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/octet-stream
+  Content-Disposition: attachment; filename="PTG-Write-Android-0.1.22-beta.ptgupdate"

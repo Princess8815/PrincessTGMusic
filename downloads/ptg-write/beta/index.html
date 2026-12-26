@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>PTG Write Beta updates | PrincessTG Creations</title>
+<style>
+:root{color-scheme:dark;--bg:#101226;--card:#1b203c;--pink:#ff9ddf;--blue:#8bdcff;--text:#f7f7ff;--muted:#c7cbe7}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101226,#202743);color:var(--text);font:16px/1.55 system-ui,sans-serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:26px 16px 48px}.card{background:var(--card);border:1px solid #56618b;border-radius:20px;padding:25px;box-shadow:0 14px 40px #0005}
+.brand{font-weight:750;color:var(--blue);letter-spacing:.04em}h1{font-size:clamp(2rem,7vw,3rem);color:var(--pink);margin:.2rem 0 .4rem}
+h2{font-size:1.2rem;margin-top:1.6rem;color:var(--blue)}.muted{color:var(--muted)}.badge{display:inline-block;padding:.4rem .8rem;border-radius:999px;background:#27365d;color:#d4f5ff;font-weight:700}
+a.button{display:block;text-align:center;margin:1rem 0;padding:1rem;border-radius:14px;background:var(--pink);color:#24142a;text-decoration:none;font-weight:800;font-size:1.1rem}
+a.secondary{background:#29385c;color:var(--blue);border:1px solid #7796bc}a:focus-visible{outline:3px solid white;outline-offset:4px}
+code{font-size:.8rem;word-break:break-all;background:#121630;padding:.25rem .4rem;border-radius:4px;display:inline-block}ul{padding-left:1.3rem}li{margin:.3rem 0}
+[hidden]{display:none!important}.notice{font-size:.94rem;border-top:1px solid #55618c;margin-top:1.5rem;padding-top:1rem}
+</style>
+</head>
+<body><main><div class="card">
+<div class="brand">PrincessTG Creations</div><h1>PTG Write Beta</h1>
+<p>Your words. Your choice. Download official signed Android updates.</p>
+<div id="status" class="badge" role="status" aria-live="polite">Checking the latest release…</div>
+<section id="release" hidden>
+<h2 id="version">Latest release</h2><p id="installed" class="muted"></p>
+<a id="apk" class="button" download>Download &amp; install APK</a>
+<p id="size" class="muted"></p>
+<h2>What's new</h2><ul id="notes"></ul>
+<h2>Optional extra verification</h2>
+<a id="bundle" class="button secondary" download>Download signed update bundle</a>
+<p class="muted">The normal APK is easiest: open the downloaded file and Android verifies its signing identity against the installed app. For extra SHA-256 verification, download the signed bundle, return to PTG Write Settings and choose <strong>Verify &amp; install downloaded update</strong>.</p>
+<h2>APK SHA-256</h2><code id="sha"></code>
+</section>
+<p class="notice muted">Updates preserve your existing PTG Write settings, clipboard history and imported local AI model. The keyboard has no Internet permission. This webpage receives only the optional installed build number; no drafts or clipboard contents.</p>
+<noscript><p>JavaScript is required to verify and display the latest release. Enable it in your browser, then refresh.</p></noscript>
+</div></main>
+<script>
+'use strict';
+const PUBLIC_KEY='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAulH03THu1ITEax5Xr3+qT5AT2ik2N/ECZokhuml7INIxpSkpxz6CVUFnDTcG71KP8qmCO/naXBIWx3Elw3XYf3Y9N4D1e8yRqIvq/0UOgnLqrTh5w8fOoAdgd2ePClFHuEMYgzAfbNugKbnOLLGr2ukvXw0Of07f3hPYlXOoxZcqMYvxz5ZZmmlh0a1G7LBQdp6mscBOtB+Ud8pIl7tXCT0FaoNMr9vlMh1J+ulcSI04WqWXVxksUu62I70aYKaFsljSgfmud9+sGeGgVOJCoex37R/bzGphbkfPLIwPI0wmbHiXvpAt0oRXHgQ3uCykTrwbKKD5zW/TrhuRiruQmwIDAQAB';
+const BASE='https://princesstg-creations.com/downloads/ptg-write/beta/';
+const $=id=>document.getElementById(id);
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function currentBuild(){const v=new URLSearchParams(location.search).get('current');return v&&/^\d{1,10}$/.test(v)&&Number(v)<=2147483647?Number(v):null;}
+function validate(p){
+ if(p.schema!==1||p.package!=='com.princesstg.ptgwrite.beta'||p.channel!=='beta'||!Number.isInteger(p.versionCode)||p.versionCode<=0||p.versionCode>2147483647||!/^\d+\.\d+\.\d+-beta$/.test(p.versionName)||!Number.isInteger(p.apkBytes)||p.apkBytes<=0||p.apkBytes>104857600||!/^([a-f0-9]{64})$/.test(p.apkSha256)||!Array.isArray(p.releaseNotes)||p.releaseNotes.length>12||p.releaseNotes.some(n=>typeof n!=='string'||n.length>300))throw Error('Invalid release metadata');
+ const stem=BASE+'PTG-Write-Android-'+p.versionName;
+ if(p.apkUrl!==stem+'.apk'||p.bundleUrl!==stem+'.ptgupdate')throw Error('Unexpected download URL');
+ return p;
+}
+async function check(){
+ try{
+  const response=await fetch('./latest.json',{cache:'no-store',credentials:'omit',redirect:'error'});
+  if(!response.ok)throw Error('Release unavailable');
+  const raw=await response.text();if(raw.length>32768)throw Error('Descriptor too large');
+  const envelope=JSON.parse(raw);
+  if(Object.keys(envelope).length!==2)throw Error('Invalid signed descriptor');
+  const payload=bytes(envelope.payload),signature=bytes(envelope.signature);
+  const key=await crypto.subtle.importKey('spki',bytes(PUBLIC_KEY),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+  if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,signature,payload))throw Error('Invalid release signature');
+  const p=validate(JSON.parse(new TextDecoder().decode(payload)));
+  const installed=currentBuild();
+  $('version').textContent='Version '+p.versionName+' · Build '+p.versionCode;
+  $('installed').textContent=installed===null?'Official beta release • Signed descriptor verified':'Installed build '+installed+' • Signed descriptor verified';
+  $('status').textContent=installed===null?'Latest signed beta':installed<p.versionCode?'Update available':installed===p.versionCode?'You are up to date':'Your app is newer than this release';
+  $('size').textContent=(p.apkBytes/1000000).toFixed(1)+' MB APK · Android ARM64';
+  $('sha').textContent=p.apkSha256;
+  for(const note of p.releaseNotes){const li=document.createElement('li');li.textContent=note;$('notes').append(li);}
+  $('release').hidden=false;
+  if(installed!==null&&installed>p.versionCode){$('apk').hidden=true;$('bundle').hidden=true;return;}
+  $('apk').href=p.apkUrl;$('bundle').href=p.bundleUrl;
+  if(installed===p.versionCode)$('apk').textContent='Download current APK';
+ }catch(error){$('status').textContent='Could not verify the latest release. Please try again later.';$('release').hidden=true;}
+}
+check();
+</script></body></html>

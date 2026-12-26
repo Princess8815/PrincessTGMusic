@@ -93,6 +93,18 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       }
     });
   }
+  // Publish only standalone Android beta page, signed manifest and versioned packages.
+  const betaPath="downloads/ptg-write/beta", betaRoot=path.join(root,betaPath);
+  if(mode==="cloudflare"&&fs.existsSync(betaRoot)){
+    for(const item of fs.readdirSync(betaRoot,{withFileTypes:true})){
+      if(!item.isFile()||!(/^(?:index\.html|latest\.json|PTG-Write-Android-\d+\.\d+\.\d+-beta\.(?:apk|ptgupdate))$/.test(item.name)))continue;
+      const source=path.join(betaRoot,item.name);
+      if(fs.statSync(source).size>25*1024*1024)throw Error("Android beta asset exceeds Cloudflare Pages limit: "+item.name);
+      const dest=path.join(output,betaPath,item.name);
+      fs.mkdirSync(path.dirname(dest),{recursive:true});
+      fs.copyFileSync(source,dest);
+    }
+  }
   const profilePath=path.join(root,"pages/profile.html"),playlistsSource=path.join(root,"script/profile-playlists.js");
   if(mode==="cloudflare"&&fs.existsSync(profilePath)&&fs.existsSync(playlistsSource)){
     const profile=fs.readFileSync(profilePath,"utf8");
@@ -126,6 +138,7 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       if(item.isDirectory()){walk(file);continue;}
       if(!item.isFile()||!/\.html$/i.test(item.name))continue;
       const relative=path.relative(output,file).split(path.sep).join("/");
+      if(relative==="downloads/ptg-write/beta/index.html"){count++;continue;}
       const html=fs.readFileSync(file,"utf8");
       fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addAppAudioPriority(addControllerLauncher(updateMetadata(html),relative),relative));
       count++;
