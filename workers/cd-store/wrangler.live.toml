@@ -8,6 +8,7 @@ STORE_MODE = "live"
 # Java-only server-verified link launch; Bedrock remains unavailable.
 MINECRAFT_LINK_ENABLED = "yes"
 MINECRAFT_LINK_JAVA = "yes"
+MINECRAFT_SIDEBAR_ENABLED = "yes"
 CIVILISATION_VERIFIED = "yes"
 CIVILISATION_SOLO_STAR_SHOP = "yes"
 # Matches the owner-confirmed classification on the existing digital catalog.
@@ -47,4 +48,3 @@ database_id = "62b41db0-e12a-4841-a300-e54f03981167"
 
 [triggers]
 crons = ["*/15 * * * *"]
-

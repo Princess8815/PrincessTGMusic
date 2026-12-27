@@ -1,3 +1,4 @@
+import {minecraftSidebar} from "./minecraft-sidebar.mjs";
 import {chessService} from "./chess.mjs";
 import {minecraftSiteLink,minecraftServerProof,cleanupMinecraftLinks} from "./minecraft-links.mjs";
 import {gameRewardPreview} from "./game-coin-rewards.mjs";
@@ -306,6 +307,7 @@ export default {
   const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
   try{
    if(url.pathname==="/webhook"&&req.method==="POST")return json(await webhook(req,env,ctx));
+   if(url.pathname==="/minecraft/server-sidebar"&&req.method==="POST")return json(await minecraftSidebar(env,req,await body(req,1024)));
    if(url.pathname==="/minecraft/server-verify"&&req.method==="POST")return json(await minecraftServerProof(env,req,await body(req,2048)));
    if(!allowed)fail("Origin not allowed.",403);
    if(req.method==="OPTIONS")return new Response(null,{status:204,headers});

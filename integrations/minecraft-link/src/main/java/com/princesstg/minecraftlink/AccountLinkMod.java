@@ -33,9 +33,10 @@ public final class AccountLinkMod implements DedicatedServerModInitializer {
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
     private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
-    private record Identity(String edition, String id, String name) {}
+    record Identity(String edition, String id, String name) {}
 
     @Override public void onInitializeServer() {
+        new StarCoinSidebar().register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             if (environment != Commands.CommandSelection.INTEGRATED) {
                 dispatcher.register(Commands.literal("ptglink")
@@ -106,7 +107,7 @@ public final class AccountLinkMod implements DedicatedServerModInitializer {
         return 1;
     }
 
-    private Identity authenticatedIdentity(MinecraftServer server,ServerPlayer player) throws ReflectiveOperationException {
+    static Identity authenticatedIdentity(MinecraftServer server,ServerPlayer player) throws ReflectiveOperationException {
         UUID uuid=player.getUUID();
         // Floodgate is optional. If installed, consult its authenticated
         // player-session API even when Bedrock verification is disabled.

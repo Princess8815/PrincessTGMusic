@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "princesstg_account_link",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "PrincessTG Account Link",
   "description": "Server-only proof of ownership for PrincessTG website accounts.",
   "environment": "server",
