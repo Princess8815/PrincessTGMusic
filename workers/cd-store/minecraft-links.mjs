@@ -22,7 +22,7 @@ function normalizeIdentity(edition,id,name){
  if(!/^[1-9][0-9]{0,19}$/.test(id)||BigInt(id)>18446744073709551615n||!name.trim()||name.length>32||/[\p{C}]/u.test(name))fail("Invalid Bedrock identity.");
  return {id,name};
 }
-async function currentAccount(env,uid){
+export async function currentAccount(env,uid){
  const project=env.FIREBASE_PROJECT,serviceToken=await accessToken(env,project);
  const response=await fetch("https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(project)+"/databases/(default)/documents/users/"+encodeURIComponent(uid),{headers:{Authorization:"Bearer "+serviceToken},cf:{cacheTtl:0}});
  if(response.status===404)return null;
@@ -34,7 +34,7 @@ function activeAccount(fields,now){
  const status=fields.status?.stringValue||"active";
  return status==="active"||status==="banned"&&Number.isFinite(Date.parse(fields.banUntil?.timestampValue))&&Date.parse(fields.banUntil.timestampValue)<=now;
 }
-async function verifySiteAccount(env,idToken,now){
+export async function verifySiteAccount(env,idToken,now){
  if(!live(env))fail("Minecraft linking is not available in preview.",503);
  const uid=await verifyFirebaseIdentity(env.FIREBASE_PROJECT,idToken,true,false,{requireAccount:true});
  const claims=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(idToken.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));

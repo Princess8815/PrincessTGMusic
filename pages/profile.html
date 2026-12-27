@@ -43,6 +43,7 @@
   <script type="module" src="../script/profile-tabs.js"></script>
   <script type="module" src="../script/profile-achievements.js"></script>
   <script type="module" src="../script/profile-minecraft.js"></script>
+  <script type="module" src="../script/profile-discord.js"></script>
   <link rel="stylesheet" href="../styles/profile-minecraft.css">
 
   <link rel="stylesheet" href="./profile.attributes.css">
@@ -65,6 +66,7 @@
         <button type="button" id="profile-tab-account" role="tab" aria-controls="profile-panel-account" aria-selected="true" tabindex="0" data-profile-tab="account">Overview</button>
         <button type="button" id="profile-tab-email" role="tab" aria-controls="profile-panel-email" aria-selected="false" tabindex="-1" data-profile-tab="email">Email & Security</button>
         <button type="button" id="profile-tab-minecraft" role="tab" aria-controls="profile-panel-minecraft" aria-selected="false" tabindex="-1" data-profile-tab="minecraft">Minecraft</button>
+        <button type="button" id="profile-tab-discord" role="tab" aria-controls="profile-panel-discord" aria-selected="false" tabindex="-1" data-profile-tab="discord">Discord</button>
         <button type="button" id="profile-tab-playlists" role="tab" aria-controls="profile-panel-playlists" aria-selected="false" tabindex="-1" data-profile-tab="playlists">Playlists</button>
         <button type="button" id="profile-tab-achievements" role="tab" aria-controls="profile-panel-achievements" aria-selected="false" tabindex="-1" data-profile-tab="achievements">Achievements</button>
         <button type="button" id="profile-tab-collections" role="tab" aria-controls="profile-panel-collections" aria-selected="false" tabindex="-1" data-profile-tab="collections">Collections</button>
@@ -273,6 +275,7 @@
         <div id="minecraft-link-accounts"></div>
         <button type="button" id="minecraft-link-refresh" hidden>Refresh link status</button>
       </section>
+      <section class="profile-card profile-panel" id="profile-panel-discord" role="tabpanel" aria-labelledby="profile-tab-discord" data-profile-panel="discord" hidden><h2>Discord Account Linking</h2><p>Connect your own Discord account using identity authorization. No access to your messages, contacts or servers is requested.</p><p id="discord-link-status" role="status" aria-live="polite">Checking Discord linking availability.</p><div id="discord-link-actions" class="minecraft-link-actions"></div></section>
       <section class="profile-card profile-panel" id="profile-panel-email" role="tabpanel" aria-labelledby="profile-tab-email" data-profile-panel="email" hidden>
         <h2>Email Address</h2>
 

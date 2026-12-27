@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "ptg-universal-chat",
+  "version": "1.0.0",
+  "name": "PrincessTG Universal Chat",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "com.princesstg.universalchat.UniversalChatMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
