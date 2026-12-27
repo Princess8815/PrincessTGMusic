@@ -1,7 +1,7 @@
 package com.princesstg.minecraftlink;
 
 import com.google.gson.Gson;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.api.DedicatedServerModInitializer;
@@ -37,9 +37,9 @@ public final class AccountLinkMod implements DedicatedServerModInitializer {
 
     @Override public void onInitializeServer() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            if (environment.includeDedicated) {
+            if (environment != Commands.CommandSelection.INTEGRATED) {
                 dispatcher.register(Commands.literal("ptglink")
-                  .then(Commands.argument("code", StringArgumentType.word())
+                  .then(Commands.argument("code", StringArgument.word())
                   .executes(this::link)));
             }
         });
@@ -55,7 +55,7 @@ public final class AccountLinkMod implements DedicatedServerModInitializer {
             source.sendFailure(Component.literal("A signed-in Minecraft player is required."));
             return 0;
         }
-        String code=StringArgumentType.getString(context,"code");
+        String code=StringArgument.getString(context,"code");
         if(!code.matches("[0-9a-fA-F]{32}")){
             source.sendFailure(Component.literal("Use the exact private code from your own PrincessTG profile."));
             return 0;
@@ -142,3 +142,5 @@ public final class AccountLinkMod implements DedicatedServerModInitializer {
         return new Identity("java",uuid.toString(),name);
     }
 }
+
+
