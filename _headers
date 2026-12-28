@@ -83,6 +83,15 @@
   Content-Type: application/octet-stream
   Content-Disposition: attachment; filename="PTG-Write-Android-0.1.26-beta.ptgupdate"
 
+/downloads/ptg-write/beta/PTG-Write-Android-0.1.29-beta.apk
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="PTG-Write-Android-0.1.29-beta.apk"
+/downloads/ptg-write/beta/PTG-Write-Android-0.1.29-beta.ptgupdate
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/octet-stream
+  Content-Disposition: attachment; filename="PTG-Write-Android-0.1.29-beta.ptgupdate"
+
 /downloads/minecraft/controller
   Cache-Control: no-cache
   Referrer-Policy: no-referrer
