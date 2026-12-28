@@ -105,6 +105,21 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       fs.copyFileSync(source,dest);
     }
   }
+  // Publish exactly the reviewed client pack release. Never copy unrelated
+  // downloads, local game profiles, account files or private server data.
+  const controllerPath="downloads/minecraft/controller";
+  const controllerRoot=path.join(root,controllerPath);
+  if(mode==="cloudflare"&&fs.existsSync(controllerRoot)){
+    const allowed=["index.html","SHA256SUMS.txt","PrincessTG-Java-Controller-Pack-26.4.1.mrpack","PrincessTG-Java-Controller-Pack-26.4.1-Windows.zip"];
+    for(const name of allowed){
+      const source=path.join(controllerRoot,name);
+      const stat=fs.lstatSync(source);
+      if(!stat.isFile()||stat.isSymbolicLink()||stat.size>25*1024*1024)throw Error("Invalid controller release file: "+name);
+      const dest=path.join(output,controllerPath,name);
+      fs.mkdirSync(path.dirname(dest),{recursive:true});
+      fs.copyFileSync(source,dest);
+    }
+  }
   const profilePath=path.join(root,"pages/profile.html"),playlistsSource=path.join(root,"script/profile-playlists.js");
   if(mode==="cloudflare"&&fs.existsSync(profilePath)&&fs.existsSync(playlistsSource)){
     const profile=fs.readFileSync(profilePath,"utf8");
@@ -138,7 +153,7 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       if(item.isDirectory()){walk(file);continue;}
       if(!item.isFile()||!/\.html$/i.test(item.name))continue;
       const relative=path.relative(output,file).split(path.sep).join("/");
-      if(relative==="downloads/ptg-write/beta/index.html"){count++;continue;}
+      if(relative==="downloads/ptg-write/beta/index.html"||relative==="downloads/minecraft/controller/index.html"){count++;continue;}
       const html=fs.readFileSync(file,"utf8");
       fs.writeFileSync(file,mode==="legacy"?legacyPage(html,relative):addAppAudioPriority(addControllerLauncher(updateMetadata(html),relative),relative));
       count++;

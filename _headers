@@ -82,3 +82,24 @@
   Cache-Control: public, max-age=31536000, immutable
   Content-Type: application/octet-stream
   Content-Disposition: attachment; filename="PTG-Write-Android-0.1.26-beta.ptgupdate"
+
+/downloads/minecraft/controller
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/downloads/minecraft/controller/
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/downloads/minecraft/controller/index.html
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+/downloads/minecraft/controller/SHA256SUMS.txt
+  Cache-Control: no-cache
+  Content-Type: text/plain; charset=utf-8
+/downloads/minecraft/controller/PrincessTG-Java-Controller-Pack-26.4.1.mrpack
+  Cache-Control: no-cache
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="PrincessTG-Java-Controller-Pack-26.4.1.mrpack"
+/downloads/minecraft/controller/PrincessTG-Java-Controller-Pack-26.4.1-Windows.zip
+  Cache-Control: no-cache
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="PrincessTG-Java-Controller-Pack-26.4.1-Windows.zip"
