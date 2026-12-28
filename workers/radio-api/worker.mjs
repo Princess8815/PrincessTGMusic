@@ -1,3 +1,4 @@
+import {createSongLinks} from './song-links.mjs';
 import {matchRadioAd} from "../../rpg/script/radio-ad-library.js";
 import {SONG_PUBLICATION_FIELDS,songPublicationRestricted} from "../../script/song-publication.js";
 import {radioShowSlot,showAudioUrl,beforeShowSlot,readShow} from "../../rpg/script/radio-show-schedule.js";
@@ -284,6 +285,7 @@ function json(method,data,status=200,cache='no-store'){
 }
 export function createRadioApi({fetcher=(...args)=>globalThis.fetch(...args),clock=Date.now}={}){
   let snapshot=null,expires=0,snapshotDay='';
+  const songLinks=createSongLinks({fetcher,clock});
   async function catalogue(now){
     const day=radioReleaseDay(now);
     if(snapshot&&now<expires&&day===snapshotDay)return snapshot;
@@ -294,10 +296,15 @@ export function createRadioApi({fetcher=(...args)=>globalThis.fetch(...args),clo
   return async function handle(request){
     const {method}=request,url=new URL(request.url);
     const route=url.pathname.startsWith(API)?url.pathname.slice(API.length):'';
-    if(!['stations','now-playing','catalogue'].includes(route))return json(method,{error:'Not found'},404);
+    if(!['stations','now-playing','catalogue','song-links'].includes(route))return json(method,{error:'Not found'},404);
     if(method==='OPTIONS')return new Response(null,{status:204,headers});
     if(method!=='GET'&&method!=='HEAD'){
       return new Response(JSON.stringify({error:'Read-only API'}),{status:405,headers:{...headers,Allow:'GET, HEAD, OPTIONS','Cache-Control':'no-store'}});
+    }
+    if(route==='song-links'){
+      if(url.search)return json(method,{error:'Song links do not accept query parameters'},400);
+      try{return json(method,await songLinks(),200,'public, max-age=60');}
+      catch{return json(method,{error:'Song links temporarily unavailable'},503);}
     }
     if(url.search.length>768)return json(method,{error:'Query is too long'},400);
     const id=url.searchParams.get('station')??(route==='now-playing'?'mix':'');
