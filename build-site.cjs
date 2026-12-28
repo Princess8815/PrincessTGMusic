@@ -120,6 +120,12 @@ function build(mode,root=__dirname,output=path.join(root,"dist")) {
       fs.copyFileSync(source,dest);
     }
   }
+  // Publish only the reviewed Minecraft wiki static guide files, never game/account data.
+  const wikiPath="minecraft/wiki",wikiRoot=path.join(root,wikiPath);
+  if(mode==="cloudflare"&&fs.existsSync(wikiRoot)){
+    const allowed=["index.html","getting-started.html","tutorial.html","controls.html","skills.html","gathering.html","crafting.html","combat.html","magic.html","adventure.html","inventory.html","economy.html","social.html","updates.html","wiki.css","wiki.js","search-index.js"];
+    for(const name of allowed){const source=path.join(wikiRoot,name);const stat=fs.lstatSync(source);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>1024*1024)throw Error("Invalid wiki release file: "+name);const dest=path.join(output,wikiPath,name);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(source,dest);}
+  }
   const profilePath=path.join(root,"pages/profile.html"),playlistsSource=path.join(root,"script/profile-playlists.js");
   if(mode==="cloudflare"&&fs.existsSync(profilePath)&&fs.existsSync(playlistsSource)){
     const profile=fs.readFileSync(profilePath,"utf8");

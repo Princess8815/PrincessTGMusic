@@ -1,0 +1,67 @@
+# id|name|Fishing level|Fishing XP (0 if not confirmed)|tool|bait|Cooking level (0 no ordinary recipe)|Cooking XP|RPG HP|source
+shrimp|Shrimp|1|10|Small net|None|1|10|3|Tutorial inlet
+crayfish|Crayfish|1|10|Crayfish cage|None|1|30|2|Freshwater
+minnow|Minnow|1|12|Fishing rod|Fishing bait|1|15|2|Freshwater
+davio|Davio|2|0|Fishing rod|Fishing bait|1|18|2|Regional
+sardine|Sardine|5|20|Fishing rod|Fishing bait|1|40|3|Sea
+karambwanji|Karambwanji|5|5|Small net|None|1|10|2|Tropical pool
+herring|Herring|10|30|Fishing rod|Fishing bait|5|50|4|Sea
+anchovies|Anchovies|15|40|Small net|None|1|30|3|Sea
+mackerel|Mackerel|16|20|Big net|None|10|60|5|Sea
+trout|Trout|20|50|Fly rod|Feather|15|70|7|River
+cod|Cod|23|45|Big net|None|18|12|5|Sea
+pike|Pike|25|60|Fishing rod|Fishing bait|20|80|8|River
+slimy_eel|Slimy eel|28|65|Fishing rod|Fishing bait|28|95|8|Cave
+salmon|Salmon|30|70|Fly rod|Feather|25|18|6|River
+frog_spawn|Frog spawn|33|75|Small net|None|0|0|0|Swamp catch; not fish cooking
+tuna|Tuna|35|80|Harpoon|None|30|100|10|Sea
+rainbow_fish|Rainbow fish|38|80|Fly rod|Stripy feather|35|110|11|River
+cave_eel|Cave eel|38|80|Fishing rod|Fishing bait|38|115|12|Cave
+lobster|Lobster|40|90|Lobster pot|None|40|120|12|Sea
+bass|Bass|46|100|Big net|None|43|130|13|Sea
+leaping_trout|Leaping trout|48|60|Barbarian rod|Bait or feathers|1|10|2|Barbarian training; Strength and Agility 15
+swordfish|Swordfish|50|100|Harpoon|None|45|140|14|Sea
+desert_sole|Desert sole|52|60|Fishing rod|Fishing bait|52|143|15|Regional
+lava_eel|Lava eel|53|30|Oily fishing rod|Fishing bait|53|30|13|Quest/cave
+claret_crab|Claret crab|56|0|Lobster pot|None|56|144|15|Regional
+leaping_salmon|Leaping salmon|58|82|Barbarian rod|Bait or feathers|1|10|2|Barbarian training; Strength and Agility 30
+catfish|Catfish|60|85|Fishing rod|Fishing bait|58|145|16|Regional
+monkfish|Monkfish|62|120|Small net|None|62|150|16|Quest
+karambwan|Karambwan|65|50|Karambwan vessel|Karambwanji|30|190|18|Quest and fishing vessel
+ghostly_sole|Ghostly sole|66|130|Fishing rod|Fishing bait|66|160|17|Necromancy quest
+magnetic_minnow|Magnetic minnow|68|140|Small net|None|1|100|0|Deep sea bait processing, not ordinary food
+green_blubber_jellyfish|Green blubber jellyfish|68|165|Fishing rod|None|72|165|15|Deep sea
+hogfish|Hogfish|69|0|Harpoon|None|69|170|17|Regional quest
+leaping_sturgeon|Leaping sturgeon|70|92|Barbarian rod|Bait or feathers|1|10|2|Barbarian training; Strength and Agility 45
+beltfish|Beltfish|72|92|Fishing rod|Fishing bait|72|180|17|Regional
+shark|Shark|76|110|Harpoon|None|80|210|20|Sea
+baron_shark|Baron shark|76|110|Harpoon|Juju fishing boost|80|210|20|Special boost
+sea_turtle|Sea turtle|79|240|Fishing trawler / rod|Turtle bait|82|212|21|Trawler
+great_white_shark|Great white shark|80|130|Harpoon|Aquarium perk|84|212|21|Special unlock
+manta_ray|Manta ray|81|200|Fishing trawler / rod|Manta bait|91|216|23|Trawler
+giant_crayfish|Giant crayfish|84|460|Fish farm|Stocked pool|86|212|22|Fish farm
+cavefish|Cavefish|85|300|Fishing rod|Fishing bait|88|214|22|Cave
+rocktail|Rocktail|90|380|Fishing rod|Living minerals|93|225|23|Cave
+tarpon|Tarpon|90|132.5|Fishing rod|Wushanko bait|0|0|0|Arc fish oil ingredient
+blue_blubber_jellyfish|Blue blubber jellyfish|91|390|Fishing rod|None|95|235|23|Deep sea
+seerfish|Seerfish|91|145.5|Fishing rod / big net|Wushanko bait or none|0|0|0|Arc fish oil ingredient
+sillago|Sillago|92|365|Big net|None|0|0|0|Arc fish oil ingredient
+small_crystal_urchin|Small crystal urchin|93|310|Fishing rod|None|0|0|0|Crystal waterfall reward
+medium_crystal_urchin|Medium crystal urchin|95|330|Fishing rod|None|0|0|0|Crystal waterfall reward
+tiger_shark|Tiger shark|95|80|Fishing trawler|None|95|230|24|Trawler
+wobbegong|Wobbegong|96|682.5|Fishing rod|None|0|0|0|Arc oil ingredient
+large_crystal_urchin|Large crystal urchin|97|350|Fishing rod|None|0|0|0|Crystal waterfall reward
+sailfish|Sailfish|97|400|Fishing rod|Fishing bait|99|270|24|Deep sea
+heim_crab|Heim crab|1|9|Fly rod|Feather|1|22|2|Dungeon
+red_eye|Red-eye|10|27|Fly rod|Feather|10|41|3|Dungeon
+dusk_eel|Dusk eel|20|45|Fly rod|Feather|20|61|5|Dungeon
+giant_flatfish|Giant flatfish|30|63|Fly rod|Feather|30|82|8|Dungeon
+short_finned_eel|Short-finned eel|40|81|Fly rod|Feather|40|103|10|Dungeon
+web_snipper|Web snipper|50|99|Fly rod|Feather|50|124|13|Dungeon
+bouldabass|Bouldabass|60|117|Fly rod|Feather|60|146|15|Dungeon
+salve_eel|Salve eel|70|135|Fly rod|Feather|70|168|18|Dungeon
+blue_crab|Blue crab|80|153|Fly rod|Feather|80|191|20|Dungeon
+cave_moray|Cave moray|90|171|Fly rod|Feather|90|215|23|Dungeon
+vile_fish|Vile fish|1|255|Fly rod|Feather|0|0|0|Dungeon puzzle; variable level
+fury_shark|Fury shark|0|0|Monster drop|None|0|0|0|Not a fishing catch; reward only
+crab_meat|Crab meat|0|0|Creature drop|None|21|100|6|Not a fishing catch

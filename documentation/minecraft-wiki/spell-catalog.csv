@@ -1,0 +1,292 @@
+﻿id,book,name,level,effect,implemented,dependency,rune costs,detail
+1,STANDARD,Air Strike,1,DAMAGE,true,,air_rune:1,Single target elemental damage.
+2,STANDARD,Water Strike,5,DAMAGE,true,,"air_rune:1,water_rune:1",Single target elemental damage.
+3,STANDARD,Earth Strike,9,DAMAGE,true,,"air_rune:1,earth_rune:1",Single target elemental damage.
+4,STANDARD,Fire Strike,13,DAMAGE,true,,"air_rune:1,fire_rune:1",Single target elemental damage.
+5,STANDARD,Air Bolt,17,DAMAGE,true,,air_rune:2,Single target elemental damage.
+6,STANDARD,Water Bolt,23,DAMAGE,true,,"air_rune:2,water_rune:2",Single target elemental damage.
+7,STANDARD,Earth Bolt,29,DAMAGE,true,,"air_rune:2,earth_rune:2",Single target elemental damage.
+8,STANDARD,Fire Bolt,35,DAMAGE,true,,"air_rune:2,fire_rune:2",Single target elemental damage.
+9,STANDARD,Air Blast,41,DAMAGE,true,,air_rune:3,Single target elemental damage.
+10,STANDARD,Water Blast,47,DAMAGE,true,,"air_rune:3,water_rune:3",Single target elemental damage.
+11,STANDARD,Earth Blast,53,DAMAGE,true,,"air_rune:3,earth_rune:3",Single target elemental damage.
+12,STANDARD,Fire Blast,59,DAMAGE,true,,"air_rune:3,fire_rune:3",Single target elemental damage.
+13,STANDARD,Air Wave,62,DAMAGE,true,,air_rune:4,Single target elemental damage.
+14,STANDARD,Water Wave,65,DAMAGE,true,,"air_rune:4,water_rune:4",Single target elemental damage.
+15,STANDARD,Earth Wave,70,DAMAGE,true,,"air_rune:4,earth_rune:4",Single target elemental damage.
+16,STANDARD,Fire Wave,75,DAMAGE,true,,"air_rune:4,fire_rune:4",Single target elemental damage.
+17,STANDARD,Air Surge,81,DAMAGE,true,,air_rune:5,Single target elemental damage.
+18,STANDARD,Water Surge,85,DAMAGE,true,,"air_rune:5,water_rune:5",Single target elemental damage.
+19,STANDARD,Earth Surge,90,DAMAGE,true,,"air_rune:5,earth_rune:5",Single target elemental damage.
+20,STANDARD,Fire Surge,95,DAMAGE,true,,"air_rune:5,fire_rune:5",Single target elemental damage.
+21,STANDARD,Confuse,1,ACCURACY,true,,mind_rune:1,Reduces enemy hit chance 5% for 60s.
+22,STANDARD,Weaken,11,WEAKEN,true,,body_rune:1,Enemy damage -5% for 60s.
+23,STANDARD,Curse,19,VULNERABILITY,true,,chaos_rune:1,Enemy incoming damage +5% for 60s.
+24,STANDARD,Bind,20,BIND,true,,nature_rune:1,Stops enemy movement for 12s.
+25,STANDARD,Snare,50,BIND,true,,nature_rune:2,Stops enemy movement for 18s.
+26,STANDARD,Entangle,79,BIND,true,,nature_rune:3,Stops enemy movement for 24s.
+27,STANDARD,Vulnerability,66,VULNERABILITY,true,,"chaos_rune:1,soul_rune:1",Enemy incoming damage +10% for 60s.
+28,STANDARD,Enfeeble,73,WEAKEN,true,,"body_rune:1,soul_rune:1",Enemy damage -10% for 60s.
+29,STANDARD,Stagger,80,ACCURACY,true,,"mind_rune:1,soul_rune:1",Reduces enemy hit chance 10% for 60s.
+30,STANDARD,Slayer Dart,50,DAMAGE,true,Requires real Slayer 55 and Slayer staff,"air_rune:3,death_rune:1",Native air damage on a valid assigned Slayer creature; requires the equipped Slayer staff.
+31,STANDARD,Divine Storm,60,UNAVAILABLE,false,Mage Arena unlock,air_rune:5,Powerful air attack.
+32,STANDARD,Storm of Armadyl,77,UNAVAILABLE,false,Armadyl rune reward,armadyl_rune:1,Powerful air attack.
+33,STANDARD,Polypore Strike,80,UNAVAILABLE,false,Polypore staff & spores,fire_rune:5,Special staff attack.
+34,STANDARD,Teleport Block,85,UNAVAILABLE,false,PvP not enabled,"chaos_rune:1,law_rune:1,death_rune:1",Prevents teleportation.
+35,STANDARD,Home Teleport,1,HOME_TELEPORT,true,Discover Survival Hub after tutorial,,Return to your discovered Survival Hub after a 10.2s uninterrupted cast.
+36,STANDARD,Max guild Teleport,0,UNAVAILABLE,false,Destination not built,,Teleport to that location.
+37,STANDARD,War's Retreat Teleport,0,UNAVAILABLE,false,Destination not built,,Teleport to that location.
+38,STANDARD,Skeletal horror Teleport,0,UNAVAILABLE,false,Destination not built,,Teleport to that location.
+39,STANDARD,Kandarin monastery Teleport,0,UNAVAILABLE,false,Destination not built,,Teleport to that location.
+40,STANDARD,South Feldip Hills Teleport,10,UNAVAILABLE,false,Destination / consent not ready,"air_rune:1,water_rune:1,law_rune:1",Location-specific teleport.
+41,STANDARD,Taverley Teleport,19,UNAVAILABLE,false,Destination / consent not ready,"air_rune:3,fire_rune:1,law_rune:1",Location-specific teleport.
+42,STANDARD,Varrock Teleport,25,UNAVAILABLE,false,Destination / consent not ready,"air_rune:3,fire_rune:1,law_rune:1",Location-specific teleport.
+43,STANDARD,Lumbridge Teleport,31,UNAVAILABLE,false,Destination / consent not ready,"air_rune:3,earth_rune:1,law_rune:1",Location-specific teleport.
+44,STANDARD,Falador Teleport,37,UNAVAILABLE,false,Destination / consent not ready,"air_rune:3,water_rune:1,law_rune:1",Location-specific teleport.
+45,STANDARD,House Teleport,40,UNAVAILABLE,false,Destination / consent not ready,"air_rune:1,earth_rune:1,law_rune:1",Location-specific teleport.
+46,STANDARD,Camelot Teleport,45,UNAVAILABLE,false,Destination / consent not ready,"air_rune:5,law_rune:1",Location-specific teleport.
+47,STANDARD,Ardougne Teleport,51,UNAVAILABLE,false,Destination / consent not ready,"water_rune:2,law_rune:2",Location-specific teleport.
+48,STANDARD,Manor farm Teleport,51,UNAVAILABLE,false,Destination / consent not ready,,Location-specific teleport.
+49,STANDARD,Watchtower Teleport,58,UNAVAILABLE,false,Destination / consent not ready,"earth_rune:2,law_rune:2",Location-specific teleport.
+50,STANDARD,Trollheim Teleport,61,UNAVAILABLE,false,Destination / consent not ready,"fire_rune:2,law_rune:2",Location-specific teleport.
+51,STANDARD,God Wars Dungeon Teleport,61,UNAVAILABLE,false,Destination / consent not ready,"fire_rune:2,law_rune:2",Location-specific teleport.
+52,STANDARD,Ape Atoll Teleport,64,UNAVAILABLE,false,Destination / consent not ready,"water_rune:2,fire_rune:2,law_rune:2",Location-specific teleport.
+53,STANDARD,Mazcab Teleport,70,UNAVAILABLE,false,Destination / consent not ready,"cosmic_rune:3,law_rune:2,soul_rune:1",Location-specific teleport.
+54,STANDARD,Anachronia Teleport,72,UNAVAILABLE,false,Destination / consent not ready,"earth_rune:1,nature_rune:3,law_rune:1",Location-specific teleport.
+55,STANDARD,Tele-other Lumbridge,74,UNAVAILABLE,false,Destination / consent not ready,"earth_rune:1,law_rune:1,soul_rune:1",Location-specific teleport.
+56,STANDARD,Tele-other Falador,82,UNAVAILABLE,false,Destination / consent not ready,"water_rune:1,law_rune:1,soul_rune:1",Location-specific teleport.
+57,STANDARD,Tele-other Camelot,90,UNAVAILABLE,false,Destination / consent not ready,"law_rune:1,soul_rune:2",Location-specific teleport.
+58,STANDARD,Al Kharid Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+59,STANDARD,Anachronia Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+60,STANDARD,Ardougne Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+61,STANDARD,Ashdale Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+62,STANDARD,Bandit Camp Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+63,STANDARD,Burthorpe Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+64,STANDARD,Canifis Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+65,STANDARD,Catherby Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+66,STANDARD,City of Um Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+67,STANDARD,Draynor Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+68,STANDARD,Eagles' Peak Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+69,STANDARD,Edgeville Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+70,STANDARD,Falador Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+71,STANDARD,Fort Forinthry Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+72,STANDARD,Fremennik Province Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+73,STANDARD,Karamja Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+74,STANDARD,Lumbridge Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+75,STANDARD,Lunar Isle Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+76,STANDARD,Menaphos Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+77,STANDARD,Oo'glog Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+78,STANDARD,Port Sarim Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+79,STANDARD,Prifddinas Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+80,STANDARD,Seers' Village Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+81,STANDARD,Taverley Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+82,STANDARD,Tirannwn Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+83,STANDARD,Varrock Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+84,STANDARD,Wilderness Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+85,STANDARD,Yanille Lodestone,0,UNAVAILABLE,false,Destination not built,,Discovered lodestone teleport.
+86,STANDARD,Lvl-1 Enchant,7,UNAVAILABLE,false,Gem jewellery,"water_rune:1,cosmic_rune:1","Enchant sapphire, opal, lapis."
+87,STANDARD,Lvl-2 Enchant,27,UNAVAILABLE,false,Gem jewellery,"air_rune:3,cosmic_rune:1",Enchant emerald and jade.
+88,STANDARD,Lvl-3 Enchant,49,UNAVAILABLE,false,Gem jewellery,"fire_rune:5,cosmic_rune:1",Enchant ruby and topaz.
+89,STANDARD,Lvl-4 Enchant,57,UNAVAILABLE,false,Gem jewellery,"earth_rune:10,cosmic_rune:1",Enchant diamond jewellery.
+90,STANDARD,Lvl-5 Enchant,68,UNAVAILABLE,false,Gem jewellery,"water_rune:15,earth_rune:15,cosmic_rune:1",Enchant dragonstone and moonstone.
+91,STANDARD,Lvl-6 Enchant,87,UNAVAILABLE,false,Gem jewellery,"earth_rune:20,fire_rune:20,cosmic_rune:1",Enchant onyx and other high gems.
+92,STANDARD,Bones to Bananas,15,RECIPE,true,Native recipe integration,"water_rune:2,earth_rune:2,nature_rune:1",Convert bones to bananas.
+93,STANDARD,Bones to Peaches,60,RECIPE,true,Unlock Bones to Peaches at Mage Training Arena,"water_rune:4,earth_rune:4,nature_rune:2",Convert bones to peaches.
+94,STANDARD,Low Level Alchemy,21,ALCHEMY,true,Authoritative Gold economy,"fire_rune:3,nature_rune:1",Convert item to gold.
+95,STANDARD,High Level Alchemy,55,ALCHEMY,true,Authoritative Gold economy,"fire_rune:5,nature_rune:1",Convert item to more gold.
+96,STANDARD,Telekinetic Grab,33,TELEGRAB,true,Telekinetic pickup module required,"air_rune:1,law_rune:1","Collect a visible, authorized dropped item within eight blocks if your inventory can take all of it."
+97,STANDARD,Superheat Item,43,RECIPE,true,Native recipe integration,"fire_rune:4,nature_rune:1",Smelt valid ore into a bar.
+98,STANDARD,Charge Water Orb,56,UNAVAILABLE,false,Obelisk & unpowered orb,"water_rune:30,cosmic_rune:3",Charge an elemental orb.
+99,STANDARD,Charge Earth Orb,60,UNAVAILABLE,false,Obelisk & unpowered orb,"earth_rune:30,cosmic_rune:3",Charge an elemental orb.
+100,STANDARD,Charge Fire Orb,63,UNAVAILABLE,false,Obelisk & unpowered orb,"fire_rune:30,cosmic_rune:3",Charge an elemental orb.
+101,STANDARD,Charge Air Orb,66,UNAVAILABLE,false,Obelisk & unpowered orb,"air_rune:30,cosmic_rune:3",Charge an elemental orb.
+102,HISTORICAL,Enchant Crossbow Bolt,0,UNAVAILABLE,false,Not a separate current Magic spell,,Enchant bolt ammunition.
+103,STANDARD,Fixate,1,ARTISAN,true,Native Archaeology,,Choose next eligible excavation artefact.
+104,ANCIENT,Smoke Rush,50,SMOKE,true,Complete Desert Treasure,"air_rune:3,death_rune:1",Reduces enemy hit chance by 5% for 10s.
+105,ANCIENT,Shadow Rush,52,SHADOW,true,Complete Desert Treasure,"earth_rune:3,death_rune:1",Reduces enemy damage by 5% for 10s.
+106,ANCIENT,Blood Rush,56,BLOOD,true,Complete Desert Treasure,"fire_rune:3,death_rune:1",Heals 5% of primary and 3% of secondary actual damage.
+107,ANCIENT,Ice Rush,58,ICE,true,Complete Desert Treasure,"water_rune:3,death_rune:1",Freezes enemy for 2.4s on hit.
+108,ANCIENT,Smoke Burst,62,SMOKE,true,Complete Desert Treasure,"air_rune:4,death_rune:2",Reduces enemy hit chance by 5% for 10s.
+109,ANCIENT,Shadow Burst,64,SHADOW,true,Complete Desert Treasure,"earth_rune:4,death_rune:2",Reduces enemy damage by 5% for 10s.
+110,ANCIENT,Blood Burst,68,BLOOD,true,Complete Desert Treasure,"fire_rune:4,death_rune:2",Heals 5% of primary and 3% of secondary actual damage.
+111,ANCIENT,Ice Burst,70,ICE,true,Complete Desert Treasure,"water_rune:4,death_rune:2",Freezes enemy for 4.8s on hit.
+112,ANCIENT,Smoke Blitz,74,SMOKE,true,Complete Desert Treasure,"air_rune:5,blood_rune:1",Reduces enemy hit chance by 5% for 10s.
+113,ANCIENT,Shadow Blitz,76,SHADOW,true,Complete Desert Treasure,"earth_rune:5,blood_rune:1",Reduces enemy damage by 5% for 10s.
+114,ANCIENT,Blood Blitz,80,BLOOD,true,Complete Desert Treasure,"fire_rune:5,blood_rune:1",Heals 5% of primary and 3% of secondary actual damage.
+115,ANCIENT,Ice Blitz,82,ICE,true,Complete Desert Treasure,"water_rune:5,blood_rune:1",Freezes enemy for 7.199999999999999s on hit.
+116,ANCIENT,Smoke Barrage,86,SMOKE,true,Complete Desert Treasure,"air_rune:5,blood_rune:2",Reduces enemy hit chance by 5% for 10s.
+117,ANCIENT,Shadow Barrage,88,SHADOW,true,Complete Desert Treasure,"earth_rune:5,blood_rune:2",Reduces enemy damage by 5% for 10s.
+118,ANCIENT,Blood Barrage,92,BLOOD,true,Complete Desert Treasure,"fire_rune:5,blood_rune:2",Heals 5% of primary and 3% of secondary actual damage.
+119,ANCIENT,Ice Barrage,94,ICE,true,Complete Desert Treasure,"water_rune:5,blood_rune:2",Freezes enemy for 9.6s on hit.
+120,ANCIENT,Paddewwa Teleport,54,UNAVAILABLE,false,Desert Treasure & destination,"air_rune:1,fire_rune:1,law_rune:2",Ancient teleport.
+121,ANCIENT,Senntisten Teleport,60,UNAVAILABLE,false,Desert Treasure & destination,"law_rune:2,soul_rune:1",Ancient teleport.
+122,ANCIENT,Kharyrll Teleport,66,UNAVAILABLE,false,Desert Treasure & destination,"law_rune:2,blood_rune:1",Ancient teleport.
+123,ANCIENT,Lassar Teleport,72,UNAVAILABLE,false,Desert Treasure & destination,"water_rune:4,law_rune:2",Ancient teleport.
+124,ANCIENT,Dareeyak Teleport,78,UNAVAILABLE,false,Desert Treasure and destination not built,"air_rune:2,fire_rune:3,law_rune:2",Ancient destination travel.
+125,ANCIENT,Carrallangar Teleport,84,UNAVAILABLE,false,Desert Treasure and destination not built,"law_rune:2,soul_rune:2",Ancient destination travel.
+126,ANCIENT,Annakarl Teleport,90,UNAVAILABLE,false,Desert Treasure and destination not built,"law_rune:2,blood_rune:2",Ancient destination travel.
+127,ANCIENT,Ghorrock Teleport,96,UNAVAILABLE,false,Desert Treasure & destination,"water_rune:8,law_rune:2",Ancient teleport.
+128,ANCIENT,Smoke Cloud,74,UNAVAILABLE,false,Desert Treasure & critical hit system,"air_rune:10,chaos_rune:5,blood_rune:5,soul_rune:5",Amplifies critical hit damage.
+129,ANCIENT,Incite Fear,98,UNAVAILABLE,false,City of Senntisten / ability system,"water_rune:10,blood_rune:2,soul_rune:1",Frost storm and Glacial Embrace.
+130,ANCIENT,Exsanguinate,96,UNAVAILABLE,false,City of Senntisten / ability system,"fire_rune:2,blood_rune:1",Blood Tithe stacks increase ability damage.
+131,ANCIENT,Animate Dead,84,UNAVAILABLE,false,City of Senntisten / tank armour aspect,"earth_rune:30,death_rune:15,blood_rune:15,soul_rune:6",Damage reduction for tank armour.
+132,HISTORICAL,Darkness,0,UNAVAILABLE,false,Not a separate current Magic spell,,Evasion aspect.
+133,ANCIENT,Vampyrism,69,VAMPYRISM,true,Complete Desert Treasure,"blood_rune:15,death_rune:10,soul_rune:6,fire_rune:40","One aspect: recover 5% of actual damage dealt, capped per hit, for 12 minutes."
+134,ANCIENT,Penance,67,PENANCE,true,Complete Desert Treasure and Prayer system,"law_rune:3,body_rune:30,soul_rune:10,chaos_rune:20",One aspect: restore Prayer points from actual enemy damage taken for 12 minutes.
+135,ANCIENT,Opal Aurora,75,UNAVAILABLE,false,The Light Within quest,"air_rune:3,soul_rune:1",Seren elemental support spell.
+136,ANCIENT,Sapphire Aurora,77,UNAVAILABLE,false,The Light Within quest,"water_rune:3,soul_rune:1",Seren elemental support spell.
+137,ANCIENT,Emerald Aurora,79,UNAVAILABLE,false,The Light Within quest,"earth_rune:3,soul_rune:1",Seren elemental support spell.
+138,ANCIENT,Ruby Aurora,81,UNAVAILABLE,false,The Light Within quest,"fire_rune:3,soul_rune:1",Seren elemental support spell.
+139,ANCIENT,Crystal Mask,90,ADVENTURE,true,Complete The Light Within and native Thieving,"earth_rune:7,fire_rune:6,body_rune:5,soul_rune:4",Temporary pickpocket assist.
+140,HISTORICAL,Light Form,0,UNAVAILABLE,false,Not a separate current Magic spell,,Enhances Seren spells.
+141,HISTORICAL,Dark Form,0,UNAVAILABLE,false,Not a separate current Magic spell,,Enhances Ancient combat effects.
+142,ANCIENT,Crystallise,88,UNAVAILABLE,false,The Light Within and resource-node integration,"water_rune:6,fire_rune:6,chaos_rune:6,soul_rune:6",More skill XP instead of gathered resources.
+143,ANCIENT,Shield Dome,84,SHIELD_DOME,true,Complete The Light Within; consenting party required,"water_rune:3,earth_rune:3,soul_rune:3",Protect eligible allies in a local area.
+144,ANCIENT,Spellbook Swap,96,UNAVAILABLE,false,Dream Mentor/The Light Within and book switching,"cosmic_rune:2,astral_rune:3,law_rune:1",Temporarily switch spellbook.
+145,ANCIENT,Prism of Restoration,76,UNAVAILABLE,false,The Light Within and Summoning familiars,"astral_rune:6,blood_rune:2,soul_rune:6",Revitalize nearby familiars.
+146,ANCIENT,Prism of Loyalty,82,UNAVAILABLE,false,The Light Within and party support,"astral_rune:6,blood_rune:2,soul_rune:6",Store healing for low-health allies.
+147,ANCIENT,Prism of Salvation,80,UNAVAILABLE,false,The Light Within and party teleport rules,"astral_rune:6,blood_rune:2,soul_rune:6",Create a party return prism.
+148,ANCIENT,Prism of Dowsing,86,UNAVAILABLE,false,The Light Within and Divination,"earth_rune:3,fire_rune:3,nature_rune:3,soul_rune:3",Attract wisps and improve memories.
+149,ANCIENT,Intercept,77,INTERCEPT,true,Complete The Light Within; consenting party required,"air_rune:3,earth_rune:3,soul_rune:2",Take a consenting ally's damage.
+150,LUNAR,Bake Pie,65,RECIPE,true,Complete Lunar Diplomacy and native recipe integration,"water_rune:4,fire_rune:5,astral_rune:1",Cook raw pies without burning.
+151,LUNAR,Cure Plant,66,FARM,true,Complete Lunar Diplomacy and native Farming,"earth_rune:8,astral_rune:1",Cure a diseased planted crop.
+152,LUNAR,Monster Examine,66,EXAMINE,true,Complete Dream Mentor and Lunar Diplomacy,"mind_rune:1,cosmic_rune:1,astral_rune:1",Inspect a creature's actual native health and available attributes.
+153,LUNAR,NPC Contact,67,UNAVAILABLE,false,Remote NPC contact and quest permissions,"air_rune:2,cosmic_rune:1,astral_rune:1",Contact an eligible guide from afar.
+154,LUNAR,Cure Other,68,CURE_OTHER,true,Complete Lunar Diplomacy; consenting party required,"earth_rune:10,astral_rune:1",Remove poison from a willing player.
+155,LUNAR,Humidify,68,HUMIDIFY,true,Complete Dream Mentor and Lunar Diplomacy,"water_rune:3,fire_rune:1,astral_rune:1",Fill ordinary empty buckets or glass bottles carried in inventory.
+156,LUNAR,Moonclan Teleport,69,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"earth_rune:2,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+157,LUNAR,Tele-group Moonclan,70,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"earth_rune:4,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+158,LUNAR,Cure Me,71,CURE_SELF,true,Complete Lunar Diplomacy,"astral_rune:2,cosmic_rune:2",Removes existing poison; does not confer immunity.
+159,LUNAR,Ourania Teleport,71,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"earth_rune:6,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+160,LUNAR,Hunter Kit,71,ADVENTURE,true,Complete Dream Mentor and Lunar Diplomacy; native Hunter,"earth_rune:2,astral_rune:2",Conjure canonical Hunter supplies.
+161,LUNAR,Waterbirth Teleport,72,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:1,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+162,LUNAR,Tele-group Waterbirth,73,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:5,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+163,LUNAR,Cure Group,74,CURE_GROUP,true,Complete Lunar Diplomacy; consenting party required,"cosmic_rune:2,astral_rune:2",Remove poison from nearby willing players.
+164,LUNAR,Stat Spy,75,STAT_SPY,true,Complete Dream Mentor and Lunar Diplomacy; consenting party required,"body_rune:5,cosmic_rune:2,astral_rune:2",Inspect permitted player stats.
+165,LUNAR,Barbarian Teleport,75,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"fire_rune:3,astral_rune:2,law_rune:2",Destination-specific Lunar travel.
+166,LUNAR,Tele-group Barbarian,76,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"fire_rune:6,astral_rune:2,law_rune:2",Destination-specific Lunar travel.
+167,LUNAR,Superglass Make,77,RECIPE,true,Complete Lunar Diplomacy and advanced native recipes,"air_rune:10,fire_rune:6,astral_rune:2",Convert canonical ingredients to molten glass.
+168,HISTORICAL,Tan Leather,78,UNAVAILABLE,false,Not a separate current Magic spell,,"Support, skilling or destination-specific magic."
+169,LUNAR,Khazard Teleport,78,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:4,astral_rune:2,law_rune:2",Destination-specific Lunar travel.
+170,LUNAR,Tele-group Khazard,79,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:8,astral_rune:2,law_rune:2",Destination-specific Lunar travel.
+171,LUNAR,Dream,79,UNAVAILABLE,false,Resting regeneration and Dream Mentor,"body_rune:5,cosmic_rune:1,astral_rune:2",Rest to accelerate health regeneration.
+172,LUNAR,String Jewellery,80,RECIPE,true,Complete Lunar Diplomacy and advanced native recipes,"water_rune:5,earth_rune:10,astral_rune:2",String unstrung jewellery.
+173,HISTORICAL,Stat Restore Pot Share,81,UNAVAILABLE,false,Not a separate current Magic spell,,"Support, skilling or destination-specific magic."
+174,LUNAR,Magic Imbue,82,UNAVAILABLE,false,Combination rune crafting not built,"fire_rune:7,water_rune:7,astral_rune:2",Allow temporary talisman-free combining.
+175,LUNAR,Fertile Soil,83,FARM,true,Complete Lunar Diplomacy and native Farming,"earth_rune:15,nature_rune:2,astral_rune:3",Treat an eligible farming patch.
+176,HISTORICAL,Boost Potion Share,84,UNAVAILABLE,false,Not a separate current Magic spell,,"Support, skilling or destination-specific magic."
+177,LUNAR,Fishing Guild Teleport,85,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:8,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+178,LUNAR,Tele-group Fishing Guild,86,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:10,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+179,LUNAR,Plank Make,86,UNAVAILABLE,false,Canonical Construction planks and costs,"earth_rune:15,astral_rune:2,nature_rune:1",Convert selected logs to planks.
+180,LUNAR,Fire Urn,82,UNAVAILABLE,false,Lunar quest and canonical skill materials not built,"water_rune:5,earth_rune:5,fire_rune:10,astral_rune:1",Fire unfired skill urns.
+181,LUNAR,Catherby Teleport,87,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:10,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+182,LUNAR,Tele-group Catherby,88,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:12,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+183,LUNAR,Make Leather,83,UNAVAILABLE,false,Lunar quest and canonical skill materials not built,"fire_rune:2,body_rune:2,astral_rune:2",Tan canonical hides.
+184,LUNAR,Telekinetic Grind,85,UNAVAILABLE,false,Lunar quest and canonical skill materials not built,"law_rune:1,astral_rune:2",Grind eligible items.
+185,LUNAR,Ice Plateau Teleport,89,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:8,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+186,LUNAR,Tele-group Ice Plateau,90,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:16,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+187,LUNAR,Energy Transfer,91,UNAVAILABLE,false,Lunar Diplomacy / associated mechanic,,"Support, skilling or destination-specific magic."
+188,LUNAR,Heal Other,92,HEAL_OTHER,true,Complete Lunar Diplomacy; consenting party required,"astral_rune:3,law_rune:3,blood_rune:1",Transfer own health to a consenting player.
+189,LUNAR,Vengeance Other,93,VENGEANCE_OTHER,true,Complete Lunar Diplomacy; consenting party required,"earth_rune:10,astral_rune:3,death_rune:3",Grant retaliation to a consenting player.
+190,LUNAR,Vengeance,94,VENGEANCE,true,Complete Lunar Diplomacy,"earth_rune:10,astral_rune:4,death_rune:2",The next valid hostile hit reflects 75% of actual health damage; 30s cooldown.
+191,LUNAR,Heal Group,95,HEAL_GROUP,true,Complete Lunar Diplomacy; consenting party required,"astral_rune:4,law_rune:3,blood_rune:2",Share own health with nearby willing allies.
+192,LUNAR,Spellbook Swap,96,UNAVAILABLE,false,Dream Mentor and active spellbook switching,"cosmic_rune:2,astral_rune:3,law_rune:1",Temporarily switch spellbook.
+193,LUNAR,Disruption Shield,90,DISRUPTION,true,Complete Lunar Diplomacy and unlock Livid Farm Shield,"body_rune:10,astral_rune:3,blood_rune:3",Blocks the next successful hostile hit; 60s cooldown.
+194,LUNAR,Borrowed Power,99,UNAVAILABLE,false,Livid Farm and spellbook borrowing system,astral_rune:3,Borrow a specific supported spell.
+195,LUNAR,Repair Rune Pouch,75,UNAVAILABLE,false,Runecrafting pouches and durability,"cosmic_rune:1,astral_rune:1,law_rune:1",Restore pouch capacity/durability.
+196,HISTORICAL,Tune Bane Ore,87,UNAVAILABLE,false,Not a separate current Magic spell,,"Support, skilling or destination-specific magic."
+197,LUNAR,Paradox,88,UNAVAILABLE,false,Time rune sources and skilling-node reward API,"chaos_rune:8,astral_rune:4,soul_rune:2,time_rune:7",Increase gathered resources at reduced XP.
+198,HISTORICAL,Temporal Anomaly,0,UNAVAILABLE,false,Not a separate current Magic spell,,"Support, skilling or destination-specific magic."
+199,DAEMONHEIM,Dungeon Home Teleport,1,UNAVAILABLE,false,Dungeoneering and owned gatestones not built,,Dungeon-only travel mechanic.
+200,DAEMONHEIM,Create Gatestone,32,UNAVAILABLE,false,Dungeoneering and owned gatestones not built,cosmic_rune:3,Dungeon-only travel mechanic.
+201,DAEMONHEIM,Gatestone Teleport,32,UNAVAILABLE,false,Dungeoneering and owned gatestones not built,,Dungeon-only travel mechanic.
+202,DAEMONHEIM,Create Gatestone 2,90,UNAVAILABLE,false,Dungeoneering and owned gatestones not built,,Dungeon-only travel mechanic.
+203,DAEMONHEIM,Gatestone Teleport 2,90,UNAVAILABLE,false,Dungeoneering and owned gatestones not built,,Dungeon-only travel mechanic.
+204,DAEMONHEIM,Group Gatestone Teleport,42,UNAVAILABLE,false,Dungeoneering and owned gatestones not built,law_rune:3,Dungeon-only travel mechanic.
+205,DAEMONHEIM,Air Strike,1,UNAVAILABLE,false,Dungeoneering not built,air_rune:1,Single target elemental damage.
+206,DAEMONHEIM,Water Strike,5,UNAVAILABLE,false,Dungeoneering not built,"air_rune:1,water_rune:1",Single target elemental damage.
+207,DAEMONHEIM,Earth Strike,9,UNAVAILABLE,false,Dungeoneering not built,"air_rune:1,earth_rune:1",Single target elemental damage.
+208,DAEMONHEIM,Fire Strike,13,UNAVAILABLE,false,Dungeoneering not built,"air_rune:1,fire_rune:1",Single target elemental damage.
+209,DAEMONHEIM,Air Bolt,17,UNAVAILABLE,false,Dungeoneering not built,air_rune:2,Single target elemental damage.
+210,DAEMONHEIM,Water Bolt,23,UNAVAILABLE,false,Dungeoneering not built,"air_rune:2,water_rune:2",Single target elemental damage.
+211,DAEMONHEIM,Earth Bolt,29,UNAVAILABLE,false,Dungeoneering not built,"air_rune:2,earth_rune:2",Single target elemental damage.
+212,DAEMONHEIM,Fire Bolt,35,UNAVAILABLE,false,Dungeoneering not built,"air_rune:2,fire_rune:2",Single target elemental damage.
+213,DAEMONHEIM,Air Blast,41,UNAVAILABLE,false,Dungeoneering not built,air_rune:3,Single target elemental damage.
+214,DAEMONHEIM,Water Blast,47,UNAVAILABLE,false,Dungeoneering not built,"air_rune:3,water_rune:3",Single target elemental damage.
+215,DAEMONHEIM,Earth Blast,53,UNAVAILABLE,false,Dungeoneering not built,"air_rune:3,earth_rune:3",Single target elemental damage.
+216,DAEMONHEIM,Fire Blast,59,UNAVAILABLE,false,Dungeoneering not built,"air_rune:3,fire_rune:3",Single target elemental damage.
+217,DAEMONHEIM,Air Wave,62,UNAVAILABLE,false,Dungeoneering not built,air_rune:4,Single target elemental damage.
+218,DAEMONHEIM,Water Wave,65,UNAVAILABLE,false,Dungeoneering not built,"air_rune:4,water_rune:4",Single target elemental damage.
+219,DAEMONHEIM,Earth Wave,70,UNAVAILABLE,false,Dungeoneering not built,"air_rune:4,earth_rune:4",Single target elemental damage.
+220,DAEMONHEIM,Fire Wave,75,UNAVAILABLE,false,Dungeoneering not built,"air_rune:4,fire_rune:4",Single target elemental damage.
+221,DAEMONHEIM,Air Surge,81,UNAVAILABLE,false,Dungeoneering not built,air_rune:5,Single target elemental damage.
+222,DAEMONHEIM,Water Surge,85,UNAVAILABLE,false,Dungeoneering not built,"air_rune:5,water_rune:5",Single target elemental damage.
+223,DAEMONHEIM,Earth Surge,90,UNAVAILABLE,false,Dungeoneering not built,"air_rune:5,earth_rune:5",Single target elemental damage.
+224,DAEMONHEIM,Fire Surge,95,UNAVAILABLE,false,Dungeoneering not built,"air_rune:5,fire_rune:5",Single target elemental damage.
+225,DAEMONHEIM,Confuse,1,UNAVAILABLE,false,Dungeoneering not built,mind_rune:1,Reduces enemy hit chance 5% for 60s.
+226,DAEMONHEIM,Weaken,11,UNAVAILABLE,false,Dungeoneering not built,body_rune:1,Enemy damage -5% for 60s.
+227,DAEMONHEIM,Curse,19,UNAVAILABLE,false,Dungeoneering not built,chaos_rune:1,Enemy incoming damage +5% for 60s.
+228,DAEMONHEIM,Bind,20,UNAVAILABLE,false,Dungeoneering not built,nature_rune:1,Stops enemy movement for 12s.
+229,DAEMONHEIM,Snare,50,UNAVAILABLE,false,Dungeoneering not built,nature_rune:2,Stops enemy movement for 18s.
+230,DAEMONHEIM,Entangle,79,UNAVAILABLE,false,Dungeoneering not built,nature_rune:3,Stops enemy movement for 24s.
+231,DAEMONHEIM,Vulnerability,66,UNAVAILABLE,false,Dungeoneering not built,"chaos_rune:1,soul_rune:1",Enemy incoming damage +10% for 60s.
+232,DAEMONHEIM,Enfeeble,73,UNAVAILABLE,false,Dungeoneering not built,"body_rune:1,soul_rune:1",Enemy damage -10% for 60s.
+233,DAEMONHEIM,Stagger,80,UNAVAILABLE,false,Dungeoneering not built,"mind_rune:1,soul_rune:1",Reduces enemy hit chance 10% for 60s.
+234,DAEMONHEIM,Cure Me,71,UNAVAILABLE,false,Dungeoneering not built,"astral_rune:2,cosmic_rune:2",Removes existing poison; does not confer immunity.
+235,DAEMONHEIM,Cure Group,74,UNAVAILABLE,false,Dungeoneering not built,,"Support, skilling or destination-specific magic."
+236,DAEMONHEIM,Vengeance Other,93,UNAVAILABLE,false,Dungeoneering not built,,"Support, skilling or destination-specific magic."
+237,DAEMONHEIM,Vengeance,94,UNAVAILABLE,false,Dungeoneering not built,"earth_rune:10,astral_rune:4,death_rune:2",The next valid hostile hit reflects 75% of actual health damage; 30s cooldown.
+238,STANDARD,Blooming Burrow Teleport,1,UNAVAILABLE,false,Seasonal destination not built,,Seasonal travel.
+239,STANDARD,Christmas Village Teleport,1,UNAVAILABLE,false,Seasonal destination not built,,Seasonal travel.
+240,STANDARD,Harvest Hollow Teleport,1,UNAVAILABLE,false,Seasonal destination not built,,Seasonal travel.
+241,STANDARD,Sunlight Sands Teleport,1,UNAVAILABLE,false,Seasonal destination not built,,Seasonal travel.
+242,STANDARD,Wendlewick Teleport,28,UNAVAILABLE,false,Destination / quest not built,"air_rune:3,water_rune:1,law_rune:1",Travel to Wendlewick.
+243,STANDARD,North-western Anachronia Teleport,75,UNAVAILABLE,false,Destination / quest not built,"nature_rune:2,law_rune:1,time_rune:1",Travel to northwest Anachronia.
+244,STANDARD,Eastern Anachronia Teleport,78,UNAVAILABLE,false,Destination / quest not built,"nature_rune:2,law_rune:1,time_rune:1",Travel to eastern Anachronia.
+245,STANDARD,Northern Lost Grove Teleport,85,UNAVAILABLE,false,Destination / quest not built,"nature_rune:4,law_rune:3,time_rune:1",Travel to northern Lost Grove.
+246,STANDARD,Advance Time,93,UNAVAILABLE,false,Time-gated activity clocks not built,"cosmic_rune:15,time_rune:20","Advance an eligible activity clock, not global world time."
+247,STANDARD,Temporal Anomaly,97,UNAVAILABLE,false,Magic power armour and ability cooldowns not built,"air_rune:40,cosmic_rune:15,soul_rune:6,time_rune:6",Temporary chance to reset an eligible Magic ability.
+248,STANDARD,Analyse,1,UNAVAILABLE,false,Invention system not built,,Inspect disassembly materials.
+249,STANDARD,Disassemble,1,UNAVAILABLE,false,Invention system not built,,Convert eligible items into Invention materials.
+250,STANDARD,Divine Convergence,1,UNAVAILABLE,false,Equilibrium transmutation activity not built,,Applicable resource conversion.
+251,STANDARD,Divine Divergence,1,UNAVAILABLE,false,Equilibrium transmutation activity not built,,Applicable resource conversion.
+252,STANDARD,Fremennik Lodestone,1,UNAVAILABLE,false,Destination / quest not built,,Discovered lodestone travel.
+253,STANDARD,Wendlewick Lodestone,1,UNAVAILABLE,false,Destination / quest not built,,Discovered lodestone travel.
+254,STANDARD,Enchant Crossbow Bolt (Opal),4,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"air_rune:2,cosmic_rune:1",Enchant eligible opal bolts.
+255,STANDARD,Enchant Crossbow Bolt (Sapphire),7,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"water_rune:1,mind_rune:1,cosmic_rune:1",Enchant eligible sapphire bolts.
+256,STANDARD,Enchant Crossbow Bolt (Jade),14,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"earth_rune:2,cosmic_rune:1",Enchant eligible jade bolts.
+257,STANDARD,Enchant Crossbow Bolt (Pearl),24,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"water_rune:2,cosmic_rune:1",Enchant eligible pearl bolts.
+258,STANDARD,Enchant Crossbow Bolt (Emerald),27,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"air_rune:3,nature_rune:1,cosmic_rune:1",Enchant eligible emerald bolts.
+259,STANDARD,Enchant Crossbow Bolt (Red Topaz),29,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"fire_rune:2,cosmic_rune:1",Enchant eligible red topaz bolts.
+260,STANDARD,Enchant Crossbow Bolt (Ruby),49,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"fire_rune:5,blood_rune:1,cosmic_rune:1",Enchant eligible ruby bolts.
+261,STANDARD,Enchant Crossbow Bolt (Diamond),57,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"earth_rune:10,law_rune:2,cosmic_rune:1",Enchant eligible diamond bolts.
+262,STANDARD,Enchant Crossbow Bolt (Dragonstone),68,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"earth_rune:15,soul_rune:1,cosmic_rune:1",Enchant eligible dragonstone bolts.
+263,STANDARD,Enchant Crossbow Bolt (Onyx),87,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"fire_rune:20,death_rune:1,cosmic_rune:1",Enchant eligible onyx bolts.
+264,STANDARD,Enchant Crossbow Bolt (Ascendri),90,UNAVAILABLE,false,Gem-tipped bolts and native proc effects not built,"fire_rune:20,death_rune:1,cosmic_rune:1",Enchant eligible ascendri bolts.
+265,STANDARD,Enchant Crossbow Bolt (Opal bakriminel),89,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"air_rune:2,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+266,STANDARD,Enchant Crossbow Bolt (Sapphire bakriminel),90,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"water_rune:1,mind_rune:1,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+267,STANDARD,Enchant Crossbow Bolt (Jade bakriminel),91,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"earth_rune:2,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+268,STANDARD,Enchant Crossbow Bolt (Pearl bakriminel),92,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"water_rune:2,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+269,STANDARD,Enchant Crossbow Bolt (Emerald bakriminel),93,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"air_rune:3,nature_rune:1,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+270,STANDARD,Enchant Crossbow Bolt (Red topaz bakriminel),94,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"fire_rune:2,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+271,STANDARD,Enchant Crossbow Bolt (Ruby bakriminel),95,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"fire_rune:5,cosmic_rune:1,blood_rune:2",Enchant eligible rare bolts.
+272,STANDARD,Enchant Crossbow Bolt (Diamond bakriminel),96,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"earth_rune:10,law_rune:2,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+273,STANDARD,Enchant Crossbow Bolt (Dragonstone bakriminel),97,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"earth_rune:15,soul_rune:1,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+274,STANDARD,Enchant Crossbow Bolt (Onyx bakriminel),98,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"fire_rune:20,death_rune:1,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+275,STANDARD,Enchant Crossbow Bolt (Hydrix bakriminel),99,UNAVAILABLE,false,Bakriminel bolts and native proc effects not built,"fire_rune:20,death_rune:1,cosmic_rune:1,blood_rune:1",Enchant eligible rare bolts.
+276,ANCIENT,Rapid Growth,88,FARM,true,Complete The Light Within and native Farming,"water_rune:3,earth_rune:3,nature_rune:3,soul_rune:3",Advance an eligible farm patch.
+277,LUNAR,Remote Farm,78,REMOTE_FARM,true,Complete Lunar Diplomacy and unlock Livid Farm Remote,"earth_rune:2,astral_rune:2,nature_rune:3",Inspect and cure eligible farm patches.
+278,LUNAR,Spiritual Healing,80,UNAVAILABLE,false,Summoning familiars and quest,"body_rune:5,cosmic_rune:3,astral_rune:2",Heal and support a familiar.
+279,LUNAR,Potion Share,81,POTION_SHARE,true,Complete Lunar Diplomacy; consenting party required,"water_rune:10,earth_rune:10,astral_rune:2",Share an eligible potion with willing allies.
+280,LUNAR,Spin Flax,81,UNAVAILABLE,false,Lunar quest and canonical skill materials not built,"air_rune:5,astral_rune:1,nature_rune:2",Spin canonical flax into bowstrings.
+281,LUNAR,Tune Bane,87,UNAVAILABLE,false,Bane gear and monster attunement not built,"earth_rune:4,astral_rune:2",Attune eligible banite components.
+282,LUNAR,Sift Soil,91,ARTISAN,true,Complete Lunar Diplomacy and native Archaeology,"water_rune:10,earth_rune:5,astral_rune:1",Screen eligible soil.
+283,LUNAR,Vengeance Group,95,VENGEANCE_GROUP,true,Complete Lunar Diplomacy and Livid Farm Vengeance; consenting party required,"earth_rune:11,astral_rune:4,death_rune:3",Grant retaliation to eligible willing allies.
+284,LUNAR,Trap Telekinesis,97,ADVENTURE,true,Complete Lunar Diplomacy and native Hunter,"air_rune:5,law_rune:1,astral_rune:2",Reset owned eligible traps at range.
+285,LUNAR,South Falador Teleport,72,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"air_rune:2,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+286,LUNAR,North Ardougne Teleport,76,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:5,astral_rune:2,law_rune:1",Destination-specific Lunar travel.
+287,LUNAR,Western Kharazi Jungle Teleport,81,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"astral_rune:3,law_rune:2,time_rune:1",Destination-specific Lunar travel.
+288,LUNAR,Mountain Camp Teleport,83,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"astral_rune:3,law_rune:3,time_rune:1",Destination-specific Lunar travel.
+289,LUNAR,Trollheim Farm Teleport,92,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:10,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+290,LUNAR,Tele-group Trollheim Farm,92,UNAVAILABLE,false,Lunar quest / destination / party consent not built,"water_rune:20,astral_rune:3,law_rune:3",Destination-specific Lunar travel.
+291,STANDARD,Crumble Undead,78,DAMAGE,true,,"air_rune:4,earth_rune:4,time_rune:1",Earth attack; 30% more actual damage against native undead.
