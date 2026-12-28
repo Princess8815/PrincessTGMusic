@@ -96,3 +96,44 @@ test("concurrent unlink occurring at the membership lookup suppresses rank and w
  const f=fixture();const storageFactory=async()=>{const api=await f.storageFactory();return {...api,read:async path=>{const doc=await api.read(path);if(path.startsWith("memberships/"))f.rows.delete(ids[0]);return doc}}};
  assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{storageFactory}),{status:"unlinked",starCoins:null});
 });
+
+test("verified active website owner/admin complimentary effective tier matches site; live overrides honored",async()=>{
+ const f=fixture(),now=Date.UTC(2026,11,27),lease=now+45000;
+ for(const role of ["owner","admin"]){
+  f.docs.get("users/alice").fields.role={stringValue:role};
+  f.docs.delete("staffMembershipOverrides/alice");
+  // Non-live preview override must not affect the real rank.
+  f.docs.set("staffTestMembershipOverrides/alice",{fields:{mode:{stringValue:"free"}}});
+  assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{now}),{status:"linked",starCoins:123456789,membershipTier:"marina",membershipValidUntil:lease});
+  for(const [mode,tier] of [["actual","marina"],["paid","marina"],["flowey","flowey"],["aqualily","aqualily"],["marina","marina"],["free","bubbles"]]){
+   f.docs.set("staffMembershipOverrides/alice",{fields:{mode:{stringValue:mode}}});
+   const result=await f.lookup(ids[0],f.req(),undefined,{now});
+   assert.equal(result.membershipTier,tier);assert.equal(result.membershipValidUntil,tier==="bubbles"?null:lease);
+  }
+  f.docs.set("staffMembershipOverrides/alice",{fields:{mode:{stringValue:"corrupt"}}});
+  assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,null);
+ }
+});
+test("demotion, mock profile fields, regular user and inactive staff cannot use complimentary rank",async()=>{
+ const f=fixture(),now=Date.UTC(2026,11,27),end=now+86400000;
+ const a=f.docs.get("users/alice").fields;
+ a.role={stringValue:"owner"}; assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,"marina");
+ // Server-authorized role demotion takes effect on next lookup, even if a prior live override remains.
+ a.role={stringValue:"user"};a.tier={stringValue:"marina"};a.staff={booleanValue:true};
+ f.docs.set("staffMembershipOverrides/alice",{fields:{mode:{stringValue:"marina"}}});
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,"bubbles");
+ await assert.rejects(f.lookup(ids[0],f.req(),{edition:"java",minecraftId:ids[0],role:"owner",membershipTier:"marina"},{now}),e=>e.status===400);
+ f.docs.set("memberships/alice",{updateTime:"now",fields:{tier:{stringValue:"flowey"},expiresAt:{timestampValue:new Date(end).toISOString()}}});
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,"flowey");
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now:end})).membershipTier,"bubbles");
+ a.role={stringValue:"admin"};a.status={stringValue:"banned"};a.banUntil={timestampValue:new Date(now-1).toISOString()};
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,"bubbles");
+ a.status={stringValue:"archived"};assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).status,"unavailable");
+});
+test("staff live override lookup failure and concurrent unlink fail closed",async()=>{
+ const f=fixture(),now=Date.UTC(2026,11,27);f.docs.get("users/alice").fields.role={stringValue:"owner"};
+ const broken=async()=>{const api=await f.storageFactory();return {...api,read:async path=>{if(path.startsWith("staffMembershipOverrides/"))throw Error("outage");return api.read(path)}}};
+ assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{now,storageFactory:broken}),{status:"linked",starCoins:123456789,membershipTier:null,membershipValidUntil:null});
+ const unlink=async()=>{const api=await f.storageFactory();return {...api,read:async path=>{const d=await api.read(path);if(path.startsWith("staffMembershipOverrides/"))f.rows.delete(ids[0]);return d}}};
+ assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{now,storageFactory:unlink}),{status:"unlinked",starCoins:null});
+});

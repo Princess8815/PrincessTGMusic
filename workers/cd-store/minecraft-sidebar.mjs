@@ -2,6 +2,8 @@
 import {accessToken} from "./rewards.js";
 import {fieldsToState} from "./membership-fulfillment.mjs";
 import {scheduledMembership,membershipGrants,asTime} from "../../script/membership-schedule.mjs";
+import {activeTier} from "../../script/membership-tiers.mjs";
+import {activeMembershipStaff,STAFF_MEMBERSHIP_MODES} from "../../script/staff-membership-core.mjs";
 const fail=(message,status=503)=>{throw Object.assign(Error(message),{status});};
 const encoder=new TextEncoder();
 const sha=async x=>new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(x)));
@@ -22,7 +24,7 @@ export function starCoinBalance(doc){
  if(typeof raw!=="string"||!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<0)fail("Wallet balance unavailable.");
  return Number(raw);
 }
-/** Only paid, live, server-written membership terms authorize a decorative rank. */
+/** Live, server-written paid membership terms authorize a decorative rank. */
 export function membershipRank(doc,now){
  const free={membershipTier:"bubbles",membershipValidUntil:null};
  if(!doc)return free;
@@ -41,6 +43,29 @@ export function membershipRank(doc,now){
  const end=Math.min(current.expiry,current.grant?.end??(grants===null?current.expiry:boundary));
  if(!Number.isSafeInteger(end)||end<=now)return {membershipTier:null,membershipValidUntil:null};
  return {membershipTier:current.tier,membershipValidUntil:end};
+}
+/** Match the website effective tier: verified active owner/admin gets the
+ * complimentary tier or their live staff override. No client-supplied role,
+ * paid rank or test-mode record is ever accepted. Staff lease requires revalidation. */
+export async function effectiveMinecraftRank(api,uid,account,now){
+ const free={membershipTier:"bubbles",membershipValidUntil:null};
+ const unknown={membershipTier:null,membershipValidUntil:null};
+ const role=account?.fields?.role?.stringValue,status=account?.fields?.status?.stringValue||"active";
+ // Website currentTier is inactive when status is not active or role is banned.
+ if(status!=="active"||role==="banned")return free;
+ if(activeMembershipStaff({role,status})){
+  const override=await api.read("staffMembershipOverrides/"+uid);
+  const mode=override?.fields?.mode?.stringValue;
+  if(override&&(!mode||!STAFF_MEMBERSHIP_MODES.includes(mode)))return unknown;
+  const tier=activeTier({staff:true,override:mode??"actual",active:true},now);
+  if(tier==="bubbles")return free;
+  if(!["flowey","aqualily","marina"].includes(tier))return unknown;
+  // Complimentary terms do not expire on the website; this is a freshness
+  // lease (not a subscription expiry), so role demotion/free-mode changes fail closed.
+  const end=now+45000;
+  return Number.isSafeInteger(end)?{membershipTier:tier,membershipValidUntil:end}:unknown;
+ }
+ return membershipRank(await api.read("memberships/"+uid),now);
 }
 async function storage(env){
  const project=env.FIREBASE_PROJECT;
@@ -86,7 +111,7 @@ export async function minecraftSidebar(env,request,input,{storageFactory=storage
   const balance=starCoinBalance(wallet);
   // Rank lookup failure does not fabricate paid access or break an otherwise verified wallet.
   let rank={membershipTier:null,membershipValidUntil:null};
-  try{rank=membershipRank(await api.read("memberships/"+row.uid),now);}catch{}
+  try{rank=await effectiveMinecraftRank(api,row.uid,account,now);}catch{}
   // A concurrent unlink/relink must never expose the previous member's wallet.
   const current=await find();
   if(!current||current.uid!==row.uid||current.linked_at!==row.linked_at)return unlinked();
