@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {minecraftSidebar,starCoinBalance} from "../minecraft-sidebar.mjs";
+import {minecraftSidebar,starCoinBalance,membershipRank} from "../minecraft-sidebar.mjs";
 const secret="b".repeat(64),ids=["1b661044-c145-4687-8266-3550b847e42c","db0804b9-119c-4aac-8f26-a2faf6d57f01","f0a1b2c3-aabb-4aab-8dde-f0a1b2c3d4e5"];
 function fixture(){
  const rows=new Map([[ids[0],{uid:"alice",linked_at:10}],[ids[1],{uid:"bob",linked_at:20}]]);
@@ -15,11 +15,11 @@ function fixture(){
 }
 test("two authenticated Java identities receive only their actual authoritative balances",async()=>{
  const f=fixture();
- assert.deepEqual(await f.lookup(ids[0]),{status:"linked",starCoins:123456789});
- assert.deepEqual(f.reads,["users/alice","users/alice/wallets/starCoins"]);
+ assert.deepEqual(await f.lookup(ids[0]),{status:"linked",starCoins:123456789,membershipTier:"bubbles",membershipValidUntil:null});
+ assert.deepEqual(f.reads,["users/alice","users/alice/wallets/starCoins","memberships/alice"]);
  f.reads.length=0;
- assert.deepEqual(await f.lookup(ids[1]),{status:"linked",starCoins:45});
- assert.deepEqual(f.reads,["users/bob","users/bob/wallets/starCoins"]);
+ assert.deepEqual(await f.lookup(ids[1]),{status:"linked",starCoins:45,membershipTier:"bubbles",membershipValidUntil:null});
+ assert.deepEqual(f.reads,["users/bob","users/bob/wallets/starCoins","memberships/bob"]);
  assert.deepEqual(f.authCalls,["alice","bob"]);
 });
 test("unlinked identities never query Firebase or reveal website data",async()=>{
@@ -41,7 +41,7 @@ test("disabled flags, non-live environment and reused credential fail closed",as
 });
 test("wallet missing is zero only when identity and current account are verified",async()=>{
  const f=fixture();f.docs.delete("users/alice/wallets/starCoins");
- assert.deepEqual(await f.lookup(),{status:"linked",starCoins:0});
+ assert.deepEqual(await f.lookup(),{status:"linked",starCoins:0,membershipTier:"bubbles",membershipValidUntil:null});
  f.docs.delete("users/alice");assert.deepEqual(await f.lookup(),{status:"unavailable",starCoins:null});
 });
 test("disabled/unverified auth, archived account, malformed wallet and outage suppress balance",async()=>{
@@ -63,3 +63,36 @@ test("wallet strict integer safe boundaries; no fabricated amount on invalid dat
  for(const amount of ["-1","NaN","1.5","9007199254740992"])assert.throws(()=>starCoinBalance({updateTime:"x",fields:{balance:{integerValue:amount}}}));
 });
 
+
+test("live membership rank follows paid schedule, downgrade, exact expiry, and other identity isolation",async()=>{
+ const f=fixture(),now=Date.UTC(2026,11,27),day=86400000;
+ const ts=n=>({timestampValue:new Date(n).toISOString()});
+ const grants=[{id:"first",tier:"marina",start:now-day,end:now+day,periods:1},{id:"next",tier:"flowey",start:now+day,end:now+31*day,periods:1}];
+ const doc={updateTime:"now",fields:{tier:{stringValue:"marina"},expiresAt:ts(now+31*day),legacyUntil:ts(now-day),creditGrants:{stringValue:JSON.stringify(grants)}}};
+ f.docs.set("memberships/alice",doc);
+ f.docs.set("memberships/bob",{updateTime:"now",fields:{tier:{stringValue:"aqualily"},expiresAt:ts(now+day)}});
+ assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{now}),{status:"linked",starCoins:123456789,membershipTier:"marina",membershipValidUntil:now+day});
+ assert.deepEqual(await f.lookup(ids[1],f.req(),undefined,{now}),{status:"linked",starCoins:45,membershipTier:"aqualily",membershipValidUntil:now+day});
+ assert.deepEqual(membershipRank(doc,now+day),{membershipTier:"flowey",membershipValidUntil:now+31*day});
+ assert.deepEqual(membershipRank(doc,now+31*day),{membershipTier:"bubbles",membershipValidUntil:null});
+ f.docs.delete("memberships/alice");
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,"bubbles");
+});
+test("membership failure or malformed record never confers paid rank; wallet still verified",async()=>{
+ const f=fixture(),now=Date.UTC(2026,11,27);
+ f.docs.set("memberships/alice",{fields:{tier:{stringValue:"marina"},expiresAt:{timestampValue:"2099-01-01"}}});
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,null);
+ for(const fields of [{tier:{stringValue:"admin"},expiresAt:{timestampValue:"2099-01-01"}},{tier:{stringValue:"marina"},expiresAt:{timestampValue:"2099-01-01"},creditGrants:{stringValue:"broken"},legacyUntil:{timestampValue:"2099-01-01"}}]){
+  f.docs.set("memberships/alice",{updateTime:"now",fields});assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,null);
+ }
+ const broken=async()=>{const api=await f.storageFactory();return {...api,read:async path=>{if(path.startsWith("memberships/"))throw Error("outage");return api.read(path)}}};
+ assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{now,storageFactory:broken}),{status:"linked",starCoins:123456789,membershipTier:null,membershipValidUntil:null});
+ // User/staff profile fields are not membership grants; sandbox records are ignored.
+ f.docs.get("users/alice").fields.tier={stringValue:"marina"};
+ f.docs.delete("memberships/alice");f.docs.set("digitalTestMemberships/alice",{updateTime:"now",fields:{tier:{stringValue:"marina"},expiresAt:{timestampValue:"2099-01-01"}}});
+ assert.equal((await f.lookup(ids[0],f.req(),undefined,{now})).membershipTier,"bubbles");
+});
+test("concurrent unlink occurring at the membership lookup suppresses rank and wallet",async()=>{
+ const f=fixture();const storageFactory=async()=>{const api=await f.storageFactory();return {...api,read:async path=>{const doc=await api.read(path);if(path.startsWith("memberships/"))f.rows.delete(ids[0]);return doc}}};
+ assert.deepEqual(await f.lookup(ids[0],f.req(),undefined,{storageFactory}),{status:"unlinked",starCoins:null});
+});

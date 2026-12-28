@@ -1,5 +1,7 @@
 /** Read-only, server-authenticated Minecraft sidebar access. No reward or wallet writes. */
 import {accessToken} from "./rewards.js";
+import {fieldsToState} from "./membership-fulfillment.mjs";
+import {scheduledMembership,membershipGrants,asTime} from "../../script/membership-schedule.mjs";
 const fail=(message,status=503)=>{throw Object.assign(Error(message),{status});};
 const encoder=new TextEncoder();
 const sha=async x=>new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(x)));
@@ -19,6 +21,26 @@ export function starCoinBalance(doc){
  if(raw===undefined&&!doc.fields?.balance)return 0;
  if(typeof raw!=="string"||!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<0)fail("Wallet balance unavailable.");
  return Number(raw);
+}
+/** Only paid, live, server-written membership terms authorize a decorative rank. */
+export function membershipRank(doc,now){
+ const free={membershipTier:"bubbles",membershipValidUntil:null};
+ if(!doc)return free;
+ if(typeof doc.updateTime!=="string"||!doc.updateTime||!doc.fields)return {membershipTier:null,membershipValidUntil:null};
+ const state=fieldsToState(doc.fields);
+ const unknown={membershipTier:null,membershipValidUntil:null};
+ if(doc.fields.tier&&(!state.tier||!["bubbles","flowey","aqualily","marina"].includes(state.tier)))return unknown;
+ if(doc.fields.creditGrants){
+  try{const raw=JSON.parse(state.creditGrants);if(!Array.isArray(raw)||membershipGrants(state.creditGrants)?.length!==raw.length)return unknown;}catch{return unknown;}
+ }
+ const current=scheduledMembership(state,now);
+ if(current.tier==="bubbles")return free;
+ if(!["flowey","aqualily","marina"].includes(current.tier))return {membershipTier:null,membershipValidUntil:null};
+ const grants=membershipGrants(state.creditGrants);
+ const legacy=asTime(state.legacyUntil),boundary=Number.isFinite(legacy)?legacy:grants?.[0]?.start;
+ const end=Math.min(current.expiry,current.grant?.end??(grants===null?current.expiry:boundary));
+ if(!Number.isSafeInteger(end)||end<=now)return {membershipTier:null,membershipValidUntil:null};
+ return {membershipTier:current.tier,membershipValidUntil:end};
 }
 async function storage(env){
  const project=env.FIREBASE_PROJECT;
@@ -62,10 +84,12 @@ export async function minecraftSidebar(env,request,input,{storageFactory=storage
   if(!(accountStatus==="active"||(accountStatus==="banned"&&Number.isFinite(Date.parse(account.fields?.banUntil?.timestampValue))&&Date.parse(account.fields.banUntil.timestampValue)<=now)))return unavailable();
   const wallet=await api.read("users/"+row.uid+"/wallets/starCoins");
   const balance=starCoinBalance(wallet);
+  // Rank lookup failure does not fabricate paid access or break an otherwise verified wallet.
+  let rank={membershipTier:null,membershipValidUntil:null};
+  try{rank=membershipRank(await api.read("memberships/"+row.uid),now);}catch{}
   // A concurrent unlink/relink must never expose the previous member's wallet.
   const current=await find();
   if(!current||current.uid!==row.uid||current.linked_at!==row.linked_at)return unlinked();
-  return {status:"linked",starCoins:balance};
+  return {status:"linked",starCoins:balance,...rank};
  }catch{return unavailable();}
 }
-
