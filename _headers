@@ -139,3 +139,12 @@
   Cache-Control: public, max-age=31536000, immutable
   Content-Type: application/zip
   Content-Disposition: attachment; filename="PrincessTG-Java-Controller-Pack-26.4.1-r5-Windows.zip"
+
+/downloads/minecraft/controller/PrincessTG-Java-Controller-Pack-26.4.1-r6.mrpack
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="PrincessTG-Java-Controller-Pack-26.4.1-r6.mrpack"
+/downloads/minecraft/controller/PrincessTG-Java-Controller-Pack-26.4.1-r6-Windows.zip
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/zip
+  Content-Disposition: attachment; filename="PrincessTG-Java-Controller-Pack-26.4.1-r6-Windows.zip"
