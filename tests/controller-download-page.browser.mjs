@@ -7,8 +7,8 @@ import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 const rel="/downloads/minecraft/controller/";
 const expected={
- "PrincessTG-Java-Controller-Pack-26.4.1.mrpack":"9441f2fb2e69a35d63dfd2fe7926075e0532413bde3cfcef447aaef27da3e820",
- "PrincessTG-Java-Controller-Pack-26.4.1-Windows.zip":"c33b3a30ec572532feacd4876022bddfa8ed7013df960ba4fbe6a8a6a1dcbff3"
+ "PrincessTG-Java-Controller-Pack-26.4.1-r2.mrpack":"5fc5ff544caa090ebd671ba65486cd6258091295b714d06fc94cae7d430a123d",
+ "PrincessTG-Java-Controller-Pack-26.4.1-r2-Windows.zip":"c7ee89323b952555daa049ccf39c7d8ce64e93bd0384874efa8ffd7fe6e332f4"
 };
 const profile=mkdtempSync(join(tmpdir(),"ptg-controller-web-"));
 let server=null,base="https://princesstg-creations.com",chrome=null,ws=null;
