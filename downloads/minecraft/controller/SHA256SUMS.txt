@@ -1,2 +1,2 @@
-fe82764d01d9881a93822cfbbb674b915288bb2decff92e60df79978f3e7f6c1  PrincessTG-Java-Controller-Pack-26.4.1-r7.mrpack
-86d233f7ceb370b7de6b5cf1e601b9c9e808f354e10958fff57004ba0ee84869  PrincessTG-Java-Controller-Pack-26.4.1-r7-Windows.zip
+20291c5b5817535ad3694e8f1edb5586fb272131aa50dfe7945d9f1686b7c119  PrincessTG-Java-Controller-Pack-26.4.1-r8.mrpack
+f2275dbad8a8f48c8c6438a110c106cd1cc6d3b8e15dd5008e0cb01c983f375d  PrincessTG-Java-Controller-Pack-26.4.1-r8-Windows.zip
