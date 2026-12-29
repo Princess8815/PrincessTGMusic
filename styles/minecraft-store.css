@@ -1,0 +1,33 @@
+.sl-main { box-sizing:border-box }
+.mc-store { overflow-wrap:anywhere; min-width:0 }
+.mc-store .mc-line { display:flex; align-items:center; gap:10px 18px; justify-content:space-between; flex-wrap:wrap }
+.mc-store .mc-line h2 { margin:0 }
+.mc-store code { font-weight:700; color:var(--ptg-highlight) }
+.mc-store .mc-pick { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:center; gap:12px }
+.mc-store label { min-width:0; max-width:100% }
+.mc-store label.sl-check input[type=checkbox] { width:auto }
+.mc-store .mc-listing { border-top:1px solid var(--ptg-border); display:grid; grid-template-columns:minmax(0,2fr) 1fr 1fr auto; gap:8px; align-items:center; padding:12px 0 }
+.mc-store small { display:block; font-weight:400; color:var(--ptg-muted) }
+#mc-listings { max-height:24rem; overflow:auto; padding:6px; margin-top:10px }
+#mc-warning { padding:10px; border-inline-start:4px solid #e8b350; background:var(--ptg-sunken) }
+#mc-shop label { display:grid; gap:4px; font-weight:600 }
+#mc-shop input, #mc-shop select { box-sizing:border-box; width:100%; min-width:0; padding:9px; border:1px solid var(--ptg-border); border-radius:8px; background:var(--ptg-sunken); color:var(--ptg-text); font:inherit }
+#mc-shop :focus-visible { outline:3px solid var(--ptg-highlight); outline-offset:3px }
+#mc-shop { padding-top:1rem; margin-top:1rem; border-top:1px solid var(--ptg-border) }
+#mc-shop .mc-shop-filters { align-items:flex-end; justify-content:flex-start }
+#mc-account:empty { display:none }
+#mc-shop .sl-card { text-align:left; padding:1rem; gap:.6rem }
+#mc-shop .sl-cost { margin-top:auto }
+#mc-shop .sl-card button { margin-top:0 }
+#mc-products { grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr)) }
+#mc-filter { flex:1 1 260px; max-width:28rem }
+#mc-player-field { flex:1 1 176px; max-width:20rem }
+#mc-link { padding-block:.5rem }
+#mc-more { margin:1rem auto }
+#mc-receipt:not(:empty) { background:var(--ptg-secondary); border-inline-start:4px solid var(--ptg-highlight); padding:12px; scroll-margin-top:6rem }
+@media(max-width:650px) {
+  .mc-store .mc-pick { grid-template-columns:minmax(0,1fr); gap:0 }
+  .mc-store .mc-listing { grid-template-columns:minmax(0,1fr) auto }
+  .mc-store .mc-listing strong { grid-column:1/-1 }
+  .mc-store .mc-listing button { grid-column:1/-1 }
+}

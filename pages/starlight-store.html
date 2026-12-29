@@ -1,9 +1,32 @@
 
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Starlight Store | PrincessTG Creations</title>
 <link rel="stylesheet" href="../styles/site-shell.css" data-ptg-shell-style="1"><link rel="stylesheet" href="../styles/auth.css"><link rel="stylesheet" href="../styles/starlight.css"><link rel="stylesheet" href="../styles/digital-packs.css">
+<link rel="stylesheet" href="../styles/minecraft-store.css">
+<script type="module" src="../script/minecraft-survival.js"></script>
 <script type="module" src="../script/site-shell.js"></script><script type="module" src="../script/auth.js"></script><script type="module" src="../script/star-coins.js"></script><script type="module" src="../script/starlight-store.js"></script></head>
 <body><div id="auth-container"></div><main class="sl-main"><nav class="sl-tabs shop-nav" aria-label="Store sections"><a href="store.html">CDs &amp; merchandise</a><a href="star-coin-store.html">Star Coins</a><a href="starlight-store.html" aria-current="page">Starlight Store</a></nav>
-<header class="sl-hero"><p class="sl-kicker">PrincessTG Creations · Collectibles</p><h1>Starlight Store</h1><p>Spend your Star Coins on collectible treasures. Purchases go directly into your collection.</p></header>
+<header class="sl-hero"><p class="sl-kicker">PrincessTG Creations</p><h1>Starlight Store</h1><p>Spend Star Coins on collectibles or items for Minecraft Survival.</p></header>
 <section class="sl-wallet" data-star-wallet hidden><strong><span data-star-balance>…</span> Star Coins</strong><span data-star-status role="status"></span><a href="profile.html#tab-collections">My collections</a></section>
+<nav class="sl-tabs" id="mc-aisles" aria-label="Starlight Store sections" hidden>
+  <a href="#collectibles" aria-current="page">Collectibles</a>
+  <a href="#minecraft-survival">Minecraft Survival</a>
+</nav>
+<div id="mc-shop" class="mc-store" role="region" aria-labelledby="mc-heading" hidden>
+  <div class="mc-line"><h2 id="mc-heading">Minecraft Survival</h2><button type="button" id="mc-refresh" class="secondary">Refresh</button></div>
+  <p>Buy one item at a time. Join Survival as your linked player and type <code>/claim</code> with an open inventory slot.</p>
+  <div class="mc-line mc-shop-filters">
+    <label id="mc-filter" hidden>Search listings<input type="search" id="mc-query" autocomplete="off" placeholder="Name or item ID"></label>
+    <span id="mc-account" role="status"></span>
+    <label id="mc-player-field" hidden>Deliver to<select id="mc-player"></select></label>
+    <a href="profile.html#tab-minecraft" id="mc-link" hidden>Link Minecraft account</a>
+    <button type="button" id="mc-login" hidden>Sign in</button>
+  </div>
+  <p id="mc-receipt" role="status"></p>
+  <button type="button" id="mc-retry" hidden>Retry purchase</button>
+  <p role="status" id="mc-shop-status">Loading items…</p>
+  <div id="mc-products" class="sl-grid"></div>
+  <button type="button" id="mc-more" hidden>Show more items</button>
+</div>
+<div id="sl-collectibles">
 <p id="sl-member" role="status">Checking account…</p><button id="sl-login" type="button" hidden>Sign in</button><nav id="sl-categories" class="sl-tabs" aria-label="Collectible categories"></nav>
-<h2>Collectibles</h2><p id="sl-status" role="status" aria-live="polite">Loading the catalog…</p><div id="sl-items" class="sl-grid"></div><nav class="shop-pagination" aria-label="Product pages" id="starlight-pages"><button type="button" data-page-prev>Previous</button><span data-page-label role="status"></span><button type="button" data-page-next>Next</button></nav></main></body></html>
+<h2>Collectibles</h2><p id="sl-status" role="status" aria-live="polite">Loading the catalog…</p><div id="sl-items" class="sl-grid"></div><nav class="shop-pagination" aria-label="Product pages" id="starlight-pages"><button type="button" data-page-prev>Previous</button><span data-page-label role="status"></span><button type="button" data-page-next>Next</button></nav></div></main></body></html>

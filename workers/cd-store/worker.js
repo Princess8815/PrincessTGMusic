@@ -1,5 +1,6 @@
 import {discordSiteLink,cleanupDiscordLinks} from "./discord-links.mjs";
 import {minecraftSidebar} from "./minecraft-sidebar.mjs";
+import {minecraftStore, minecraftServerStore} from "./minecraft-store.mjs";
 import {chessService} from "./chess.mjs";
 import {minecraftSiteLink,minecraftServerProof,cleanupMinecraftLinks,currentAccount} from "./minecraft-links.mjs";
 import {gameRewardPreview} from "./game-coin-rewards.mjs";
@@ -310,6 +311,7 @@ export default {
    if(url.pathname==="/webhook"&&req.method==="POST")return json(await webhook(req,env,ctx));
    if(url.pathname==="/minecraft/server-sidebar"&&req.method==="POST")return json(await minecraftSidebar(env,req,await body(req,1024)));
    if(url.pathname==="/minecraft/server-verify"&&req.method==="POST")return json(await minecraftServerProof(env,req,await body(req,2048)));
+   if(url.pathname==="/minecraft/server-store"&&req.method==="POST")return json(await minecraftServerStore(env,req,await body(req,850000)));
    if(!allowed)fail("Origin not allowed.",403);
    if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
    if(url.pathname==="/catalog"&&req.method==="GET")return json({...await catalog(env),inventory:await inventoryList(env)});
@@ -318,6 +320,7 @@ export default {
    const b=await body(req,url.pathname==="/surveys/submit"?80000:url.pathname==="/games/shiny-light-editor"?60000:20000);
    if(url.pathname==="/discord/account-link")return json(await discordSiteLink(env,b));
    if(url.pathname==="/minecraft/account-link")return json(await minecraftSiteLink(env,b));
+   if(url.pathname==="/minecraft/store")return json(await minecraftStore(env,b));
    if(url.pathname==="/surveys/submit")return json(await submitSurvey(env,b));
    if(url.pathname==="/games/checkers")return json(await chessService(env,b,gameRewardPreview(origin),true));
    if(url.pathname==="/games/javascript-school")return json(await chessService(env,{...b,javascriptSchool:true},gameRewardPreview(origin)));

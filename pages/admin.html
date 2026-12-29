@@ -52,6 +52,8 @@
   <script type="module" src="../rpg/script/admin-areas.js"></script>
   <link rel="stylesheet" href="../rpg/styles/admin-items.css">
   <script type="module" src="../script/admin-starlight.js"></script>
+  <script type="module" src="../script/admin-minecraft-store.js"></script>
+  <link rel="stylesheet" href="../styles/minecraft-store.css">
 <link rel="stylesheet" href="../styles/starlight.css">
   <script type="module" src="../script/admin-code.js"></script>
   <link rel="stylesheet" href="../styles/admin-code.css">
@@ -1222,7 +1224,7 @@
 
 
       <section id="admin-main-panel-store" class="admin-main-panel" role="tabpanel" aria-labelledby="admin-main-tab-store" hidden>
-<nav class="admin-subtabs" aria-label="store management" role="tablist"><button type="button" role="tab" data-admin-subtab="store:cds" aria-selected="true">CD Listings</button><button type="button" role="tab" data-admin-subtab="store:merch" aria-selected="false">Merchandise</button><button type="button" role="tab" data-admin-subtab="store:inventory" aria-selected="false">Inventory & Orders</button><button type="button" role="tab" data-admin-subtab="store:shipping" aria-selected="false">Shipping</button><button type="button" role="tab" id="admin-main-tab-digital" data-admin-subtab="store:digital" aria-selected="false" hidden>Digital Packs</button><button type="button" role="tab" id="admin-main-tab-starlight" data-admin-subtab="store:starlight" aria-selected="false">Starlight Store</button></nav>
+<nav class="admin-subtabs" aria-label="store management" role="tablist"><button type="button" role="tab" data-admin-subtab="store:cds" aria-selected="true">CD Listings</button><button type="button" role="tab" data-admin-subtab="store:merch" aria-selected="false">Merchandise</button><button type="button" role="tab" data-admin-subtab="store:inventory" aria-selected="false">Inventory & Orders</button><button type="button" role="tab" data-admin-subtab="store:shipping" aria-selected="false">Shipping</button><button type="button" role="tab" id="admin-main-tab-digital" data-admin-subtab="store:digital" aria-selected="false" hidden>Digital Packs</button><button type="button" role="tab" id="admin-main-tab-starlight" data-admin-subtab="store:starlight" aria-selected="false">Starlight Store</button><button type="button" role="tab" id="admin-tab-minecraft" data-admin-subtab="store:minecraft" aria-controls="admin-panel-minecraft" aria-selected="false">Minecraft Survival</button></nav>
 <section class="admin-subpanel" data-admin-subpanel="store:cds">
 <section class="admin-card">
  <h2>CD store listings</h2><p id="cd-burning-owner-link" hidden><a href="cd-burning.html">CD Burning Studio · Owner</a></p><p class="helper">Choose an album, enable it for sale, set the number of CDs and assign its songs. Each CD defaults to $10.00 USD.</p>
@@ -1312,6 +1314,38 @@
 <button type="submit" disabled>Save membership descriptions</button><p role="status" aria-live="polite"></p>
 </form><hr>
 <h3>Digital purchase lookup</h3><label>Order reference<input id="dp-order-id" placeholder="Purchase UUID"></label><button id="dp-order-check" type="button">Find purchase</button><p id="dp-order-result" class="dp-order-result" role="status"></p></div></section>
+<section id="admin-panel-minecraft" class="admin-subpanel sl-admin mc-store" data-admin-subpanel="store:minecraft" role="tabpanel" aria-labelledby="admin-tab-minecraft" hidden>
+  <div class="admin-card">
+    <div class="mc-line"><h2>Minecraft Survival</h2><a href="starlight-store.html#minecraft-survival">View in Starlight Store</a></div>
+    <p>Each purchase gives the linked player one item. Players collect it with <code>/claim</code> in Survival.</p>
+    <div class="mc-line">
+      <span class="helper" id="mc-sync"></span>
+      <button type="button" id="mc-reload" class="secondary" disabled>Refresh catalog</button>
+    </div>
+    <form id="mc-editor" hidden>
+      <fieldset id="mc-fields" disabled>
+        <legend>Add or edit an item</legend>
+        <div class="mc-pick">
+          <label>Search server items<input type="search" id="mc-search" autocomplete="off" placeholder="Name or item ID"></label>
+          <label>Server item<select id="mc-item" required></select></label>
+        </div>
+        <p class="helper" id="mc-match" role="status"></p>
+        <p id="mc-warning" role="status" hidden></p>
+        <div class="mc-pick">
+          <label>Star Coins per item<input type="number" id="mc-price" required min="1" max="100000000" step="1" placeholder="Whole number"></label>
+          <label class="sl-check"><input type="checkbox" id="mc-active"> Available in Starlight Store</label>
+        </div>
+        <button id="mc-save" type="submit" disabled>Save listing</button>
+      </fieldset>
+    </form>
+    <p id="mc-admin-status" role="status">Checking staff access…</p>
+    <div id="mc-saved" hidden>
+      <h3>Saved listings</h3>
+      <p class="helper">Edit a listing and clear availability to hide it from the store.</p>
+      <div id="mc-listings"></div>
+    </div>
+  </div>
+</section>
 <section id="admin-main-panel-starlight" class="admin-subpanel sl-admin" data-admin-subpanel="store:starlight" role="tabpanel" aria-labelledby="admin-main-tab-starlight" hidden>
        <div class="admin-card">
 <h2>Starlight Store administration</h2><p id="sl-admin-status" role="status">Checking staff access…</p>

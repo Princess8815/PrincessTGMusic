@@ -121,13 +121,16 @@ export async function minecraftSiteLink(env,input,{now=Date.now(),getUid=verifyS
  // Idempotent; never reveal whether a link belongs to a different member.
  return ownState(env,uid,now);
 }
-export async function minecraftServerProof(env,request,input,{now=Date.now()}={}){
- // Deliberately no browser origin or Firebase token can authorize proof.
+export async function requireMinecraftServer(env,request){
+ // Deliberately no browser origin or Firebase token can authorize a server request.
  // Only the server holds this randomly generated 256-bit shared secret.
  if(!ready(env))fail("Minecraft verification is not open yet.",503);
  if(request.headers.has("Origin"))fail("Server authorization required.",403);
  const authorization=request.headers.get("Authorization")||"";
  if(authorization.length!==71||!authorization.startsWith("Bearer ")||!equal(await hash(authorization.slice(7)),await hash(env.MINECRAFT_LINK_SECRET)))fail("Server authorization required.",403);
+}
+export async function minecraftServerProof(env,request,input,{now=Date.now()}={}){
+ await requireMinecraftServer(env,request);
  const edition=editionOf(input?.edition);
  requireAvailable(env,edition);
  const code=input.code;
