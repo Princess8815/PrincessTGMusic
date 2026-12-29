@@ -49,6 +49,7 @@ export function scheduledCreditPeriod(account,now=Date.now()){
  if(!meetsTier(current.tier,"flowey"))return {key:"inactive",budget:0};
  const g=current.grant;
  if(g){
+  if(g.trial===true)return {key:g.id+":trial",budget:0,refreshAt:g.end};
   const calendar=Number.isSafeInteger(g.calendarAnchor)&&g.calendarAnchor>0?calendarCredit(g,now):null;
   const index=calendar?.index??Math.min(g.periods-1,Math.floor((now-g.start)/(30*DAY)));
   return {key:g.id+":"+index,budget:TIERS[current.tier].credits,

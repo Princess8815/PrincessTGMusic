@@ -13,6 +13,7 @@
  <script type="module" src="../script/auth.js"></script>
  <script type="module" src="../script/membership-comparison.js?v=voice1"></script>
  <script type="module" src="../script/digital-packs-store.js"></script>
+ <script type="module" src="../script/membership-trial.js"></script>
 </head>
 <body>
  <div id="auth-container"></div>
@@ -23,6 +24,17 @@
    <p>Choose your axolotl. Plans renew on your billing anniversary until canceled. Cancel anytime in Profile.</p>
    <a class="dp-voice-jump" href="#voice-studio-tiers">Compare membership &amp; Voice Studio features</a>
   </header>
+  <section class="dp-section" aria-labelledby="membership-trial-title" id="membership-trial" hidden>
+   <h2 id="membership-trial-title">Try a membership free for 30 days</h2>
+   <p>One trial per eligible account. No payment details or automatic renewal. The trial includes zero Creative Credits.</p>
+   <form id="membership-trial-form" hidden>
+    <label>Trial membership <select name="tier" required>
+     <option value="flowey">Flowey</option><option value="aqualily">Aqualily</option><option value="marina">Marina</option>
+    </select></label>
+    <button type="submit">Start free trial</button>
+   </form>
+   <p role="status" id="membership-trial-status"></p>
+  </section>
   <section class="dp-section" aria-label="Choose a membership">
    <p id="digital-status" role="status" aria-live="polite">Checking availability…</p>
    <p id="digital-test-balance" hidden></p>

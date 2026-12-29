@@ -55,6 +55,47 @@ document.addEventListener("DOMContentLoaded", async () => {
     return ageStatus(date?date.toISOString().slice(0,10):null);
   }
   let selectedUid = null;
+  const coinForm = $("account-coin-grant");
+  const coinResult = $("account-coin-result");
+  let coinBusy = false;
+  coinForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const user = auth.currentUser, targetUid = selectedUid;
+    const amount = coinForm.elements.amount.valueAsNumber;
+    if (!user || !targetUid || coinBusy || usingLocalFirebaseEmulators || !coinForm.reportValidity()) return;
+    const storageKey = "ptg-coin-grant:" + user.uid + ":" + targetUid;
+    const button = coinForm.querySelector("button");
+    coinBusy = button.disabled = true;
+    try {
+      let request = JSON.parse(localStorage.getItem(storageKey));
+      if (request && request.amount !== amount) {
+        coinForm.elements.amount.value = request.amount;
+        coinResult.textContent = "Confirm the previous grant before sending a different amount.";
+        return;
+      }
+      if (!confirm("Give " + amount.toLocaleString() + " Star Coins to " + selectedEmail.textContent.trim() + "?")) return;
+      request ??= {amount,requestId:crypto.randomUUID()};
+      localStorage.setItem(storageKey,JSON.stringify(request));
+      const idToken = await user.getIdToken(true);
+      if (auth.currentUser?.uid !== user.uid) throw Error("Your sign-in changed.");
+      const response = await fetch("https://princesstg-cd-store-live.transgirl1991.workers.dev/member-benefits", {
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"grantCoins",...request,targetUid,idToken})
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if ([400,403,409].includes(response.status)) localStorage.removeItem(storageKey);
+        throw Error(result.error || "Could not confirm grant. Retry the same amount.");
+      }
+      localStorage.removeItem(storageKey);
+      if (selectedUid === targetUid) {
+        coinForm.reset();
+        coinResult.textContent = "Grant confirmed. Balance after grant " + result.balance.toLocaleString() + " Star Coins.";
+      }
+    } catch (error) {
+      if (selectedUid === targetUid) coinResult.textContent = error.message || "Could not confirm grant.";
+    } finally { coinBusy = button.disabled = false; }
+  });
   let managerRole = null;
   let selectedBypass=false;
   let bypassLoading=false;
@@ -334,6 +375,8 @@ async function verifyManager() {
     }
 
     selectedUid = uid;
+    coinForm.reset();
+    coinResult.textContent = "";
     editor.hidden = false;
 
     selectedName.textContent = getName(data);

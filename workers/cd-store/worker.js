@@ -1,4 +1,5 @@
 import {discordSiteLink,cleanupDiscordLinks} from "./discord-links.mjs";
+import {memberBenefits} from "./member-benefits.mjs";
 import {minecraftSidebar} from "./minecraft-sidebar.mjs";
 import {minecraftStore, minecraftServerStore} from "./minecraft-store.mjs";
 import {chessService} from "./chess.mjs";
@@ -320,6 +321,7 @@ export default {
    const b=await body(req,url.pathname==="/surveys/submit"?80000:url.pathname==="/games/shiny-light-editor"?60000:20000);
    if(url.pathname==="/discord/account-link")return json(await discordSiteLink(env,b));
    if(url.pathname==="/minecraft/account-link")return json(await minecraftSiteLink(env,b));
+   if(url.pathname==="/member-benefits")return json(await memberBenefits(env,b));
    if(url.pathname==="/minecraft/store")return json(await minecraftStore(env,b));
    if(url.pathname==="/surveys/submit")return json(await submitSurvey(env,b));
    if(url.pathname==="/games/checkers")return json(await chessService(env,b,gameRewardPreview(origin),true));

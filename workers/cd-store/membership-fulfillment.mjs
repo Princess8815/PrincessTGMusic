@@ -28,6 +28,11 @@ function asFields(fields,grants,legacyEnd,now){
   creditGrants:asString(JSON.stringify(grants)),tier:asString(scheduledMembership(state,now).tier)};
 }
 
+export function grantTrial(fields,tier,now){
+ const end=now+30*DAY;
+ const trial={id:"free-trial",tier,start:now,end,periods:1,trial:true};
+ return asFields({...fields,trialStartedAt:stamp(now),trialEndsAt:stamp(end)},[trial],now,now);
+}
 export function grantPurchase(fields={},pack,id,now){
  const {grants,legacyEnd,oldExpiry}=timeline(fields,now);
  if(grants.some(g=>g.id===id))return fields;
@@ -54,7 +59,7 @@ export function revokePurchase(fields={},id,now){
 export function paidCalendarTerm(fields={},term,now){
  const {grants,legacyEnd}=timeline(fields,now);
  if(grants.some(g=>g.id===term.id))return null;
- const retained=grants.filter(g=>g.end>now);
+ const retained=grants.filter(g=>g.end>now&&!(g.trial===true&&g.start<term.end&&g.end>term.start));
  if(term.start<legacyEnd&&legacyEnd>now||retained.some(g=>g.start<term.end&&g.end>term.start)){
   throw Object.assign(Error("Paid calendar term overlaps a prior membership. Review without replacing purchased time."),{status:409});
  }
