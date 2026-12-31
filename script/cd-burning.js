@@ -38,6 +38,11 @@ $("export").onclick=async()=>{try{await owner();if(!allowed||!job||$("export").d
 watchOwnerRole(async ok=>{const g=++generation;allowed=false;job=null;overrides.clear();$("studio").hidden=true;$("export").disabled=true;if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}try{await owner();const [a,s,p]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true}),getAudioIndex({refresh:true})]);if(g!==generation)return;records=a.docs.map(d=>d.data()).filter(x=>x.name).sort((x,y)=>x.name.localeCompare(y.name));songs=s;paths=p;$("album").replaceChildren(new Option("Choose album","-1"),...records.map((x,i)=>new Option(x.name,String(i))));allowed=true;$("studio").hidden=false;$("status").textContent="Choose an album.";restorePair();}catch(e){$("status").textContent=e.message;}});
 
 const bridgeURL="http://127.0.0.1:47821";
+// Chrome gates live HTTPS → local companion requests; older versions called loopback "local".
+const bridgeAddressSpace=(()=>{
+ try{new Request(bridgeURL+"/status",{targetAddressSpace:"loopback"});return "loopback";}
+ catch{return "local";}
+})();
 let progressState=null;
 let pairing="",connected=false,bridgeJob=null,pollTimer=null,polling=false,requestBusy=false;
 function updateBurnControls(){
@@ -52,10 +57,49 @@ async function bridge(path,body){
  await owner();
  if(!allowed||!auth.currentUser)throw Error("Owner access required.");
  const token=await auth.currentUser.getIdToken();
- const response=await fetch(bridgeURL+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)});
+ const response=await fetch(new Request(bridgeURL+path,{targetAddressSpace:bridgeAddressSpace,method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)}));
  const result=await response.json();
  if(!response.ok)throw Error(result.error||"Companion request failed.");
  return result;
+}
+function runningStage(job,phase){
+ if(job.prompt?.phase==="burn")return "Waiting for burn confirmation";
+ if(job.prompt?.phase==="reload")return "Waiting for disc reload";
+ const label={simulate:"Simulating disc write",write:"Writing disc",verify:"Verifying disc",reload:"Waiting for disc reload"}[phase];
+ if(label)return label;
+ const last=[...String(job.log||"").matchAll(/^(?:Preparing\s+(\d+)\s*:\s*([^\r\n]+)|Using cached audio for track\s+(\d+)|Using permanently prepared album master\.[^\r\n]*)/gmi)].at(-1);
+ if(!last)return "Preparing audio and CD-Text";
+ if(last[1])return "Preparing audio — latest track "+last[1]+": "+last[2].trim();
+ if(last[3])return "Preparing audio — reused cached track "+last[3];
+ return "Using saved album master";
+}
+function renderProgressDetails(j,s){
+ const prep=$("prep-percent-bar");
+ if(s.prepPercent===null){prep.removeAttribute("value");$("prep-percent").textContent="Preparing…";}
+ else{prep.value=s.prepPercent;$("prep-percent").textContent=s.prepPercent+"%";}
+ $("prep-count").textContent=s.prepTotal!==null?s.prepCompleted+" of "+s.prepTotal+" tracks prepared":s.prepPercent===100?"Audio prepared":"Waiting for track count";
+ const rows=$("prep-tracks");
+ const selected=job&&j&&job.album===j.album?job.tracks:[];
+ const data=new Map(s.prepRows.map(r=>[r.index,r]));
+ const count=s.prepTotal??Math.max(0,...data.keys());
+ const values=[];
+ for(let i=1;i<=count;i++){
+  const r=data.get(i),name=r?.title||selected[i-1]?.title||"Track "+i;
+  const state=r?.state==="cached"?"Reused cached audio":s.prepPercent===100||i<=s.prepCompleted?"Prepared":r?.state==="preparing"?"Preparing":"Waiting";
+  values.push(i+". "+name+" — "+state);
+ }
+ const signature=values.join("\n");
+ if(rows.dataset.signature!==signature){
+  rows.dataset.signature=signature;rows.replaceChildren();
+  if(!values.length){const li=document.createElement("li");li.textContent="Waiting for preparation details.";rows.append(li);}
+  for(const value of values){const li=document.createElement("li");li.textContent=value;rows.append(li);}
+ }
+ const burning=s.dryRun?"Preparation-only job; no disc written.":s.verified?"Disc verified":j&&!j.running&&j.exit!==0?"Recording stopped; check errors":j&&!j.running&&j.exit===0?"Job finished; test playback":s.phase==="verify"?"Writing complete; verifying CD-Text":s.phase==="write"?(s.finalizing?"Finalizing disc; flushing writer cache":"Writing disc"):s.phase==="simulate"?"Laser-off simulation; no disc written":"Waiting to write";
+ const parts=[burning];
+ if(s.copy&&s.copies)parts.unshift("Copy "+s.copy+" of "+s.copies);
+ if(s.writtenMB!==null&&s.totalMB!==null)parts.push(s.writtenMB+" of "+s.totalMB+" MB written");
+ if(s.burnTrack)parts.push("Drive reports track "+s.burnTrack+(selected[s.burnTrack-1]?.title?": "+selected[s.burnTrack-1].title:""));
+ $("burn-info").textContent=parts.join(" · ");
 }
 function showBridge(result){
  const refresh=!connected|| (bridgeJob?.running&&!result.job?.running);
@@ -64,7 +108,9 @@ function showBridge(result){
  const j=bridgeJob,p=j?.prompt;
  $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Album prepared and saved locally. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished."):"Stopped. Check the error below before trying again.";
  progressState=progressFromLog(j,progressState);
+ if(j?.running)$("bridge-status").textContent="Working on "+j.album+" — "+(progressState.finalizing?"Finalizing disc":runningStage(j,progressState.phase));
  const {percent,errors}=progressState;
+ renderProgressDetails(j,progressState);
  $("burn-progress").hidden=!j;
  $("burn-percent-bar").value=percent;
  $("burn-percent").textContent=percent+"%";
@@ -78,7 +124,7 @@ async function poll(){
  if(polling||requestBusy||!pairing||!allowed)return;
  polling=true;
  try{showBridge(await bridge("/status"));}
- catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message;$("burn-prompt").hidden=true;updateBurnControls();}
+ catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message+". If your companion is running, allow this site’s Loopback network access (or Local network access) in Chrome. The existing burn may still be running.";$("burn-prompt").hidden=true;updateBurnControls();}
  finally{polling=false;}
 }
 $("connect").onclick=async()=>{
