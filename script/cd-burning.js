@@ -94,7 +94,7 @@ function renderProgressDetails(j,s){
   if(!values.length){const li=document.createElement("li");li.textContent="Waiting for preparation details.";rows.append(li);}
   for(const value of values){const li=document.createElement("li");li.textContent=value;rows.append(li);}
  }
- const burning=s.dryRun?"Preparation-only job; no disc written.":s.verified?"Disc verified":j&&!j.running&&j.exit!==0?"Recording stopped; check errors":j&&!j.running&&j.exit===0?"Job finished; test playback":s.phase==="verify"?"Writing complete; verifying CD-Text":s.phase==="write"?(s.percent===100?"All audio bytes written; finalizing disc":"Writing disc"):s.phase==="simulate"?"Laser-off simulation; no disc written":"Waiting to write";
+ const burning=s.dryRun?"Preparation-only job; no disc written.":s.verified?"Disc verified":j&&!j.running&&j.exit!==0?"Recording stopped; check errors":j&&!j.running&&j.exit===0?"Job finished; test playback":s.phase==="verify"?"Writing complete; verifying CD-Text":s.phase==="write"?(s.finalizing?"Finalizing disc; flushing writer cache":"Writing disc"):s.phase==="simulate"?"Laser-off simulation; no disc written":"Waiting to write";
  const parts=[burning];
  if(s.copy&&s.copies)parts.unshift("Copy "+s.copy+" of "+s.copies);
  if(s.writtenMB!==null&&s.totalMB!==null)parts.push(s.writtenMB+" of "+s.totalMB+" MB written");
@@ -108,7 +108,7 @@ function showBridge(result){
  const j=bridgeJob,p=j?.prompt;
  $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Album prepared and saved locally. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished."):"Stopped. Check the error below before trying again.";
  progressState=progressFromLog(j,progressState);
- if(j?.running)$("bridge-status").textContent="Working on "+j.album+" — "+(progressState.phase==="write"&&progressState.percent===100?"Finalizing disc":runningStage(j,progressState.phase));
+ if(j?.running)$("bridge-status").textContent="Working on "+j.album+" — "+(progressState.finalizing?"Finalizing disc":runningStage(j,progressState.phase));
  const {percent,errors}=progressState;
  renderProgressDetails(j,progressState);
  $("burn-progress").hidden=!j;

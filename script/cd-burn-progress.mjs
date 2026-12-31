@@ -1,5 +1,5 @@
 export function progressFromLog(job, previous=null) {
-  if (!job) return {percent:0, errors:[], id:null, copy:null, copies:null, phase:null, prepPercent:null, prepTotal:null, prepCompleted:0, prepRows:[], writtenMB:null, totalMB:null, verified:false, burnTrack:null, dryRun:false};
+  if (!job) return {percent:0, errors:[], id:null, copy:null, copies:null, phase:null, prepPercent:null, prepTotal:null, prepCompleted:0, prepRows:[], writtenMB:null, totalMB:null, verified:false, burnTrack:null, dryRun:false, finalizing:false};
   const log=String(job.log||'');
   const prior=previous?.id===job.id?previous:null;
   const lastStart=[...log.matchAll(/PTG_DISC_START\s+(\d+)\s+(\d+)/g)].at(-1);
@@ -17,7 +17,10 @@ export function progressFromLog(job, previous=null) {
   let writtenMB=physicalWrite?Number(lastWrite[1]):sameCopy&&["write","verify","reload"].includes(phase)?prior?.writtenMB??null:null;
   let totalMB=physicalWrite?Number(lastWrite[2]):sameCopy&&["write","verify","reload"].includes(phase)?prior?.totalMB??null:null;
   let percent=physicalWrite?Math.min(100,Math.max(0,Math.floor(100*writtenMB/totalMB))):sameCopy&&phase==="write"&&prior?.phase==="write"?prior.percent:0;
-  if(phase==="verify"||verified||(!dryRun&&job.exit===0&&!job.running))percent=100;
+  const lastFlush=[...log.matchAll(/Flushing cache\.{0,3}|Writing lead[- ]?out/gi)].at(-1);
+  const writeFinished=[...log.matchAll(/Writing finished successfully\./gi)].at(-1);
+  if(phase==="verify"||verified||(phase==="write"&&writeFinished&&writeFinished.index>boundary)||(!dryRun&&job.exit===0&&!job.running))percent=100;
+  const finalizing=phase==="write"&&(percent===100||!!(lastFlush&&lastFlush.index>boundary)||!!(sameCopy&&prior?.finalizing));
   if(dryRun)percent=0;
   if(percent===100&&totalMB!==null)writtenMB=totalMB;
   // A track counts as completed only after the next track starts, it is copied from cache,
@@ -48,5 +51,5 @@ export function progressFromLog(job, previous=null) {
     if(/^(?:ERROR|FATAL|WARNING)\s*:|^(?:Could not launch|cdrdao failed|Reloaded disc was not|Insert (?:a blank|CD-R)|Disc was written, but|Album exceeds|Disc capacity changed|Invalid (?:job|drive)|No blank compatible CD recognized|No compatible optical drive|Selected drive not found|Cannot (?:calculate|verify)|CD-Text (?:capability check failed|requires)|Audio preparation failed|Batch cancelled|Cancelled|Website confirmation timed out|Temporary cleanup incomplete)/i.test(value)) errors.push(value.slice(0,500));
   }
   if(!job.running && job.exit!==0 && !errors.length) errors.push('Recording stopped (exit '+(job.exit??'unknown')+'). Check the disc before retrying.');
-  return {id:job.id,copy,copies,phase,percent,prepPercent,prepTotal,prepCompleted,prepRows,writtenMB,totalMB,verified,burnTrack,dryRun,errors:[...new Set(errors)].slice(-8)};
+  return {id:job.id,copy,copies,phase,percent,prepPercent,prepTotal,prepCompleted,prepRows,writtenMB,totalMB,verified,burnTrack,dryRun,finalizing,errors:[...new Set(errors)].slice(-8)};
 }

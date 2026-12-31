@@ -48,3 +48,12 @@ test('simulation never counts as physical recording; finalization and verificati
  const dry=progressFromLog(job('Album: Test - 4 tracks\nDry run passed: 4 tracks, 12 minutes. No disc written.',{running:false,exit:0}));
  assert.equal(dry.prepPercent,100);assert.equal(dry.percent,0);assert.equal(dry.dryRun,true);
 });
+
+test('drive cache flushing is finalizing rather than fake progress',()=>{
+ const s=progressFromLog(job('PTG_DISC_START 1 1\nPTG_PHASE write\nWrote 99 of 100 MB\nFlushing cache...'));
+ assert.equal(s.percent,99);assert.equal(s.finalizing,true);assert.equal(s.verified,false);
+ const complete=progressFromLog(job('PTG_DISC_START 1 1\nPTG_PHASE write\nWrote 99 of 100 MB\nFlushing cache...\nWriting finished successfully.'),s);
+ assert.equal(complete.percent,100);assert.equal(complete.finalizing,true);assert.equal(complete.verified,false);
+ const sim=progressFromLog(job('PTG_DISC_START 1 1\nPTG_PHASE simulate\nFlushing cache...\nWriting finished successfully.'));
+ assert.equal(sim.finalizing,false);assert.equal(sim.percent,0);
+});
