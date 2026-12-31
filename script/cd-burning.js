@@ -38,6 +38,11 @@ $("export").onclick=async()=>{try{await owner();if(!allowed||!job||$("export").d
 watchOwnerRole(async ok=>{const g=++generation;allowed=false;job=null;overrides.clear();$("studio").hidden=true;$("export").disabled=true;if(ok!==true){$("status").textContent=ok===null?"Checking owner…":"Owner access required.";return;}try{await owner();const [a,s,p]=await Promise.all([getDocsFromServer(collection(db,"albums")),loadAllSongs(new URL("../audioPlayer/audio/song-details.json",import.meta.url).href,{strict:true,refresh:true}),getAudioIndex({refresh:true})]);if(g!==generation)return;records=a.docs.map(d=>d.data()).filter(x=>x.name).sort((x,y)=>x.name.localeCompare(y.name));songs=s;paths=p;$("album").replaceChildren(new Option("Choose album","-1"),...records.map((x,i)=>new Option(x.name,String(i))));allowed=true;$("studio").hidden=false;$("status").textContent="Choose an album.";restorePair();}catch(e){$("status").textContent=e.message;}});
 
 const bridgeURL="http://127.0.0.1:47821";
+// Chrome gates live HTTPS → local companion requests; older versions called loopback "local".
+const bridgeAddressSpace=(()=>{
+ try{new Request(bridgeURL+"/status",{targetAddressSpace:"loopback"});return "loopback";}
+ catch{return "local";}
+})();
 let progressState=null;
 let pairing="",connected=false,bridgeJob=null,pollTimer=null,polling=false,requestBusy=false;
 function updateBurnControls(){
@@ -52,7 +57,7 @@ async function bridge(path,body){
  await owner();
  if(!allowed||!auth.currentUser)throw Error("Owner access required.");
  const token=await auth.currentUser.getIdToken();
- const response=await fetch(bridgeURL+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)});
+ const response=await fetch(bridgeURL+path,{targetAddressSpace:bridgeAddressSpace,method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)});
  const result=await response.json();
  if(!response.ok)throw Error(result.error||"Companion request failed.");
  return result;
@@ -78,7 +83,7 @@ async function poll(){
  if(polling||requestBusy||!pairing||!allowed)return;
  polling=true;
  try{showBridge(await bridge("/status"));}
- catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message;$("burn-prompt").hidden=true;updateBurnControls();}
+ catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message+". If your companion is running, allow this site’s Loopback network access (or Local network access) in Chrome. The existing burn may still be running." ;$("burn-prompt").hidden=true;updateBurnControls();}
  finally{polling=false;}
 }
 $("connect").onclick=async()=>{
