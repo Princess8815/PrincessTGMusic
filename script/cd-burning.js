@@ -57,10 +57,21 @@ async function bridge(path,body){
  await owner();
  if(!allowed||!auth.currentUser)throw Error("Owner access required.");
  const token=await auth.currentUser.getIdToken();
- const response=await fetch(bridgeURL+path,{targetAddressSpace:bridgeAddressSpace,method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)});
+ const response=await fetch(new Request(bridgeURL+path,{targetAddressSpace:bridgeAddressSpace,method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,"X-PTG-Pair":pairing,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",signal:AbortSignal.timeout(25000)}));
  const result=await response.json();
  if(!response.ok)throw Error(result.error||"Companion request failed.");
  return result;
+}
+function runningStage(job,phase){
+ if(job.prompt?.phase==="burn")return "Waiting for burn confirmation";
+ if(job.prompt?.phase==="reload")return "Waiting for disc reload";
+ const label={simulate:"Simulating disc write",write:"Writing disc",verify:"Verifying disc",reload:"Waiting for disc reload"}[phase];
+ if(label)return label;
+ const last=[...String(job.log||"").matchAll(/^(?:Preparing\s+(\d+)\s*:\s*([^\r\n]+)|Using cached audio for track\s+(\d+)|Using permanently prepared album master\.[^\r\n]*)/gmi)].at(-1);
+ if(!last)return "Preparing audio and CD-Text";
+ if(last[1])return "Preparing audio — latest track "+last[1]+": "+last[2].trim();
+ if(last[3])return "Preparing audio — reused cached track "+last[3];
+ return "Using saved album master";
 }
 function showBridge(result){
  const refresh=!connected|| (bridgeJob?.running&&!result.job?.running);
@@ -69,6 +80,7 @@ function showBridge(result){
  const j=bridgeJob,p=j?.prompt;
  $("bridge-status").textContent=!j?"Connected. Select an album and prepare a disc.":j.running?"Working on "+j.album+"…":j.exit===0?(j.log.includes("Dry run passed:")?"Album prepared and saved locally. No disc written.":j.log.includes("Verified CD-Text:")?"Finished. CD-Text verified. Test playback.":"Finished."):"Stopped. Check the error below before trying again.";
  progressState=progressFromLog(j,progressState);
+ if(j?.running)$("bridge-status").textContent="Working on "+j.album+" — "+runningStage(j,progressState.phase);
  const {percent,errors}=progressState;
  $("burn-progress").hidden=!j;
  $("burn-percent-bar").value=percent;
@@ -83,7 +95,7 @@ async function poll(){
  if(polling||requestBusy||!pairing||!allowed)return;
  polling=true;
  try{showBridge(await bridge("/status"));}
- catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message+". If your companion is running, allow this site’s Loopback network access (or Local network access) in Chrome. The existing burn may still be running." ;$("burn-prompt").hidden=true;updateBurnControls();}
+ catch(e){connected=false;$("bridge-status").textContent="Connection unavailable: "+e.message+". If your companion is running, allow this site’s Loopback network access (or Local network access) in Chrome. The existing burn may still be running.";$("burn-prompt").hidden=true;updateBurnControls();}
  finally{polling=false;}
 }
 $("connect").onclick=async()=>{
